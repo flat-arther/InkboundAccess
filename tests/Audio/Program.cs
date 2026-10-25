@@ -1,0 +1,165 @@
+using System;
+using System.IO;
+using System.Collections;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using InkboundAccess.Audio;
+using UnityEngine;
+
+static class Program
+{
+    static void Check(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+
+    static void Near(float actual, float expected) => Check(Math.Abs(actual - expected) < .001f, $"Expected {expected}, got {actual}");
+
+    // Inspect the actual native mixer settings without exposing manager-owned sounds to mod features.
+    static AudioSound ManagedSound(AudioManager manager, string id)
+    {
+        var records = (IDictionary)typeof(AudioManager).GetField("_sounds", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
+        var record = records[id];
+        return (AudioSound)record.GetType().GetField("Sound").GetValue(record);
+    }
+
+    static void Throws<T>(Action action) where T : Exception
+    {
+        try { action(); }
+        catch (T) { return; }
+        throw new Exception("Expected " + typeof(T).Name);
+    }
+
+    static void Main()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "audio");
+        using (var player = new AudioPlayer())
+        {
+            player.MasterVolume = 0;
+            Near(player.MasterVolume, 0);
+            Throws<InvalidOperationException>(() => player.Load(new byte[] { 1, 2, 3, 4 }));
+            foreach (var definition in AudioSounds.All)
+            {
+                using var cue = player.Load(Path.Combine(directory, definition.Tag, definition.File));
+                Check(!cue.IsPlaying && !cue.Spatialized, "Cue starts stopped and unspatialized");
+            }
+            using var sound = player.Load(Path.Combine(directory, "General", "tracking.wav"));
+            sound.Volume = .25f;
+            sound.Pan = -.75f;
+            sound.Pitch = 1.25f;
+            Near(sound.Volume, .25f);
+            Near(sound.Pan, -.75f);
+            Near(sound.Pitch, 1.25f);
+            sound.Looping = true;
+            sound.Spatialized = true;
+            Check(sound.Looping && sound.Spatialized, "Native flags round trip");
+            sound.Position = new Vector3(2, 3, 4);
+            Near(sound.Position.x, 2);
+            Near(sound.Position.y, 3);
+            Near(sound.Position.z, 4);
+            sound.Direction = new Vector3(0, 0, -1);
+            sound.Velocity = new Vector3(1, 0, 0);
+            sound.MinDistance = 2;
+            sound.MaxDistance = 20;
+            Near(sound.MinDistance, 2);
+            Near(sound.MaxDistance, 20);
+            foreach (AttenuationModel model in Enum.GetValues<AttenuationModel>()) sound.Attenuation = model;
+            player.SetListenerPosition(new Vector3(1, 0, 0));
+            player.SetListenerDirection(new Vector3(0, 0, -1));
+            player.SetListenerWorldUp(new Vector3(0, 1, 0));
+            player.SetListenerVelocity(new Vector3(0, 0, 0));
+            sound.Play();
+            Check(sound.IsPlaying, "Play starts sound");
+            sound.Pause();
+            Check(!sound.IsPlaying, "Pause stops sound");
+            sound.Play();
+            Check(sound.IsPlaying, "Paused sound resumes");
+            sound.Stop();
+            Check(!sound.IsPlaying, "Stop rewinds sound");
+            sound.Looping = false;
+            sound.Pitch = 8;
+            sound.Play();
+            Check(SpinWait.SpinUntil(() => !sound.IsPlaying, 5000), "One-shot reaches end");
+            sound.Play();
+            Check(sound.IsPlaying, "Completed sound restarts");
+            Parallel.For(0, 20, i => { sound.Pan = i / 20f; _ = sound.Volume; });
+            sound.Dispose();
+            sound.Dispose();
+            Throws<ObjectDisposedException>(() => sound.Play());
+        }
+
+        using (var manager = new AudioManager())
+        {
+            manager.MasterVolume = 0;
+            Check(manager.Load(AudioSounds.All, directory, out var error), error);
+            Check(manager.Definitions.Count == 33, "All definitions loaded");
+            var loop = new PlaybackOptions { Loop = true };
+            Check(manager.Play("Tracking", loop), "Managed cue plays");
+            Check(!manager.Play("Tracking", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");
+            manager.SetTagVolume("General", .3f);
+            manager.SetVolume("Tracking", .4f);
+            Near(manager.GetTagVolume("General"), .3f);
+            manager.SetTagEnabled("General", false);
+            Check(!manager.IsPlaying("Tracking") && !manager.Play("Tracking"), "Disabled tag stops and blocks cues");
+            manager.SetTagEnabled("General", true);
+            manager.Queue("Tracking", 0, loop);
+            manager.Tick();
+            Check(manager.IsPlaying("Tracking"), "Due queue plays");
+            manager.PauseTag("General");
+            Check(!manager.IsPlaying("Tracking"), "Tag pauses");
+            manager.Queue("Tracking", 0, loop);
+            manager.Stop("Tracking");
+            manager.Tick();
+            Check(!manager.IsPlaying("Tracking"), "Stop cancels queue");
+            manager.Queue("Tracking", 0, loop);
+            manager.SetTagEnabled("General", false);
+            manager.SetTagEnabled("General", true);
+            manager.Tick();
+            Check(!manager.IsPlaying("Tracking"), "Disabling tag cancels queued playback");
+            Vector3? listener = new Vector3(0, 0, 0);
+            manager.Listener = () => listener;
+            Check(manager.PlayAt("Tracking", new Vector3(6, 0, 6), loop), "Positional cue plays");
+            var positioned = ManagedSound(manager, "Tracking");
+            Near(positioned.Pan, .5f);
+            Near(positioned.Pitch, MathF.Pow(2, .5f));
+            Near(positioned.Volume, .3f * .4f * (1 - MathF.Sqrt(72) / 30));
+            listener = new Vector3(3, 0, 3);
+            manager.Tick();
+            Near(positioned.Pan, .25f);
+            Near(positioned.Pitch, MathF.Pow(2, .25f));
+            Near(positioned.Volume, .3f * .4f * (1 - MathF.Sqrt(18) / 30));
+            manager.PlayAt("Tracking", new Vector3(-50, 0, -50), loop);
+            Near(positioned.Pan, -1);
+            Near(positioned.Pitch, .5f);
+            Near(positioned.Volume, 0);
+            listener = null;
+            manager.Tick();
+            Check(!manager.IsPlaying("Tracking"), "Unavailable listener stops positional cue");
+            Near(positioned.Pan, 0);
+            Near(positioned.Pitch, 1);
+            Near(positioned.Volume, .3f * .4f);
+            Check(!manager.PlayAt("Tracking", new Vector3(0, 0, 0)), "No playback with unavailable listener");
+            manager.QueueAt("Tracking", new Vector3(2, 0, 2), 0, new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0) });
+            manager.Tick();
+            Check(manager.IsPlaying("Tracking"), "Queued fixed-listener cue plays");
+            manager.Load(new[] { new SoundDefinition("Missing", "missing", "absent.wav", "name", "desc") }, directory, out error);
+            Check(error.Contains("Missing") && !manager.Play("Missing"), "Failed load leaves other cues usable");
+            Check(manager.Play("Tracking", loop), "Existing cue survives partial load failure");
+            Throws<ArgumentException>(() => manager.Play("NotInCatalog"));
+            manager.Queue("Tracking", 10000, loop);
+            manager.Dispose();
+            manager.Dispose();
+            Throws<ObjectDisposedException>(() => manager.Tick());
+        }
+        var exiting = new AudioPlayer();
+        var stale = exiting.Load(Path.Combine(directory, "General", "tracking.wav"));
+        exiting.MasterVolume = 0;
+        stale.Looping = true;
+        stale.Play();
+        exiting.Dispose();
+        stale.Dispose();
+        Throws<ObjectDisposedException>(() => stale.Play());
+        Console.WriteLine("Audio checks passed: 33 assets, playback, properties, concurrency, queues, tags, listener loss, partial load failure and shutdown.");
+    }
+}

@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+GamePath.user.props
+decompiled/
+
+# Local credentials and scratch output
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.log

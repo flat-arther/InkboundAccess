@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Events;
+using InkboundAccess.Input;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+namespace InkboundAccess.UI.Widgets
+{
+    /// <summary>A widget whose children are navigated one at a time (Up/Down by default).</summary>
+    public class Container : Widget
+    {
+        private EventSource<NavigationEvent> _navigationWrap;
+        private int _pageSize = 10;
+
+        public Container(string id = null, bool navigation = true) : base(id)
+        {
+            if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
+        }
+
+        public EventSource<NavigationEvent> OnNavigationWrap => Source(ref _navigationWrap, "NavigationWrap");
+
+        public int PageSize
+        {
+            get => _pageSize;
+            set
+            {
+                if (value < 1) throw new ArgumentOutOfRangeException(nameof(value));
+                _pageSize = value;
+            }
+        }
+
+        /// <summary>Child index focused on first entry, when nothing was focused before.</summary>
+        public int DefaultIndex { get; set; }
+
+        public bool WrapAround { get; set; } = true;
+
+        /// <summary>Enter at the first or last child when focus arrives by navigation. Defaults to Transparent.</summary>
+        public bool? UseDirectionalEntry { get; set; }
+
+        /// <summary>Swallow navigation keys at the ends instead of letting them bubble to ancestors.</summary>
+        public bool ConsumeNavigationAtBoundary { get; set; }
+
+        public T Add<T>(T child, int index = -1) where T : Widget => AddChild(child, index);
+        public Widget Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
+
+        protected void EmitNavigationWrap(int direction) => Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+
+        /// <summary>Visible children that can take focus.</summary>
+        protected List<Widget> Candidates() =>
+            Children.Where(c => !c.IsHidden() && (Manager == null || Manager.FocusTarget(c, 0) != null)).ToList();
+
+        public override Widget GetDefaultChild()
+        {
+            var candidates = Candidates();
+            return candidates.FirstOrDefault(c => c.EffectiveFocusKey == LastFocusedKey)
+                ?? candidates.FirstOrDefault(c => c == LastFocusedChild)
+                ?? candidates.FirstOrDefault(c => GetChildIndex(c) >= DefaultIndex)
+                ?? candidates.FirstOrDefault();
+        }
+
+        public override Widget GetEntryChild(int direction)
+        {
+            if (UseDirectionalEntry ?? Transparent)
+            {
+                var candidates = Candidates();
+                if (direction == -1) return candidates.LastOrDefault();
+                if (direction == 1) return candidates.FirstOrDefault();
+            }
+            return GetDefaultChild();
+        }
+
+        public virtual bool Navigate(int direction)
+        {
+            if (direction != 1 && direction != -1) throw new ArgumentOutOfRangeException(nameof(direction));
+            if (Manager == null) return false;
+            var candidates = Candidates();
+            int current = candidates.IndexOf(GetFocusedChild());
+            int index = current >= 0 ? current + direction : direction == 1 ? 0 : candidates.Count - 1;
+            bool wrapped = index < 0 || index >= candidates.Count;
+            if (candidates.Count == 0 || (wrapped && !WrapAround)) return false;
+            index = ((index % candidates.Count) + candidates.Count) % candidates.Count;
+            bool result = Manager.SetFocus(candidates[index], direction: direction);
+            if (wrapped && result) EmitNavigationWrap(direction);
+            return result;
+        }
+
+        public virtual bool NavigateToFirst()
+        {
+            var first = Candidates().FirstOrDefault();
+            return Manager != null && first != null && Manager.SetFocus(first, direction: 1);
+        }
+
+        public virtual bool NavigateToLast()
+        {
+            var last = Candidates().LastOrDefault();
+            return Manager != null && last != null && Manager.SetFocus(last, direction: -1);
+        }
+
+        public virtual bool NavigatePage(int direction)
+        {
+            if (direction != 1 && direction != -1) throw new ArgumentOutOfRangeException(nameof(direction));
+            if (Manager == null) return false;
+            var candidates = Candidates();
+            if (candidates.Count == 0) return false;
+            int current = candidates.IndexOf(GetFocusedChild());
+            int index = current >= 0
+                ? Math.Max(0, Math.Min(candidates.Count - 1, current + direction * PageSize))
+                : direction == 1 ? 0 : candidates.Count - 1;
+            if (index == current) return false;
+            return Manager.SetFocus(candidates[index], direction: direction);
+        }
+
+        public void BindNavigation(Key previousKey, Key nextKey)
+        {
+            Bind(new InputBinding
+            {
+                Id = "Previous", Key = previousKey, Description = "action.previous_item",
+                Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+            Bind(new InputBinding
+            {
+                Id = "Next", Key = nextKey, Description = "action.next_item",
+                Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+        }
+
+        public void BindListNavigation()
+        {
+            BindNavigation(Key.UpArrow, Key.DownArrow);
+            Bind(new InputBinding { Id = "First", Key = Key.Home, Description = "action.first_item", Action = e => { if (NavigateToFirst()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Last", Key = Key.End, Description = "action.last_item", Action = e => { if (NavigateToLast()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "PagePrevious", Key = Key.PageUp, Description = "action.previous_page", Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "PageNext", Key = Key.PageDown, Description = "action.next_page", Action = e => { if (NavigatePage(1)) e.Prevent(); } });
+        }
+    }
+
+    /// <summary>Vertical list: Up/Down, Home/End, Page Up/Down; children speak "n of m".</summary>
+    public class ListWidget : Container
+    {
+        public ListWidget(string id = null, bool navigation = true) : base(id, navigation)
+        {
+            Role = "list";
+            PositionChildren = true;
+            if (navigation) BindListNavigation();
+        }
+    }
+
+    /// <summary>List navigated with Left/Right.</summary>
+    public class HorizontalList : ListWidget
+    {
+        public HorizontalList(string id = null, bool navigation = true) : base(id, navigation)
+        {
+            Role = "horizontal_list";
+            PositionChildren = false;
+            if (navigation) BindNavigation(Key.LeftArrow, Key.RightArrow);
+        }
+    }
+
+    /// <summary>Group of controls navigated with Tab/Shift+Tab.</summary>
+    public class Panel : Container
+    {
+        public Panel(string id = null, bool navigation = true) : base(id, navigation: false)
+        {
+            Role = "panel";
+            if (!navigation) return;
+            Bind(new InputBinding
+            {
+                Id = "NextControl", Key = Key.Tab, Description = "action.next_item",
+                Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+            Bind(new InputBinding
+            {
+                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_item",
+                Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+        }
+
+        public override Widget GetEntryChild(int direction)
+        {
+            var candidates = Candidates();
+            if (direction == 1) return candidates.FirstOrDefault();
+            if (direction == -1) return candidates.LastOrDefault();
+            return GetDefaultChild();
+        }
+    }
+}

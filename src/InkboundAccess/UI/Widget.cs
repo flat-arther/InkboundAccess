@@ -1,0 +1,557 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Events;
+using InkboundAccess.Localization;
+using InkboundAccess.Speech;
+
+namespace InkboundAccess.UI
+{
+    /// <summary>Widgets that open or expand so a descendant can take focus (submenus, tree items).</summary>
+    public interface IExpandable
+    {
+        bool Expanded { get; }
+        bool SetExpanded(bool value, bool silent = false, bool announce = true);
+        void ClearDescent();
+        bool IsLeaf();
+    }
+
+    /// <summary>Widgets that take typed characters (edit boxes). Return true when the character was consumed.</summary>
+    public interface ICharInputHandler
+    {
+        bool OnCharInput(string text);
+    }
+
+    /// <summary>Ancestors that speak a cell position for descendants (grids).</summary>
+    public interface ICellPositionProvider
+    {
+        string GetCellPositionString(Widget widget);
+    }
+
+    /// <summary>
+    /// A node of the accessible UI tree: identity, hierarchy, lifecycle, events, bindings and spoken metadata.
+    /// Widgets are built detached, then mounted by adding a root to the <see cref="UIManager"/> or a child to
+    /// a mounted widget.
+    /// </summary>
+    public class Widget : InputScope
+    {
+        private static readonly SpeechElement[] DefaultSpeechOrder =
+        {
+            SpeechElement.Label, SpeechElement.Role, SpeechElement.State,
+            SpeechElement.Value, SpeechElement.Description, SpeechElement.Position,
+        };
+
+        private static int _nextId;
+
+        private readonly List<Widget> _children = new List<Widget>();
+        private Dynamic<string> _label, _value, _description, _state;
+        private Dynamic<bool> _hidden, _enabled;
+        private Dynamic<float> _layer;
+        private string _role, _focusKey;
+        private bool _focusable = true, _transparent, _stickyTop;
+        private bool _observed, _observedHidden, _observedEnabled;
+
+        private EventSource<FocusEvent> _focus;
+        private EventSource<ActionEvent> _activation;
+        private EventSource<ValueChangeEvent> _valueChange;
+        private EventSource<ChildEvent> _childAdded, _childRemoved, _childReordered;
+        private EventSource<PropertyChangedEvent> _propertyChanged;
+        private EventSource<FlagEvent> _visibilityChanged, _enabledChanged;
+        private EventSource<WidgetEvent> _mounted, _unmounted, _destroying, _destroyed;
+
+        public Widget(string id = null)
+        {
+            Id = string.IsNullOrEmpty(id) ? $"{GetType().Name}:{++_nextId}" : id;
+        }
+
+        public string Id { get; }
+        public Widget Parent { get; private set; }
+        public IReadOnlyList<Widget> Children => _children;
+        public UIManager Manager { get; internal set; }
+        public SpeechSettings Speech { get; } = new SpeechSettings();
+
+        /// <summary>Spoken element order; null uses Label, Role, State, Value, Description, Position.</summary>
+        public SpeechElement[] SpeechOrder { get; set; }
+
+        /// <summary>Children of this widget speak "n of m".</summary>
+        public bool PositionChildren { get; set; }
+
+        public Widget LastFocusedChild { get; internal set; }
+        public string LastFocusedKey { get; internal set; }
+
+        internal bool Unmounting;
+        internal int MountRevision;
+        internal int QueueOrder;
+
+        public EventSource<FocusEvent> OnFocus => Source(ref _focus, "Focus");
+        internal EventSource<FocusEvent> OnFocusSource => _focus;
+        public EventSource<ActionEvent> OnActivation => Source(ref _activation, "Activation");
+        public EventSource<ValueChangeEvent> OnValueChange => Source(ref _valueChange, "ValueChange");
+        public EventSource<ChildEvent> OnChildAdded => Source(ref _childAdded, "ChildAdded");
+        public EventSource<ChildEvent> OnChildRemoved => Source(ref _childRemoved, "ChildRemoved");
+        public EventSource<ChildEvent> OnChildReordered => Source(ref _childReordered, "ChildReordered");
+        public EventSource<PropertyChangedEvent> OnPropertyChanged => Source(ref _propertyChanged, "PropertyChanged");
+        public EventSource<FlagEvent> OnVisibilityChanged => Source(ref _visibilityChanged, "VisibilityChanged");
+        public EventSource<FlagEvent> OnEnabledChanged => Source(ref _enabledChanged, "EnabledChanged");
+        public EventSource<WidgetEvent> OnMounted => Source(ref _mounted, "Mounted");
+        public EventSource<WidgetEvent> OnUnmounted => Source(ref _unmounted, "Unmounted");
+        public EventSource<WidgetEvent> OnDestroying => Source(ref _destroying, "Destroying");
+        public EventSource<WidgetEvent> OnDestroyed => Source(ref _destroyed, "Destroyed");
+
+        protected bool HasActivationSubscribers => _activation != null && _activation.HasSubscribers;
+
+        public override bool IsMounted => Manager != null;
+        public override string DebugName => Id;
+
+        protected override bool AllowAfterDestroy(IEventSource source) => source == _destroyed;
+
+        // Properties. Setting one emits PropertyChanged and refreshes state; the Set* methods can also announce.
+
+        public Dynamic<string> Label { get => _label; set => SetProperty(ref _label, value, nameof(Label)); }
+        public Dynamic<string> Value { get => _value; set => SetProperty(ref _value, value, nameof(Value)); }
+        public Dynamic<string> Description { get => _description; set => SetProperty(ref _description, value, nameof(Description)); }
+        public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
+
+        /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>
+        public string Role { get => _role; set => SetProperty(ref _role, value, nameof(Role)); }
+
+        public Dynamic<bool> Hidden { get => _hidden; set => SetProperty(ref _hidden, value, nameof(Hidden)); }
+        public Dynamic<bool> Enabled { get => _enabled; set => SetProperty(ref _enabled, value, nameof(Enabled)); }
+        public bool Focusable { get => _focusable; set => SetProperty(ref _focusable, value, nameof(Focusable)); }
+
+        /// <summary>Stable key for focus restoration across rebuilds; defaults to the Id.</summary>
+        public string FocusKey { get => _focusKey; set => SetProperty(ref _focusKey, value, nameof(FocusKey)); }
+
+        /// <summary>Skipped when announcing a focus path.</summary>
+        public bool Transparent { get => _transparent; set => SetProperty(ref _transparent, value, nameof(Transparent)); }
+
+        /// <summary>Root ordering: higher layers sit on top of the queue and take focus.</summary>
+        public Dynamic<float> Layer { get => _layer; set => SetProperty(ref _layer, value, nameof(Layer)); }
+
+        /// <summary>Among roots of the same layer, sticky ones sort first.</summary>
+        public bool StickyTop { get => _stickyTop; set => SetProperty(ref _stickyTop, value, nameof(StickyTop)); }
+
+        public string EffectiveFocusKey => _focusKey ?? Id;
+
+        /// <summary>
+        /// Played when focus enters this widget. Per focus change only the deepest newly entered widget with a
+        /// sound plays, so a dialog's sound doesn't stack with its first button's.
+        /// </summary>
+        public Action FocusSound { get; private set; }
+
+        public void SetFocusSound(Action sound) => FocusSound = sound;
+
+        public void SetLabel(Dynamic<string> value, bool announce) => SetProperty(ref _label, value, nameof(Label), announce);
+        public void SetValueText(Dynamic<string> value, bool announce) => SetProperty(ref _value, value, nameof(Value), announce);
+        public void SetDescription(Dynamic<string> value, bool announce) => SetProperty(ref _description, value, nameof(Description), announce);
+        public void SetState(Dynamic<string> value, bool announce) => SetProperty(ref _state, value, nameof(State), announce);
+
+        private void SetProperty<T>(ref T field, T value, string name, bool announce = false)
+        {
+            CheckAlive();
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            Emit(_propertyChanged, new PropertyChangedEvent { Property = name });
+            Refresh();
+            if (announce && HasFocus) Announce();
+        }
+
+        // Hierarchy.
+
+        public Widget Root
+        {
+            get
+            {
+                var widget = this;
+                while (widget.Parent != null) widget = widget.Parent;
+                return widget;
+            }
+        }
+
+        public bool IsDescendantOf(Widget ancestor)
+        {
+            for (var widget = Parent; widget != null; widget = widget.Parent)
+                if (widget == ancestor) return true;
+            return false;
+        }
+
+        public bool Contains(Widget widget) => widget != null && (widget == this || widget.IsDescendantOf(this));
+
+        public int GetChildIndex(Widget child) => _children.IndexOf(child);
+        public int IndexInParent => Parent?.GetChildIndex(this) ?? -1;
+
+        public Widget GetChildById(string id, bool recursive = false)
+        {
+            foreach (var child in _children)
+            {
+                if (child.Id == id) return child;
+                if (recursive)
+                {
+                    var found = child.GetChildById(id, true);
+                    if (found != null) return found;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Depth-first search including this widget.</summary>
+        public Widget Find(Func<Widget, bool> predicate)
+        {
+            if (predicate(this)) return this;
+            foreach (var child in _children)
+            {
+                var found = child.Find(predicate);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        /// <summary>This widget and all descendants, depth first.</summary>
+        public IEnumerable<Widget> Walk()
+        {
+            yield return this;
+            foreach (var child in _children.ToArray())
+                foreach (var node in child.Walk())
+                    yield return node;
+        }
+
+        public List<Widget> GetChildren() => new List<Widget>(_children);
+        public List<Widget> GetVisibleChildren() => _children.Where(c => !c.IsHidden()).ToList();
+
+        /// <summary>One-based position among visible siblings, or 0 when hidden or a root.</summary>
+        public (int Index, int Total) GetVisiblePosition()
+        {
+            if (Parent == null) return (0, 0);
+            var siblings = Parent.GetVisibleChildren();
+            return (siblings.IndexOf(this) + 1, siblings.Count);
+        }
+
+        public Widget GetFocusedChild()
+        {
+            if (Manager != null)
+            {
+                var path = Manager.CurrentPath;
+                for (int i = 0; i < path.Count - 1; i++)
+                    if (path[i] == this) return path[i + 1];
+            }
+            var last = LastFocusedChild;
+            return last != null && last.Parent == this && !last.IsHidden() ? last : null;
+        }
+
+        public bool IsFocused => Manager != null && Manager.FocusedWidget == this;
+        public bool HasFocus => Manager != null && Contains(Manager.FocusedWidget);
+        public bool Focus(bool announce = true) => Manager != null && Manager.SetFocus(this, announce);
+
+        // Tree mutation. Whole detached trees are validated before an attached hierarchy changes.
+
+        internal static Dictionary<string, Widget> ValidateTree(Widget root, Dictionary<string, Widget> occupied)
+        {
+            var ids = new Dictionary<string, Widget>();
+            void Visit(Widget node, Widget parent)
+            {
+                if (node.Destroyed || node.Destroying || node.Unmounting)
+                    throw new InvalidOperationException($"Cannot attach destroyed widget {node.Id}");
+                if (node.Manager != null || node.Parent != parent)
+                    throw new InvalidOperationException($"Widget {node.Id} is already attached");
+                if (ids.ContainsKey(node.Id) || (occupied != null && occupied.ContainsKey(node.Id)))
+                    throw new InvalidOperationException($"Duplicate widget ID: {node.Id}");
+                ids[node.Id] = node;
+                foreach (var child in node._children) Visit(child, node);
+            }
+            Visit(root, null);
+            return ids;
+        }
+
+        private Dictionary<string, Widget> OccupiedIds(HashSet<Widget> excluding = null)
+        {
+            var occupied = new Dictionary<string, Widget>();
+            foreach (var node in Root.Walk())
+                if (excluding == null || !excluding.Contains(node)) occupied[node.Id] = node;
+            if (Manager != null)
+                foreach (var pair in Manager.WidgetsById)
+                    if (excluding == null || !excluding.Contains(pair.Value)) occupied[pair.Key] = pair.Value;
+            return occupied;
+        }
+
+        private void CheckChild(Widget child)
+        {
+            CheckAlive();
+            if (child == this || IsDescendantOf(child)) throw new InvalidOperationException("Cyclic widget tree");
+            ValidateTree(child, OccupiedIds());
+        }
+
+        /// <summary>Runs inside a manager batch when mounted, so focus repair and speech coalesce.</summary>
+        private void Mutate(Action action, bool announce = true)
+        {
+            if (Manager != null) Manager.Batch(action, announce);
+            else action();
+        }
+
+        public T AddChild<T>(T child, int index = -1) where T : Widget
+        {
+            CheckChild(child);
+            if (index < 0) index = _children.Count;
+            if (index > _children.Count) throw new ArgumentOutOfRangeException(nameof(index));
+            var manager = Manager;
+            Mutate(() =>
+            {
+                _children.Insert(index, child);
+                child.Parent = this;
+                manager?.Attach(child);
+                Emit(_childAdded, new ChildEvent { Child = child, Index = index });
+                manager?.Changed(ChangeKind.Children, this);
+            });
+            return child;
+        }
+
+        public void AddChildren(IEnumerable<Widget> children)
+        {
+            var list = children.ToList();
+            // Validate the combined result first, so a bad later child cannot half-attach.
+            var occupied = OccupiedIds();
+            foreach (var child in list)
+                foreach (var pair in ValidateTree(child, occupied))
+                    occupied[pair.Key] = pair.Value;
+            Mutate(() =>
+            {
+                foreach (var child in list) AddChild(child);
+            });
+        }
+
+        public Widget RemoveChild(string id, bool destroy = false) => RemoveChild(GetChildById(id), destroy);
+
+        public Widget RemoveChild(Widget child, bool destroy = false)
+        {
+            int index = child == null ? -1 : _children.IndexOf(child);
+            if (index < 0) return null;
+            var manager = Manager;
+            Mutate(() =>
+            {
+                _children.RemoveAt(index);
+                manager?.Detach(child);
+                child.Parent = null;
+                Emit(_childRemoved, new ChildEvent { Child = child, Index = index });
+                manager?.Changed(ChangeKind.Children, this);
+                if (destroy) child.Destroy();
+            });
+            return child;
+        }
+
+        public bool ReorderChild(Widget child, int index)
+        {
+            if (index < 0 || index >= _children.Count) throw new ArgumentOutOfRangeException(nameof(index));
+            int oldIndex = _children.IndexOf(child);
+            if (oldIndex < 0) return false;
+            _children.RemoveAt(oldIndex);
+            _children.Insert(index, child);
+            Emit(_childReordered, new ChildEvent { Child = child, OldIndex = oldIndex, Index = index });
+            Manager?.Changed(ChangeKind.Children, this);
+            return true;
+        }
+
+        public Widget RemoveFromParent(bool destroy = false)
+        {
+            if (Parent != null) return Parent.RemoveChild(this, destroy);
+            return Manager?.Remove(Id, destroy);
+        }
+
+        public void ClearChildren(bool destroy = true)
+        {
+            Mutate(() =>
+            {
+                foreach (var child in GetChildren()) RemoveChild(child, destroy);
+            });
+        }
+
+        /// <summary>Swaps the children, keeping focus on the equivalent widget (by focus key, then position).</summary>
+        public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool announce = false)
+        {
+            var list = children.ToList();
+            var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
+            var occupied = OccupiedIds(oldNodes);
+            foreach (var child in list)
+                foreach (var pair in ValidateTree(child, occupied))
+                    occupied[pair.Key] = pair.Value;
+            var manager = Manager;
+            var capture = manager?.CaptureFocus(this);
+            Mutate(() =>
+            {
+                ClearChildren(destroy);
+                AddChildren(list);
+                if (capture != null) manager.RestoreFocus(this, capture, announce);
+            }, announce);
+        }
+
+        // Events and lifecycle.
+
+        internal T EmitEvent<T>(EventSource<T> source, T payload) where T : WidgetEvent => Emit(source, payload);
+
+        /// <summary>Emits the event at the end of the next frame, if this widget is still mounted the same way.</summary>
+        protected internal void Complete<T>(EventSource<T> source, T payload, Action callback = null) where T : WidgetEvent
+        {
+            (Manager ?? UIManager.Instance).Defer(this, () =>
+            {
+                Emit(source, payload);
+                if (callback != null && !Destroyed) callback();
+            });
+        }
+
+        internal void NotifyMounted() => Emit(_mounted, new WidgetEvent());
+        internal void NotifyUnmounted() => Emit(_unmounted, new WidgetEvent());
+
+        public void Destroy()
+        {
+            if (Destroyed || Destroying) return;
+            Destroying = true;
+            Mutate(() =>
+            {
+                RemoveFromParent();
+                Emit(_destroying, new WidgetEvent());
+                ClearChildren(true);
+                ReleaseResources(true);
+                ReleaseResources(false);
+                ClearBindings();
+                Destroyed = true;
+                Destroying = false;
+                Emit(_destroyed, new WidgetEvent());
+                ClearEvents();
+            });
+        }
+
+        // State.
+
+        public bool IsLocallyHidden() => Destroyed || Destroying || _hidden.Get(false);
+
+        public bool IsHidden()
+        {
+            if (IsLocallyHidden()) return true;
+            return Parent != null && (Parent.IsHidden() || !Parent.IsChildVisible(this));
+        }
+
+        public virtual bool IsChildVisible(Widget child) => true;
+        public virtual Widget GetDefaultChild() => null;
+
+        /// <summary>Child to descend into when focus enters moving in <paramref name="direction"/> (1, -1, or 0).</summary>
+        public virtual Widget GetEntryChild(int direction) => GetDefaultChild();
+
+        /// <summary>Called when focus is moved to a descendant that this widget currently hides.</summary>
+        protected internal virtual void OpenForDescendantFocus() { }
+
+        public override bool IsEnabled()
+        {
+            if (Destroyed || Destroying || !_enabled.Get(true)) return false;
+            return Parent == null || Parent.IsEnabled();
+        }
+
+        public float GetLayer()
+        {
+            float layer = _layer.Get(0f);
+            if (float.IsNaN(layer)) throw new InvalidOperationException($"Layer of {Id} resolved to NaN");
+            return layer;
+        }
+
+        /// <summary>Re-reads hidden/enabled state, emitting change events, and notifies the manager.</summary>
+        public void Refresh()
+        {
+            bool hidden = IsHidden(), enabled = IsEnabled();
+            if (_observed)
+            {
+                if (_observedHidden != hidden) Emit(_visibilityChanged, new FlagEvent { Value = hidden });
+                if (_observedEnabled != enabled) Emit(_enabledChanged, new FlagEvent { Value = enabled });
+            }
+            ObserveState();
+            Manager?.Changed(ChangeKind.State, this);
+        }
+
+        internal void ObserveState()
+        {
+            _observed = true;
+            _observedHidden = IsHidden();
+            _observedEnabled = IsEnabled();
+        }
+
+        // Speech.
+
+        public virtual string GetLabel() => _label.Get() ?? "";
+        public virtual string GetValue() => _value.Get() ?? "";
+        public virtual string GetDescription() => _description.Get() ?? "";
+
+        public virtual string GetState()
+        {
+            var state = _state.Get() ?? "";
+            if (!IsEnabled()) state = Join(Loc.T("state.disabled"), state);
+            return state;
+        }
+
+        public virtual string GetPositionString()
+        {
+            for (var ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
+            {
+                if (!(ancestor is ICellPositionProvider provider)) continue;
+                var position = provider.GetCellPositionString(this);
+                if (position != "") return position;
+            }
+            if (Parent != null && Parent.PositionChildren)
+            {
+                var (index, total) = GetVisiblePosition();
+                if (index > 0) return Loc.T("position", new { index, total });
+            }
+            return "";
+        }
+
+        public virtual SpeechInfo GetInfo()
+        {
+            var label = GetLabel();
+            var value = GetValue();
+            var description = GetDescription();
+            if (description == label || description == value) description = "";
+            var roleKey = string.IsNullOrEmpty(_role) ? null : "role." + _role;
+            return new SpeechInfo
+            {
+                Label = label,
+                Role = roleKey != null && Loc.Has(roleKey) ? Loc.T(roleKey) : "",
+                Value = value,
+                Description = description,
+                State = GetState(),
+                Position = GetPositionString(),
+            };
+        }
+
+        public virtual IReadOnlyList<SpeechElement> GetSpeechOrder() => SpeechOrder ?? DefaultSpeechOrder;
+
+        public virtual string BuildSpeech(IReadOnlyList<SpeechElement> elements = null)
+        {
+            var info = GetInfo();
+            var parts = new List<string>();
+            var order = elements != null && elements.Count > 0 ? elements : GetSpeechOrder();
+            foreach (var element in order)
+            {
+                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element))) continue;
+                var text = info.Get(element);
+                if (!string.IsNullOrEmpty(text)) parts.Add(text);
+            }
+            return string.Join(", ", parts);
+        }
+
+        public string Describe() => BuildSpeech();
+
+        public bool Announce(IReadOnlyList<SpeechElement> elements = null, bool interrupt = false)
+        {
+            var speech = BuildSpeech(elements);
+            if (speech == "") return false;
+            ScreenReader.Say(speech, interrupt);
+            return true;
+        }
+
+        public bool Announce(SpeechElement element, bool interrupt = false) => Announce(new[] { element }, interrupt);
+
+        protected static string Join(string first, string second)
+        {
+            if (string.IsNullOrEmpty(second)) return first ?? "";
+            if (string.IsNullOrEmpty(first)) return second;
+            return first + ", " + second;
+        }
+
+        public override string ToString() => $"{GetType().Name}({Id})";
+    }
+}

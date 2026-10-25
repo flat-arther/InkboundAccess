@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Events;
+using InkboundAccess.Input;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+namespace InkboundAccess.UI.Widgets
+{
+    /// <summary>
+    /// Modal panel: traps input, Escape cancels, Enter triggers the default action. Content rows come first,
+    /// then a row of action buttons navigated with Left/Right.
+    /// </summary>
+    public class Dialog : Panel
+    {
+        private EventSource<ActionEvent> _cancel;
+
+        public Dialog(string id = null) : base(id)
+        {
+            Role = "dialog";
+            TrapInput = true;
+            WrapAround = true;
+            BindListNavigation();
+            Bind(new InputBinding
+            {
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.cancel",
+                Action = e => { e.Prevent(); Cancel(e); },
+            });
+            Bind(new InputBinding
+            {
+                Id = "DefaultAction", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.activate",
+                Action = e =>
+                {
+                    e.Prevent();
+                    if (DefaultAction is IActivatable target && Contains(DefaultAction)) target.Activate(e);
+                },
+            });
+        }
+
+        /// <summary>Before is preventable; closing the game's dialog belongs to subscribers.</summary>
+        public EventSource<ActionEvent> OnCancel => Source(ref _cancel, "Cancel");
+
+        public Widget DefaultAction { get; set; }
+        public HorizontalList ButtonRow { get; private set; }
+
+        /// <summary>Builds a dialog from content rows and action buttons.</summary>
+        public static Dialog Make(string id, Dynamic<string> title, IEnumerable<Widget> content, IList<Button> actions, int? defaultButton = null)
+        {
+            if (actions.Count > 0 || defaultButton != null)
+            {
+                defaultButton = defaultButton ?? 0;
+                if (defaultButton < 0 || defaultButton >= actions.Count) throw new ArgumentOutOfRangeException(nameof(defaultButton));
+            }
+            var dialog = new Dialog(id) { Label = title };
+            dialog.AddChildren(content);
+            dialog.SetButtons(actions, defaultButton ?? 0);
+            return dialog;
+        }
+
+        public bool Cancel(InputEvent input = null)
+        {
+            if (!IsEnabled()) return false;
+            var e = Emit(_cancel, new ActionEvent { When = EventWhen.Before, Input = input });
+            if (e.Prevented) return false;
+            if (!Destroyed) Complete(_cancel, new ActionEvent { When = EventWhen.After, Input = input });
+            return true;
+        }
+
+        public HorizontalList SetButtons(IList<Button> buttons, int defaultIndex = 0)
+        {
+            void Set()
+            {
+                if (ButtonRow != null) RemoveChild(ButtonRow, destroy: true);
+                var row = new HorizontalList(Id + ":buttons") { Transparent = true, PositionChildren = false, WrapAround = false };
+                row.BindNavigation(Key.UpArrow, Key.DownArrow);
+                row.Bind(new InputBinding
+                {
+                    Id = "PreviousButton", Key = Key.LeftArrow, Description = "action.previous_item",
+                    Action = e => { if (row.Navigate(-1)) e.Prevent(); },
+                });
+                row.Bind(new InputBinding
+                {
+                    Id = "NextButton", Key = Key.RightArrow, Description = "action.next_item",
+                    Action = e => { if (row.Navigate(1)) e.Prevent(); },
+                });
+                row.AddChildren(buttons);
+                AddChild(row);
+                ButtonRow = row;
+                DefaultAction = buttons.Count > defaultIndex ? buttons[defaultIndex] : null;
+            }
+            if (Manager != null) Manager.Batch(Set);
+            else Set();
+            return ButtonRow;
+        }
+
+        public void SetDefaultActionWidget(Widget widget)
+        {
+            if (widget != null && !Contains(widget)) throw new ArgumentException("Default action must belong to the dialog");
+            DefaultAction = widget;
+        }
+
+        public List<Widget> GetActionButtons() => ButtonRow?.GetChildren() ?? new List<Widget>();
+        public List<Widget> GetContent() => Children.Where(c => c != ButtonRow).ToList();
+    }
+}
