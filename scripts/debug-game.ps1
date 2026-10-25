@@ -28,7 +28,7 @@ if ($hasWait -and $Command -notin @('wait', 'state', 'key')) {
 }
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $GameDir) {
-    $project = Join-Path $root 'src\InkboundAccess\InkboundAccess.csproj'
+    $project = Join-Path $root 'src\InkboundAccess.csproj'
     $output = & dotnet msbuild $project -nologo -getProperty:GameDir
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine GameDir.' }
     $GameDir = ($output -join "`n").Trim()

@@ -33,7 +33,7 @@
   <ItemGroup>
     <None Include="native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <None Update="native\NOTICE;native\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="Exists('$(GameDir)\BepInEx')">

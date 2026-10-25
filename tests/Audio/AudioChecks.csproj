@@ -6,8 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;UnityStubs.cs" />
-    <Compile Include="../../src/InkboundAccess/Audio/*.cs" Link="Audio/%(Filename)%(Extension)" />
-    <None Include="../../src/InkboundAccess/native/inkbound_miniaudio.dll" Link="inkbound_miniaudio.dll" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../src/InkboundAccess/assets/audio/**/*" Link="audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/Audio/*.cs" Link="Audio/%(Filename)%(Extension)" />
+    <None Include="../../src/native/inkbound_miniaudio.dll" Link="inkbound_miniaudio.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/audio/**/*" Link="audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

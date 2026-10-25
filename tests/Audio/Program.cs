@@ -93,7 +93,7 @@ static class Program
         {
             manager.MasterVolume = 0;
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
-            Check(manager.Definitions.Count == 33, "All definitions loaded");
+            Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             var loop = new PlaybackOptions { Loop = true };
             Check(manager.Play("Tracking", loop), "Managed cue plays");
             Check(!manager.Play("Tracking", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");

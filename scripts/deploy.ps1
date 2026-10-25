@@ -14,7 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$project = Join-Path $root 'src\InkboundAccess\InkboundAccess.csproj'
+$project = Join-Path $root 'src\InkboundAccess.csproj'
 
 Push-Location $root
 try {

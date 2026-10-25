@@ -8,7 +8,7 @@ if (-not $VcVars) {
     if (-not $installation) { throw 'Install Visual Studio C++ x64 build tools, or pass -VcVars.' }
     $VcVars = Join-Path $installation 'VC\Auxiliary\Build\vcvars64.bat'
 }
-$output = Join-Path $root 'src\InkboundAccess\native\inkbound_miniaudio.dll'
+$output = Join-Path $root 'src\native\inkbound_miniaudio.dll'
 $source = Join-Path $root 'native\miniaudio\Bridge.c'
 $obj = Join-Path $root 'native\miniaudio\obj'
 New-Item -ItemType Directory -Path $obj -Force | Out-Null

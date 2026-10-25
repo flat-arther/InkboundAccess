@@ -6,7 +6,7 @@ managed callers never allocate or marshal miniaudio structures. The decoder owns
 until sound destruction. Engine and decoder calls are serialized by the managed AudioPlayer worker.
 
 Build with `scripts/build-miniaudio.ps1` from the repository root (MSVC x64 tools required).
-The resulting DLL goes directly into `src/InkboundAccess/native/`; deploy with `scripts/deploy.ps1`.
+The resulting DLL goes directly into `src/native/`; deploy with `scripts/deploy.ps1`.
 Keep the included binary synchronized with `native/miniaudio/Bridge.c`. No network access is needed to rebuild.
 
 Upstream source SHA-256 hashes, matching Dos2Access's setup-miniaudio.ps1:

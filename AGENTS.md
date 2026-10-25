@@ -3,7 +3,7 @@
 - Read [README.md](README.md) for the repository overview and [docs/architecture.md](docs/architecture.md) for source layout.
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
-- Preserve startup order in `Plugin.cs`; use `Ticker.cs` for per-frame work and shutdown.
+- Preserve startup order in `src/Core/Plugin.cs`; use `src/Core/Ticker.cs` for per-frame work and shutdown.
 - Use `Plugin.Audio` on the game thread; define cues in `AudioSounds` and place cue files in `assets/audio/`.
 - Add game screens under `Screens/` using the shared widget system. Keep `GameViewScreen` as the bottom root.
 

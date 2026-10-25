@@ -6,11 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../../src/InkboundAccess/Exploration/Spatial.cs" Link="Spatial.cs" />
-    <Compile Include="../../src/InkboundAccess/Exploration/CursorMotion.cs" Link="CursorMotion.cs" />
-    <Compile Include="../../src/InkboundAccess/Exploration/ScanSelection.cs" Link="ScanSelection.cs" />
-    <Compile Include="../../src/InkboundAccess/Exploration/ScanTaxonomy.cs" Link="ScanTaxonomy.cs" />
-    <None Include="../../src/InkboundAccess/assets/locale/en-US/ui.json" Link="ui.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../src/InkboundAccess/assets/scanner-interactables.json" Link="scanner-interactables.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/Exploration/Spatial.cs" Link="Spatial.cs" />
+    <Compile Include="../../src/Exploration/CursorMotion.cs" Link="CursorMotion.cs" />
+    <Compile Include="../../src/Exploration/ScanSelection.cs" Link="ScanSelection.cs" />
+    <Compile Include="../../src/Exploration/ScanTaxonomy.cs" Link="ScanTaxonomy.cs" />
+    <None Include="../../assets/locale/en-US/ui.json" Link="ui.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/scanner-interactables.json" Link="scanner-interactables.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

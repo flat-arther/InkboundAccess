@@ -2,11 +2,11 @@
 
 | Path | What it holds |
 | --- | --- |
-| `src/InkboundAccess/` | Mod source (net472 BepInEx plugin) |
-| `src/InkboundAccess/assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
-| `src/InkboundAccess/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
-| `src/InkboundAccess/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
-| `src/InkboundAccess/assets/audio/` | 33 cue files, grouped by sound tag |
+| `src/` | Mod source (net472 BepInEx plugin) |
+| `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
+| `src/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
+| `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
+| `assets/audio/` | 33 cue files, grouped by sound tag |
 | `native/miniaudio/` | Native C bridge and vendored miniaudio 0.11.25 with Ogg Vorbis support |
 | `decompiled/` | Game source decompiled with ILSpy (not committed; regenerate it) |
 | `scripts/decompile.ps1` | Regenerates `decompiled/` from the installed game |
@@ -15,7 +15,7 @@
 
 ## Mod structure
 
-- `src/InkboundAccess/`: the mod (net472). `Plugin.cs` is the entry point (startup order matters); `Ticker.cs`
+- `src/`: the mod (net472). `src/Core/Plugin.cs` is the entry point (startup order matters); `src/Core/Ticker.cs`
   drives per-frame work and shutdown.
   - `Speech/`: Prism bindings and the `ScreenReader` wrapper.
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
@@ -31,8 +31,9 @@
   - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root.
-  - `Json.cs`: small JSON reader for mod data files.
-- `src/InkboundAccess/assets/locale/<code>/<table>.json`: mod strings, deployed next to the DLL.
+  - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
+  - `Core/Json.cs`: small JSON reader for mod data files.
+- `assets/locale/<code>/<table>.json`: mod strings, deployed next to the DLL.
 - `decompiled/`: ILSpy output of the game. Read-only reference, git-ignored, regenerate with `scripts\decompile.ps1`.
   Game code is in `decompiled/Assembly-CSharp/`, mostly the `ShinyShoe` namespace. UI, TMP, Input System and
   Localization are decompiled next to it.

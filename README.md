@@ -11,7 +11,8 @@ keyboard controls, world scanning, navigation, and audio feedback.
 
 | Path | Contents |
 | --- | --- |
-| `src/InkboundAccess/` | BepInEx plugin, localization, audio assets, and native runtime libraries |
+| `src/` | BepInEx plugin source, project file, and native runtime libraries |
+| `assets/` | Localization, audio cues, and scanner data |
 | `native/miniaudio/` | Native audio bridge and vendored sources |
 | `scripts/` | Setup, decompilation, build, deployment, and debugging tools |
 | `tests/Audio/` | Standalone audio backend checks |
