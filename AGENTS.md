@@ -1,5 +1,6 @@
 # Working instructions
 
+- Work on the `beta` branch. When the user requests wrapup, review and commit the completed work on `beta`. Merge into `main` only when the user explicitly requests it.
 - Read [README.md](README.md) for the repository overview and [docs/architecture.md](docs/architecture.md) for source layout.
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
