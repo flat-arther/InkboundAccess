@@ -29,8 +29,8 @@ If the arguments name a mode, use it. Otherwise choose whichever you judge fits.
 
 ## 2. Code review and simplify
 
-1. In full mode, use the available code-review plugin or skill with fixes enabled when supported (the original workflow uses `code-review --fix`). Follow its instructions and review the branch diff against the default branch. Fix actionable issues. In simplify-only mode, skip this step. If the plugin is unavailable in the current session, say so and perform the review directly; do not claim a plugin review ran.
-2. Once its fixes are applied, invoke the `simplify` skill when available. Otherwise inspect the changes directly for unnecessary complexity and duplication, and simplify where behavior can be preserved.
+1. In full mode, review the branch diff against the default branch directly and fix actionable issues. In simplify-only mode, skip this step.
+2. Inspect the changes directly for unnecessary complexity and duplication, and simplify where behavior can be preserved.
 3. If either step changed files, rerun checks appropriate to those changes, following AGENTS.md for any build and game testing, then commit as in section 1. Validate documentation with link and content checks; do not launch the game for documentation-only work.
 4. Report only a short summary: which mode ran, what was fixed and what was skipped.
 5. List any issue that needs the user's input or is too big to fix here, each with your recommended fix.
