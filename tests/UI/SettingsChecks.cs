@@ -165,6 +165,7 @@ public static class SettingsChecks
             bool refused = false; try { Save("ScannerMoveToTarget", Key.F9, 1); } catch { refused = true; }
             Check(refused && File.ReadAllText(prefix + ".json") == "invalid", "Malformed bindings not overwritten");
             var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
+            CheckSonar(config, manager, root, prefix);
             Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
             Check((string)Call(sonar, "ResolveCue", "Travel", "SILENT") == "silent", "Silent selection remains silent");
             CheckEventSettings(config, prefix, root, manager);
@@ -174,6 +175,83 @@ public static class SettingsChecks
         {
             foreach (string extension in new[] { ".cfg", ".json", ".json.bak", ".json.tmp" }) if (File.Exists(prefix + extension)) File.Delete(prefix + extension);
         }
+    }
+
+    static void CheckSonar(ConfigFile config, UIManager manager, Panel root, string prefix)
+    {
+        var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSettings");
+        var screen = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+        Call(settings, "Initialize", config);
+        ConfigEntryBase Entry(string section, string key) => config[new ConfigDefinition(section, key)];
+        void Mode(ConfigEntryBase entry, string mode) => entry.BoxedValue = Enum.Parse(entry.DefaultValue.GetType(), mode);
+        string combat = "Object sonar in combat Enemies", exploration = "Object sonar outside combat Pickups";
+        Check(!config.Any(p => p.Key.Section == "Object sonar outside combat Enemies"), "Enemies have no exploration settings");
+        Check(config.Where(p => p.Key.Key == "Mode" && p.Key.Section.StartsWith("Object sonar ")).All(p => p.Value.BoxedValue.ToString() == "Inherit"), "Fresh categories inherit");
+        var sonarTree = root.Add(new Tree("sonar-checks"));
+        Call(screen, "BuildSonar", sonarTree);
+        Check(sonarTree.Children.Count == 7 && sonarTree.Children[0] is Dropdown && sonarTree.Children[5] is TreeItem,
+            "Shared sonar controls are direct children before the two contexts");
+        var enemy = ((Container)sonarTree.Children[5]).Children[0] as Container;
+        var modeChoice = (Dropdown)enemy.Children[0];
+        Check(modeChoice.Options.Count == 4 && modeChoice.GetValue() == "Inherit (Selected only)", "Category mode exposes four choices with effective inheritance");
+        var global = Entry("Object sonar", "Mode");
+        Mode(global, "Always");
+        Check(modeChoice.GetValue() == "Inherit (Always)", "Global mode updates existing category widget");
+        Mode(Entry(combat, "Mode"), "Disabled");
+        Mode(global, "SelectedOnly");
+        Check(modeChoice.GetValue() == "Disabled", "Category override wins shared mode");
+        var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
+        var enemySettings = Call(settings, "Find", "Enemies", true);
+        Check(Call(sonar, "CueFor", enemySettings) == null, "Disabled category silences scanner cue");
+        var itemType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.ScanItem");
+        var item = Activator.CreateInstance(itemType, true);
+        ((List<string>)itemType.GetField("Nodes").GetValue(item)).Add("units.enemies");
+        Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Disabled category excludes automatic pulses");
+        Mode(global, "Disabled"); Mode(Entry(combat, "Mode"), "Always");
+        Check((string)Call(sonar, "CueFor", enemySettings) == "UnitsEnemy"
+            && (bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Explicit Always overrides global Disabled for scanner and pulses");
+        Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, false), "Enemy pulses are excluded outside combat");
+        Mode(Entry(combat, "Mode"), "Inherit");
+        Check(Call(sonar, "CueFor", enemySettings) == null, "Inherited Disabled silences scanner cue");
+        Mode(Entry(combat, "Mode"), "Disabled"); Mode(global, "SelectedOnly");
+        var volume = (Slider)enemy.Children[2];
+        var range = (Slider)enemy.Children[3];
+        Check(volume.GetValue().StartsWith("Default ("), "Inherited volume is identified");
+        volume.ValueSetter(.6 * 100);
+        Check(!volume.GetValue().StartsWith("Default"), "Explicit matching volume remains custom");
+        Entry("Object sonar", "Volume").BoxedValue = .3f;
+        Check(Math.Abs(volume.GetRawValue() - 60) < .001, "Custom volume ignores changed global default");
+        manager.SetFocus(volume, announce: false);
+        SendKey(manager, Key.Delete);
+        Check(volume.GetValue().StartsWith("Default (") && Math.Abs(volume.GetRawValue() - 30) < .001, "Delete restores live volume inheritance");
+        range.SetValue(40, announce: false);
+        Entry("Object sonar", "Range").BoxedValue = 10f;
+        Check(range.GetRawValue() == 40, "Custom range overrides global range");
+        manager.SetFocus(range, announce: false); SendKey(manager, Key.Delete);
+        Check(range.GetRawValue() == 10 && range.GetValue().StartsWith("Default ("), "Range reset follows current global");
+        Check(Entry(exploration, "Mode").BoxedValue.ToString() == "Inherit", "Combat changes leave exploration overrides intact");
+        config.Save();
+        var reloaded = new ConfigFile(prefix + ".cfg", false);
+        Call(settings, "Initialize", reloaded);
+        Check(reloaded[new ConfigDefinition(combat, "Mode")].BoxedValue.ToString() == "Disabled", "Category mode survives restart");
+        string legacyFile = prefix + ".sonar.cfg";
+        try
+        {
+            File.WriteAllText(legacyFile, "[Sonar out of combat]\nEnabled = true\nSelectedOnly = false\nVolume = 0.4\nRange = 30\nNearPeriod = 0.7\nFarPeriod = 2\n[Sonar in combat]\nEnabled = true\nSelectedOnly = true\nVolume = 0.8\nEnemyVolume = 0.9\nRange = 40\n[Sonar in combat categories]\nPickups = false\n[Sonar sounds]\nTravel = silent\n[Object sonar in combat Healing]\nMode = Always\n");
+            var legacy = new ConfigFile(legacyFile, false);
+            Call(settings, "Initialize", legacy);
+            object Value(string section, string key) => legacy[new ConfigDefinition(section, key)].BoxedValue;
+            Check(Value("Object sonar", "Mode").ToString() == "Always" && (float)Value("Object sonar", "Range") == 30, "Migration adopts exploration shared defaults");
+            Check(Value(combat, "Mode").ToString() == "SelectedOnly" && Math.Abs((float)Value(combat, "Volume") - .9f) < .001, "Migration preserves combat enemy mode and volume");
+            Check(Value("Object sonar in combat Pickups", "Mode").ToString() == "Disabled", "Migration preserves disabled categories");
+            Check(Value("Object sonar outside combat Travel", "Mode").ToString() == "Disabled", "Legacy silent cue becomes disabled");
+            Check(Value("Object sonar in combat Healing", "Mode").ToString() == "Always", "Existing new-format override wins migration");
+            Check(!legacy.Any(p => p.Key.Section.StartsWith("Sonar ") && p.Key.Section != "Sonar migration"), "Legacy split controls retired");
+            var again = new ConfigFile(legacyFile, false); Call(settings, "Initialize", again);
+            Check(again[new ConfigDefinition(combat, "Mode")].BoxedValue.ToString() == "SelectedOnly", "Migration is stable on restart");
+        }
+        finally { if (File.Exists(legacyFile)) File.Delete(legacyFile); }
+        Call(settings, "Initialize", config);
     }
 
     static void CheckEventSettings(ConfigFile config, string prefix, Panel root, UIManager manager)

@@ -18,7 +18,7 @@ using Tree = InkboundAccess.UI.Widgets.Tree;
 namespace InkboundAccess.Screens
 {
     /// <summary>One settings tree and an independent, extensible row of actions.</summary>
-    internal static class ModSettingsScreen
+    internal static partial class ModSettingsScreen
     {
         private static ConfigFile _config;
         private static ConfigEntry<float> _master;
@@ -73,18 +73,7 @@ namespace InkboundAccess.Screens
             Section(Group(audio, "walls"), "Wall tones");
             Section(Group(audio, "hazards"), "Hazard audio");
             var sonar = Group(audio, "sonar");
-            var combat = Group(sonar, "combat");
-            Section(combat, "Sonar in combat");
-            Section(Group(combat, "categories"), "Sonar in combat categories");
-            var exploration = Group(sonar, "exploration");
-            Section(exploration, "Sonar out of combat");
-            Section(Group(exploration, "categories"), "Sonar out of combat categories");
-            var selection = Group(sonar, "selection");
-            Section(selection, "Sonar");
-            Section(Group(selection, "categories"), "Sonar selection categories");
-            var sounds = Group(sonar, "sounds");
-            sounds.Description = L("help.sound");
-            Section(sounds, "Sonar sounds");
+            BuildSonar(sonar);
             Section(Group(_tree, "navigation"), "Navigation");
             var announcements = Group(_tree, "announcements");
             announcements.Description = L("help.event_category");

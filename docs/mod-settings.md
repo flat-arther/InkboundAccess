@@ -26,10 +26,10 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
   range and existing hazard inclusion/pulse settings. Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
-- Object sonar, inside Audio cues: separate In combat and Outside combat branches, each with enabled, selected-only,
-  range, enemy/other volume, pulse intervals and category switches. Scanner selection pings have
-  their own enabled/category switches, independent of automatic sonar. Category sounds are shared
-  across profiles; selecting a cue previews it. Silent disables that category's sound.
+- Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly
+  before In combat and Outside combat. Each applicable category has an inheritable mode, sound,
+  volume and range. Scanner selection sounds use these same settings. Delete on a category volume
+  or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
 - Navigation: polar combat cursor and walking relative to aim. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.
 - Announcements: each event type and participant has a dropdown with Disabled, Log only and

@@ -38,13 +38,13 @@ supported when an action requires them.
 
 F3 opens [Emotes](emotes.md) (`OpenEmotes`); the configured chord or Escape closes its direct
 list. Up/Down browses and Enter/Space plays an equipped emote. Manage equipped emotes opens
-[Cosmetics](cosmetics.md) at the Emotes category. Plain F3 is independent of Ctrl+F3 sonar.
+[Cosmetics](cosmetics.md) at the Emotes category. Object sonar is configured through F12.
 Game View's Tab order is gameplay, Equipment, Party, then the [Menu list](hud-menu.md), which
 includes Chat, Events and an always-present End turn button/status as its last row.
 
 F4 opens the [cosmetic store](store.md) (`OpenStore`); its configured chord or Escape closes it.
 The panel has a catalogue tree, type/aspect/ownership filters and Close. Focus previews visually;
-Enter on an available item opens purchase confirmation. Ctrl+F4 sonar remains unchanged.
+Enter on an available item opens purchase confirmation. Object sonar is configured through F12.
 
 F2 opens [Player Stats](player-stats.md) from gameplay or equipment focus
 (`OpenPlayerStats`). The configured chord or Escape closes it. Up/Down browse its
@@ -121,8 +121,7 @@ See [turns](turns.md) for state, synchronization and announcement behavior.
 See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-tones.md) and
 [hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
 audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
-Ctrl+F3 toggles object sonar (`SonarToggle`); Ctrl+F4 switches selected-only/all-object sonar
-(`SonarSelectedOnlyToggle`). Both change only the current combat/exploration profile.
+The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired. Configure shared sonar modes and category overrides through F12.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing

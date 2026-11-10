@@ -86,11 +86,11 @@ combat zones. They do not become hover objects, interaction targets or object-so
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 
-Selections also play positional [object sonar](sonar.md) cues. Ctrl+F3 toggles automatic nearby
-object pulses; Ctrl+F4 restricts those pulses to the selected scanner object. Selection pings
-remain available with automatic sonar off, subject to selection-category and SelectionPings settings.
-Automatic settings and categories are separate in and out of combat; NPCs and exits/route choices
-default off during combat and on outside combat. Explicit scanner review can still play their selection cue.
+Selections play positional [object sonar](sonar.md) cues using the same category mode, sound,
+volume and detection range as repeating pulses. Disabled is silent; Selected only repeats the
+scanner selection; Always repeats all eligible nearby objects. F12 > Audio cues > Object sonar
+contains shared defaults and per-category overrides for combat and exploration. The former
+Ctrl+F3/Ctrl+F4 toggles and separate scanner-sound settings have been retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
 world registries. Browsing reads the current area. Home or `/` places the cursor on the selected object in

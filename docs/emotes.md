@@ -24,8 +24,7 @@ tooltip. Reading the icon does not play the emote or describe its animation.
 | Enter / Space on Manage equipped emotes | Close the wheel, then open Cosmetics directly at its first emote-slot dropdown |
 | Escape or Close | Close through the native callback and restore underlying focus |
 
-F3 is remappable through `InputBindings.json`. Object sonar keeps **Ctrl+F3** and Ctrl+F4;
-no sonar default was rebound. Menu also exposes Emotes, and run results retain their native
+F3 is remappable through `InputBindings.json`. Object sonar is configured through F12; its former Ctrl+F3/Ctrl+F4 toggles are retired. Menu also exposes Emotes, and run results retain their native
 Emotes button. Management is enabled only when the native Cosmetics HUD destination is visible
 and unlocked; it waits for the emote wheel's close before submitting that destination. A hidden
 or unavailable native Cosmetics destination, including contexts without its HUD, disables Manage.
