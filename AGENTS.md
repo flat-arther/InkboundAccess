@@ -3,6 +3,7 @@
 - Read [README.md](README.md) for the repository overview and [docs/architecture.md](docs/architecture.md) for source layout.
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
+- Maintain a concise, player-facing [changelog](docs/changelog.md) using Keep a Changelog categories and Semantic Versioning. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable. On release, assign the appropriate SemVer version and date, retaining an empty `Unreleased` section. Keep the plugin and project versions in sync.
 - Preserve startup order in `src/Core/Plugin.cs`; use `src/Core/Ticker.cs` for per-frame work and shutdown.
 - Use `Plugin.Audio` on the game thread; define cues in `AudioSounds` and place cue files in `assets/audio/`.
 - Add game screens under `Screens/` using the shared widget system. Keep `GameViewScreen` as the bottom root.

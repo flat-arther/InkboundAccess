@@ -23,6 +23,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 
 ## Documentation
 
+- [Changelog](docs/changelog.md)
 - [Setup and deployment](docs/setup.md)
 - [Repository layout and architecture](docs/architecture.md)
 - [Live development and testing](docs/debugging.md)

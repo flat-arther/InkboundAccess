@@ -48,7 +48,7 @@ namespace InkboundAccess
             Diagnostics.DebugBridge.Start();
 
             Log.LogInfo($"{Name} {Version} loaded");
-            ScreenReader.Say(Loc.T("mod.loaded", new { name = Name }));
+            ScreenReader.Say(Loc.T("mod.loaded", new { name = Name, version = Version }));
         }
 
         private static void InitializeAudio()

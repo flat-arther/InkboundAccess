@@ -121,7 +121,7 @@
   "scanner.target_position": "{distance} {direction}",
   "scanner.action.ScannerPosition": "Read position",
 
-  "mod.loaded": "{name} loaded",
+  "mod.loaded": "{name} {version} loaded",
   "game_view": "Game view",
 
   "role.text": "text",
