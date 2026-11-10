@@ -29,6 +29,7 @@ namespace InkboundAccess
             Run(Diagnostics.DebugBridge.Update, "debug-input");
             Run(LocalizationManager.Tick, "locale");
             Run(Speech.ScreenReader.Tick, "speech-detection");
+            Run(StartupAnnouncement.Tick, "startup-announcement");
             Run(Screens.ModSettingsScreen.Tick, "mod-settings");
             Run(Exploration.Scanner.Tick, "scanner");
             Run(Exploration.NavigationCursor.Tick, "navigation");

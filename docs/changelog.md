@@ -5,3 +5,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Fixed
+
+- Wait until the game window is shown before announcing that Inkbound Access has loaded.
