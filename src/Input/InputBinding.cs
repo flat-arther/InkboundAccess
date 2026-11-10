@@ -16,6 +16,16 @@ namespace InkboundAccess.Input
     /// <summary>One key transition (or a held-key repeat) delivered to the UI manager.</summary>
     public sealed class InputEvent : EventPayload
     {
+        private bool _speechSilenced;
+
+        // A press can pass through several scopes; stop only once, before its first bound action.
+        internal void SilenceBeforeAction()
+        {
+            if (_speechSilenced || Phase != InputPhase.Press || IsRepeat) return;
+            _speechSilenced = true;
+            Speech.ScreenReader.Silence();
+        }
+
         public Key Key { get; internal set; }
         public InputPhase Phase { get; internal set; }
         public bool IsRepeat { get; internal set; }
@@ -46,6 +56,8 @@ namespace InkboundAccess.Input
     {
         public string Id;
         public Key Key;
+        /// <summary>Optional second default chord, using the same modifiers and action.</summary>
+        public Key AlternateKey;
         public InputPhase Phase = InputPhase.Press;
         public bool Shift;
         public bool Ctrl;
@@ -54,6 +66,8 @@ namespace InkboundAccess.Input
         public Action<InputEvent> Action;
         public Func<InputEvent, bool> When;
         public bool AllowDisabled;
+        /// <summary>False for single actions: consume held repeats without running again.</summary>
+        public bool AllowRepeat = true;
         public string Description;
 
         public bool Matches(InputEvent e) =>
@@ -74,7 +88,7 @@ namespace InkboundAccess.Input
         public InputBinding WithChord(Key key, bool shift, bool ctrl, bool alt, bool gui) => new InputBinding
         {
             Id = Id, Key = key, Phase = Phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui,
-            Action = Action, When = When, AllowDisabled = AllowDisabled, Description = Description,
+            Action = Action, When = When, AllowDisabled = AllowDisabled, AllowRepeat = AllowRepeat, Description = Description,
         };
     }
 }

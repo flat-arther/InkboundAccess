@@ -1,0 +1,809 @@
+﻿{
+    "icons":  {
+                  "AbilityStat_DecreaseManaCost":  {
+                                                       "nameKey":  "ReplacementStringsData__replacement-gj5XOjJ7-e8e95af128442e449b8b818e4ab3c218",
+                                                       "fallbackKey":  null,
+                                                       "englishFallback":  false,
+                                                       "requiresContext":  false,
+                                                       "amountNameKey":  null,
+                                                       "labels":  [
+                                                                      "ReplacementStringsData__replacement-gj5XOjJ7-e8e95af128442e449b8b818e4ab3c218",
+                                                                      "StatData_statName-DqPcAxVL-3a70e049da261b0488138e9f6d95f693"
+                                                                  ],
+                                                       "literalLabels":  {
+
+                                                                         }
+                                                   },
+                  "Binding_Attack":  {
+                                         "nameKey":  "ReplacementStringsData__replacement-gV22oxMt-646357b9677184641bd69a9ac0261b7e",
+                                         "fallbackKey":  null,
+                                         "englishFallback":  false,
+                                         "requiresContext":  false,
+                                         "amountNameKey":  null,
+                                         "labels":  [
+                                                        "ReplacementStringsData__replacement-gV22oxMt-646357b9677184641bd69a9ac0261b7e",
+                                                        "ReplacementStringsData__replacement-lOpFTwqC-646357b9677184641bd69a9ac0261b7e"
+                                                    ],
+                                         "literalLabels":  {
+
+                                                           }
+                                     },
+                  "Binding_Basic":  {
+                                        "nameKey":  "ReplacementStringsData__replacement-eRQgkk3v-646357b9677184641bd69a9ac0261b7e",
+                                        "fallbackKey":  null,
+                                        "englishFallback":  false,
+                                        "requiresContext":  false,
+                                        "amountNameKey":  null,
+                                        "labels":  [
+                                                       "ReplacementStringsData__replacement-eRQgkk3v-646357b9677184641bd69a9ac0261b7e"
+                                                   ],
+                                        "literalLabels":  {
+
+                                                          }
+                                    },
+                  "Binding_Magical":  {
+                                          "nameKey":  "ReplacementStringsData__replacement-cQKrFWgg-646357b9677184641bd69a9ac0261b7e",
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  false,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "ReplacementStringsData__replacement-cQKrFWgg-646357b9677184641bd69a9ac0261b7e"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Binding_Physical":  {
+                                           "nameKey":  "ReplacementStringsData__replacement-6ljLecho-646357b9677184641bd69a9ac0261b7e",
+                                           "fallbackKey":  null,
+                                           "englishFallback":  false,
+                                           "requiresContext":  false,
+                                           "amountNameKey":  null,
+                                           "labels":  [
+                                                          "ReplacementStringsData__replacement-6ljLecho-646357b9677184641bd69a9ac0261b7e"
+                                                      ],
+                                           "literalLabels":  {
+
+                                                             }
+                                       },
+                  "Binding_Teleport":  {
+                                           "nameKey":  "ReplacementStringsData__replacement-so7Fk9cH-646357b9677184641bd69a9ac0261b7e",
+                                           "fallbackKey":  null,
+                                           "englishFallback":  false,
+                                           "requiresContext":  false,
+                                           "amountNameKey":  null,
+                                           "labels":  [
+                                                          "ReplacementStringsData__replacement-so7Fk9cH-646357b9677184641bd69a9ac0261b7e"
+                                                      ],
+                                           "literalLabels":  {
+                                                                 "en-US":  [
+                                                                               "Teleport Bindings"
+                                                                           ]
+                                                             }
+                                       },
+                  "DamageType_Magical":  {
+                                             "nameKey":  "ReplacementStringsData__replacement-PAaS0S5D-e8e95af128442e449b8b818e4ab3c218",
+                                             "fallbackKey":  null,
+                                             "englishFallback":  false,
+                                             "requiresContext":  false,
+                                             "amountNameKey":  null,
+                                             "labels":  [
+                                                            "ReplacementStringsData__replacement-PAaS0S5D-e8e95af128442e449b8b818e4ab3c218"
+                                                        ],
+                                             "literalLabels":  {
+
+                                                               }
+                                         },
+                  "DamageType_Physical":  {
+                                              "nameKey":  "ReplacementStringsData__replacement-yWtV0Ny3-e8e95af128442e449b8b818e4ab3c218",
+                                              "fallbackKey":  null,
+                                              "englishFallback":  false,
+                                              "requiresContext":  false,
+                                              "amountNameKey":  null,
+                                              "labels":  [
+                                                             "ReplacementStringsData__replacement-yWtV0Ny3-e8e95af128442e449b8b818e4ab3c218"
+                                                         ],
+                                              "literalLabels":  {
+
+                                                                }
+                                          },
+                  "DamageType_Piercing":  {
+                                              "nameKey":  "ReplacementStringsData__replacement-YDr7RRFo-e8e95af128442e449b8b818e4ab3c218",
+                                              "fallbackKey":  null,
+                                              "englishFallback":  false,
+                                              "requiresContext":  false,
+                                              "amountNameKey":  null,
+                                              "labels":  [
+                                                             "ReplacementStringsData__replacement-YDr7RRFo-e8e95af128442e449b8b818e4ab3c218",
+                                                             "StatData_statName-Y69sOnd8-03deb46cbb27a264285504310af86aed"
+                                                         ],
+                                              "literalLabels":  {
+
+                                                                }
+                                          },
+                  "GoldCurrency":  {
+                                       "nameKey":  "ReplacementStringsData__replacement-CuA1WD32-e8e95af128442e449b8b818e4ab3c218",
+                                       "fallbackKey":  "icon.glyphs",
+                                       "englishFallback":  false,
+                                       "requiresContext":  false,
+                                       "amountNameKey":  "UI_Currency_Glyphs",
+                                       "labels":  [
+                                                      "ReplacementStringsData__replacement-Bg5EcNHe-e8e95af128442e449b8b818e4ab3c218",
+                                                      "ReplacementStringsData__replacement-CuA1WD32-e8e95af128442e449b8b818e4ab3c218"
+                                                  ],
+                                       "literalLabels":  {
+
+                                                         }
+                                   },
+                  "PotentialDamageSwords":  {
+                                                "nameKey":  null,
+                                                "fallbackKey":  "icon.damage",
+                                                "englishFallback":  false,
+                                                "requiresContext":  false,
+                                                "amountNameKey":  null,
+                                                "labels":  [
+
+                                                           ],
+                                                "literalLabels":  {
+
+                                                                  }
+                                            },
+                  "Resource_Mana":  {
+                                        "nameKey":  "ReplacementStringsData__replacement-5LvKd8LT-e8e95af128442e449b8b818e4ab3c218",
+                                        "fallbackKey":  "icon.will",
+                                        "englishFallback":  false,
+                                        "requiresContext":  false,
+                                        "amountNameKey":  null,
+                                        "labels":  [
+                                                       "ReplacementStringsData__replacement-1P3IC5J0-e8e95af128442e449b8b818e4ab3c218",
+                                                       "ReplacementStringsData__replacement-5LvKd8LT-e8e95af128442e449b8b818e4ab3c218",
+                                                       "ReplacementStringsData__replacement-Wl4wfX8q-e8e95af128442e449b8b818e4ab3c218"
+                                                   ],
+                                        "literalLabels":  {
+                                                              "fr-FR":  [
+                                                                            "volontéjusqu",
+                                                                            "volontémax"
+                                                                        ]
+                                                          }
+                                    },
+                  "RunCurrency":  {
+                                      "nameKey":  "ReplacementStringsData__replacement-0yW3eqOo-e8e95af128442e449b8b818e4ab3c218",
+                                      "fallbackKey":  "icon.kwillings",
+                                      "englishFallback":  false,
+                                      "requiresContext":  false,
+                                      "amountNameKey":  "UI_Currency_Kwillings",
+                                      "labels":  [
+                                                     "ReplacementStringsData__replacement-0yW3eqOo-e8e95af128442e449b8b818e4ab3c218"
+                                                 ],
+                                      "literalLabels":  {
+                                                            "fr-FR":  [
+                                                                          "pluminisgrâce"
+                                                                      ]
+                                                        }
+                                  },
+                  "Stat_Bleeding":  {
+                                        "nameKey":  "ReplacementStringsData__replacement-keBU2tJs-e8e95af128442e449b8b818e4ab3c218",
+                                        "fallbackKey":  null,
+                                        "englishFallback":  false,
+                                        "requiresContext":  false,
+                                        "amountNameKey":  null,
+                                        "labels":  [
+                                                       "ReplacementStringsData__replacement-keBU2tJs-e8e95af128442e449b8b818e4ab3c218",
+                                                       "StatData_statName-pG3hTszr-6e36599a3b2563447a3399403fb72e12"
+                                                   ],
+                                        "literalLabels":  {
+
+                                                          }
+                                    },
+                  "Stat_BurnDamage":  {
+                                          "nameKey":  "ReplacementStringsData__replacement-2L5nMkmE-e8e95af128442e449b8b818e4ab3c218",
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  false,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "ReplacementStringsData__replacement-2L5nMkmE-e8e95af128442e449b8b818e4ab3c218",
+                                                         "ReplacementStringsData__replacement-R11aGKVG-646357b9677184641bd69a9ac0261b7e",
+                                                         "StatData_statName-97xlKfkF-701187f0a94ac2149812fee1aa2eee3b"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Stat_CritChance":  {
+                                          "nameKey":  "ReplacementStringsData__replacement-7KnbQ0vE-e8e95af128442e449b8b818e4ab3c218",
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  false,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "ReplacementStringsData__replacement-7KnbQ0vE-e8e95af128442e449b8b818e4ab3c218",
+                                                         "StatData_statName-vQ3Su5cG-8cb5d86267f4e0e4a9d609b6278c630e"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Stat_CritDamage":  {
+                                          "nameKey":  "ReplacementStringsData__replacement-QdE5d77Q-e8e95af128442e449b8b818e4ab3c218",
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  true,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "ReplacementStringsData__replacement-QdE5d77Q-e8e95af128442e449b8b818e4ab3c218",
+                                                         "StatData_statName-dfA6evz7-6893b15afb2724e45b100d41cf166439",
+                                                         "StatData_statName-NquOJbaV-7a35c2012dc1d6a4cac7b43ac895f951"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Stat_DamageReduction":  {
+                                               "nameKey":  "ReplacementStringsData__replacement-v5ODoTUL-e8e95af128442e449b8b818e4ab3c218",
+                                               "fallbackKey":  null,
+                                               "englishFallback":  false,
+                                               "requiresContext":  true,
+                                               "amountNameKey":  null,
+                                               "labels":  [
+                                                              "ReplacementStringsData__replacement-v5ODoTUL-e8e95af128442e449b8b818e4ab3c218",
+                                                              "StatData_statName-0oWyYGyf-0d746509a93dcd945b529d9ca0b13e84",
+                                                              "StatData_statName-Meu4GVUu-7ff6cfaf01793944a8a476a832a07f46",
+                                                              "StatData_statName-WUFSxYnJ-c1ffa84a416a89c4bb26982c9760d628"
+                                                          ],
+                                               "literalLabels":  {
+                                                                     "zh-CN":  [
+                                                                                   "伤害抗性x"
+                                                                               ]
+                                                                 }
+                                           },
+                  "Stat_ErmongsEgg":  {
+                                          "nameKey":  null,
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  true,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "StatData_statName-HshzCVlp-99d21657e473a064f9817b90f34c15ea",
+                                                         "StatData_statName-M8Bkpth1-8eba9d79fef117d45850c000072b9cf9"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Stat_FrostbiteDamage":  {
+                                               "nameKey":  "ReplacementStringsData__replacement-K0f92BX3-e8e95af128442e449b8b818e4ab3c218",
+                                               "fallbackKey":  null,
+                                               "englishFallback":  false,
+                                               "requiresContext":  false,
+                                               "amountNameKey":  null,
+                                               "labels":  [
+                                                              "ReplacementStringsData__replacement-K0f92BX3-e8e95af128442e449b8b818e4ab3c218",
+                                                              "ReplacementStringsData__replacement-V7esWoxP-646357b9677184641bd69a9ac0261b7e",
+                                                              "StatData_statName-d6no1q3O-282a863c18c84174682268c3faca2d81"
+                                                          ],
+                                               "literalLabels":  {
+
+                                                                 }
+                                           },
+                  "Stat_Heal":  {
+                                    "nameKey":  "ReplacementStringsData__replacement-eAMWfmLP-e8e95af128442e449b8b818e4ab3c218",
+                                    "fallbackKey":  "icon.health",
+                                    "englishFallback":  true,
+                                    "requiresContext":  false,
+                                    "amountNameKey":  null,
+                                    "labels":  [
+                                                   "ReplacementStringsData__replacement-eAMWfmLP-e8e95af128442e449b8b818e4ab3c218"
+                                               ],
+                                    "literalLabels":  {
+                                                          "fr-FR":  [
+                                                                        "PVà"
+                                                                    ]
+                                                      }
+                                },
+                  "Stat_MagicalPower":  {
+                                            "nameKey":  "ReplacementStringsData__replacement-jehh5sz6-e8e95af128442e449b8b818e4ab3c218",
+                                            "fallbackKey":  null,
+                                            "englishFallback":  false,
+                                            "requiresContext":  false,
+                                            "amountNameKey":  null,
+                                            "labels":  [
+                                                           "ReplacementStringsData__replacement-jehh5sz6-e8e95af128442e449b8b818e4ab3c218",
+                                                           "StatData_statName-I59zDULy-40836fa85a56d5b47b0e1cb5169c756d"
+                                                       ],
+                                            "literalLabels":  {
+
+                                                              }
+                                        },
+                  "Stat_ManaPerOrb":  {
+                                          "nameKey":  "ReplacementStringsData__replacement-VU2E1bM0-e8e95af128442e449b8b818e4ab3c218",
+                                          "fallbackKey":  null,
+                                          "englishFallback":  false,
+                                          "requiresContext":  true,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+                                                         "ReplacementStringsData__replacement-VU2E1bM0-e8e95af128442e449b8b818e4ab3c218",
+                                                         "StatData_statName-fEn26IUv-52e53826f1f96e9479387eb3db60b991",
+                                                         "StatData_statName-WICwE2Uf-67c21bb7795feae41a09fdd5ec44d929"
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      },
+                  "Stat_ManaPerTurn":  {
+                                           "nameKey":  "ReplacementStringsData__replacement-56I6BXN1-e8e95af128442e449b8b818e4ab3c218",
+                                           "fallbackKey":  null,
+                                           "englishFallback":  false,
+                                           "requiresContext":  false,
+                                           "amountNameKey":  null,
+                                           "labels":  [
+                                                          "ReplacementStringsData__replacement-56I6BXN1-e8e95af128442e449b8b818e4ab3c218",
+                                                          "StatData_statName-GwRYUOT2-54723bb1ac2116947ab8be2509392b43"
+                                                      ],
+                                           "literalLabels":  {
+
+                                                             }
+                                       },
+                  "Stat_MaxHp":  {
+                                     "nameKey":  "ReplacementStringsData__replacement-OsyYsNUz-e8e95af128442e449b8b818e4ab3c218",
+                                     "fallbackKey":  "icon.max_hp",
+                                     "englishFallback":  false,
+                                     "requiresContext":  false,
+                                     "amountNameKey":  null,
+                                     "labels":  [
+                                                    "ReplacementStringsData__replacement-OsyYsNUz-e8e95af128442e449b8b818e4ab3c218",
+                                                    "StatData_statName-HO0rry8f-9697bbb072d031940b98505be7b32b28"
+                                                ],
+                                     "literalLabels":  {
+
+                                                       }
+                                 },
+                  "Stat_Movement":  {
+                                        "nameKey":  "ReplacementStringsData__replacement-TDJ4zFXc-e8e95af128442e449b8b818e4ab3c218",
+                                        "fallbackKey":  null,
+                                        "englishFallback":  false,
+                                        "requiresContext":  false,
+                                        "amountNameKey":  null,
+                                        "labels":  [
+                                                       "ReplacementStringsData__replacement-13DPekON-e8e95af128442e449b8b818e4ab3c218",
+                                                       "ReplacementStringsData__replacement-TDJ4zFXc-e8e95af128442e449b8b818e4ab3c218",
+                                                       "StatData_statName-cDPmfyBB-e8dcc8489c2d29842ad40a55f6c9026a"
+                                                   ],
+                                        "literalLabels":  {
+
+                                                          }
+                                    },
+                  "Stat_PhysicalPower":  {
+                                             "nameKey":  "ReplacementStringsData__replacement-2G4Xafnt-e8e95af128442e449b8b818e4ab3c218",
+                                             "fallbackKey":  null,
+                                             "englishFallback":  false,
+                                             "requiresContext":  false,
+                                             "amountNameKey":  null,
+                                             "labels":  [
+                                                            "ReplacementStringsData__replacement-2G4Xafnt-e8e95af128442e449b8b818e4ab3c218",
+                                                            "StatData_statName-oVrUsgBY-aac0350ee3d3ecd4e9b385690ec8047d"
+                                                        ],
+                                             "literalLabels":  {
+
+                                                               }
+                                         },
+                  "Stat_PoisonDamage":  {
+                                            "nameKey":  "ReplacementStringsData__replacement-hMxOUaDw-e8e95af128442e449b8b818e4ab3c218",
+                                            "fallbackKey":  null,
+                                            "englishFallback":  false,
+                                            "requiresContext":  false,
+                                            "amountNameKey":  null,
+                                            "labels":  [
+                                                           "ReplacementStringsData__replacement-g060IVc0-646357b9677184641bd69a9ac0261b7e",
+                                                           "ReplacementStringsData__replacement-hMxOUaDw-e8e95af128442e449b8b818e4ab3c218",
+                                                           "StatData_statName-QA7GLvTq-cfd5107ca56cac04480a88efc648a354"
+                                                       ],
+                                            "literalLabels":  {
+
+                                                              }
+                                        },
+                  "Stat_Shield":  {
+                                      "nameKey":  "ReplacementStringsData__replacement-c3QzbLWD-e8e95af128442e449b8b818e4ab3c218",
+                                      "fallbackKey":  "icon.shield",
+                                      "englishFallback":  false,
+                                      "requiresContext":  false,
+                                      "amountNameKey":  null,
+                                      "labels":  [
+                                                     "ReplacementStringsData__replacement-c3QzbLWD-e8e95af128442e449b8b818e4ab3c218"
+                                                 ],
+                                      "literalLabels":  {
+
+                                                        }
+                                  },
+                  "Stat_ShieldPerTurn":  {
+                                             "nameKey":  "ReplacementStringsData__replacement-Xu3wC8V7-e8e95af128442e449b8b818e4ab3c218",
+                                             "fallbackKey":  null,
+                                             "englishFallback":  false,
+                                             "requiresContext":  false,
+                                             "amountNameKey":  null,
+                                             "labels":  [
+                                                            "ReplacementStringsData__replacement-Xu3wC8V7-e8e95af128442e449b8b818e4ab3c218",
+                                                            "StatData_statName-6CAPDGSP-eed0325fbbf88934baf8c677a74c72c5"
+                                                        ],
+                                             "literalLabels":  {
+
+                                                               }
+                                         },
+                  "Stat_SmiteDamage":  {
+                                           "nameKey":  "ReplacementStringsData__replacement-CELOtQJx-e8e95af128442e449b8b818e4ab3c218",
+                                           "fallbackKey":  null,
+                                           "englishFallback":  false,
+                                           "requiresContext":  false,
+                                           "amountNameKey":  null,
+                                           "labels":  [
+                                                          "ReplacementStringsData__replacement-CELOtQJx-e8e95af128442e449b8b818e4ab3c218",
+                                                          "StatData_statName-2wqbtLay-a5368d4afb29e4243844932367f531c1"
+                                                      ],
+                                           "literalLabels":  {
+
+                                                             }
+                                       },
+                  "Stat_SpikedDamage":  {
+                                            "nameKey":  "ReplacementStringsData__replacement-1tYowCHE-e8e95af128442e449b8b818e4ab3c218",
+                                            "fallbackKey":  null,
+                                            "englishFallback":  false,
+                                            "requiresContext":  false,
+                                            "amountNameKey":  null,
+                                            "labels":  [
+                                                           "ReplacementStringsData__replacement-1tYowCHE-e8e95af128442e449b8b818e4ab3c218",
+                                                           "ReplacementStringsData__replacement-GR63mOcE-646357b9677184641bd69a9ac0261b7e",
+                                                           "StatData_statName-MvRHQrhv-302b5536b4c8a9f4b978a74bdb76c2a2"
+                                                       ],
+                                            "literalLabels":  {
+
+                                                              }
+                                        },
+                  "TrinketCurrency":  {
+                                          "nameKey":  null,
+                                          "fallbackKey":  "icon.vault_dust",
+                                          "englishFallback":  false,
+                                          "requiresContext":  false,
+                                          "amountNameKey":  null,
+                                          "labels":  [
+
+                                                     ],
+                                          "literalLabels":  {
+
+                                                            }
+                                      }
+              },
+    "keywords":  {
+                     "physicalpowericon":  {
+                                               "sprite":  "Stat_PhysicalPower",
+                                               "nameKey":  null
+                                           },
+                     "magicalpowericon":  {
+                                              "sprite":  "Stat_MagicalPower",
+                                              "nameKey":  null
+                                          },
+                     "critdamageicon":  {
+                                            "sprite":  "Stat_CritChance",
+                                            "nameKey":  null
+                                        },
+                     "critchanceicon":  {
+                                            "sprite":  "Stat_CritDamage",
+                                            "nameKey":  "ReplacementStringsData__replacement-QdE5d77Q-e8e95af128442e449b8b818e4ab3c218"
+                                        },
+                     "maxhpicon":  {
+                                       "sprite":  "Stat_MaxHp",
+                                       "nameKey":  null
+                                   },
+                     "healicon":  {
+                                      "sprite":  "Stat_Heal",
+                                      "nameKey":  null
+                                  },
+                     "shieldicon":  {
+                                        "sprite":  "Stat_Shield",
+                                        "nameKey":  null
+                                    },
+                     "manaperorbicon":  {
+                                            "sprite":  "Stat_ManaPerOrb",
+                                            "nameKey":  "StatData_statName-fEn26IUv-52e53826f1f96e9479387eb3db60b991"
+                                        },
+                     "manaperturnicon":  {
+                                             "sprite":  "Stat_ManaPerTurn",
+                                             "nameKey":  null
+                                         },
+                     "shieldperturnicon":  {
+                                               "sprite":  "Stat_ShieldPerTurn",
+                                               "nameKey":  null
+                                           },
+                     "damageresisticon":  {
+                                              "sprite":  "Stat_DamageReduction",
+                                              "nameKey":  "ReplacementStringsData__replacement-v5ODoTUL-e8e95af128442e449b8b818e4ab3c218"
+                                          },
+                     "abilitypowericon":  {
+                                              "sprite":  "DamageType_Piercing",
+                                              "nameKey":  null
+                                          },
+                     "manaicon":  {
+                                      "sprite":  "Resource_Mana",
+                                      "nameKey":  null
+                                  },
+                     "orbchanceicon":  {
+                                           "sprite":  "Stat_ManaPerOrb",
+                                           "nameKey":  "StatData_statName-WICwE2Uf-67c21bb7795feae41a09fdd5ec44d929"
+                                       },
+                     "hpicon":  {
+                                    "sprite":  "Stat_Heal",
+                                    "nameKey":  null
+                                },
+                     "movementicon":  {
+                                          "sprite":  "Stat_Movement",
+                                          "nameKey":  null
+                                      },
+                     "cooldownperorbicon":  {
+                                                "sprite":  "AbilityStat_DecreaseManaCost",
+                                                "nameKey":  null
+                                            },
+                     "runcurrencyicon":  {
+                                             "sprite":  "RunCurrency",
+                                             "nameKey":  null
+                                         },
+                     "goldcurrencyicon":  {
+                                              "sprite":  "GoldCurrency",
+                                              "nameKey":  null
+                                          },
+                     "frostbitedamageicon":  {
+                                                 "sprite":  "Stat_FrostbiteDamage",
+                                                 "nameKey":  null
+                                             },
+                     "poisondamageicon":  {
+                                              "sprite":  "Stat_PoisonDamage",
+                                              "nameKey":  null
+                                          },
+                     "spikeddamageicon":  {
+                                              "sprite":  "Stat_SpikedDamage",
+                                              "nameKey":  null
+                                          },
+                     "burndamageicon":  {
+                                            "sprite":  "Stat_BurnDamage",
+                                            "nameKey":  null
+                                        },
+                     "bleeddamageicon":  {
+                                             "sprite":  "Stat_Bleeding",
+                                             "nameKey":  null
+                                         },
+                     "costdiscounticon":  {
+                                              "sprite":  "Resource_Mana",
+                                              "nameKey":  null
+                                          },
+                     "physicalactionicon":  {
+                                                "sprite":  "Binding_Physical",
+                                                "nameKey":  null
+                                            },
+                     "magicalactionicon":  {
+                                               "sprite":  "Binding_Magical",
+                                               "nameKey":  null
+                                           },
+                     "teleportactionicon":  {
+                                                "sprite":  "Binding_Teleport",
+                                                "nameKey":  null
+                                            },
+                     "basicactionicon":  {
+                                             "sprite":  "Binding_Basic",
+                                             "nameKey":  null
+                                         },
+                     "attackactionicon":  {
+                                              "sprite":  "Binding_Attack",
+                                              "nameKey":  null
+                                          },
+                     "smitedamageicon":  {
+                                             "sprite":  "Stat_SmiteDamage",
+                                             "nameKey":  null
+                                         }
+                 },
+    "replacements":  {
+                         "ability.damage.formatstring":  "ReplacementStringsData__replacement-SO69KW5H-42ae98ec3baf3394298b61a37c024490",
+                         "movementactiontag":  "ReplacementStringsData__replacement-so7Fk9cH-646357b9677184641bd69a9ac0261b7e",
+                         "physicalactiontag":  "ReplacementStringsData__replacement-6ljLecho-646357b9677184641bd69a9ac0261b7e",
+                         "magicalactiontag":  "ReplacementStringsData__replacement-cQKrFWgg-646357b9677184641bd69a9ac0261b7e",
+                         "orbactiontag":  "ReplacementStringsData__replacement-IvArEglQ-646357b9677184641bd69a9ac0261b7e",
+                         "burnactiontag":  "ReplacementStringsData__replacement-R11aGKVG-646357b9677184641bd69a9ac0261b7e",
+                         "frostbiteactiontag":  "ReplacementStringsData__replacement-V7esWoxP-646357b9677184641bd69a9ac0261b7e",
+                         "spikedactiontag":  "ReplacementStringsData__replacement-GR63mOcE-646357b9677184641bd69a9ac0261b7e",
+                         "poisonactiontag":  "ReplacementStringsData__replacement-g060IVc0-646357b9677184641bd69a9ac0261b7e",
+                         "attackbinding":  "ReplacementStringsData__replacement-gV22oxMt-646357b9677184641bd69a9ac0261b7e",
+                         "attackbindings":  "ReplacementStringsData__replacement-lOpFTwqC-646357b9677184641bd69a9ac0261b7e",
+                         "basicbinding":  "ReplacementStringsData__replacement-eRQgkk3v-646357b9677184641bd69a9ac0261b7e",
+                         "coldicon":  "ReplacementStringsData__replacement-aC4omhRB-28c08da6ffc23384ca2b2b455b523862",
+                         "fireicon":  "ReplacementStringsData__replacement-5eEIRYtv-28c08da6ffc23384ca2b2b455b523862",
+                         "physicalicon":  "ReplacementStringsData__replacement-8TTVlrFd-28c08da6ffc23384ca2b2b455b523862",
+                         "magicalicon":  "ReplacementStringsData__replacement-Yw3QN58a-28c08da6ffc23384ca2b2b455b523862",
+                         "elementalicon":  "ReplacementStringsData__replacement-4psvtlEz-28c08da6ffc23384ca2b2b455b523862",
+                         "potentialdamage":  "ReplacementStringsData__replacement-aE7glDWs-28c08da6ffc23384ca2b2b455b523862",
+                         "needless":  "ReplacementStringsData__replacement-GL2XbqPS-e5af5d3490540d249a7933cf46467520",
+                         "kwill":  "ReplacementStringsData__replacement-61zYobW9-e5af5d3490540d249a7933cf46467520",
+                         "unbound":  "ReplacementStringsData__replacement-gENCH8cY-e5af5d3490540d249a7933cf46467520",
+                         "inkbound":  "ReplacementStringsData__replacement-qvVOty3v-e5af5d3490540d249a7933cf46467520",
+                         "inkbounds":  "ReplacementStringsData__replacement-ILlcdl9O-e5af5d3490540d249a7933cf46467520",
+                         "/style":  "ReplacementStringsData__replacement-IIyCTPm9-e5af5d3490540d249a7933cf46467520",
+                         "keywordNPC":  "ReplacementStringsData__replacement-Q7aP0uUI-e5af5d3490540d249a7933cf46467520",
+                         "objectiveNPC":  "ReplacementStringsData__replacement-IcIPEazI-e5af5d3490540d249a7933cf46467520",
+                         "repositoryNarrator":  "ReplacementStringsData__replacement-7dqM1U56-e5af5d3490540d249a7933cf46467520",
+                         "author":  "ReplacementStringsData__replacement-F948JJeK-e5af5d3490540d249a7933cf46467520",
+                         "authors":  "ReplacementStringsData__replacement-lV8wyoFp-e5af5d3490540d249a7933cf46467520",
+                         "repository":  "ReplacementStringsData__replacement-0LDaLtlH-e5af5d3490540d249a7933cf46467520",
+                         "bindery":  "ReplacementStringsData__replacement-j0EQzIh6-e5af5d3490540d249a7933cf46467520",
+                         "uhn":  "ReplacementStringsData__replacement-bdk1AV89-e5af5d3490540d249a7933cf46467520",
+                         "keyword":  "ReplacementStringsData__replacement-88GRcdkT-e5af5d3490540d249a7933cf46467520",
+                         "objective":  "ReplacementStringsData__replacement-IbVqr4vm-e5af5d3490540d249a7933cf46467520",
+                         "q":  "ReplacementStringsData__replacement-YwYTfxkK-e5af5d3490540d249a7933cf46467520",
+                         "narratorCounselor":  "ReplacementStringsData__replacement-PdHAgvf0-e5af5d3490540d249a7933cf46467520",
+                         "narratorStigmatist":  "ReplacementStringsData__replacement-dXkF3Itw-e5af5d3490540d249a7933cf46467520",
+                         "narratorTinkerer":  "ReplacementStringsData__replacement-yhz0p4H2-e5af5d3490540d249a7933cf46467520",
+                         "narratorGatekeeper":  "ReplacementStringsData__replacement-q7rPnhTq-e5af5d3490540d249a7933cf46467520",
+                         "narratorGardener":  "ReplacementStringsData__replacement-5JnPGpc0-e5af5d3490540d249a7933cf46467520",
+                         "narratorScribe":  "ReplacementStringsData__replacement-lkfEBAuM-e5af5d3490540d249a7933cf46467520",
+                         "HOTKEY_INTERACT":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_INSPECT":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_USEBINDING":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_ENDTURN":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_DISPLAYFULLINFO":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_PING":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_SCROLLLEFT":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_SCROLLRIGHT":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_MENUWHEEL":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_PARTYSCREEN":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "GAMEPAD_LEFT_THUMBSTICK":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "GAMEPAD_RIGHT_THUMBSTICK":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "HOTKEY_SELECTHUD":  "EmptyString-00000000-00000000000000000000000000000000",
+                         "KeyRemapLabel_MovementUp":  "ReplacementStringsData__replacement-ObuucOXe-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_MovementDown":  "ReplacementStringsData__replacement-MEcMWBEf-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_MovementLeft":  "ReplacementStringsData__replacement-OThxW1Pg-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_MovementRight":  "ReplacementStringsData__replacement-R8bd6o3L-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_MovementGamepad":  "ReplacementStringsData__replacement-W5dbS0Q4-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_WorldClick":  "ReplacementStringsData__replacement-nRNV2Rzx-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_CancelTargeting":  "ReplacementStringsData__replacement-1TewpXXW-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_ResetPosition":  "ReplacementStringsData__replacement-wnLeMThy-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ability1":  "ReplacementStringsData__replacement-LB01yDwX-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ability2":  "ReplacementStringsData__replacement-colfo3pa-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ability3":  "ReplacementStringsData__replacement-JNnnlGw8-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ability4":  "ReplacementStringsData__replacement-hrOGpMrC-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ability5":  "ReplacementStringsData__replacement-KpkB2H9y-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_EndTurn":  "ReplacementStringsData__replacement-xqtbNRIC-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_DisplayFullInfo":  "ReplacementStringsData__replacement-8LE9H4pe-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_CameraDrag":  "ReplacementStringsData__replacement-e1ThX0Jz-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_Ping":  "ReplacementStringsData__replacement-6QF9SWhc-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_DisplayDetails":  "ReplacementStringsData__replacement-OXY3ouvz-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_StatDetailsScreen":  "ReplacementStringsData__replacement-RnHNjs5P-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_LogbookScreen":  "ReplacementStringsData__replacement-9fxaW1JH-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_CosmeticsScreen":  "ReplacementStringsData__replacement-Q4e6nJTm-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_LevelPassScreen":  "ReplacementStringsData__replacement-DCvSew1T-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_EmoteScreen":  "ReplacementStringsData__replacement-GuALs6rO-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_FeedbackScreen":  "ReplacementStringsData__replacement-VY9MAhpW-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_EscapeScreen":  "ReplacementStringsData__replacement-psntqymh-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_ChatPageUp":  "ReplacementStringsData__replacement-CwlQ7mLM-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_ChatPageDown":  "ReplacementStringsData__replacement-pMEDB8pT-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_ChatTabSettings":  "ReplacementStringsData__replacement-NAkyJgUw-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_AdvanceDialogue":  "ReplacementStringsData__replacement-oIEVlHEh-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_FriendsScreen":  "ReplacementStringsData__replacement-jsj5VJRK-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_PartyDetailsScreen":  "ReplacementStringsData__replacement-oxyXMVvr-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_InteractClosest":  "ReplacementStringsData__replacement-jgkgorhM-c5afd999847ce6e44bc56d5b886ddb51",
+                         "KeyRemapLabel_KeyboardCycleInteractables":  "ReplacementStringsData__replacement-wnL7QHto-c5afd999847ce6e44bc56d5b886ddb51",
+                         "se":  "ReplacementStringsData__replacement-cCP0oXIw-8727cde4ae43ef9409a3bef2534f0104",
+                         "/se":  "ReplacementStringsData__replacement-LXCzQYDQ-8727cde4ae43ef9409a3bef2534f0104",
+                         "burn":  "ReplacementStringsData__replacement-hwulYu8d-8727cde4ae43ef9409a3bef2534f0104",
+                         "poison":  "ReplacementStringsData__replacement-RJknR7SC-8727cde4ae43ef9409a3bef2534f0104",
+                         "frostbite":  "ReplacementStringsData__replacement-noTR2N4v-8727cde4ae43ef9409a3bef2534f0104",
+                         "spiked":  "ReplacementStringsData__replacement-TWu7ht4z-8727cde4ae43ef9409a3bef2534f0104",
+                         "bleed":  "ReplacementStringsData__replacement-3RPrBmBS-8727cde4ae43ef9409a3bef2534f0104",
+                         "precise":  "ReplacementStringsData__replacement-DLhNMwNN-8727cde4ae43ef9409a3bef2534f0104",
+                         "dazed":  "ReplacementStringsData__replacement-famCeUXE-8727cde4ae43ef9409a3bef2534f0104",
+                         "blur":  "ReplacementStringsData__replacement-C9Ab9a6z-8727cde4ae43ef9409a3bef2534f0104",
+                         "ensnared":  "ReplacementStringsData__replacement-PVtasCab-8727cde4ae43ef9409a3bef2534f0104",
+                         "hex":  "ReplacementStringsData__replacement-WaoqGqRx-8727cde4ae43ef9409a3bef2534f0104",
+                         "marked":  "ReplacementStringsData__replacement-lP2ggBuh-8727cde4ae43ef9409a3bef2534f0104",
+                         "resistant":  "ReplacementStringsData__replacement-3mXBUzTD-8727cde4ae43ef9409a3bef2534f0104",
+                         "rooted":  "ReplacementStringsData__replacement-PS71cMwM-8727cde4ae43ef9409a3bef2534f0104",
+                         "sap":  "ReplacementStringsData__replacement-9kPeHH7m-8727cde4ae43ef9409a3bef2534f0104",
+                         "shatter":  "ReplacementStringsData__replacement-rc2thYsp-8727cde4ae43ef9409a3bef2534f0104",
+                         "shatteredwill":  "ReplacementStringsData__replacement-CkggNIqx-8727cde4ae43ef9409a3bef2534f0104",
+                         "vigor":  "ReplacementStringsData__replacement-rUKXt1vG-8727cde4ae43ef9409a3bef2534f0104",
+                         "vulnerable":  "ReplacementStringsData__replacement-uqg6UpKv-8727cde4ae43ef9409a3bef2534f0104",
+                         "smite":  "ReplacementStringsData__replacement-oMkSGAv0-8727cde4ae43ef9409a3bef2534f0104",
+                         "heat":  "ReplacementStringsData__replacement-ASz1Gq9A-8727cde4ae43ef9409a3bef2534f0104",
+                         "psicharge":  "ReplacementStringsData__replacement-4tXV7l3A-8727cde4ae43ef9409a3bef2534f0104",
+                         "psicharges":  "ReplacementStringsData__replacement-Qw92SvDn-8727cde4ae43ef9409a3bef2534f0104",
+                         "thread":  "ReplacementStringsData__replacement-JV2ayG01-8727cde4ae43ef9409a3bef2534f0104",
+                         "threaded":  "ReplacementStringsData__replacement-ATxJBD9d-8727cde4ae43ef9409a3bef2534f0104",
+                         "threads":  "ReplacementStringsData__replacement-rPcCBYyd-8727cde4ae43ef9409a3bef2534f0104",
+                         "shuriken":  "ReplacementStringsData__replacement-TTblAChe-8727cde4ae43ef9409a3bef2534f0104",
+                         "sentineldrone":  "ReplacementStringsData__replacement-pmsTx8cx-8727cde4ae43ef9409a3bef2534f0104",
+                         "sentineldrones":  "ReplacementStringsData__replacement-C7woWt8o-8727cde4ae43ef9409a3bef2534f0104",
+                         "crush":  "ReplacementStringsData__replacement-w5LctbUU-8727cde4ae43ef9409a3bef2534f0104",
+                         "drone":  "ReplacementStringsData__replacement-yYrOEQA7-8727cde4ae43ef9409a3bef2534f0104",
+                         "toxic":  "ReplacementStringsData__replacement-LsupmqQs-8727cde4ae43ef9409a3bef2534f0104",
+                         "shocked":  "ReplacementStringsData__replacement-NO9EDkrA-8727cde4ae43ef9409a3bef2534f0104",
+                         "wildfire":  "ReplacementStringsData__replacement-VXWF1fVo-8727cde4ae43ef9409a3bef2534f0104",
+                         "dread":  "ReplacementStringsData__replacement-BHwIRy3V-8727cde4ae43ef9409a3bef2534f0104",
+                         "gaze":  "ReplacementStringsData__replacement-GyLE8Scg-8727cde4ae43ef9409a3bef2534f0104",
+                         "criticalcharge":  "ReplacementStringsData__replacement-ptyObrro-8727cde4ae43ef9409a3bef2534f0104",
+                         "cbpassivebuilder":  "ReplacementStringsData__replacement-u8nWqVDc-8727cde4ae43ef9409a3bef2534f0104",
+                         "cbpassive":  "ReplacementStringsData__replacement-4hMaOfpE-8727cde4ae43ef9409a3bef2534f0104",
+                         "gkpassive":  "ReplacementStringsData__replacement-xuxmpPHz-8727cde4ae43ef9409a3bef2534f0104",
+                         "infusion":  "ReplacementStringsData__replacement-jN4NR3Vc-8727cde4ae43ef9409a3bef2534f0104",
+                         "hemorrhage":  "ReplacementStringsData__replacement-BaUhDCgQ-8727cde4ae43ef9409a3bef2534f0104",
+                         "burnout":  "ReplacementStringsData__replacement-QWVnDwaC-8727cde4ae43ef9409a3bef2534f0104",
+                         "debuff":  "ReplacementStringsData__replacement-eAo0Yyh7-8727cde4ae43ef9409a3bef2534f0104",
+                         "divinetouch":  "ReplacementStringsData__replacement-EbEYoTsJ-8727cde4ae43ef9409a3bef2534f0104",
+                         "momentum":  "ReplacementStringsData__replacement-sEl7aYX5-8727cde4ae43ef9409a3bef2534f0104",
+                         "barrier":  "ReplacementStringsData__replacement-UfhAhPyX-8727cde4ae43ef9409a3bef2534f0104",
+                         "seabreach.choice.formatstring":  "ReplacementStringsData__replacement-H02Q35fG-e44ec726ce3c92a4390c2feb7a6bc34a",
+                         "slice1":  "ReplacementStringsData__replacement-GgXO3hKq-a8a4fd1edee22ca4bb6f22eeccdc3b6e",
+                         "slice2":  "ReplacementStringsData__replacement-Vo7eIWCc-a8a4fd1edee22ca4bb6f22eeccdc3b6e",
+                         "physicalpowericon":  "ReplacementStringsData__replacement-VQqHQgmk-958125399bd77e94d8685666a3fe8673",
+                         "magicalpowericon":  "ReplacementStringsData__replacement-qjb1Fm3L-958125399bd77e94d8685666a3fe8673",
+                         "critdamageicon":  "ReplacementStringsData__replacement-se724xng-958125399bd77e94d8685666a3fe8673",
+                         "critchanceicon":  "ReplacementStringsData__replacement-Sj3WtnOU-958125399bd77e94d8685666a3fe8673",
+                         "maxhpicon":  "ReplacementStringsData__replacement-y04mOIYz-958125399bd77e94d8685666a3fe8673",
+                         "healicon":  "ReplacementStringsData__replacement-4NyUgSUJ-958125399bd77e94d8685666a3fe8673",
+                         "shieldicon":  "ReplacementStringsData__replacement-vwVEYJhy-958125399bd77e94d8685666a3fe8673",
+                         "manaperorbicon":  "ReplacementStringsData__replacement-DlYIoy1d-958125399bd77e94d8685666a3fe8673",
+                         "manaperturnicon":  "ReplacementStringsData__replacement-DqDPrQ7T-958125399bd77e94d8685666a3fe8673",
+                         "shieldperturnicon":  "ReplacementStringsData__replacement-pI7r9C99-958125399bd77e94d8685666a3fe8673",
+                         "damageresisticon":  "ReplacementStringsData__replacement-ytC7Ak5X-958125399bd77e94d8685666a3fe8673",
+                         "abilitypowericon":  "ReplacementStringsData__replacement-RGSESrkF-958125399bd77e94d8685666a3fe8673",
+                         "manaicon":  "ReplacementStringsData__replacement-Wvr0pesO-958125399bd77e94d8685666a3fe8673",
+                         "orbchanceicon":  "ReplacementStringsData__replacement-ybprM1zb-958125399bd77e94d8685666a3fe8673",
+                         "hpicon":  "ReplacementStringsData__replacement-lYk564Mt-958125399bd77e94d8685666a3fe8673",
+                         "movementicon":  "ReplacementStringsData__replacement-uP7U7Cb8-958125399bd77e94d8685666a3fe8673",
+                         "cooldownperorbicon":  "ReplacementStringsData__replacement-xBENkjUt-958125399bd77e94d8685666a3fe8673",
+                         "runcurrencyicon":  "ReplacementStringsData__replacement-aXIy5Om0-958125399bd77e94d8685666a3fe8673",
+                         "goldcurrencyicon":  "ReplacementStringsData__replacement-gRu4fqJ2-958125399bd77e94d8685666a3fe8673",
+                         "frostbitedamageicon":  "ReplacementStringsData__replacement-S8FJgGQ6-958125399bd77e94d8685666a3fe8673",
+                         "poisondamageicon":  "ReplacementStringsData__replacement-aq4kxU0b-958125399bd77e94d8685666a3fe8673",
+                         "spikeddamageicon":  "ReplacementStringsData__replacement-e24hvoxP-958125399bd77e94d8685666a3fe8673",
+                         "burndamageicon":  "ReplacementStringsData__replacement-EhNqhg2g-958125399bd77e94d8685666a3fe8673",
+                         "bleeddamageicon":  "ReplacementStringsData__replacement-fJI5ja5m-958125399bd77e94d8685666a3fe8673",
+                         "costdiscounticon":  "ReplacementStringsData__replacement-HydLBpdC-958125399bd77e94d8685666a3fe8673",
+                         "physicalactionicon":  "ReplacementStringsData__replacement-69McVwIp-958125399bd77e94d8685666a3fe8673",
+                         "magicalactionicon":  "ReplacementStringsData__replacement-1V10YCX3-958125399bd77e94d8685666a3fe8673",
+                         "teleportactionicon":  "ReplacementStringsData__replacement-p6bqthV6-958125399bd77e94d8685666a3fe8673",
+                         "basicactionicon":  "ReplacementStringsData__replacement-FkncuIX3-958125399bd77e94d8685666a3fe8673",
+                         "attackactionicon":  "ReplacementStringsData__replacement-24IuHaBF-958125399bd77e94d8685666a3fe8673",
+                         "smitedamageicon":  "ReplacementStringsData__replacement-7aScj6zF-958125399bd77e94d8685666a3fe8673",
+                         "burndamage":  "ReplacementStringsData__replacement-2L5nMkmE-e8e95af128442e449b8b818e4ab3c218",
+                         "poisondamage":  "ReplacementStringsData__replacement-hMxOUaDw-e8e95af128442e449b8b818e4ab3c218",
+                         "spikeddamage":  "ReplacementStringsData__replacement-1tYowCHE-e8e95af128442e449b8b818e4ab3c218",
+                         "frostbitedamage":  "ReplacementStringsData__replacement-K0f92BX3-e8e95af128442e449b8b818e4ab3c218",
+                         "physical":  "ReplacementStringsData__replacement-yWtV0Ny3-e8e95af128442e449b8b818e4ab3c218",
+                         "magical":  "ReplacementStringsData__replacement-PAaS0S5D-e8e95af128442e449b8b818e4ab3c218",
+                         "maxhp":  "ReplacementStringsData__replacement-OsyYsNUz-e8e95af128442e449b8b818e4ab3c218",
+                         "healthresource":  "ReplacementStringsData__replacement-eAMWfmLP-e8e95af128442e449b8b818e4ab3c218",
+                         "abilitypower":  "ReplacementStringsData__replacement-YDr7RRFo-e8e95af128442e449b8b818e4ab3c218",
+                         "manapool":  "ReplacementStringsData__replacement-56I6BXN1-e8e95af128442e449b8b818e4ab3c218",
+                         "manaresource":  "ReplacementStringsData__replacement-5LvKd8LT-e8e95af128442e449b8b818e4ab3c218",
+                         "shieldresource":  "ReplacementStringsData__replacement-c3QzbLWD-e8e95af128442e449b8b818e4ab3c218",
+                         "shieldperturnstat":  "ReplacementStringsData__replacement-Xu3wC8V7-e8e95af128442e449b8b818e4ab3c218",
+                         "costreduction":  "ReplacementStringsData__replacement-Wl4wfX8q-e8e95af128442e449b8b818e4ab3c218",
+                         "manaperorb":  "ReplacementStringsData__replacement-VU2E1bM0-e8e95af128442e449b8b818e4ab3c218",
+                         "physicalpower":  "ReplacementStringsData__replacement-2G4Xafnt-e8e95af128442e449b8b818e4ab3c218",
+                         "magicpower":  "ReplacementStringsData__replacement-jehh5sz6-e8e95af128442e449b8b818e4ab3c218",
+                         "rungold":  "ReplacementStringsData__replacement-0yW3eqOo-e8e95af128442e449b8b818e4ab3c218",
+                         "cooldown":  "ReplacementStringsData__replacement-5BNrTtMW-e8e95af128442e449b8b818e4ab3c218",
+                         "critchance":  "ReplacementStringsData__replacement-QdE5d77Q-e8e95af128442e449b8b818e4ab3c218",
+                         "critdamage":  "ReplacementStringsData__replacement-7KnbQ0vE-e8e95af128442e449b8b818e4ab3c218",
+                         "damageresist":  "ReplacementStringsData__replacement-v5ODoTUL-e8e95af128442e449b8b818e4ab3c218",
+                         "manacost":  "ReplacementStringsData__replacement-1P3IC5J0-e8e95af128442e449b8b818e4ab3c218",
+                         "glyph":  "ReplacementStringsData__replacement-CuA1WD32-e8e95af128442e449b8b818e4ab3c218",
+                         "singleglyph":  "ReplacementStringsData__replacement-Bg5EcNHe-e8e95af128442e449b8b818e4ab3c218",
+                         "cooldownperorb":  "ReplacementStringsData__replacement-gj5XOjJ7-e8e95af128442e449b8b818e4ab3c218",
+                         "cd":  "ReplacementStringsData__replacement-s2eyeypb-e8e95af128442e449b8b818e4ab3c218",
+                         "cds":  "ReplacementStringsData__replacement-axJxADR1-e8e95af128442e449b8b818e4ab3c218",
+                         "orb":  "ReplacementStringsData__replacement-bVchYrIo-e8e95af128442e449b8b818e4ab3c218",
+                         "orbs":  "ReplacementStringsData__replacement-jXBtaUmt-e8e95af128442e449b8b818e4ab3c218",
+                         "movement":  "ReplacementStringsData__replacement-TDJ4zFXc-e8e95af128442e449b8b818e4ab3c218",
+                         "movementperturn":  "ReplacementStringsData__replacement-13DPekON-e8e95af128442e449b8b818e4ab3c218",
+                         "bleeddamage":  "ReplacementStringsData__replacement-keBU2tJs-e8e95af128442e449b8b818e4ab3c218",
+                         "smitedamage":  "ReplacementStringsData__replacement-CELOtQJx-e8e95af128442e449b8b818e4ab3c218",
+                         "oa":  "ReplacementStringsData__replacement-BdW2gCha-96c382f7c24056649a127dab1c58d3cb",
+                         "ca":  "ReplacementStringsData__replacement-u1pq65bq-96c382f7c24056649a127dab1c58d3cb"
+                     }
+}

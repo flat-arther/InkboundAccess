@@ -26,8 +26,23 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (manager == null) return;
-            Close(visual);
+            if (Open.TryGetValue(visual, out var existing))
+            {
+                var focus = manager.CaptureFocus(existing);
+                manager.Batch(() =>
+                {
+                    var native = new[] { visual.button1, visual.button2, visual.button3 };
+                    int index = (int)visual.escapeHotkeyAction;
+                    existing.SetDefaultActionWidget(index >= 0 && index < native.Length && native[index].gameObject.activeSelf
+                        ? existing.Find(w => w.Id == existing.Id + ":button:" + index)
+                        : existing.GetActionButtons().Find(w => !w.IsHidden()));
+                    foreach (var widget in existing.Walk()) widget.Refresh();
+                    if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
+                });
+                return;
+            }
 
+            int id = ++_nextId;
             var buttons = new List<Button>();
             var game = new[] { visual.button1, visual.button2, visual.button3 };
             var escape = (int)visual.escapeHotkeyAction;
@@ -35,17 +50,16 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < game.Length; i++)
             {
                 var gameButton = game[i];
-                if (!gameButton.gameObject.activeSelf) continue;
                 int index = i;
-                var button = new Button(null, () => Click(visual, gameButton))
+                var button = new Button($"dialog:{id}:button:{index}", () => Click(visual, gameButton))
                 {
                     Label = new Dynamic<string>(() => GameText.Label(gameButton)),
                 }.Mirror(gameButton);
-                if (index == escape) defaultButton = buttons.Count;
+                if (index == escape && gameButton.gameObject.activeSelf) defaultButton = buttons.Count;
                 buttons.Add(button);
             }
+            if (defaultButton < 0) defaultButton = buttons.FindIndex(w => !w.IsLocallyHidden());
 
-            int id = ++_nextId;
             var content = new List<Widget>
             {
                 new StaticText($"dialog:{id}:text") { Label = new Dynamic<string>(() => GameText.Of(visual.titleLocStringEvent)) },
@@ -64,7 +78,7 @@ namespace InkboundAccess.Screens
             {
                 if (e.When != EventWhen.Before) return;
                 e.Prevent();
-                Escape(visual, escape);
+                Escape(visual, (int)visual.escapeHotkeyAction);
             });
             Open[visual] = dialog;
             Visible[visual] = Usable(visual);

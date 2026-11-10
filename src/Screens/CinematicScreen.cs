@@ -46,6 +46,13 @@ namespace InkboundAccess.Screens
                 return;
             }
             if (_root != null && !_root.Destroyed && ReferenceEquals(playing, _cinematic)) return;
+            if (_root != null && !_root.Destroyed)
+            {
+                _cinematic = playing;
+                _skipRequested = false;
+                _root.Refresh();
+                return;
+            }
             Close();
             if (UIManager.Instance == null) return;
             _cinematic = playing;
@@ -69,7 +76,7 @@ namespace InkboundAccess.Screens
         {
             Id = "SkipCinematic:" + key,
             Key = key,
-            Phase = InputPhase.Release,
+            Phase = InputPhase.Press, AllowRepeat = false,
             Description = "cinematic.skip",
             Action = e =>
             {

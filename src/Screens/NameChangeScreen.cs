@@ -49,13 +49,14 @@ namespace InkboundAccess.Screens
             _visual = visual;
             _name = new EditBox("appearance:name-dialog:edit")
             {
-                Label = new Dynamic<string>(() => Loc.T("appearance.display_name")), Multiline = false,
-                Description = new Dynamic<string>(() => Loc.T("appearance.name_help")),
+                // The shipped field has no titleLocEvent; its native screen caption names the action.
+                Label = new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), Multiline = false,
+                Description = new Dynamic<string>(() => Loc.T("appearance.name_help", new { action = GameText.Label(visual.confirmButton) })),
             };
             _name.SetFocusSound(() => Guard(() => { if (Usable) visual.inputFieldContainer.Button.PlayHoverAudio(); }));
             _name.OnInput.Subscribe(e => Guard(() =>
             {
-                if (Usable && e.Phase == Input.InputPhase.Release && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
+                if (Usable && e.Phase == Input.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
                     visual.inputFieldContainer.Button.PlaySelectAudio();
             }));
             _name.OnValueChange.Subscribe(e => Guard(() =>
@@ -64,13 +65,13 @@ namespace InkboundAccess.Screens
             }));
             var confirm = new Button("appearance:name-dialog:confirm", () => Guard(Submit))
             {
-                Label = new Dynamic<string>(() => Loc.T("appearance.confirm_name")),
+                Label = new Dynamic<string>(() => GameText.Label(visual.confirmButton)),
             }.Mirror(visual.confirmButton);
             var cancel = new Button("appearance:name-dialog:cancel", () => Guard(Close))
             {
-                Label = new Dynamic<string>(() => Loc.T("appearance.close")),
+                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
             }.Mirror(visual.xButton);
-            _root = Dialog.Make("appearance:name-dialog", new Dynamic<string>(() => Loc.T("appearance.change_name")), new Widget[] { _name }, new[] { confirm, cancel });
+            _root = Dialog.Make("appearance:name-dialog", new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), new Widget[] { _name }, new[] { confirm, cancel });
             _root.Layer = 75;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); Guard(Close); } });

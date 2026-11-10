@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Localization;
+using InkboundAccess.Speech;
+using InkboundAccess.UI.Widgets;
+
+namespace InkboundAccess.UI
+{
+    /// <summary>Civ's persistent typeahead session, with fixed manual clearing/result navigation.</summary>
+    internal sealed class TypeToFind
+    {
+        private readonly UIManager _manager;
+        private Container _scope;
+        private Widget _owner;
+        private string _anchorKey, _query = "";
+        internal TypeToFind(UIManager manager) { _manager = manager; }
+        internal string Query => _query;
+        internal bool HasQuery => _scope != null && Active(_scope);
+        internal bool ClearActive() => _scope != null && Clear(_scope);
+        internal bool BackspaceActive() => _scope != null && Backspace(_scope);
+
+        internal bool Active(Container scope)
+        {
+            if (_scope?.Manager != _manager || _owner?.Manager != _manager || _manager.ActiveRoot != _owner) Reset();
+            return _query.Length > 0 && _scope == scope;
+        }
+
+        private void Reset() { _scope = null; _owner = null; _anchorKey = null; _query = ""; }
+        internal void ClearForAction() => Reset();
+
+        internal bool Append(Container scope, string text)
+        {
+            if (!scope.TypeToFindEnabled || string.IsNullOrEmpty(text)
+                || _manager.CurrentPath.Any(w => w is GameView || w is IKeyCapture)) return false;
+            bool active = Active(scope);
+            if (!active && !TypeaheadSearch.IsValidSearchStartCharacter(text)) return false;
+            if (!active)
+            {
+                Reset(); _scope = scope; _owner = scope.Root;
+                _anchorKey = _manager.FocusedWidget?.EffectiveFocusKey;
+            }
+            ClearTreeDescent(scope);
+            string folded = TypeaheadSearch.FoldText(text);
+            bool repeat = _query.Length == 1 && _query[0] < 128 && text.Length == 1 && text[0] < 128 && _query == folded;
+            if (!repeat) _query += folded;
+            var matches = Results(scope);
+            if (matches.Count == 0) { NoMatch(); return false; }
+            int index = repeat ? matches.FindIndex(r => r.Candidate.Widget == _manager.FocusedWidget) : -1;
+            return Choose(matches[(index + 1) % matches.Count].Candidate.Widget);
+        }
+
+        internal bool Backspace(Container scope)
+        {
+            if (!Active(scope)) return false;
+            ClearTreeDescent(scope);
+            // One Unicode scalar, as in Civ's full UTF-8-character deletion (never half a surrogate).
+            int length = _query.Length;
+            int remove = length >= 2 && char.IsLowSurrogate(_query[length - 1]) && char.IsHighSurrogate(_query[length - 2]) ? 2 : 1;
+            _query = _query.Substring(0, length - remove);
+            if (_query.Length == 0) { Reset(); ScreenReader.Say(Loc.T("modsettings.search_cleared")); return true; }
+            var matches = Results(scope);
+            if (matches.Count == 0) { NoMatch(); return false; }
+            return Choose(matches[0].Candidate.Widget);
+        }
+
+        internal bool Navigate(Container scope, int direction)
+        {
+            if (!Active(scope)) return false;
+            var matches = Results(scope);
+            if (matches.Count == 0) { NoMatch(); return true; }
+            int index = -1;
+            for (var node = _manager.FocusedWidget; node != null && node != scope; node = node.Parent)
+            {
+                index = matches.FindIndex(result => result.Candidate.Widget == node);
+                if (index >= 0) break;
+            }
+            int next = index < 0 ? (direction > 0 ? 0 : matches.Count - 1) : index + direction;
+            bool wrapped = next < 0 || next >= matches.Count;
+            next = (next + matches.Count) % matches.Count;
+            if (Choose(matches[next].Candidate.Widget) && wrapped) scope.NotifySearchWrap(direction);
+            return true;
+        }
+
+        internal bool Clear(Container scope)
+        {
+            if (!Active(scope)) return false;
+            Reset(); ScreenReader.Say(Loc.T("modsettings.search_cleared")); return true;
+        }
+
+        internal void FocusChanged(IReadOnlyList<Widget> path)
+        {
+            if (_scope != null && !path.Contains(_scope)) Reset();
+        }
+
+        internal void Detached(Widget widget)
+        {
+            if (widget == _scope || widget == _owner) Reset();
+        }
+
+        internal void WidgetEvent(string name, WidgetEvent payload)
+        {
+            if (_query.Length == 0) return;
+            if (payload is ActionEvent action && action.When == EventWhen.After) return;
+            if (payload is ValueChangeEvent value && value.When == EventWhen.After && name != "TextChange") return;
+            switch (name)
+            {
+                case "Activation": case "RowActivation": case "SortChanged": case "ValueChange": case "TextChange": case "Expanded": case "Collapsed": case "Opened": case "Closed":
+                    Reset(); break;
+            }
+        }
+
+        private List<SearchResult> Results(Container scope)
+        {
+            var anchor = _manager.FindByFocusKey(scope, _anchorKey) ?? _manager.FocusedWidget;
+            return TypeaheadSearch.FindResults(scope, _query, anchor).ToList();
+        }
+
+        private bool Choose(Widget target)
+        {
+            if (target.Manager != _manager || target.Root != _owner || target.IsLocallyHidden()) return false;
+            (target as TreeItem)?.ClearDescent();
+            return _manager.SetFocus(target, exact: true);
+        }
+
+        private static void ClearTreeDescent(Container scope)
+        {
+            if (scope is Tree) foreach (var node in scope.Walk().OfType<TreeItem>()) node.ClearDescent();
+        }
+
+        private static void NoMatch() => ScreenReader.Say(Loc.T("modsettings.search_no_match"));
+    }
+}

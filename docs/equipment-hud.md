@@ -1,0 +1,77 @@
+# Equipment HUD
+
+Focused item details use [custom review buffers](item-buffers.md) through the
+existing Alt review controls. Artwork is included there; F2 retains its stats action.
+
+Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
+activation or close key does not repeat the action; navigation retains held-key repeat.
+
+`Screens/EquipmentHud.cs` adds one Equipment tree to `GameViewScreen.Root`, alongside the gameplay
+View. Tab and Shift+Tab move between gameplay, Equipment, Party and Menu; Escape from the tree returns to gameplay.
+This is the local player's HUD. The [Party tree](party-hud.md) follows it and combines member
+status with teammate build inspection.
+
+The tree has three initially collapsed categories followed by a trinket leaf, in this order:
+
+- Bindings: five slots, with current name, adjusted Will cost, base cooldown, remaining cooldown,
+  full effect text and ascended state. Expand a binding to review its augments, including rarity
+  and effect descriptions. Enter/Space on a binding or an augment child selects that binding.
+- Consumables: two slots, including empty slots. Each occupied row reads its name, rarity and effect
+  description; Enter/Space uses that slot. Moving and dropping use keys on the slot, without child
+  action buttons.
+- Vestiges: seven slots, with name, rarity, combined primary/dynamic attribute totals and effect
+  descriptions. Expand a vestige for its set names; use its custom buffer for current counts
+  and all threshold breakdowns, as in draft and replacement buffers. Vestiges and their set rows have no activation handler.
+- Trinket: equipped trinket name, with a live description and the native referenced counter where
+  supplied, or No trinket. This is read-only and resolves current state on each read.
+
+| Control | Action |
+| --- | --- |
+| Tab / Shift+Tab | Move between gameplay, Equipment, Party and Menu |
+| Up / Down | Browse visible tree rows |
+| Right / Left | Expand/enter details or return/collapse |
+| Enter / Space | Select a binding (including from an augment child), or use a consumable |
+| Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
+| Delete on a consumable | Drop through the native inventory handler |
+| Escape in Equipment | Return to gameplay |
+| 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
+| 6 / 7 in gameplay | Use consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
+
+Number actions remain remappable through `InputBindings.json`. Their registration and activation
+now belong to `EquipmentHud`; navigation no longer sends direct binding activation events. Both
+tree and shortcut activation submit the native hand's game button, preserving the game's selection
+logic and its selection sound. Successful submissions silently focus the gameplay View. HUD focus
+uses native hand-button hover cues; detail rows use their owning binding/vestige's cue. Move/drop
+play the native item button's selection cue before invoking their native operation.
+
+Consumable movement uses the same `WorldCommandSwapInventorySlots` as native dragging. That command
+requires two valid occupied inventory slots, so it exchanges two carried items; it cannot move an
+item into an empty slot. At an outer boundary, movement does nothing. After the native inventory
+reflects a swap, focus follows the moved item to its destination slot. Drop uses
+`OnItemGamepadDropped`; the game remains authoritative about combat and item drop restrictions.
+Use follows the native selection handler, including combat-only consumable checks.
+
+Rows refresh from current game state on Unity's thread. Unchanged occupants retain their widgets,
+expansion and focus; changed occupants replace rows and invalidate deferred activation. Actions
+re-resolve native entity/inventory/binding handles and check native readiness, swap mode, and the
+active root. World shortcuts apply while gameplay View has focus, not while browsing the tree.
+
+## Game View lifecycle
+
+`GameViewScreen` constructs its root at plugin initialization so scanner/navigation can attach
+their existing controls, but does not add it to `UIManager` then. A Harmony postfix on the declared
+`GameFsmSystem.SetNewGameSate` method mounts it when the native FSM enters `World`, including the
+hub, prologue, new runs and resumed gameplay. It remains mounted across world transitions and
+detaches on entering other states, including menu, end-run and error transitions. Its scanner and
+navigation children survive detachment; equipment rows and remembered expansion reset on exit.
+In-game dialogs/settings retain their own higher roots and own focus while open.
+
+## Verification
+
+`scripts/probes/VerifyEquipmentHud.cs` exercises isolated native visual/model fixtures: Game View
+menu/world/transition/exit/remount lifecycle, slot counts and Tab navigation, binding row/number
+selection, augment activation bubbling, consumable rows/6/7, native select/hover cue calls, silent
+focus return, Delete drop, directional swaps and moved-item focus, stable expansion, and stale
+deferred-action rejection. It intercepts commands, speech and sound, and routes intercepted submits
+through native `AbilityUI`/`InventoryItemUI` selection code. It does not verify audible output or
+real run transactions. The draft/replacement probe remains a separate regression check.

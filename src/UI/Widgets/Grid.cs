@@ -19,10 +19,11 @@ namespace InkboundAccess.UI.Widgets
 
         public Grid(string id = null) : base(id, navigation: false)
         {
+            TypeToFindEnabled = true;
             Role = "grid";
             WrapAround = false;
-            BindMove("Up", Key.UpArrow, false, "action.up", () => NavigateVertical(-1));
-            BindMove("Down", Key.DownArrow, false, "action.down", () => NavigateVertical(1));
+            BindMove("Up", Key.UpArrow, false, "action.up", () => Manager?.TypeToFind.Navigate(this, -1) == true || NavigateVertical(-1));
+            BindMove("Down", Key.DownArrow, false, "action.down", () => Manager?.TypeToFind.Navigate(this, 1) == true || NavigateVertical(1));
             BindMove("Left", Key.LeftArrow, false, "action.left", () => NavigateHorizontal(-1));
             BindMove("Right", Key.RightArrow, false, "action.right", () => NavigateHorizontal(1));
             BindMove("First", Key.Home, false, "action.first_item", () => NavigateTierEdge(-1));
@@ -40,6 +41,22 @@ namespace InkboundAccess.UI.Widgets
         });
 
         public int ColumnCount => _columns.Count;
+        public override IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips)
+        {
+            if (TypeToFindCandidateProvider != null)
+            {
+                foreach (var candidate in base.GetTypeToFindCandidates(includeTooltips)) yield return candidate;
+                yield break;
+            }
+            int index = 1;
+            foreach (var tier in AllTiers())
+                foreach (var cell in tier.Children)
+                {
+                    if (cell.IsHidden()) continue;
+                    string label = cell.GetLabel();
+                    if (label.Length > 0) yield return new SearchCandidate(cell, label, index++, includeTooltips ? cell.GetDescription() : "");
+                }
+        }
         public int RowCount => AllTiers().Select(t => t.Children.Count).DefaultIfEmpty(0).Max();
 
         public Container AddColumn(Dynamic<string> header = default, Dynamic<bool> hidden = default, int width = 1)

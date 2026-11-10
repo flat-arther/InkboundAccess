@@ -1,8 +1,15 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
+using InkboundAccess.Localization;
 using ShinyShoe;
+using ShinyShoe.Ares;
+using ShinyShoe.SharedDataLoader;
 using TMPro;
+using UnityEngine.Localization;
 using UnityEngine.Localization.Components;
+using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Screens
 {
@@ -10,7 +17,85 @@ namespace InkboundAccess.Screens
     public static class GameText
     {
         /// <summary>The game's localization, captured when a screen registers. Needed to resolve data keys.</summary>
-        public static LocalizationSystem.State.IReadonly Localization { get; set; }
+        private static LocalizationSystem.State.IReadonly _localization;
+        public static LocalizationSystem.State.IReadonly Localization
+        {
+            get => _localization;
+            set
+            {
+                _localization = value;
+                GameIcons.NativeText = key => value != null && value.TryLocalize(key, null, null, false, null, out var raw) ? raw : null;
+            }
+        }
+
+        public static string WillCost(int amount) => Loc.T("format.resource_cost", new { amount, resource = GameIcons.WillName });
+
+        public static string CurrencyName(CurrencyVisualEntry currency, long amount)
+        {
+            if (currency == null) return "";
+            // Match native unlock notifications: give this read its own count
+            // variable without changing the shared currency asset's string.
+            var text = new LocalizedString {
+                TableReference = currency.LocString.TableReference,
+                TableEntryReference = currency.LocString.TableEntryReference };
+            text.SetLongVariable("count", amount);
+            return TextUtil.StripRichText(text.GetLocalizedString());
+        }
+        public static string Cooldown(int turns) => turns > 0 ? Loc.T("format.cooldown", new { turns }) : "";
+
+        /// <summary>Append the native card's stat/keyword explanations, shared with aspect readouts.</summary>
+        public static string WithKeywords(string text, IEnumerable<Data.HelperData> helpers,
+            ILocalizationParameterContext context, IEnumerable<Data.StatData> stats = null, string sourceKey = null, AssetLibrary assets = null)
+        {
+            var parts = new List<Message> { Message.Raw(text) };
+            assets = assets ?? Exploration.WorldModel.Application?.AssetLibrary;
+            if (assets != null)
+            {
+                parts.AddRange(ItemKeywords.TextEntries(ItemKeywords.Expand(sourceKey, helpers, assets, stats), context).Select(entry => Message.Raw(entry)));
+                return Message.Join("\n", parts.ToArray()).Resolve();
+            }
+            var seen = new HashSet<string>();
+            void Add(string id, string nameKey, string descriptionKey)
+            {
+                if (!seen.Add(id)) return;
+                string name = Format(nameKey, context), description = Format(descriptionKey, context);
+                if (name == "" && description == "") return;
+                parts.Add(Message.Raw(Loc.T("format.keyword", new { name, description })));
+            }
+            foreach (var helper in helpers ?? Enumerable.Empty<Data.HelperData>())
+                if (helper != null) Add("helper:" + helper.Guid, helper.NameKey, helper.DescriptionKey);
+            foreach (var stat in stats ?? Enumerable.Empty<Data.StatData>())
+                if (stat != null) Add("stat:" + stat.Guid, stat.NameKey, stat.DescriptionKey);
+            return Message.Join("\n", parts.ToArray()).Resolve();
+        }
+
+        internal static string BindingKeywords(string text, Data.AbilityData data, EntityHandle owner,
+            WorldState.IReadonly world, AssetLibrary assets)
+        {
+            var helpers = new List<Data.HelperData>();
+            StatusEffectHelper.PopulateAdditionalHelperDatasFromAbilityData(data, owner, world.GetStatusEffectDBRo(), helpers);
+            using (UnitEntityLocalizationContext.GetFromPool(owner, owner, DamagePreviewType.HelperData, assets, world, out var context))
+                return WithKeywords(text, helpers, context, sourceKey: data.DescriptionKey, assets: assets);
+        }
+
+        internal static string EquipmentKeywords(string text, Data.EquipmentData data, EntityHandle owner,
+            WorldState.IReadonly world, AssetLibrary assets)
+        {
+            using (UnitEntityLocalizationContext.GetFromPool(owner, owner, DamagePreviewType.HelperData, assets, world, out var context))
+                return WithKeywords(text, data.AdditionalHelperDatas, context,
+                    data.GetEquipmentAttributeStatEntries().Where(s => s.IsPrimaryAttribute).Select(s => s.StatData), data.DescriptionKey, assets);
+        }
+
+        internal static string EffectKeywords(string text, Data.StatusEffectData data, EntityHandle owner,
+            WorldState.IReadonly world, AssetLibrary assets)
+        {
+            using (StatusEffectDataLocalizationContext.GetFromPool(data, owner, owner, world, assets, out var context))
+                return WithKeywords(text, data.GetAdditionalHelperDatas(), context, sourceKey: data.DescriptionKey, assets: assets);
+        }
+
+        /// <summary>Use the actual stat for icon-only tooltip rows; a shared sprite does not identify a stat.</summary>
+        public static string StatValue(string preparedSpan, ShinyShoe.Ares.SharedSOs.StatData stat) =>
+            TextUtil.StripRichText(GameIcons.FormatStat(preparedSpan, Key(stat.NameKey)));
 
         /// <summary>
         /// The resolved string of a localize event. Resolved from its string reference rather than the TMP text,
@@ -41,6 +126,32 @@ namespace InkboundAccess.Screens
             return text != "" ? text : Of(label);
         }
 
+        private static readonly Dictionary<string, LocalizedString> UiStrings = new Dictionary<string, LocalizedString>();
+
+        /// <summary>Native static UI captions whose label lives outside the interactive component.
+        /// Keep the localized reference, not translated text, so a language change is reflected immediately.</summary>
+        public static string UI(string key) => Native("UIStaticStringTable", key);
+        public static string DialogOption(string option) => Native("DialogStaticStringTable", "Dialog_Option_" + option);
+        public static string CosmeticSlot(CosmeticSlotType slot, bool fullEmoteName = true) => Native("CosmeticSlotStaticStringTable",
+            "CosmeticSlot_" + (!fullEmoteName && slot.IsEmoteSlot() ? "Emote" : slot == CosmeticSlotType.None ? "CosmeticBundle" : slot.ToString()));
+
+        private static string Native(string table, string key)
+        {
+            try
+            {
+                string identity = table + ":" + key;
+                if (!UiStrings.TryGetValue(identity, out var reference))
+                    UiStrings[identity] = reference = new LocalizedString {
+                        TableReference = table, TableEntryReference = key };
+                return TextUtil.StripRichText(reference.GetLocalizedString()) ?? "";
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogDebug($"[GameText:UI] {key}: {e.Message}");
+                return "";
+            }
+        }
+
         private static readonly Regex Parameter = new Regex(@"\[([^\[\]]+)\]", RegexOptions.Compiled);
 
         /// <summary>
@@ -55,6 +166,10 @@ namespace InkboundAccess.Screens
             return TextUtil.StripRichText(Fill(raw, context, 0)) ?? "";
         }
 
+        /// <summary>Resolve parameters left in a prepared card, preserving its stats and draft-specific filtering.</summary>
+        public static string Prepared(string text, ILocalizationParameterContext context) =>
+            TextUtil.StripRichText(Fill(text ?? "", context, 0)) ?? "";
+
         private static string Fill(string text, ILocalizationParameterContext context, int depth)
         {
             text = text.Replace("[oa]", "").Replace("[ca]", "");
@@ -66,9 +181,17 @@ namespace InkboundAccess.Screens
         {
             try
             {
+                var icon = InkboundAccess.Localization.GameIcons.Keyword(name);
+                if (icon != null) return icon;
                 if (context != null && context.TryGetLocalizationParameterReplacementText(name, out var value))
                     return value;
-                if (depth < 4 && Localization.ReplacementStringLookupRo.TryGetReplacementString(name, out var replacement)
+                int colon = name.IndexOf(':');
+                if (context != null && colon > 0 && context.TryGetLocalizationParameterPluralAmount(name.Substring(0, colon), out int amount))
+                {
+                    string format = name.Substring(colon + 1);
+                    if (Regex.IsMatch(format, @"^[nNfFpP]\d?$") || format == "0") return amount.ToString(format);
+                }
+                if (depth < 4 && Localization != null && Localization.ReplacementStringLookupRo.TryGetReplacementString(name, out var replacement)
                     && Localization.TryLocalize(replacement.ReplacementTextKey, null, null, false, null, out var raw))
                     return Fill(raw, context, depth + 1);
             }
@@ -84,7 +207,7 @@ namespace InkboundAccess.Screens
         public static string Key(string key)
         {
             if (string.IsNullOrEmpty(key) || Localization == null) return "";
-            return TextUtil.StripRichText(Localization.LocalizeSafe(key)) ?? "";
+            return Localization.TryLocalize(key, out var text) ? TextUtil.StripRichText(text) ?? "" : "";
         }
     }
 }

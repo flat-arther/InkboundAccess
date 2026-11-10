@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../src/Buffers/BufferCollection.cs" Link="BufferCollection.cs" />
+    <Compile Include="../../src/Buffers/ReviewBuffer.cs" Link="ReviewBuffer.cs" />
+    <Compile Include="../../src/Buffers/BufferValues.cs" Link="BufferValues.cs" />
+  </ItemGroup>
+</Project>

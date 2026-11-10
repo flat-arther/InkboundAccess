@@ -24,12 +24,12 @@ namespace InkboundAccess.UI.Widgets
             BindListNavigation();
             Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Cancel(e); },
             });
             Bind(new InputBinding
             {
-                Id = "DefaultAction", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.activate",
+                Id = "DefaultAction", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
                 Action = e =>
                 {
                     e.Prevent();
@@ -71,7 +71,24 @@ namespace InkboundAccess.UI.Widgets
         {
             void Set()
             {
-                if (ButtonRow != null) RemoveChild(ButtonRow, destroy: true);
+                if (ButtonRow != null)
+                {
+                    var focus = Manager?.CaptureFocus(ButtonRow);
+                    foreach (var child in ButtonRow.GetChildren())
+                        if (!buttons.Contains(child as Button)) ButtonRow.RemoveChild(child, destroy: true);
+                    for (int i = 0; i < buttons.Count; i++)
+                    {
+                        var button = buttons[i];
+                        if (button.Parent == ButtonRow)
+                        {
+                            if (button.IndexInParent != i) ButtonRow.ReorderChild(button, i);
+                        }
+                        else ButtonRow.AddChild(button, i);
+                    }
+                    DefaultAction = buttons.Count > defaultIndex ? buttons[defaultIndex] : null;
+                    if (focus != null) Manager.RestoreFocus(ButtonRow, focus, announce: false);
+                    return;
+                }
                 var row = new HorizontalList(Id + ":buttons") { Transparent = true, PositionChildren = false, WrapAround = false };
                 row.BindNavigation(Key.UpArrow, Key.DownArrow);
                 row.Bind(new InputBinding

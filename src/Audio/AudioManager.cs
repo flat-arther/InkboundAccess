@@ -32,6 +32,7 @@ namespace InkboundAccess.Audio
             public Vector3? Position;
             public Vector3? ListenerPosition;
             public float MaxDistance;
+            public byte[] Source;
         }
 
         private sealed class Pending
@@ -45,6 +46,7 @@ namespace InkboundAccess.Audio
         private readonly AudioPlayer _player;
         private readonly Dictionary<string, SoundDefinition> _definitions = new Dictionary<string, SoundDefinition>();
         private readonly Dictionary<string, Record> _sounds = new Dictionary<string, Record>();
+        private readonly Dictionary<string, Record> _voices = new Dictionary<string, Record>();
         private readonly Dictionary<string, List<Record>> _tags = new Dictionary<string, List<Record>>();
         private readonly Dictionary<string, float> _tagVolumes = new Dictionary<string, float>();
         private readonly HashSet<string> _disabledTags = new HashSet<string>();
@@ -77,10 +79,12 @@ namespace InkboundAccess.Audio
                 if (!_tags.ContainsKey(definition.Tag)) _tags.Add(definition.Tag, new List<Record>());
                 try
                 {
+                    var source = File.ReadAllBytes(Path.Combine(directory, definition.Tag, definition.File));
                     var record = new Record
                     {
                         Definition = definition,
-                        Sound = _player.Load(Path.Combine(directory, definition.Tag, definition.File)),
+                        Sound = _player.Load(source),
+                        Source = source,
                         Gain = (float)Math.Pow(10, definition.Gain / 20)
                     };
                     _sounds.Add(definition.Id, record);
@@ -181,6 +185,50 @@ namespace InkboundAccess.Audio
             return true;
         }
 
+        /// <summary>Independent emitter keyed by stable owner ID. Reuses decoded voices until released.</summary>
+        public bool PlayVoiceAt(string voiceId, string id, Vector3 position, float volume, PlaybackOptions options = null)
+        {
+            var template = GetRecord(id);
+            if (template == null || !IsTagEnabled(template.Definition.Tag)) return false;
+            if (!(options?.Listener).HasValue && Listener == null) throw new InvalidOperationException("Positional sounds need a listener");
+            if (PanDistance <= 0 || PitchDistance <= 0 || (options?.MaxDistance ?? MaxDistance) <= 0)
+                throw new InvalidOperationException("Positional mixing distances must be positive");
+            if (_voices.TryGetValue(voiceId, out var record) && record.Definition.Id != id)
+            { ReleaseVoice(voiceId); record = null; }
+            if (record == null)
+            {
+                record = new Record { Definition = template.Definition, Source = template.Source,
+                    Gain = template.Gain, Sound = _player.Load(template.Source) };
+                _voices.Add(voiceId, record);
+                _tags[record.Definition.Tag].Add(record);
+            }
+            if (!CanPlay(record, options)) return false;
+            record.Sound.Stop();
+            record.Volume = volume;
+            record.Position = position;
+            record.ListenerPosition = options?.Listener;
+            record.MaxDistance = options?.MaxDistance ?? MaxDistance;
+            record.Sound.Looping = options?.Loop ?? false;
+            if (!ApplyPosition(record)) { ClearPosition(record); return false; }
+            record.Sound.Play();
+            return true;
+        }
+
+        public void UpdateVoicePosition(string voiceId, Vector3 position)
+        {
+            ThrowIfDisposed();
+            if (_voices.TryGetValue(voiceId, out var record)) record.Position = position;
+        }
+
+        public void ReleaseVoice(string voiceId)
+        {
+            ThrowIfDisposed();
+            if (!_voices.TryGetValue(voiceId, out var record)) return;
+            _voices.Remove(voiceId);
+            _tags[record.Definition.Tag].Remove(record);
+            record.Sound.Dispose();
+        }
+
         public void Queue(string id, double delayMilliseconds, PlaybackOptions options = null) => Enqueue(id, null, delayMilliseconds, options);
         public void QueueAt(string id, Vector3 position, double delayMilliseconds, PlaybackOptions options = null) => Enqueue(id, position, delayMilliseconds, options);
 
@@ -228,14 +276,14 @@ namespace InkboundAccess.Audio
         {
             foreach (var definition in _definitions.Values)
                 if (definition.Tag == tag) ClearQueued(definition.Id);
-            foreach (var record in GetTag(tag)) Stop(record.Definition.Id);
+            foreach (var record in GetTag(tag)) { record.Sound.Stop(); ClearPosition(record); }
         }
 
         public void PauseTag(string tag)
         {
             foreach (var definition in _definitions.Values)
                 if (definition.Tag == tag) ClearQueued(definition.Id);
-            foreach (var record in GetTag(tag)) Pause(record.Definition.Id);
+            foreach (var record in GetTag(tag)) { record.Sound.Pause(); ClearPosition(record); }
         }
 
         public float GetTagVolume(string tag) => _tagVolumes.TryGetValue(tag, out float volume) ? volume : 1;
@@ -263,16 +311,8 @@ namespace InkboundAccess.Audio
         public void Tick()
         {
             ThrowIfDisposed();
-            foreach (var record in _sounds.Values)
-            {
-                if (!record.Position.HasValue) continue;
-                if (!record.Sound.IsPlaying) ClearPosition(record);
-                else if (!ApplyPosition(record))
-                {
-                    record.Sound.Stop();
-                    ClearPosition(record);
-                }
-            }
+            UpdatePositions(_sounds.Values);
+            UpdatePositions(_voices.Values);
             var now = _clock.Elapsed.TotalMilliseconds;
             var due = new List<Pending>();
             for (int i = _pending.Count - 1; i >= 0; i--)
@@ -288,6 +328,20 @@ namespace InkboundAccess.Audio
             }
         }
 
+        private void UpdatePositions(IEnumerable<Record> records)
+        {
+            foreach (var record in records)
+            {
+                if (!record.Position.HasValue) continue;
+                if (!record.Sound.IsPlaying) ClearPosition(record);
+                else if (!ApplyPosition(record))
+                {
+                    record.Sound.Stop();
+                    ClearPosition(record);
+                }
+            }
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
@@ -295,6 +349,7 @@ namespace InkboundAccess.Audio
             _pending.Clear();
             _player.Dispose();
             _sounds.Clear();
+            _voices.Clear();
             _tags.Clear();
         }
     }

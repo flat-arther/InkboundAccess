@@ -1,3 +1,4 @@
+using InkboundAccess.Buffers;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -52,11 +53,11 @@ namespace InkboundAccess.Screens
             state.List.Add(state.Advance);
             state.List.Bind(new InputBinding
             {
-                Id = "Advance", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.activate",
+                Id = "Advance", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
                 Action = e =>
                 {
                     // The focused button handles its own Enter. From the text, use that same activation
-                    // path, including its deferred callback, so one key release advances exactly once.
+                    // path, including its deferred callback, so one initial key press advances exactly once.
                     if (state.Advance.HasFocus) return;
                     e.Prevent();
                     state.Advance.Activate(e);
@@ -81,6 +82,7 @@ namespace InkboundAccess.Screens
                     Label = new Dynamic<string>(() => Reward(reward)),
                     Hidden = new Dynamic<bool>(() => !Quest(visual) || visual.isDazzle || reward == null || !reward.gameObject.activeInHierarchy),
                 });
+                ItemBufferSources.Inventory(content[content.Count - 1], () => reward);
             }
             state.Accept = ActionButton(id + ":accept", visual, state, visual.questAcceptButton, "conversation.accept");
             state.TurnIn = ActionButton(id + ":turnin", visual, state, visual.questTurnInButton, "conversation.turn_in");

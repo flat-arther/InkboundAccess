@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using InkboundAccess.Combat;
+
+internal static class Program
+{
+    private static int _checks;
+    private static readonly ZoneTransitions Transitions = new ZoneTransitions();
+
+    private static ZoneTransitions.Zone Zone(string id, string damage, bool danger = true) => new ZoneTransitions.Zone
+    {
+        Id = id, Damage = damage, Speech = id + " " + damage, Danger = danger,
+    };
+
+    private static void Check(string expected, params ZoneTransitions.Zone[] zones) => CheckContext(expected, "combat1", true, false, zones);
+
+    private static void CheckContext(string expected, string context, bool inside, bool repeat, params ZoneTransitions.Zone[] zones)
+    {
+        string actual = string.Join(";", Transitions.Read(context, inside, zones, repeat, "Combat area"));
+        if (actual != expected) throw new Exception($"Expected [{expected}], got [{actual}]");
+        _checks++;
+    }
+
+    private static void Main()
+    {
+        CheckEnemyIdentities();
+        Check("Combat area");
+        Check(""); // Remaining on clear ground is silent.
+        Check("cone 10", Zone("cone", "10"));
+        Check("", Zone("cone", "10"));
+        Check("circle 5", Zone("cone", "10"), Zone("circle", "5"));
+        Check("", Zone("circle", "5")); // Leaving just one overlapping threat is silent.
+        Check("circle 15", Zone("circle", "15")); // Scaling band changes without leaving.
+        Check("", Zone("circle", "15"));
+        Check("blight 8", Zone("circle", "15"), Zone("blight", "8"));
+        Check("", Zone("blight", "8")); // No clear-ground announcement while blight remains.
+        Check("Combat area");
+        Check("cone 10;blight 8", Zone("cone", "10"), Zone("blight", "8"));
+        CheckContext("cone 10;blight 8", "combat1", true, true, Zone("cone", "10"), Zone("blight", "8"));
+        Check("", Zone("cone", "10"), Zone("blight", "8")); // Repeating does not cause another entry.
+        Check("Combat area;aura helpful", Zone("aura", "helpful", false));
+        Check("", Zone("aura", "helpful", false));
+        CheckContext("Combat area;aura helpful", "combat1", true, true, Zone("aura", "helpful", false));
+        CheckContext("", "combat1", false, false); // Cursor outside arena must not claim clear combat ground.
+        CheckContext("", "combat1", false, true);
+        Check("Combat area");
+        CheckContext("cone 10", "combat2", true, false, Zone("cone", "10"));
+        CheckContext("cone 10", "combat3", true, false, Zone("cone", "10")); // Context changes discard old memberships.
+        Transitions.Reset();
+        CheckContext("cone 10", "combat3", true, false, Zone("cone", "10"));
+        Transitions.Reset();
+        var cone = Zone("cone", "10"); cone.ExitSpeech = "cone out";
+        var circle = Zone("circle", "5"); circle.ExitSpeech = "circle out";
+        Check("cone 10;circle 5", cone, circle);
+        Check("cone out", circle);
+        Check("Combat area");
+        Check("cone 10", cone);
+        CheckContext("cone out", "combat1", false, false);
+        CheckContext("", "combat1", false, false);
+        CheckTeamWarnings();
+        CheckSpawnZones();
+        Console.WriteLine($"PASS: {_checks} checks covering enemy identities, overlaps, scaling, blight, clear ground, auras, repeat, arena bounds, team warnings and reset.");
+    }
+
+    private static void CheckTeamWarnings()
+    {
+        var changes = new ZoneTransitions();
+        var warning = new ZoneTransitions.Zone { Id = "boss:attack", Speech = "Team effect\nYou\nNext turn" };
+        var active = new List<ZoneTransitions.Zone> { warning };
+        void Count(int expected, string context, List<ZoneTransitions.Zone> current)
+        {
+            int actual = changes.Read(context, false, current, false, null).Count;
+            if (actual != expected) throw new Exception($"Team warning: expected {expected}, got {actual}");
+            _checks++;
+        }
+        Count(1, "turn1", active);
+        Count(0, "turn1", active);
+        warning.Speech = "Team effect\nYou and ally\nNext turn";
+        Count(1, "turn1", active);
+        Count(0, "turn1", new List<ZoneTransitions.Zone>()); // Cancellation is silent.
+        Count(1, "turn1", active); // A returning native intent is a new warning.
+        Count(1, "turn2", active);
+        Count(0, "turn2", active);
+    }
+
+    private static void CheckSpawnZones()
+    {
+        var transitions = new ZoneTransitions();
+        var first = new ZoneTransitions.Zone { Id = "spawn:1", Speech = "Incoming spawn 1\nSpawn zone" };
+        var second = new ZoneTransitions.Zone { Id = "spawn:2", Speech = "Incoming spawn 2\nSpawn zone" };
+        var both = new List<ZoneTransitions.Zone> { first, second };
+        var entered = transitions.Read("combat", true, both, false, "Combat area");
+        if (entered.Count != 3 || !entered.Contains(first.Speech) || !entered.Contains(second.Speech))
+            throw new Exception("Overlapping spawn markers must both be inspectable without claiming danger");
+        _checks++;
+        if (transitions.Read("combat", true, both, false, "Combat area").Count != 0)
+            throw new Exception("Unchanged spawn membership must remain quiet");
+        _checks++;
+        if (transitions.Read("combat", true, both, true, "Combat area").Count != 3)
+            throw new Exception("Explicit cursor inspection must repeat both spawn markers");
+        _checks++;
+        if (transitions.Read("combat", true, new List<ZoneTransitions.Zone>(), false, "Combat area").Count != 0)
+            throw new Exception("Materializing spawns must not produce a hazard leave or target-out announcement");
+        _checks++;
+    }
+
+    private static void CheckEnemyIdentities()
+    {
+        var numbers = new EnemyIdentityNumbers();
+        void Identity(int expected, int entity, string name, string scenario)
+        {
+            int actual = numbers.Get(entity, name);
+            if (expected != actual) throw new Exception($"{scenario}: expected {expected}, got {actual}");
+            _checks++;
+        }
+        Identity(1, 50, "Jabber", "first observed Jabber");
+        Identity(2, 10, "Jabber", "second Jabber has a distinct identity regardless of entity ordering");
+        Identity(1, 20, "Crab", "each enemy name has its own counter");
+        Identity(2, 10, "Jabber", "scanner/cursor/events resolve the same entity");
+        Identity(3, 60, "Jabber", "reinforcements do not reuse dead enemies' numbers");
+        Identity(1, 50, "Jabber", "returning or dead entity keeps its original number");
+        Identity(2, 10, "Jabber", "aim changes do not renumber survivors");
+        numbers.Clear();
+        Identity(1, 10, "Jabber", "next combat clears both entity identities and counters");
+        Identity(2, 50, "Jabber", "previous first enemy has no stale identity");
+        Identity(1, 20, "Crab", "all kind counters reset");
+        numbers.Clear();
+        numbers.Clear();
+        Identity(1, 100, "Jabber", "repeated lifecycle resets are safe");
+    }
+}

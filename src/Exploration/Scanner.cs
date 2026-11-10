@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using InkboundAccess.Combat;
+using ShinyShoe.Ares;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -25,6 +27,10 @@ namespace InkboundAccess.Exploration
         private static int _player = -1;
         private static string _announcement;
         private static Vector3 _origin;
+        private static readonly HashSet<int> ValidTargets = new HashSet<int>();
+        private static int ValidTargetsCategory => ScanTaxonomy.ValidTargetsCategory;
+        internal static int? SelectedId => WorldModel.Available && _player == NavigationCursor.Player.Handle
+            && _stage == NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() ? Selection.Selected : null;
 
         public static void Initialize()
         {
@@ -41,18 +47,45 @@ namespace InkboundAccess.Exploration
             Register("ScannerPreviousCategory", Key.PageUp, () => Category(-1), ctrl: true);
             Register("ScannerNextSubcategory", Key.PageDown, () => Subcategory(1), shift: true);
             Register("ScannerPreviousSubcategory", Key.PageUp, () => Subcategory(-1), shift: true);
-            Register("ScannerReadTarget", Key.R, () => Browse(0));
-            Register("ScannerDescribeTarget", Key.X, Describe);
+            Register("ScannerDescribeTarget", Key.X, Describe, shift: true);
             Register("ScannerPosition", Key.K, WhereAmI, ctrl: true);
-            Register("ScannerMoveToTarget", Key.Home, MoveToTarget);
+            Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
             Register("ScannerTargetPosition", Key.End, ReadTargetPosition);
+            RegisterReview("Players", Key.Comma, "units.players");
+            RegisterReview("Enemies", Key.Period, "units.enemies");
+            RegisterReview("Characters", Key.N, "units.characters");
+            RegisterReview("Items", Key.M, "items");
+            RegisterReview("Travel", Key.V, "travel");
+            RegisterReview("Combat", Key.B, "combat");
         }
 
-        private static void Register(string id, Key key, Action action, bool ctrl = false, bool shift = false)
+        private static void RegisterReview(string group, Key key, string node)
+        {
+            Register("ScannerReviewNext" + group, key, () => Review(node, 1));
+            Register("ScannerReviewPrevious" + group, key, () => Review(node, -1), shift: true);
+        }
+
+        private static void Review(string node, int direction)
+        {
+            Rebuild();
+            for (int i = 0; i < ScanTaxonomy.Categories.Length; i++)
+            {
+                var category = ScanTaxonomy.Categories[i];
+                if (category.Key != ScanTaxonomy.Parent(node)) continue;
+                _category = i + 1;
+                _subcategory = category.Children.FindIndex(child => child.Key == node) + 1;
+                break;
+            }
+            Filter();
+            int index = Selection.Review(Ids, direction);
+            Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
+        }
+
+        private static void Register(string id, Key key, Action action, bool ctrl = false, bool shift = false, Key alternate = Key.None)
         {
             ModInput.RegisterGameAction(new InputBinding
             {
-                Id = id, Key = key, Ctrl = ctrl, Shift = shift, Description = "scanner.action." + id,
+                Id = id, Key = key, AlternateKey = alternate, Ctrl = ctrl, Shift = shift, Description = "scanner.action." + id,
                 When = e => WorldModel.Available,
                 Action = e =>
                 {
@@ -72,6 +105,13 @@ namespace InkboundAccess.Exploration
             bool available = WorldModel.Available;
             if (_wasAvailable && !available) Reset();
             _wasAvailable = available;
+            if (available) NormalizeCategory();
+        }
+
+        private static void NormalizeCategory()
+        {
+            int category = ScanTaxonomy.NormalizeCategory(_category, NavigationCursor.Aiming);
+            if (_category != category) { _category = category; _subcategory = 0; }
         }
 
         private static void Reset()
@@ -85,6 +125,7 @@ namespace InkboundAccess.Exploration
             _items.Clear();
             Current.Clear();
             Ids.Clear();
+            ValidTargets.Clear();
             WorldModel.Clear();
         }
 
@@ -94,7 +135,16 @@ namespace InkboundAccess.Exploration
             string stage = app.GetWorldClientRo().GetPredictedWorldStateRo().GetWorldGenerationDBRo().GetStageGuid();
             int player = app.GetNetworkRo().LocalEntityHandleInWorld.Handle;
             if (_stage != stage || _player != player) { Reset(); _stage = stage; _player = player; }
-            _items = WorldModel.Collect(out _origin);
+            bool aiming = NavigationCursor.Aiming;
+            NormalizeCategory();
+            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming);
+            ValidTargets.Clear();
+            if (aiming)
+                foreach (var item in _items)
+                    if (item.Id >= 0 && BindingTargets.CanAimAt(new EntityHandle(item.Id))) ValidTargets.Add(item.Id);
+            // Self is present for bindings which can affect the player, without adding a new
+            // self entry to the ordinary scanner groups or changing their existing controls.
+            _items.RemoveAll(item => item.Id == player && !ValidTargets.Contains(player));
             _items.Sort((a, b) =>
             {
                 int distance = a.DistanceTo(_origin).CompareTo(b.DistanceTo(_origin));
@@ -102,18 +152,18 @@ namespace InkboundAccess.Exploration
             });
         }
 
-        private static string NodeKey => _category == 0 ? null : _subcategory == 0
-            ? ScanTaxonomy.Categories[_category - 1].Key
+        private static string NodeKey => _subcategory == 0 ? ScanTaxonomy.CategoryKey(_category)
             : ScanTaxonomy.Categories[_category - 1].Children[_subcategory - 1].Key;
         private static string Label => NodeKey == null ? Loc.T("scanner.everything") : Loc.T("scanner.category." + NodeKey);
-        private static bool HasItems(string key) => _items.Exists(item => item.In(key));
+        private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => item.In(key));
 
         private static void Filter()
         {
             Current.Clear();
             Ids.Clear();
             foreach (var item in _items)
-                if (item.In(NodeKey)) { Current.Add(item); Ids.Add(item.Id); }
+                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id) : item.Id != _player && item.In(NodeKey))
+                { Current.Add(item); Ids.Add(item.Id); }
         }
 
         private static void Browse(int direction)
@@ -127,9 +177,9 @@ namespace InkboundAccess.Exploration
         private static void Category(int direction)
         {
             Rebuild();
-            int count = ScanTaxonomy.Categories.Length + 1;
+            int count = ScanTaxonomy.CategoryCount(NavigationCursor.Aiming);
             do { _category = (_category + direction + count) % count; }
-            while (_category != 0 && !HasItems(ScanTaxonomy.Categories[_category - 1].Key));
+            while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
             _subcategory = 0;
             Selection.Reset();
             AnnounceList();
@@ -138,7 +188,7 @@ namespace InkboundAccess.Exploration
         private static void Subcategory(int direction)
         {
             Rebuild();
-            if (_category == 0 || ScanTaxonomy.Categories[_category - 1].Children.Count == 0)
+            if (_category == 0 || _category == ValidTargetsCategory || ScanTaxonomy.Categories[_category - 1].Children.Count == 0)
             { Announce(Loc.T("scanner.no_subcategories")); return; }
             var children = ScanTaxonomy.Categories[_category - 1].Children;
             int count = children.Count + 1;
@@ -159,14 +209,15 @@ namespace InkboundAccess.Exploration
 
         private static string ItemLine(ScanItem item, int index)
         {
-            string text = Loc.T("scanner.item", new
+            SonarSystem.Review(item);
+            string label = item.SpokenName;
+            return Loc.T(item.IsHere ? "scanner.item_here" : "scanner.item", new
             {
-                name = item.Name,
+                name = label,
                 distance = Spatial.Meters(item.DistanceTo(_origin)),
                 direction = Spatial.Direction(item.Position.x - _origin.x, item.Position.z - _origin.z),
                 index = index + 1, count = Current.Count,
             });
-            return string.IsNullOrEmpty(item.State) ? text : Loc.T("scanner.join", new { first = text, second = item.State });
         }
 
         private static void Describe()
@@ -195,6 +246,7 @@ namespace InkboundAccess.Exploration
             int? selected = Selection.Selected;
             Rebuild();
             if (!selected.HasValue || Selection.Selected != selected) return null;
+            if (NodeKey == "validTargets" && !ValidTargets.Contains(selected.Value)) return null;
             return _items.Find(item => item.Id == selected.Value);
         }
 
@@ -208,7 +260,7 @@ namespace InkboundAccess.Exploration
         private static void ReadTargetPosition()
         {
             var target = FocusedTarget();
-            Announce(target == null ? Loc.T("scanner.no_target") : Loc.T("scanner.target_position", new
+            Announce(target == null ? Loc.T("scanner.no_target") : target.IsHere ? Loc.T("scanner.here") : Loc.T("scanner.target_position", new
             {
                 direction = Spatial.Direction(target.Position.x - _origin.x, target.Position.z - _origin.z),
                 distance = Spatial.Meters(target.DistanceTo(_origin)),
@@ -219,7 +271,7 @@ namespace InkboundAccess.Exploration
         {
             _announcement = text;
             _widget.Focus(announce: false);
-            _widget.Announce(interrupt: true);
+            _widget.Announce();
         }
     }
 }

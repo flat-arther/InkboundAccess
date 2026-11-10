@@ -2,6 +2,10 @@
 
 Build and install with `scripts\deploy.ps1`, then launch an opt-in debug session:
 
+The script enables the opt-in development server and asks Steam to launch Inkbound. Always launch
+through Steam; directly starting the executable has failed Steam locale initialization in debug runs.
+For live native-state queries without a saved probe, use the [HTTP development server](dev-server.md).
+
 ```powershell
 .\scripts\debug-game.ps1 -Start
 .\scripts\debug-game.ps1 -Command tree
@@ -37,7 +41,7 @@ are not taking over the desktop. Prefer the bridge for background work; use Comp
 or physical keyboard/mouse checks, bringing the game forward only when necessary.
 Debug launches automatically hide the game's own Unity window once it becomes available, without minimizing
 it. Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden`
-to return to background work. `state.windowVisibility` reports `pending`, `hidden`, or `visible`. The loader
+to return to background work. `state.windowVisibility` reports `pending`, `hidden`, or `visible`. The game
 may briefly display the window before the mod starts hiding it. Normal launches retain normal visibility.
 
 Probes are ordinary C# files exposing `public static string InkboundProbe.Run()`; use `-ProbeType`
@@ -48,11 +52,19 @@ identity (the script does this automatically). Loaded probe assemblies remain un
 this is live diagnostic code, not hot replacement of the mod. Keep probes short and synchronous:
 a blocked probe blocks the game, and a client timeout cannot stop code already executing.
 
-The bridge starts only when `INKBOUND_ACCESS_DEBUG=1` is inherited at launch; `-Start` sets it for
-the loader and restores the shell environment afterward. Normal launches have no bridge. There is
-no network listener: requests and atomic responses live under
+`scripts/probes/VerifySpeechInterrupts.cs` checks queued readouts and focus announcements, one silence
+per bound key-down, and no silence on repeats, key-up or unbound/disabled/unavailable actions. It also
+checks release activation and bubbling through multiple scopes. It temporarily intercepts Prism output
+and stop calls, sends no output to the screen reader, and restores its patches and UI manager afterward.
+It verifies interruption requests, not audible output.
+
+The bridge starts when `INKBOUND_ACCESS_DEBUG=1` is inherited at launch or the development-server
+startup marker is present. `-Start` enables the persistent marker and background mode before
+launching through Steam. Use `scripts/dev-game.ps1 -Disable` while closed to restore normal launches.
+The mailbox requests and atomic responses live under
 `BepInEx\config\InkboundAccess\debug\<pid>-<session>`. Treat write access there as permission to run
-code inside the game. `state` reports the game's background-update setting; keep the game active
+code inside the game. Marker-enabled sessions also have an authenticated loopback HTTP listener;
+see [development server](dev-server.md). `state` reports the game's background-update setting; keep the game active
 if it pauses updates when unfocused. Close debug sessions when finished:
 
 ```powershell

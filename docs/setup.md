@@ -22,6 +22,6 @@ The x64 `inkbound_miniaudio.dll` is included. To rebuild it after changing the n
 Its static CRT avoids an additional runtime dependency. Vendored headers preserve the Dos2Access version;
 ordinary managed builds need no download or C++ compiler.
 
-Launch the game with `<game>\steamclient_loader.exe`, with the working directory set to the game directory.
+Launch the game with `<game>\Inkbound.exe`, with the working directory set to the game directory.
 
 See [debugging.md](debugging.md) for live development and verification.

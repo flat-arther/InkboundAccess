@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Collections;
+using System.Linq;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using FixedPointy;
+using ShinyShoe.Ares;
+using ShinyShoe.Ares.WorldHandle;
+using ShinyShoe.SharedDataLoader;
+using Data = ShinyShoe.Ares.SharedSOs;
+
+// Exercise the installed mod against the actual native world/resolver without starting Unity.
+internal static class TelegraphChecks
+{
+    sealed class Library : AssetLibrary
+    {
+        internal Library(Data.AbilityData ability) : base(true)
+        {
+            typeof(AssetLibrary).GetField("_dataIdToEntry", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(this, new Dictionary<string, AssetLibraryManifest.Entry>
+                { { "test", new AssetLibraryManifest.Entry { asset = ability } } });
+        }
+        protected override AssetLibraryManifest CreateManifest() => throw new NotSupportedException();
+        protected override YamlTextResult LoadYamlTextOrBinary(AssetLibraryManifest.Entry entry) => throw new NotSupportedException();
+        internal void Add(string key, Data.BaseData data)
+        {
+            var entries = (Dictionary<string, AssetLibraryManifest.Entry>)typeof(AssetLibrary)
+                .GetField("_dataIdToEntry", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(this);
+            entries.Add(key, new AssetLibraryManifest.Entry { asset = data });
+        }
+    }
+    static int checks;
+    static MethodInfo tryShape;
+    const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    static void Set(object obj, string field, object value) => obj.GetType().GetField(field, Members).SetValue(obj, value);
+    static Fix F(double n) => Fix.Ratio((int)(n * 1000), 1000);
+    static FixVec2 V(double x, double y) => new FixVec2(F(x), F(y));
+    static void Check(bool ok, string label)
+    { if (!ok) throw new Exception(label); checks++; }
+    static void Near(double expected, double actual, string label)
+    { Check(Math.Abs(expected - actual) < .002, label + ": " + actual); }
+    static double Coordinate(object shape, string field, string axis)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var point = shape.GetType().GetField(field, fields).GetValue(shape);
+        return (double)point.GetType().GetField(axis, fields).GetValue(point);
+    }
+    static object Shape(WorldState world, EntityHandle owner, Data.TargetInfo info, FixVec2 target)
+    {
+        object[] args = { world, owner, info, target, null };
+        Check((bool)tryShape.Invoke(null, args), "Shape resolves: " + info.GetRangeMode());
+        return args[4];
+    }
+    static void Add(WorldState world, EntityHandle id, double x, double y, Team team)
+    {
+        world.GetWorldBoardDB().RegisterEntity(id);
+        world.GetWorldBoardDB().SetEntityPosition(id, V(x, y));
+        world.GetUnitCombatDB().RegisterEntity(id);
+        world.GetUnitCombatDB().SetTeam(id, team);
+        world.GetUnitCombatDB().SetStat(id, "nJj1wHLS", 100);
+        world.GetUnitCombatDB().SetTargetingRadius(id, F(.5));
+    }
+    public static void Main(string[] args)
+    {
+        AppDomain.CurrentDomain.AssemblyResolve += (sender, e) =>
+        {
+            string name = new AssemblyName(e.Name).Name + ".dll";
+            foreach (string dir in new[] { "Inkbound_Data/Managed", "BepInEx/plugins/InkboundAccess", "BepInEx/core" })
+            {
+                string path = Path.Combine(args[0], dir, name);
+                if (File.Exists(path)) return Assembly.LoadFrom(path);
+            }
+            return null;
+        };
+        try { Run(); }
+        catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode = 1; }
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Run()
+    {
+        var mod = Assembly.Load("InkboundAccess");
+        tryShape = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary", true)
+            .GetMethod("TryShape", BindingFlags.NonPublic | BindingFlags.Static);
+        var world = new WorldState();
+        var owner = new EntityHandle(1);
+        var blocker = new EntityHandle(2);
+        var arena = new EntityHandle(3);
+        Add(world, owner, 0, 0, Team.Enemy);
+        Add(world, blocker, 5, 0, Team.Friendly);
+        world.GetWorldBoardDB().RegisterEntity(arena);
+        world.GetCombatZoneDB().RegisterEntity(arena);
+        // Native registration is public; set the arena's test-only phase and radius by reflection.
+        var zone = typeof(CombatZoneDB).GetMethod("GetCombatZoneFromEntityHandle", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(world.GetCombatZoneDB(), new object[] { arena, true });
+        typeof(CombatZone).GetField("fenceRadius", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(zone, F(10));
+        var turns = (TurnPhaseStateMachine)((CombatZone)zone).GetCombatState().GetTurnPhaseStateMachineRo();
+        turns.SetState(TurnPhase.PlayerTurn, 0);
+        var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(1), F(12)), RangeMode.RuhnstoneStraightLineTargetLimit,
+            F(1.3), TeamAlignment.Friendly | TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+        var shape = Shape(world, owner, info, V(12, 0));
+        Near(1, Coordinate(shape, "Center", "X"), "Charge minimum");
+        Near(4.5, Coordinate(shape, "End", "X"), "Charge stops at target edge");
+        world.GetWorldBoardDB().SetEntityPosition(blocker, V(5, 3));
+        shape = Shape(world, owner, info, V(12, 0));
+        Near(10, Coordinate(shape, "End", "X"), "Charge stops at fence without blocker");
+        world.GetWorldBoardDB().SetEntityPosition(blocker, V(0, 6));
+        shape = Shape(world, owner, info, V(0, 12));
+        Near(5.5, Coordinate(shape, "End", "Z"), "Retargeted charge stops at target");
+        Near(0, Coordinate(shape, "End", "X"), "Retargeted charge direction");
+        world.GetUnitCombatDB().SetInvulnerable(blocker, true);
+        shape = Shape(world, owner, info, V(0, 12));
+        Near(10, Coordinate(shape, "End", "Z"), "Invulnerable unit does not block");
+        info.SetRangeMode(RangeMode.StraightLine);
+        shape = Shape(world, owner, info, V(12, 0));
+        Near(12, Coordinate(shape, "End", "X"), "Ordinary line retains full range");
+        info.SetRangeMode(RangeMode.Cone);
+        info.SetWidth(F(360));
+        Shape(world, owner, info, V(12, 0));
+        // Bomb spawn metadata: an actual regular intent with presentation None remains readable.
+        var ability = new Data.AbilityData();
+        typeof(Data.AbilityData).GetField("targetInfo", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(ability, info);
+        var library = new Library(ability);
+        world.GetUnitCombatDB().SetInvulnerable(blocker, false);
+        world.GetAIActionIntentDB().RegisterEntity(owner);
+        var getIntent = mod.GetType("InkboundAccess.Combat.IncomingThreats", true)
+            .GetMethod("GetIntent", BindingFlags.NonPublic | BindingFlags.Static);
+        foreach (var presentation in new[] { AIActionIntentType.None, AIActionIntentType.AlwaysOn, AIActionIntentType.ShowOnHover })
+        {
+            world.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn,
+                AIActionIntentTargetOnHitBehavior.Fixed, presentation, "test", V(12, 0), true, false);
+            Check(getIntent.Invoke(null, new object[] { owner, world, library, blocker, false }) != null,
+                "Regular intent available: " + presentation);
+        }
+        world.GetUnitCombatDB().SetIsDespawned(owner, true);
+        Check(getIntent.Invoke(null, new object[] { owner, world, library, blocker, false }) == null,
+            "Despawned source stays excluded");
+        world.GetUnitCombatDB().SetIsDespawned(owner, false);
+        world.GetUnitCombatDB().SetCombatZoneEntityHandle(owner, arena);
+        world.GetUnitCombatDB().SetCombatZoneEntityHandle(blocker, arena);
+        world.GetStatusEffectDB().RegisterEntity(owner);
+        world.GetStatusEffectDB().RegisterEntity(blocker);
+        TeamChecks(mod, world, owner, blocker, ability, info);
+        AuraChecks(mod, world, owner, blocker, arena, library);
+        SpawnChecks(mod, world, blocker, arena, library);
+        TriggerChecks(mod, world, owner, blocker);
+        Console.WriteLine("PASS: " + checks + " installed telegraph/native-world checks.");
+    }
+
+    static void TeamChecks(Assembly mod, WorldState world, EntityHandle owner, EntityHandle local,
+        Data.AbilityData ability, Data.TargetInfo info)
+    {
+        info.SetRangeMode(RangeMode.TeamImmediate);
+        var action = new Data.ActionData();
+        Set(action, "actionGraph", new Data.ActionGraph());
+        object wrapper = new Data.ActionDataWrapper();
+        Set(wrapper, "actionData", action);
+        Set(wrapper, "teamAlignment", TeamAlignment.Opponent);
+        var wrappers = ((Data.GenericSerializedListData<Data.ActionDataWrapper>)typeof(Data.AbilityData).GetField("actionDataWrappers", Members)
+            .GetValue(ability)).Entries;
+        wrappers.Add((Data.ActionDataWrapper)wrapper);
+        var eligible = mod.GetType("InkboundAccess.Combat.TeamThreats").GetMethod("Eligible", BindingFlags.NonPublic | BindingFlags.Static);
+        object[] args = { owner, local, ability, world, false };
+        Func<bool> run = () => { wrappers[0] = (Data.ActionDataWrapper)wrapper; return (bool)eligible.Invoke(null, args); };
+        Check(run() && (bool)args[4], "Unfiltered team attack has no movement escape");
+        world.GetWorldBoardDB().SetEntityPosition(local, V(100, -100));
+        Check(run(), "Team attack eligible after moving far away");
+        Set(wrapper, "targetFilterMode", TargetFilterMode.Closest);
+        Check(run() && !(bool)args[4], "Closest filter never claims movement cannot evade");
+        Set(wrapper, "targetFilterMode", TargetFilterMode.None);
+        Set(wrapper, "selfOnly", true);
+        Check(!run(), "Self-only phase actions are not team threats");
+        Set(wrapper, "selfOnly", false);
+        Set(wrapper, "unlockedByStatusEffect", new Data.StatusEffectData());
+        Check(!run(), "Locked actions are excluded");
+        Set(wrapper, "unlockedByStatusEffect", null);
+        var required = new Data.StatusEffectData();
+        Set(wrapper, "requiredStatusEffectFilter", new List<Data.StatusEffectData> { required });
+        Check(!run(), "Missing target status excludes action");
+        // Native wrappers cache their ID sets; retire that cache when changing fixture data.
+        Set(wrapper, "includedStatusEffectsLookup", null);
+        Set(wrapper, "requiredStatusEffectFilter", new List<Data.StatusEffectData>());
+        world.GetUnitCombatDB().SetIsDespawned(owner, true);
+        Check(!run(), "Team threat disappears with source despawn");
+        world.GetUnitCombatDB().SetIsDespawned(owner, false);
+    }
+
+    static void AuraChecks(Assembly mod, WorldState world, EntityHandle owner, EntityHandle local, EntityHandle arena, Library library)
+    {
+        var id = new EntityHandle(20);
+        var data = new Data.TotemData();
+        var hostile = new Data.TotemAuraData();
+        var friendly = new Data.TotemAuraData();
+        Set(hostile, "teamAlignment", TeamAlignment.Opponent);
+        Set(friendly, "teamAlignment", TeamAlignment.Friendly);
+        Set(data, "auraRange", F(3));
+        Set(data, "auras", new List<Data.TotemAuraData> { hostile, friendly });
+        library.Add("totem", data);
+        var totems = world.GetTotemDB();
+        world.GetWorldBoardDB().RegisterEntity(id);
+        totems.RegisterEntity(id);
+        totems.SetTotemDataGuid(id, "totem");
+        totems.SetCombatZoneHandle(id, arena);
+        totems.SetCreatorUnitHandle(id, owner);
+        totems.TryAddAura(id, hostile.Guid);
+        totems.TryAddAura(id, friendly.Guid);
+        var type = mod.GetType("InkboundAccess.Combat.AuraZones");
+        var collect = type.GetMethod("CollectNative", BindingFlags.NonPublic | BindingFlags.Static);
+        var affects = type.GetMethod("Affects", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<EntityHandle, bool> visible = h => true;
+        Func<object[]> zones = () => ((IEnumerable)collect.Invoke(null, new object[] { world, local, library, visible })).Cast<object>().ToArray();
+        var found = zones();
+        Check(found.Length == 1 && (bool)found[0].GetType().GetField("Hostile", Members).GetValue(found[0]), "Opposing-team aura classified hostile");
+        world.GetWorldBoardDB().SetEntityPosition(local, V(3.5, 0));
+        Check((bool)affects.Invoke(null, new[] { found[0], (object)local, world }), "Aura includes targeting-radius overlap at edge");
+        world.GetWorldBoardDB().SetEntityPosition(local, V(3.6, 0));
+        Check(!(bool)affects.Invoke(null, new[] { found[0], (object)local, world }), "Outside aura radius is clear");
+        totems.SetIsRemoved(id, true);
+        Check(zones().Length == 0, "Removed totem has no aura zones");
+        totems.SetIsRemoved(id, false);
+        visible = h => false;
+        Check(zones().Length == 0, "Hidden totem excluded");
+        visible = h => true;
+        Set(hostile, "unlockedByStatusEffect", new Data.StatusEffectData());
+        Check(zones().Length == 0, "Locked aura excluded");
+        Set(hostile, "unlockedByStatusEffect", null);
+        totems.SetCreatorUnitHandle(id, local);
+        found = zones();
+        Check(found.Length == 1 && !(bool)found[0].GetType().GetField("Hostile", Members).GetValue(found[0]), "Friendly aura remains inspectable without danger classification");
+    }
+
+    static void SpawnChecks(Assembly mod, WorldState world, EntityHandle local, EntityHandle arena, Library library)
+    {
+        var type = mod.GetType("InkboundAccess.Combat.IncomingSpawns");
+        const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
+        var collect = type.GetMethod("Collect", methods);
+        var count = type.GetMethod("Count", methods);
+        var first = new EntityHandle(30); var second = new EntityHandle(31);
+        var initial = new EntityHandle(32); var otherArena = new EntityHandle(33);
+        var active = new EntityHandle(34); var friendly = new EntityHandle(35);
+        foreach (var id in new[] { first, second, initial, otherArena, active, friendly })
+        {
+            Add(world, id, 2, 0, id == friendly ? Team.Friendly : Team.Enemy);
+            world.GetUnitCombatDB().SetCombatZoneEntityHandle(id, arena);
+            world.GetUnitCombatDB().SetIsPreSpawned(id, true);
+        }
+        var units = world.GetUnitCombatDB();
+        units.SetIsInitialWave(initial, true);
+        units.SetCombatZoneEntityHandle(otherArena, new EntityHandle(999));
+        units.SetIsPreSpawned(active, false);
+        Func<int> total = () => (int)count.Invoke(null, new object[] { world, local });
+        Check(total() == 2, "Spawn count includes only current revealed enemy reinforcements");
+        var zones = ((IEnumerable)collect.Invoke(null, new object[] { world, local })).Cast<object>().ToArray();
+        var shape = zones[0].GetType().GetField("Shape", Members).GetValue(zones[0]);
+        Near(2, Coordinate(shape, "Center", "X"), "Spawn zone follows native intended position");
+        var pointType = shape.GetType().GetField("Center", Members).FieldType;
+        Func<double, object> point = x => Activator.CreateInstance(pointType, Members, null, new object[] { x, 0d }, null);
+        var contains = shape.GetType().GetMethod("Contains", Members);
+        Check((bool)contains.Invoke(shape, new[] { point(2.4) }), "Cursor inside pending unit footprint enters spawn zone");
+        Check(!(bool)contains.Invoke(shape, new[] { point(2.6) }), "Cursor outside footprint does not enter spawn zone");
+        units.SetIsUnitSuspended(second, true);
+        Check(total() == 1, "Suspended pending unit excluded");
+        units.SetIsUnitSuspended(second, false);
+        units.SetIsDespawned(second, true);
+        Check(total() == 1, "Despawned pending unit excluded");
+        units.SetIsDespawned(second, false);
+        units.SetStat(second, "nJj1wHLS", 0);
+        Check(total() == 1, "Dead pending unit excluded");
+        units.SetStat(second, "nJj1wHLS", 100);
+        var message = mod.GetType("InkboundAccess.Localization.Message");
+        message.GetProperty("LocalizationResolver").SetValue(null, new Func<string, string, string>((table, key) =>
+            key == "spawns.total" ? "Incoming spawns: {count}" : key == "spawns.name" ? "Incoming spawn {number}" : key));
+        var name = type.GetMethod("Name", methods);
+        string firstName = (string)name.Invoke(null, new object[] { first, world, local });
+        string secondName = (string)name.Invoke(null, new object[] { second, world, local });
+        units.SetIsPreSpawned(first, false);
+        Check(total() == 1, "Materialized unit retires its spawn marker");
+        Check((string)name.Invoke(null, new object[] { second, world, local }) == secondName && firstName != secondName,
+            "Remaining marker retains its stable generic identity");
+        var format = mod.GetType("InkboundAccess.Combat.IncomingThreats").GetMethod("Format", methods);
+        var text = (string)format.Invoke(null, new object[] { world, world, new WorldStateChanges(), local, library, false });
+        Check(text.EndsWith("\nIncoming spawns: 1"), "I ends with current-world spawn total, rather than simulated activations");
+        units.SetIsPreSpawned(second, false);
+        text = (string)format.Invoke(null, new object[] { world, world, new WorldStateChanges(), local, library, true });
+        Check(text.EndsWith("\nIncoming spawns: 0"), "No pending spawns is explicit, including detailed incoming read");
+        var announcement = type.GetMethod("IsAnnouncement", methods);
+        Func<bool, bool, WorldStateChangeUnitAdded> added = (isInitial, resumed) => new WorldStateChangeUnitAdded(
+            new Data.UnitData(), first, arena, CharacterClassType.NONE, Team.Enemy, V(2,0), V(2,0), Fix.Zero,
+            F(.5), F(.5), "", new HpEnergyShield { hp = 100, maxHp = 100 }, FixColor3.Black, default(HairTints),
+            new CharacterFaceDecalPlacement[0], isInitial, true, false, resumed);
+        Check((bool)announcement.Invoke(null, new object[] { added(false, false), world, local }), "Real revealed reinforcement becomes an Events fact");
+        Check(!(bool)announcement.Invoke(null, new object[] { added(true, false), world, local }), "Hidden initial wave is not announced");
+        Check(!(bool)announcement.Invoke(null, new object[] { added(false, true), world, local }), "Resume snapshot does not replay incoming-spawn events");
+        var nativeZone = (CombatZone)typeof(CombatZoneDB).GetMethod("GetCombatZoneFromEntityHandle", Members)
+            .Invoke(world.GetCombatZoneDB(), new object[] { arena, true });
+        var turns = (TurnPhaseStateMachine)nativeZone.GetCombatState().GetTurnPhaseStateMachineRo();
+        turns.SetState(TurnPhase.FINAL, 0);
+        Check(total() == 0 && !(bool)announcement.Invoke(null, new object[] { added(false, false), world, local }),
+            "Completed combat exposes no pending wave markers or new announcements");
+        turns.SetState(TurnPhase.PlayerTurn, 0);
+    }
+
+    static void TriggerChecks(Assembly mod, WorldState world, EntityHandle owner, EntityHandle local)
+    {
+        var changes = new WorldStateChanges();
+        var status = new Data.StatusEffectData();
+        Action<EntityHandle, EntityHandle, int> add = (target, source, count) => changes.Add(
+            new WorldStateChangeUnitAddStatusEffectStacks(target, source, Team.Friendly, true,
+                new Handle<StatusEffect>(1), status, count, count), true);
+        add(local, owner, 1);
+        add(local, owner, 2);
+        add(owner, owner, 4);
+        add(local, local, 8);
+        var collect = mod.GetType("InkboundAccess.Combat.TriggeredEffects").GetMethod("Statuses", BindingFlags.NonPublic | BindingFlags.Static);
+        var found = ((IEnumerable)collect.Invoke(null, new object[] { world, world, changes, local })).Cast<object>().ToArray();
+        Check(found.Length == 1, "Hostile reaction excludes outgoing effects and self statuses");
+        Check((int)found[0].GetType().GetField("Stacks", Members).GetValue(found[0]) == 3, "Reaction stacks grouped by native source/status");
+        Set(status, "hideNotification", true);
+        Check(!((IEnumerable)collect.Invoke(null, new object[] { world, world, changes, local })).Cast<object>().Any(),
+            "Hidden notification statuses do not create confirmation noise");
+        Set(status, "hideNotification", false);
+        var copy = world.CopyTo(new WorldState());
+        world.GetUnitCombatDB().UnregisterEntity(owner);
+        found = ((IEnumerable)collect.Invoke(null, new object[] { world, copy, changes, local })).Cast<object>().ToArray();
+        Check(found.Length == 1, "Simulation-only source remains attributed");
+    }
+}

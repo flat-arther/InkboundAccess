@@ -12,7 +12,7 @@ namespace InkboundAccess.Exploration
     // navmesh projection, speed and timestep as the game. No movement is committed.
     internal static class MovementPrediction
     {
-        // Grimdark's walk envelope: allow nearby corner detours, then widen with
+        // allow nearby corner detours, then widen with
         // forward distance. Judge displacement from the original key axis, not
         // individual collision steps, so shallow sliding can remain walkable.
         private const float HalfWidth = 1.5f;

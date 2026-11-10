@@ -26,6 +26,7 @@ namespace InkboundAccess.Exploration
         private static byte _movementContext;
         private static float _lastProgressTime;
         private static float _nextVisibilityCheck;
+        internal static bool Travelling => _requested || _travelling;
 
         internal static void Clear()
         {
@@ -58,50 +59,16 @@ namespace InkboundAccess.Exploration
                 : WorldEngineHelper.AreEntitiesWithinInteractionRange(NavigationCursor.Player, entity, type, false, world, world.GetPhysicsRo(), WorldModel.Application.AssetLibrary);
         }
 
-        private static bool CanInteract(EntityHandle entity)
-        {
-            var world = NavigationCursor.World;
-            var type = world.GetEntityDBRo().GetEntityType(entity, false);
-            if (type == EntityType.Interactable)
-                return InteractableHelper.TryGetCanInteractInCurrentState(entity, NavigationCursor.Player,
-                    world.GetInteractableDBRo(), WorldModel.Application.AssetLibrary, out bool can) && can;
-            if (type == EntityType.Pickup)
-                return PickupHelper.CanActivatePickup(NavigationCursor.Player, entity, world.GetPickupDBRo(), world.GetUnitCombatDBRo(), world.GetCombatZoneDBRo());
-            return type == EntityType.Loot;
-        }
-
-        internal static bool IsAvailableInRange(EntityHandle entity) =>
-            NavigationCursor.World.GetEntityDBRo().GetHasEntity(entity) && CanInteract(entity) && InRange(entity);
-
         internal static void InteractHere()
         {
             Clear();
-            var app = WorldModel.Application;
-            if (!NavigationCursor.Active || !app.Movement.IsMovementAllowed || app.RunSim.IsMovementInputLocked
-                || app.Targeting.GetIsTargeting() || app.GamepadUIContextSystem.Mode.BlocksWorldInputs()
-                || !WorldEngineHelper.EvalMovementAllowed(NavigationCursor.World, NavigationCursor.Player,
-                    NavigationCursor.World.GetUnitCombatDBRo().GetMovementContext(NavigationCursor.Player)))
+            if (!InteractionTarget.Allowed)
             { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
-            var items = WorldModel.Collect(out var origin);
-            ScanItem best = null;
-            foreach (var item in items)
-            {
-                var entity = new EntityHandle(item.Id);
-                if (!IsAvailableInRange(entity)) continue;
-                if (best == null || item.DistanceTo(origin) < best.DistanceTo(origin)) best = item;
-            }
-            if (best == null) { NavigationCursor.Announce(Loc.T("nav.nothing_nearby")); return; }
-            Interact(best);
-        }
-
-        private static void Interact(ScanItem item)
-        {
+            var item = InteractionTarget.Resolve();
+            if (item == null) { NavigationCursor.Announce(Loc.T("nav.nothing_nearby")); return; }
             var entity = new EntityHandle(item.Id);
-            // Recheck visibility, availability and actual range at the moment of interaction.
-            if (!WorldModel.Collect(out var unused).Exists(i => i.Id == item.Id) || !CanInteract(entity) || !InRange(entity))
-            { NavigationCursor.Announce(Loc.T("nav.cannot_interact")); return; }
-            WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, false));
-            NavigationCursor.Announce(Loc.T("nav.interacting", new { name = item.Name }));
+            WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, true));
+            NavigationCursor.Announce(Loc.T("nav.interacting", new { name = item.SpokenName }));
         }
 
         private static bool AllowedPoint(FixVec2 point, RunSimSystem.Components comps)
@@ -161,7 +128,7 @@ namespace InkboundAccess.Exploration
         private static void Complete()
         {
             Clear();
-            NavigationCursor.Announce(Loc.T("nav.arrived"), interrupt: false);
+            NavigationCursor.Announce(Loc.T("nav.arrived"));
         }
 
         private static FixVec2 RouteDirection(RunSimSystem.Components comps)
@@ -221,8 +188,7 @@ namespace InkboundAccess.Exploration
                 if (walk != Vector2.zero)
                 {
                     Clear();
-                    // WalkDirection is already normalized in the same world compass as
-                    // the cursor, scanner and wall tones: +X east, +Y (world +Z) north.
+                    // Navigation resolves compass or polar aim-relative input to world space.
                     direction = new FixVec2(walk.x.ToFix(), walk.y.ToFix());
                 }
                 else

@@ -1,0 +1,151 @@
+# Item review buffers
+
+Focused bindings, ascensions, augments, vestiges, consumables and trinkets have
+custom read-only buffers. These replace Interface for that item. Use the existing
+Alt+Left/Right to select buffers, Alt+Up/Down to review entries and Alt+Home/End to
+go to the first/last entry. They retain accessible focus and never activate an
+item. There is no artwork shortcut: F2 retains its Player Stats behavior.
+
+The [trinket artwork catalog](trinket-artwork.md) covers all 21 native trinkets.
+
+Focus silently prefers the item's first buffer. Its title is the item's native
+name. Detail children inherit the nearest registered item context; augments have
+their own context. Buffers are rebuilt on each review gesture using current data.
+The ordinary Interface source remains available for other controls and empty slots.
+Live refreshes of the focused item preserve the selected buffer and entry,
+including when reviewing a trinket's related binding buffers.
+
+## Entry order
+
+Bindings and ascensions:
+
+1. Native binding type, such as `Physical Binding`, with no `Binding type:` prefix
+   and with `Art description: ...` attached to that same buffer entry.
+2. Will cost, adjusted for a live equipped binding.
+3. Remaining cooldown and total cooldown, such as `3 remaining, 5 turn cooldown`.
+   The remaining part is omitted at zero, so a ready binding or static preview
+   reads `5 turn cooldown`. The total cooldown entry is retained, including zero.
+4. The effect description.
+5. Status-effect explanations first, including nested status references.
+6. Basic keyword and stat definitions together at the bottom, in encounter order.
+   Character totals are not added to these entries.
+
+Vestiges and consumables:
+
+The [vestige artwork catalog](vestige-artwork.md) covers all 248 native Logbook
+vestiges. The [consumable artwork audit](consumable-artwork.md) adds descriptions
+for all 17 Logbook consumables and four illustrated definitions outside that list.
+
+1. Rarity with the artwork description attached.
+2. Description, including the combined primary/dynamic bonuses displayed by the
+   native hover. Stat-only items still have this entry, such as
+   `+20 Physical Damage` and `+1 Shielding` for Marbled Cuffs.
+3. Each distinct associated set as one entry: set name, current count and every
+   tier's native description. Each reached threshold is marked Earned. Counts
+   come from the relevant owner's native set stats; membership is deduplicated.
+4. Status-effect explanations, including those referenced by set tiers.
+5. Basic keyword and stat explanations together, in encounter order, without
+   repeating bonuses already read in the description.
+
+Augments have rarity where supplied, artwork, description and recursive keyword
+entries. A standalone set row has its complete breakdown and keyword entries in
+its own buffer. Set children within an item inherit that item's buffer.
+The [augment artwork audit](augment-artwork.md) covers all 380 definitions and
+their binding-image reuse. Cards follow the pending/assigned sprite, while build
+and Logbook children use their parent binding's preview illustration.
+All supplemental sections place status effects first and the basic glossary last,
+preserving encounter order within each of those two groups. Cooldown, Critical
+Charge, movement and stat definitions share the basic group; stats are not moved
+behind other basic definitions. Classification uses the native status/helper
+metadata. Native item contributions stay in
+the description; each final stat entry contains its native name and definition.
+Character totals are not added. Identical rendered definitions are read once even
+if different native data IDs refer to them. Keyword captions prefer the item's
+supplied helper metadata. A binding title never overrides a same-named status:
+Hemorrhage under a binding explains the status, not the binding itself. Only
+explicit native binding references create related trinket buffers.
+Basic helpers marked by the game take precedence over same-named upgrade helpers.
+For example, Movement explains the distance the player can move; it does not read
+an unrelated `+20 Movement Per Turn` upgrade bonus.
+Set-tier helpers are identified from native set membership. Their full text stays
+in the set breakdown, even when a trinket lists those tier helpers as supplemental
+hover helpers. Keyword traversal still follows them, so statuses such as Bleed
+and Vigor and basic definitions remain available without extra “Eviscerator 2,”
+“Eviscerator 3” or “Eviscerator 6” entries.
+As in the native tooltip, only the first helper supplies a tier's description.
+Secondary helpers can be actual status definitions, such as Molten's Burn; these
+remain keyword entries rather than being hidden as tier text.
+
+Trinkets:
+
+1. Artwork description.
+2. Description.
+3. Any associated/referenced sets, with their breakdown in this trinket buffer.
+4. Status-effect explanations.
+5. Basic keyword/stat definitions in encounter order, without added character totals.
+
+Each referenced binding adds a separate subsequent buffer with the binding layout
+above. Binding descriptions and their nested keywords are kept in that binding's
+buffer. Duplicate binding and set references produce only one of each.
+
+## Artwork and tooltips
+
+All 176 [binding artwork descriptions](binding-artwork.md) are available. Live
+binding icons follow the owner's native visual override. Cards follow their
+requested/assigned asset identity so base-art previews stay base-art previews.
+Vestige, trinket, augment and consumable artwork is also available through their
+linked catalogs. Items without inspectable artwork or authored prose say
+**Artwork description unavailable**; the system does not infer it from an item name.
+
+Accessible item tooltips now use the same item renderer and ordering as buffers,
+with artwork, rarity, full set breakdowns and the entire basic glossary omitted.
+Rarity remains in existing item labels and in buffers. Tooltips retain the binding
+type without a prefix, Will cost, conditional cooldown text, native bonuses,
+effect description, status-effect explanations and special ability definitions
+such as Heat, Full Charge and Hazard Aura, including nested references. The filter
+excludes native basic/stat helpers rather than requiring a visible status effect;
+special helpers retain encounter order after statuses. Tooltip keyword roots
+must be referenced by the item's own description; supplemental helpers resolve
+those references but do not add unrelated explanations. Nested special/status
+definitions are still followed. Set names remain in vestige tooltips without
+their tier text or derived keywords, so a stat-only vestige does not announce Hex
+or Shatter solely because of a set bonus. Focused set children have their own
+full breakdowns and status/special explanations. Their descriptions begin with
+the current count because the row label already supplies the set name; buffer
+entries retain the name. The item's buffer also retains
+full set details and their keyword explanations. Referenced trinket bindings
+form named sections using that same tooltip layout. Unlock costs remain available
+on locked trinkets. Structural quest headers retain their quest requirements and
+reward summaries; individual reward items use the shared item tooltip layout.
+
+The shared traversal follows native replacement/data-name references, styled
+captions and supplemental helpers in encounter order. It expands nested
+references and deduplicates them. Buffers keep both status effects and basic
+definitions; tooltips keep only status-effect explanations. Native visual
+tooltips are not patched.
+
+## Integration and verification
+
+`Buffers/ItemBufferSources.cs` registers a weakly owned resolver for each widget.
+The nearest resolver on the focus path supplies fresh native data and stable
+item keys. `ReviewBuffers` registers the typed source before Interface at higher
+selection priority. Existing UI roots, navigation and shared speech dispatch are
+preserved. Collection runs synchronously on the game thread.
+The optional `Widget.DescriptionOverride` supplies the live accessible tooltip;
+ordinary widgets retain their normal Description. Returning null falls back to
+that description. Screen refreshes can update source descriptions without
+overwriting the shared renderer or changing focus.
+
+Coverage includes aspect starters, drafts and comparisons, replacements,
+Equipment, party and results builds, explicit result cards, Logbook collections
+and rewards, dialogue rewards, the trinket catalogue and daily challenge trinket
+previews. Passive notifications continue through Events.
+
+`scripts/test-item-buffers.ps1` exercises header ordering, nested/cyclic keyword
+references, styled captions, related binding identification, set counts and all
+tier helpers, earned thresholds, buffer cycling, inherited context and focus.
+`scripts/test-binding-artwork.ps1` checks the installed artwork catalog and F2's
+restored stats behavior. `scripts/test-buffers.ps1` covers the shared collection.
+These checks do not launch Unity. The game's pooled localization and combat
+values need live Unity/Mono verification; offline fixtures do not exercise those
+runtime paths. See the development log for actual checks performed.

@@ -34,7 +34,7 @@ namespace InkboundAccess.UI.Widgets
         public override string GetDescription() => "";
     }
 
-    /// <summary>Activates on Enter or Space release. Before can be prevented; After fires at the end of the next frame.</summary>
+    /// <summary>Activates on initial Enter or Space press. Before can be prevented; After fires at the end of the next frame.</summary>
     public class Button : Widget, IActivatable
     {
         public Button(string id = null, Action activated = null) : base(id)
@@ -47,7 +47,7 @@ namespace InkboundAccess.UI.Widgets
 
         private void BindActivation(Key key) => Bind(new InputBinding
         {
-            Id = "Activate:" + key, Key = key, Phase = InputPhase.Release, Description = "action.activate",
+            Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
             Action = e => { e.Prevent(); Activate(e); },
         });
 

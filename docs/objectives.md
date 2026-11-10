@@ -1,0 +1,83 @@
+# Tracked quests and quest markers
+
+Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
+activation or close key does not repeat the action; navigation retains held-key repeat.
+
+Your entry in Party expands into **Tracked quests**, then one leaf per tracked quest. Other
+members retain their build branches. No separate Objectives list or Game View focus stop is added.
+
+Quest labels contain the native quest name (or the objective text when its display-name rules
+require that), status, and current/required progress when permitted. Statuses distinguish
+In progress, Blocked, Complete, Ready to turn in and Not started. The tooltip contains the current
+objective or turn-in text. Composite objectives use native aggregate progress and party-scaled
+requirements; other objectives select the current unfinished subobjective. Hidden objectives
+and suppressed counts remain hidden. Previous and future steps are not added to this branch.
+Pending native quest item-selection rewards follow quest entries as reward reminders. With no
+entries the branch contains No tracked quests. Existing quest notifications remain in Events;
+refreshing the branch adds no automatic speech.
+
+| Control | Action |
+| --- | --- |
+| Right / Left on your Party entry and Tracked quests | Expand/enter or collapse/return |
+| Up / Down | Browse quest rows |
+| Enter on a quest or reward reminder | Open the corresponding quest in Logbook |
+| O in gameplay (`ReadTrackedQuests`) | Speak tracked quest names, statuses/progress and pending reward reminders without moving focus |
+
+O is a remappable game action in InputBindings.json. It acts only on the initial press, not
+held repeats. Shared dispatch handles initial-press silencing; readouts do not request interruption.
+The action and Party tooltips query native tracked IDs and collect current quest information
+on every read. Widgets retain stable quest/reward identities, not progress snapshots. Structural
+refresh uses Party's existing ticker and restores focus by widget identity.
+
+Enter opens the native Logbook direct link; it does not toggle tracking, accept/turn in a quest
+or claim a reward. Those actions remain in their existing native screens and conversations.
+The Quests page and the requested quest's ancestor branches are prepared before mounting.
+The quest's focus key is passed to `UIManager.Add`, so initial focus lands on the quest
+itself rather than the tab strip. If the quest is no longer available, normal tab entry applies.
+
+## World markers
+
+Scanner browsing and navigation-cursor object readouts place the current marker directly after
+the object's label, before ordinary spatial or combat information. Shared descriptions also
+include the associated quest's visible name when supplied. Marker text distinguishes:
+
+- Quest ready to turn in.
+- Quest available.
+- Quest objective interaction.
+- Special dialogue available.
+- Dialogue available.
+- Interaction available (the native state's generic interaction prompt).
+
+The first applicable marker wins in that order, matching the native overhead quest/dialogue
+display. These are per-player native quest/dialogue eligibility queries, not inferred targets.
+Hidden interaction indicators are excluded. Native summon-point and decoration redirects are
+preserved. Only marker-bearing decorations are added to scanner collection; they remain navigation
+destinations, with interaction still owned by the native nearby-interaction system.
+
+**Quest interactions** follows Environment in scanner category order. It contains acceptance,
+turn-in, objective and dialogue destinations. Generic interaction prompts are announced with their
+objects but do not enter this quest filter. The same entity may remain in its ordinary category;
+it is not duplicated within Everything. Empty quest filters are skipped like other ordinary
+categories. Aiming's Valid targets category follows Quest interactions.
+
+| Control | Action |
+| --- | --- |
+| Ctrl+Page Down / Ctrl+Page Up | Cycle scanner categories, including Quest interactions |
+| Page Down / Page Up | Browse matching objects |
+| R | Repeat the selected object and current marker |
+| Home or / | Place the cursor at the selected marker destination |
+| K | Repeat cursor position/object, including its current marker |
+| Shift+X / existing object-review buffers | Review the object's description and associated quest name |
+
+Existing Backspace travel, Enter interaction and sonar controls apply. Marker state is refreshed
+on scanner collection and cursor readouts; no new background marker speech or desktop input is
+introduced. Quest destinations without a native marker are not manufactured. The separate native
+unlock-availability icon is outside this quest/dialogue adapter.
+
+## Verification
+
+`dotnet run --project tests/Scanner/ScannerChecks.csproj --no-restore` checks category navigation,
+localization, all 64 marker-priority combinations, progress capping, completion blockers, hidden
+objective/count handling and existing scanner/navigation helpers. `scripts/test-party.ps1` audits
+party Harmony targets, quest localization and the installed DLL. Runtime focus, quest transitions,
+redirected marker navigation and O speech require in-game verification; see the devlog for actual work.

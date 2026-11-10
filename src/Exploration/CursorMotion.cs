@@ -13,12 +13,25 @@ namespace InkboundAccess.Exploration
 
         internal void Reset(double x, double z) { X = _targetX = x; Z = _targetZ = z; }
 
-        internal void Advance(double x, double z, double seconds)
+        internal static bool ClampRadius(ref double x, ref double z, double originX, double originZ,
+            double min, double max, double heading)
+        {
+            double dx = x - originX, dz = z - originZ;
+            double radius = Math.Sqrt(dx * dx + dz * dz);
+            double clamped = Math.Max(min, Math.Min(max, radius));
+            if (clamped == radius) return false;
+            if (radius > .00001) heading = Math.Atan2(dx, dz);
+            x = originX + Math.Sin(heading) * clamped;
+            z = originZ + Math.Cos(heading) * clamped;
+            return true;
+        }
+
+        internal void Advance(double x, double z, double seconds, double speedScale = 1)
         {
             double magnitude = Math.Sqrt(x * x + z * z);
             if (magnitude == 0) { Reset(X, Z); return; }
             if (seconds <= 0) return;
-            double vx = x / magnitude * Speed, vz = z / magnitude * Speed;
+            double vx = x / magnitude * Speed * speedScale, vz = z / magnitude * Speed * speedScale;
             double decay = Math.Exp(-seconds / SmoothingSeconds);
             // Exact exponential interpolation toward a linearly moving target. Unlike fixed
             // per-frame Lerp factors this gives the same trajectory at different frame rates.

@@ -4,6 +4,7 @@ obj/
 *.user
 GamePath.user.props
 decompiled/
+.local-tools/
 
 # Local credentials and scratch output
 .env

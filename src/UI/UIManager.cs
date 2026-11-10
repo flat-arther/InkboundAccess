@@ -92,10 +92,19 @@ namespace InkboundAccess.UI
         public UIManager()
         {
             Instance = this;
+            TypeToFind = new TypeToFind(this);
+            Bind(new InputBinding { Id = "Search.Clear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+                Description = "modsettings.search_clear", When = e => TypeToFind.HasQuery,
+                Action = e => { TypeToFind.ClearActive(); e.Prevent(); } });
+            Bind(new InputBinding { Id = "Search.Backspace", Key = Key.Backspace, Phase = InputPhase.Press,
+                Description = "modsettings.search_backspace", When = e => TypeToFind.HasQuery,
+                Action = e => { TypeToFind.BackspaceActive(); e.Prevent(); } });
         }
 
         public bool Running { get; private set; }
         public SpeechSettings Speech { get; } = new SpeechSettings();
+        internal TypeToFind TypeToFind { get; }
+        public Buffers.ReviewBuffers ReviewBuffers { get; private set; }
 
         /// <summary>While set, focus captures prefer this key; used so a control that rebuilds its own screen keeps focus.</summary>
         public string FocusRestoreKeyOverride { get; set; }
@@ -141,6 +150,8 @@ namespace InkboundAccess.UI
 
         public void UnbindGesture(string id) => _gestures.RemoveAll(b => b.Id == id);
 
+        internal bool IsGestureChord(InputEvent input) => _gestures.Any(b => b.MatchesChord(input));
+
         // Queue.
 
         private void SortQueue()
@@ -177,6 +188,7 @@ namespace InkboundAccess.UI
             var nodes = widget.Walk().ToList();
             foreach (var node in nodes)
             {
+                TypeToFind.Detached(node);
                 _widgetsById.Remove(node.Id);
                 node.Manager = null;
                 node.Unmounting = true;
@@ -397,6 +409,7 @@ namespace InkboundAccess.UI
             CheckAlive();
             if (Running) return;
             Running = true;
+            ReviewBuffers = new Buffers.ReviewBuffers(this);
             _inputSubscription = ModInput.Input.Subscribe(Dispatch);
             _resetSubscription = ModInput.Reset.Subscribe(_ => CancelEnterKeyOwnership());
             _charSubscription = ModInput.CharInput.Subscribe(DispatchChar);
@@ -405,6 +418,8 @@ namespace InkboundAccess.UI
 
         public void Stop()
         {
+            ReviewBuffers?.Dispose();
+            ReviewBuffers = null;
             _inputSubscription?.Dispose();
             _resetSubscription?.Dispose();
             _charSubscription?.Dispose();
@@ -455,6 +470,7 @@ namespace InkboundAccess.UI
             var oldPath = _currentPath;
             int divergence = Divergence(oldPath, path);
             _currentPath = path;
+            TypeToFind.FocusChanged(path);
             CancelEnterKeyOwnershipOutsidePath(path);
             _focusRevision++;
             for (int i = 0; i < path.Count - 1; i++)
@@ -635,7 +651,8 @@ namespace InkboundAccess.UI
             if (restored && preserve && FocusedWidget == target)
             {
                 announcement.Revision = _focusRevision;
-                announcement.Tick = _completionTick + 1;
+                // Equivalent refreshes keep the original deadline. Moving it forward every frame
+                // can starve a pending opening/navigation announcement indefinitely.
                 _focusAnnouncement = announcement;
             }
             return restored;
@@ -722,7 +739,7 @@ namespace InkboundAccess.UI
             }
             if (_currentPath.Count > 0 && _completionHolds.ContainsKey(_currentPath[0])) return;
             _focusAnnouncement = null;
-            SpeakPath(_currentPath, announcement.Divergence, false);
+            SpeakPath(_currentPath, announcement.Divergence);
         }
 
         private static void Run(Action callback, string owner)
@@ -736,7 +753,10 @@ namespace InkboundAccess.UI
         private void QueueAnnouncement(int divergence)
         {
             var previous = _focusAnnouncement;
-            if (previous != null && previous.Root == ActiveRoot) divergence = Math.Min(divergence, previous.Divergence);
+            if (previous != null && previous.Root == ActiveRoot)
+            {
+                divergence = Math.Min(divergence, previous.Divergence);
+            }
             _focusAnnouncement = new FocusAnnouncement
             {
                 Revision = _focusRevision,
@@ -767,13 +787,12 @@ namespace InkboundAccess.UI
             return parts;
         }
 
-        private bool SpeakPath(IReadOnlyList<Widget> path, int divergence, bool interrupt)
+        private bool SpeakPath(IReadOnlyList<Widget> path, int divergence)
         {
             var parts = BuildAnnouncement(path, divergence);
             foreach (var part in parts)
             {
-                ScreenReader.Say(part, interrupt);
-                interrupt = false;
+                ScreenReader.Say(part);
             }
             return parts.Count > 0;
         }
@@ -791,10 +810,10 @@ namespace InkboundAccess.UI
         public bool ReadCurrent(IReadOnlyList<SpeechElement> elements = null)
         {
             var widget = FocusedWidget;
-            return Visible(widget) && widget.Announce(elements, true);
+            return Visible(widget) && widget.Announce(elements);
         }
 
-        public bool ReadPath() => SpeakPath(_currentPath, 0, true);
+        public bool ReadPath() => SpeakPath(_currentPath, 0);
 
         /// <summary>Bindings reachable from the focus path, nearest first, then gestures; shadowed chords removed.</summary>
         public List<InputBinding> GetEffectiveBindings()
@@ -844,7 +863,7 @@ namespace InkboundAccess.UI
             return string.IsNullOrEmpty(control?.displayName) ? key.ToString() : control.displayName;
         }
 
-        public void ReadBindings() => ScreenReader.Say(BuildBindingHelp(), true);
+        public void ReadBindings() => ScreenReader.Say(BuildBindingHelp());
 
         // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
 
@@ -871,8 +890,8 @@ namespace InkboundAccess.UI
         }
 
         /// <summary>
-        /// Enter activates on release. A release only counts when the press happened on the same focused widget,
-        /// so the Enter that opened a screen doesn't also activate the first control of the new one.
+        /// Retain ownership protection for any explicitly release-bound Enter action. Default actions
+        /// execute on press, and single-action bindings consume repeats after focus changes.
         /// </summary>
         private bool GuardEnter(InputEvent e)
         {
@@ -908,8 +927,11 @@ namespace InkboundAccess.UI
         {
             foreach (var binding in _gestures.ToArray())
             {
+                if (binding.Matches(e) && e.IsRepeat && !binding.AllowRepeat) { e.Prevent(); return true; }
+                if (e.Phase == InputPhase.Press && binding.Phase == InputPhase.Release
+                    && binding.MatchesChord(e) && (binding.When == null || binding.When(e))) e.SilenceBeforeAction();
                 if (!binding.Matches(e) || (binding.When != null && !binding.When(e))) continue;
-                ScreenReader.Silence();
+                e.SilenceBeforeAction();
                 binding.Action(e);
                 if (e.Prevented) return true;
             }
@@ -919,7 +941,20 @@ namespace InkboundAccess.UI
         public void Dispatch(InputEvent e)
         {
             if (e.Key == Key.NumpadEnter) e.Key = Key.Enter;
+            if (FocusedWidget is IKeyCapture capture)
+            {
+                e.Target = FocusedWidget;
+                capture.CaptureInput(e);
+                e.Prevent();
+                return;
+            }
             if (GuardEnter(e) || HandleGestures(e)) return;
+            if (TypeToFind.HasQuery && !e.Ctrl && !e.Shift && !e.Alt && !e.Gui
+                && (e.Key == Key.Escape || (e.Key == Key.Backspace && !(FocusedWidget is Widgets.EditBox editor && editor.IsEditing))))
+            {
+                HandleInput(e);
+                if (e.Prevented) return;
+            }
             var widget = FocusedWidget;
             e.Target = widget;
             while (widget != null)

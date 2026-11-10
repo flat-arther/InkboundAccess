@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Events;
@@ -21,7 +22,7 @@ namespace InkboundAccess.UI.Widgets
             Speech.IgnoreWhenNotFocused = true;
             Bind(new InputBinding
             {
-                Id = "Activate", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.activate",
+                Id = "Activate", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
                 Action = e =>
                 {
                     if (!HasActivationSubscribers) return;
@@ -33,6 +34,9 @@ namespace InkboundAccess.UI.Widgets
 
         public bool Expanded { get; private set; }
 
+        /// <summary>Optional one-time child factory, evaluated on expansion, including silent restoration.</summary>
+        public Func<IEnumerable<Widget>> ChildrenProvider { get; set; }
+
         /// <summary>Speak the visible child count after "expanded".</summary>
         public bool SpeakItemCount { get; set; } = true;
 
@@ -43,13 +47,13 @@ namespace InkboundAccess.UI.Widgets
 
         public override bool IsChildVisible(Widget child) => Expanded;
 
-        public bool IsLeaf() => Children.All(c => c.IsLocallyHidden());
+        public bool IsLeaf() => ChildrenProvider == null && Children.All(c => c.IsLocallyHidden());
 
         public override string GetValue()
         {
             if (IsLeaf()) return "";
             var value = Loc.T(Expanded ? "value.expanded" : "value.collapsed");
-            if (Expanded && SpeakItemCount)
+            if (Expanded && SpeakItemCount && (UIPreferences.TreeCounts?.Value ?? true))
             {
                 int count = GetVisibleChildren().Count;
                 value = Join(value, Loc.T(count == 1 ? "tree.item_count_one" : "tree.item_count", new { count }));
@@ -74,6 +78,13 @@ namespace InkboundAccess.UI.Widgets
         public bool SetExpanded(bool value, bool silent = false, bool announce = true)
         {
             if (!silent && !IsEnabled()) return false;
+            if (value && ChildrenProvider != null)
+            {
+                // Materialize detached children first. A failed factory remains retryable.
+                var children = ChildrenProvider().ToArray();
+                ReplaceChildren(children);
+                ChildrenProvider = null;
+            }
             if (Expanded == value || (value && IsLeaf())) return false;
             void Update()
             {
@@ -91,7 +102,7 @@ namespace InkboundAccess.UI.Widgets
                 }
                 if (!silent)
                 {
-                    Emit(value ? _expanded : _collapsed, new WidgetEvent());
+                    Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
                     if (announce) Announce(SpeechElement.Value);
                 }
                 Manager?.Changed(ChangeKind.State, this);
@@ -113,22 +124,25 @@ namespace InkboundAccess.UI.Widgets
     {
         public Tree(string id = null) : base(id, navigation: false)
         {
+            TypeToFindEnabled = true; SearchDepth = 3;
             Role = "tree";
             PositionChildren = true;
             WrapAround = false;
             BindListNavigation();
             Bind(new InputBinding { Id = "Expand", Key = Key.RightArrow, Description = "action.expand", Action = e => { if (ExpandCurrent()) e.Prevent(); } });
             Bind(new InputBinding { Id = "Collapse", Key = Key.LeftArrow, Description = "action.collapse", Action = e => { if (CollapseCurrent()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "ToggleExpand", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.expand", Action = e => { if (ToggleCurrent()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "ToggleExpand", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.expand", Action = e => { if (ToggleCurrent()) e.Prevent(); } });
             Bind(new InputBinding { Id = "FirstTree", Key = Key.Home, Ctrl = true, Description = "action.first_item", Action = e => { if (NavigateTreeEdge(1)) e.Prevent(); } });
             Bind(new InputBinding { Id = "LastTree", Key = Key.End, Ctrl = true, Description = "action.last_item", Action = e => { if (NavigateTreeEdge(-1)) e.Prevent(); } });
         }
 
         /// <summary>Right expands and enters in one step; Left collapses the parent when leaving a child.</summary>
-        public bool SimplifyNavigation { get; set; }
+        private bool? _simplifyNavigation;
+        public bool SimplifyNavigation { get => _simplifyNavigation ?? UIPreferences.SimpleTrees?.Value ?? false; set => _simplifyNavigation = value; }
 
         /// <summary>Home/End move within the current level rather than the whole tree.</summary>
-        public bool HomeEndCurrentDepth { get; set; } = true;
+        private bool? _homeEndCurrentDepth;
+        public bool HomeEndCurrentDepth { get => _homeEndCurrentDepth ?? UIPreferences.TreeLevelEdges?.Value ?? true; set => _homeEndCurrentDepth = value; }
 
         private List<Widget> FlatRows()
         {

@@ -1,0 +1,110 @@
+using InkboundAccess.Exploration;
+using System;
+using FixedPointy;
+using HarmonyLib;
+using InkboundAccess.Localization;
+using ShinyShoe;
+using ShinyShoe.Ares;
+
+namespace InkboundAccess.Combat
+{
+    // Override only the ability aiming query, leaving native mouse movement and menus alone.
+    [HarmonyPatch]
+    internal static class CursorTargeting
+    {
+        private static bool _scope, _confirm, _attempted;
+        private static Func<bool> _armedAim;
+        private static string _armedWarning;
+        internal static void Confirm() { _confirm = true; }
+        internal static void CancelPending() { _confirm = false; Disarm(); }
+
+        private static void Disarm() { _armedAim = null; _armedWarning = null; }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
+        private static void Activated() => CancelPending();
+
+        // Deactivation events (including clicking the selected binding again) call State.Clear
+        // directly, bypassing TargetingSystem.ClearTargeting. Hook the common native clear.
+        [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem.State), nameof(TargetingSystem.State.Clear))]
+        private static void Cleared() => CancelPending();
+
+        [HarmonyPrefix, HarmonyPatch(typeof(TargetingSystem), "UpdateClickToPlayAbility")]
+        private static void Begin(TargetingSystem.Components comps)
+        {
+            try
+            {
+                _scope = NavigationCursor.Active && comps.targeting.IsTargeting && !comps.input.IsUsingGamepad;
+                _attempted = false;
+                if (!_scope || (_armedAim != null && !_armedAim())) Disarm();
+                if (!_confirm) return;
+                _confirm = false;
+                string failure = BindingAvailability.Failure(comps.targeting.AbilityHandle);
+                if (!_scope || failure != null)
+                {
+                    Disarm();
+                    NavigationCursor.Announce(BindingAvailability.NamedFailure(comps.targeting.AbilityHandle,
+                        failure ?? Loc.T("binding.input_blocked")));
+                    return;
+                }
+                if (!comps.targeting.TargetIsValid)
+                {
+                    Disarm();
+                    NavigationCursor.Announce(BindingPreview.TargetFailure());
+                    return;
+                }
+                // Require a completed native simulation for this aim before deciding it is safe.
+                if (!BindingPreview.TryCastWarning(out string warning))
+                {
+                    Disarm();
+                    NavigationCursor.Announce(Loc.T("binding.cast_updating"));
+                    return;
+                }
+                if (warning != null && (_armedAim == null || _armedWarning != warning))
+                {
+                    _armedAim = BindingPreview.CaptureAim();
+                    _armedWarning = warning;
+                    NavigationCursor.Announce(Loc.T(BindingPreview.Ready
+                        ? "binding.cast_warning" : "binding.cast_warning_unavailable", new { warning }));
+                    return;
+                }
+                Disarm();
+                _attempted = true;
+                comps.targeting.ForceClickNextUpdate = true;
+            }
+            catch (Exception e) { _scope = _confirm = false; Disarm(); Plugin.Log.LogError($"[navigation:aim] {e}"); }
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "UpdateClickToPlayAbility")]
+        private static void After(TargetingSystem.Components comps)
+        {
+            try
+            {
+                if (!_attempted) return;
+                if (!comps.targeting.IsTargeting) NavigationCursor.Announce(Loc.T("nav.cast"));
+                else NavigationCursor.Announce(BindingAvailability.NamedFailure(comps.targeting.AbilityHandle,
+                    BindingAvailability.Failure(comps.targeting.AbilityHandle) ?? BindingPreview.TargetFailure()));
+            }
+            catch (Exception e) { Plugin.Log.LogError($"[navigation:cast] {e}"); }
+        }
+
+        [HarmonyFinalizer, HarmonyPatch(typeof(TargetingSystem), "UpdateClickToPlayAbility")]
+        private static void End() { _scope = false; _attempted = false; }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(WorldStatePhysics), nameof(WorldStatePhysics.GetPointerPositionInWorld))]
+        private static bool Pointer(ref FixVec2 intoPosition, ref bool __result)
+        {
+            if (!_scope) return true;
+            intoPosition = NavigationCursor.Position;
+            __result = true;
+            return false;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(WorldStatePhysics), nameof(WorldStatePhysics.IsPointerOverUI))]
+        private static bool OverUI(ref bool __result)
+        {
+            if (!_scope) return true;
+            __result = false;
+            return false;
+        }
+    }
+}

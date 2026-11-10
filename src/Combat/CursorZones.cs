@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using FixedPointy;
+using HarmonyLib;
+using InkboundAccess.Exploration;
+using InkboundAccess.Localization;
+using InkboundAccess.Screens;
+using ShinyShoe;
+using ShinyShoe.Ares;
+using ShinyShoe.Ares.WorldHandle;
+using UnityEngine;
+using Data = ShinyShoe.Ares.SharedSOs;
+
+namespace InkboundAccess.Combat
+{
+    // Called only by the settled cursor reader. Never change the live/predicted world.
+    [HarmonyPatch]
+    internal static class CursorZones
+    {
+        private static WorldState _damageWorld;
+        private static readonly ZoneTransitions Transitions = new ZoneTransitions();
+        private static float _nextPoll;
+
+        internal static void Reset() { Transitions.Reset(); RoomZones.Reset(); _nextPoll = 0; }
+
+        internal static void Poll()
+        {
+            if (!NavigationCursor.CursorSettled || Time.unscaledTime < _nextPoll) return;
+            string line = Read();
+            if (!string.IsNullOrEmpty(line)) NavigationCursor.Announce(line);
+        }
+
+        // Native tooltip collection leaves worldState null, which skips its distance multiplier.
+        // Supply only our isolated copy during cursor estimates; native combat remains unchanged.
+        [HarmonyPrefix, HarmonyPatch(typeof(DamageHelper), nameof(DamageHelper.GetDamage))]
+        private static void SupplyDistanceContext(ref DamageHelper.Params parameters)
+        {
+            if (_damageWorld != null && ReferenceEquals(parameters.worldStateRo, _damageWorld))
+                parameters.worldState = _damageWorld;
+        }
+
+        internal static string Read(bool repeat = false, bool force = true)
+        {
+            if (!WorldModel.Available) return null;
+            if (!force && !repeat && Time.unscaledTime < _nextPoll) return null;
+            _nextPoll = Time.unscaledTime + .25f;
+            string roomText;
+            try { roomText = RoomZones.Read(repeat); }
+            catch (Exception e) { Plugin.Log.LogError($"[cursor:rooms] {e}"); roomText = null; }
+            if (!NavigationCursor.InCombat)
+            {
+                // Leaving combat retires hazards, but room membership and the poll deadline
+                // must survive exploration frames so a stationary cursor stays silent.
+                Transitions.Reset();
+                return roomText;
+            }
+            var current = NavigationCursor.World;
+            if (WorldEngineHelper.GetTurnPhase(current, NavigationCursor.Player) != TurnPhase.PlayerTurn
+                || current.GetUnitCombatDBRo().GetHasEndedTurnState(NavigationCursor.Player)) return roomText;
+            try
+            {
+                var app = WorldModel.Application;
+                var world = new WorldState();
+                app.WorldClient.GetPredictedWorldStateCopy(world);
+                var local = NavigationCursor.Player;
+                world.GetWorldBoardDB().SetEntityPosition(local, NavigationCursor.Position);
+                GameText.Localization = app.GetLocalizationRo();
+                var zones = new List<ZoneTransitions.Zone>();
+
+                foreach (var zone in ThreatZones.Collect(world, local))
+                {
+                    var owner = zone.Owner;
+                    var intent = zone.Intent;
+                    if (!intent.Hits) continue;
+                    if (zone.TeamWide) continue; // Global warnings do not imply a cursor boundary or escape direction.
+                    string damage = DamageAtCursor(intent, world, local);
+                    string speech = zone.Unit?.IsCombatZoneBlight == true
+                        ? Loc.T("cursor.shrinking_danger", new { damage }) : Loc.T("cursor.zone", new
+                    {
+                        name = IncomingThreats.SourceName(owner, world),
+                        shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()),
+                        damage,
+                    });
+                    // Zone changes belong to hazard inspection, never the binding's in/out list.
+                    // Disappearing telegraphs do not imply that an entity left targeting range.
+                    zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid,
+                        Damage = damage, Speech = speech, Danger = true });
+                }
+                AddAuras(world, local, zones);
+                foreach (var spawn in IncomingSpawns.Collect(world, local))
+                    if (spawn.Shape.Contains(new Exploration.ZoneBoundary.Point(NavigationCursor.Position.X.ToFloat(), NavigationCursor.Position.Y.ToFloat())))
+                        zones.Add(new ZoneTransitions.Zone { Id = spawn.Key,
+                            Speech = Loc.T("spawns.cursor", new { name = IncomingSpawns.Name(spawn.Owner, world, local) }) });
+
+                var combatZone = world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(local);
+                var board = world.GetWorldBoardDBRo();
+                bool insideArena = (NavigationCursor.Position - board.GetEntityPosition(combatZone)).GetMagnitude()
+                    <= world.GetCombatZoneDBRo().GetFenceRadius(combatZone);
+                string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + local.Handle + ":" + combatZone.Handle;
+                var lines = Transitions.Read(context, insideArena, zones, repeat, Loc.T("cursor.combat_area"));
+                return Message.Join("\n", Message.Raw(roomText), Message.Raw(lines.Count == 0 ? null : string.Join("\n", lines))).Resolve();
+            }
+            catch (Exception e) { Plugin.Log.LogError($"[cursor:zones] {e}"); return null; }
+        }
+
+        internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local)
+        {
+            var previous = _damageWorld;
+            try
+            {
+                _damageWorld = world;
+                return CollectDamage(intent, world, local);
+            }
+            finally { _damageWorld = previous; }
+        }
+
+        private static string CollectDamage(IncomingThreats.Intent intent, WorldState.IReadonly world, EntityHandle local)
+        {
+            var library = WorldModel.Application.AssetLibrary;
+            var units = world.GetUnitCombatDBRo();
+            var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(intent.Owner), units.GetTeam(local));
+            var amounts = new List<IncomingThreats.DamageSource>();
+            foreach (var wrapper in intent.Ability.GetActionDataWrappers())
+            {
+                if (wrapper.GetSelfOnly() ? intent.Owner != local : (wrapper.GetTeamAlignment() & alignment) == 0) continue;
+                var action = wrapper.GetAction();
+                AIIntentUISystemHelper.CalculatePredictedDamageFromAction(intent.Owner, EntityHandle.InvalidEntity, local,
+                    action, 0, intent.Ability, Handle<AbilityInUse>.Invalid, null, Handle<StatusEffect>.Invalid,
+                    false, DamagePreviewType.AbilityData, world, library, out var baseDamage, out var damage, out var ignoresShields);
+                if (damage <= 0) continue;
+                string type = ActionHelper.TryGetDamageTagName(action.GetActionTags(), library.GetOrLoadGlobalGameData(), out var key)
+                    ? GameText.Key(key) : null;
+                amounts.Add(new IncomingThreats.DamageSource { Damage = damage, DamageType = type });
+            }
+            if (amounts.Count == 0) amounts.Add(new IncomingThreats.DamageSource { Damage = 0 });
+            return IncomingThreats.DamageText(amounts);
+        }
+
+        private static void AddAuras(WorldState.IReadonly world, EntityHandle local, List<ZoneTransitions.Zone> zones)
+        {
+            foreach (var aura in AuraZones.Collect(world, local))
+            {
+                if (!AuraZones.Affects(aura, local, world)) continue;
+                zones.Add(new ZoneTransitions.Zone { Id = aura.Key, Danger = aura.Hostile,
+                    Speech = Loc.T("cursor.aura", new { name = WorldObjectNames.Totem(aura.Data),
+                        shape = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura"), effect = GameText.Key(aura.Aura.NameKey) }) });
+            }
+        }
+    }
+}

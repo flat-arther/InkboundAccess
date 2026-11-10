@@ -1,0 +1,101 @@
+# Mod settings
+
+F12 opens Mod Settings over the current accessible UI, in menus or gameplay. Pressing it again
+does not create another panel. F12 executes on initial key-down, without waiting for release.
+Binding subtrees are assembled before attachment to avoid repeatedly validating the entire settings
+tree for every binding button. `scripts/probes/MeasureModSettings.cs` measures injected F12 dispatch
+through panel readiness in a muted dev session, with separate unprofiled and instrumented samples;
+it does not measure physical keyboard or screen-reader audio latency.
+Escape first clears an active search, then cancels an open dropdown or closes the panel and
+restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
+
+The panel contains one treeview followed by three buttons: Audio glossary, Reset settings and Close.
+Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
+tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
+Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
+category. Home/End move within the current level; Ctrl+Home/End move to the tree's endpoints.
+
+Tree leaves are real shared widgets. Enter/Space toggle checkboxes or open dropdowns; Enter
+commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Right, Page Up/Down
+and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
+distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
+intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
+
+## Categories
+
+- Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
+  range and existing hazard inclusion/pulse settings. Master volume affects mod cues, independently
+  of native game volume and speech. Volume adjustments play a short representative cue.
+- Object sonar, inside Audio cues: separate In combat and Outside combat branches, each with enabled, selected-only,
+  range, enemy/other volume, pulse intervals and category switches. Scanner selection pings have
+  their own enabled/category switches, independent of automatic sonar. Category sounds are shared
+  across profiles; selecting a cue previews it. Silent disables that category's sound.
+- Navigation: polar combat cursor and walking relative to aim. These edit the same values used
+  by existing gameplay shortcuts; they do not change native movement eligibility.
+- Announcements: each event type and participant has a dropdown with Disabled, Log only and
+  Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
+  Log only keeps it for manual review; Log and speech also reads new matching events. Category
+  and participant preferences both apply. See [Events log](events-log.md) for mixed-participant rules.
+- UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
+  Tab entry, tree behavior and Interface review-section length appear alongside them without
+  further Announcements or Navigation subcategories. Search is
+  always manually cleared and uses arrows for results; it has no settings. See [UI settings](ui-settings.md).
+- Controls: each gameplay action expands to Binding 1 and Binding 2, each with its current chord
+  and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
+  chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
+  Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
+  malformed documents are not overwritten. Writes use a temporary file and retain a `.bak`.
+- Speech: Automatic or an available Prism output; its tooltip identifies the actual current output.
+  Speak while the game is not focused is enabled by default. Turning it off suppresses new speech
+  while the game is unfocused, without replaying it on return. Only the active backend's supported
+  controls appear. SAPI exposes volume, speed and voice. Screen readers
+  keep their own voice settings. Selection applies immediately; there is no retry or test button.
+
+## Speech detection
+
+Prism 0.18.3 availability polling runs at a one-second base interval with two-sample debounce.
+Native availability callbacks only set an atomic flag. Ticker processes changes on the game
+thread, refreshes available outputs and selects the preferred backend. Automatic prefers a running
+screen reader and falls back to TTS. An explicitly selected output remains preferred; while it is
+unavailable, the best available output is used, then the preferred output is restored when detected.
+Output errors still trigger immediate reselection/retry.
+
+An unchanged backend retains its live handle and widgets. Changed backend parameters replace only
+the affected speech subtree, preserving focus without stealing it from another root. Speech volume,
+normalized speed and voice name are saved separately for each backend. Voice indices are resolved
+from current enumeration rather than persisted. Unsupported controls are omitted.
+
+## Panel actions and persistence
+
+Audio glossary opens a separate list of catalogued mod sounds with their localized explanations.
+Enter/Space plays a short centered preview; Escape or Close returns to the glossary button.
+Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
+Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
+on closure or application focus loss. They do not change live cue volumes or sonar emitters.
+
+Category rows have short descriptions of the settings they contain. Object sonar remains a
+subtree under Audio cues, while UI settings remain flat apart from Roles.
+
+Reset settings opens a confirmation with explanation text and Cancel as the default action. It restores exposed preferences
+and speech preferences, preserving keyboard bindings, diagnostics and unrelated configuration.
+The dialog title is Reset mod settings, with a separate explanation that controls are kept and
+can be reset from Controls. The final Controls row, Reset to defaults, confirms before restoring
+both binding slots for every known action. Individual slots also have default-restoration buttons.
+Close preserves changes. Simple settings omit redundant tooltips; shared explanations live on
+their category rather than being repeated on each switch.
+
+Preferences remain in `BepInEx/config/inkbound.access.cfg`; gameplay bindings remain in
+`BepInEx/config/InkboundAccess/InputBindings.json`. Existing values take precedence over defaults.
+Settings widgets read the feature-owned config entries directly; there is no parallel preferences
+store. The mounted root, tree, unaffected widgets and category expansion state survive updates.
+
+## Verification
+
+Run `scripts/dev-game.ps1 -Command eval -Source scripts/probes/VerifyModSettings.cs` in a hidden,
+muted dev session. It checks panel/navigation/focus behavior, reset cancellation, glossary closure,
+native SAPI parameter round trips, automatic NVDA selection, unchanged-backend retention and
+binding persistence, then restores changed preferences/bindings. The probe expects NVDA and SAPI
+to be available. It does not start or stop the user's screen reader.
+
+`scripts/test-mod-settings.ps1` checks settings gates, Civ-style navigation, sentence-preserving
+review sections, dual-binding migration/persistence and dynamic shortcut dispatch without Unity.

@@ -31,7 +31,55 @@ namespace InkboundAccess.Speech
             Unknown,
         }
 
-        // Passing IntPtr.Zero for cfg uses the default config (global registry, no availability polling).
+        // Prism 0.18.3 ABI, include/prism.h. Keep callbacks rooted until shutdown.
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        internal delegate void AvailabilityCallback(IntPtr userdata, ulong id, IntPtr name, [MarshalAs(UnmanagedType.I1)] bool available);
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct Config
+        {
+            public byte Version;
+            public IntPtr Registry;
+            public IntPtr Availability;
+            public IntPtr Userdata;
+            public uint PollInterval, DebounceSamples, BackoffMax;
+            [MarshalAs(UnmanagedType.I1)] public bool AutoPowerManage;
+            public IntPtr BaselineCallback;
+        }
+
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Config prism_config_init();
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl, EntryPoint = "prism_init")]
+        internal static extern IntPtr Init(ref Config config);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern UIntPtr prism_registry_count(IntPtr ctx);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ulong prism_registry_id_at(IntPtr ctx, UIntPtr index);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern IntPtr prism_registry_name(IntPtr ctx, ulong id);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern IntPtr prism_registry_create(IntPtr ctx, ulong id);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_initialize(IntPtr backend);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ulong prism_backend_get_features(IntPtr backend);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_set_volume(IntPtr backend, float volume);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_get_volume(IntPtr backend, out float volume);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_set_rate(IntPtr backend, float rate);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_get_rate(IntPtr backend, out float rate);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_count_voices(IntPtr backend, out UIntPtr count);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_get_voice_name(IntPtr backend, UIntPtr id, out IntPtr name);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_get_voice(IntPtr backend, out UIntPtr id);
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern Error prism_backend_set_voice(IntPtr backend, UIntPtr id);
+
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr prism_init(IntPtr cfg);
 
@@ -73,7 +121,7 @@ namespace InkboundAccess.Speech
             return bytes;
         }
 
-        private static string FromUtf8(IntPtr ptr)
+        internal static string FromUtf8(IntPtr ptr)
         {
             if (ptr == IntPtr.Zero) return null;
             int len = 0;

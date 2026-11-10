@@ -45,6 +45,7 @@ namespace InkboundAccess.UI
 
         private readonly List<Widget> _children = new List<Widget>();
         private Dynamic<string> _label, _value, _description, _state;
+        private Func<string> _descriptionOverride;
         private Dynamic<bool> _hidden, _enabled;
         private Dynamic<float> _layer;
         private string _role, _focusKey;
@@ -110,6 +111,8 @@ namespace InkboundAccess.UI
         public Dynamic<string> Label { get => _label; set => SetProperty(ref _label, value, nameof(Label)); }
         public Dynamic<string> Value { get => _value; set => SetProperty(ref _value, value, nameof(Value)); }
         public Dynamic<string> Description { get => _description; set => SetProperty(ref _description, value, nameof(Description)); }
+        /// <summary>Optional live description renderer. Returning null uses the ordinary Description.</summary>
+        public Func<string> DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
         public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
 
         /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>
@@ -474,7 +477,7 @@ namespace InkboundAccess.UI
 
         public virtual string GetLabel() => _label.Get() ?? "";
         public virtual string GetValue() => _value.Get() ?? "";
-        public virtual string GetDescription() => _description.Get() ?? "";
+        public virtual string GetDescription() => _descriptionOverride?.Invoke() ?? _description.Get() ?? "";
 
         public virtual string GetState()
         {
@@ -526,7 +529,7 @@ namespace InkboundAccess.UI
             var order = elements != null && elements.Count > 0 ? elements : GetSpeechOrder();
             foreach (var element in order)
             {
-                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element))) continue;
+                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !UIPreferences.Allows(element, Role)) continue;
                 var text = info.Get(element);
                 if (!string.IsNullOrEmpty(text)) parts.Add(text);
             }
@@ -535,15 +538,15 @@ namespace InkboundAccess.UI
 
         public string Describe() => BuildSpeech();
 
-        public bool Announce(IReadOnlyList<SpeechElement> elements = null, bool interrupt = false)
+        public bool Announce(IReadOnlyList<SpeechElement> elements = null)
         {
             var speech = BuildSpeech(elements);
             if (speech == "") return false;
-            ScreenReader.Say(speech, interrupt);
+            ScreenReader.Say(speech);
             return true;
         }
 
-        public bool Announce(SpeechElement element, bool interrupt = false) => Announce(new[] { element }, interrupt);
+        public bool Announce(SpeechElement element) => Announce(new[] { element });
 
         protected static string Join(string first, string second)
         {

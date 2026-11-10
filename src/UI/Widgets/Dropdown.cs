@@ -49,12 +49,12 @@ namespace InkboundAccess.UI.Widgets
             foreach (var key in new[] { Key.Enter, Key.Space })
                 Bind(new InputBinding
                 {
-                    Id = "Open:" + key, Key = key, Phase = InputPhase.Release, Description = "action.open",
+                    Id = "Open:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open",
                     Action = e => { e.Prevent(); Open(); },
                 });
             List.Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Close(); },
             });
             Listen(OnFocus, e =>
@@ -138,7 +138,7 @@ namespace InkboundAccess.UI.Widgets
         public bool Open()
         {
             if (IsOpen || !IsEnabled() || _options.Count == 0) return false;
-            var e = Emit(_opened, new ActionEvent { When = EventWhen.Before });
+            var e = Emit(OnOpened, new ActionEvent { When = EventWhen.Before });
             if (e.Prevented || Destroyed) return false;
             IsOpen = true;
             int revision = ++_openRevision;
@@ -157,7 +157,7 @@ namespace InkboundAccess.UI.Widgets
             if (!IsOpen) return false;
             if (!silent)
             {
-                var e = Emit(_closed, new ActionEvent { When = EventWhen.Before });
+                var e = Emit(OnClosed, new ActionEvent { When = EventWhen.Before });
                 if (e.Prevented || Destroyed) return false;
             }
             IsOpen = false;

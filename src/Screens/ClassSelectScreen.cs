@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
@@ -21,9 +23,7 @@ using InputBinding = InkboundAccess.Input.InputBinding;
 namespace InkboundAccess.Screens
 {
     /// <summary>
-    /// Class selection, opened for a new character and from the hub. A panel holds the class list, the selected
-    /// class's details (passive, starter abilities, unlock requirement), Confirm, Show in Logbook and Close.
-    /// Moving through the class list selects the class in the game, as gamepad navigation does; Enter confirms.
+    /// Aspect tree: browse native previews, expand passive/bindings, and press Enter to equip.
     /// </summary>
     [HarmonyPatch]
     public static class ClassSelectScreen
@@ -31,10 +31,23 @@ namespace InkboundAccess.Screens
         public const float PanelLayer = 50;
 
         private static ShinyShoe.ClassSelectScreen _screen;
-        private static ShinyShoe.ClassSelectScreen.Components _comps;
+        private static ReadContext _comps;
         private static ClassSelectScreenVisual _visual;
         private static Panel _root;
         private static bool _usable;
+        private static string _activeGuid;
+        private static string _previewGuid;
+        private static bool _dirty;
+
+        // Native callback Components are pooled; retain only the independent services we read.
+        private sealed class ReadContext
+        {
+            internal WorldState.IReadonly worldStateRo;
+            internal StatusEffectDB.IReadonly statusEffectDbRo;
+            internal ShinyShoe.SharedDataLoader.AssetLibrary assetLibrary;
+            internal LocalizationSystem.State.IReadonly localizationRo;
+            internal EntityHandle player;
+        }
 
         private static void Build(ShinyShoe.ClassSelectScreen screen, ClassSelectScreenVisual visual, ShinyShoe.ClassSelectScreen.Components comps)
         {
@@ -42,47 +55,62 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             Teardown();
             _screen = screen;
-            _comps = comps;
+            _comps = new ReadContext { worldStateRo = comps.worldStateRo, statusEffectDbRo = comps.statusEffectDbRo,
+                assetLibrary = comps.assetLibrary, localizationRo = comps.localizationRo, player = comps.networkRo.LocalEntityHandleInWorld };
             _visual = visual;
 
             var entries = screen.classButtonEntries;
-            var classes = new ListWidget("classselect:classes") { Label = new Dynamic<string>(() => Loc.T("class_select.classes")) };
+            _activeGuid = visual.xButton.gameObject.activeSelf ? entries.FirstOrDefault(e => e.IsSelected)?.characterClassData.Guid : null;
+            var classes = new Tree("classselect:classes") { Label = new Dynamic<string>(() => Loc.T("class_select.classes")) };
             for (int i = 0; i < entries.Count && i < visual.classButtons.Count; i++)
             {
                 var entry = entries[i];
                 var button = visual.classButtons[i];
-                var item = new Button("classselect:class:" + entry.characterClassData.Guid, () => Run(Confirm))
+                string guid = entry.characterClassData.Guid;
+                var item = new TreeItem("classselect:class:" + guid)
                 {
-                    Label = new Dynamic<string>(() => GameText.Key(entry.characterClassData.NameKey)),
-                    State = new Dynamic<string>(() => entry.IsUnlocked ? "" : Loc.T("class_select.locked")),
-                    Value = new Dynamic<string>(() => Difficulty(entry.characterClassData)),
-                    Description = new Dynamic<string>(() => GameText.Format(entry.characterClassData.DescriptionKey, null)),
+                    Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(entry.characterClassData.NameKey)),
+                        Message.Raw(!entry.IsUnlocked ? Loc.T("class_select.locked") : guid == _activeGuid ? Loc.T("class_select.selected") : ""),
+                        Message.Raw(HasQuest(entry) ? Loc.T("class_select.quest") : "")).Resolve()),
+                    Description = new Dynamic<string>(() => Message.Join("\n", Message.Raw(Difficulty(entry.characterClassData)),
+                        Message.Raw(GameText.Format(entry.characterClassData.DescriptionKey, null)),
+                        Message.Raw(DetailsFor(entry)?.Unlock), Message.Raw(HasQuest(entry) ? Loc.T("class_select.quest_hint") : "")).Resolve()),
                 };
+                // Input bubbles through ancestors; inspecting a child must never equip its aspect.
+                item.GetBinding("Activate").When = e => item.IsFocused;
+                item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) Run(() => Confirm(guid)); });
                 item.SetFocusSound(() => button.Button.PlayHoverAudio());
                 item.OnFocus.Subscribe(e =>
                 {
-                    if (e.When == EventWhen.After && e.Direction == FocusDirection.Enter) Run(() => Select(button, entry));
+                    if (e.When == EventWhen.After && e.Direction == FocusDirection.Enter) Run(() => Select(guid));
                 });
+                var data = entry.characterClassData;
+                item.Add(new TreeItem("classselect:passive:" + guid)
+                {
+                    Label = new Dynamic<string>(() => DetailsFor(entry)?.PassiveName ?? ""),
+                    Description = new Dynamic<string>(() => DetailsFor(entry)?.Passive ?? ""),
+                    Hidden = new Dynamic<bool>(() => string.IsNullOrEmpty(DetailsFor(entry)?.PassiveName)),
+                });
+                for (int j = 0; j < data.StarterAbilities.Count; j++)
+                {
+                    var ability = data.StarterAbilities[j];
+                    if (ability == null) continue;
+                    int index = j;
+                    var type = ability.GetActionTags().FirstOrDefault(tag => tag != null && !string.IsNullOrWhiteSpace(tag.AssetAddressIcon));
+                    BindingArtwork.Bind(item.Add(new TreeItem("classselect:ability:" + guid + ":" + j)
+                    {
+                        Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(ability.NameKey)),
+                            Message.Raw(type == null ? "" : Loc.T("class_select.binding_type", new { type = GameText.Key(type.NameKey) }))).Resolve()),
+                        Description = new Dynamic<string>(() => DetailsFor(entry)?.Abilities.ElementAtOrDefault(index) ?? ""),
+                    }), () => ability);
+                }
                 if (entry.IsSelected) classes.DefaultIndex = i;
                 classes.Add(item);
             }
 
-            var details = new ListWidget("classselect:details") { Label = new Dynamic<string>(() => Loc.T("class_select.details")) };
-            details.Add(Text("classselect:unlock", () => Current()?.Unlock ?? ""));
-            details.Add(Text("classselect:passive", () => Current()?.Passive ?? ""));
-            for (int i = 0; i < visual.abilityUIs.Count; i++)
-            {
-                int index = i;
-                details.Add(Text("classselect:ability:" + i, () =>
-                {
-                    var current = Current();
-                    return current != null && index < current.Abilities.Count ? current.Abilities[index] : "";
-                }));
-            }
-
             _root = new Panel("classselect")
             {
-                Label = new Dynamic<string>(() => Loc.T("class_select.title")),
+                Label = new Dynamic<string>(() => GameText.UI("UI_ClassSelectScreen_SelectClass")),
                 Hidden = new Dynamic<bool>(() => !Usable(visual)),
                 Layer = PanelLayer,
             };
@@ -92,23 +120,20 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => Tutorial() == ""),
             });
             _root.Add(classes);
-            _root.Add(details);
-            _root.Add(new Button("classselect:confirm", () => Run(Confirm))
-            {
-                Label = new Dynamic<string>(() => Fallback(GameText.Label(visual.confirmButton), "class_select.confirm")),
-            }.Mirror(visual.confirmButton));
             _root.Add(new Button("classselect:logbook", () => Run(() => GameButtons.Click(visual.unlockShowInLogbookButton)))
             {
-                Label = new Dynamic<string>(() => Fallback(GameText.Label(visual.unlockShowInLogbookButton), "class_select.logbook")),
+                Label = new Dynamic<string>(() => { string label = GameText.Label(visual.unlockShowInLogbookButton);
+                    return label.Length > 0 ? label : GameText.UI("UI_ClassSelectScreen_ShowInLogbook"); }),
             }.Mirror(visual.unlockShowInLogbookButton));
             _root.Add(new Button("classselect:close", () => Run(() => GameButtons.Click(visual.xButton)))
             {
-                Label = new Dynamic<string>(() => Loc.T("class_select.close")),
+                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
             }.Mirror(visual.xButton));
             // Escape closes only when the game offers the X button, i.e. the player already has a class.
             _root.Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                When = e => Usable(visual) && visual.xButton.CanBeActivated(),
                 Action = e =>
                 {
                     e.Prevent();
@@ -128,21 +153,33 @@ namespace InkboundAccess.Screens
         }
 
         /// <summary>Selects a class the way gamepad navigation does: the details redraw, nothing is confirmed.</summary>
-        private static void Select(ClassButtonUI button, ClassSelectButtonEntry entry)
+        private static void Select(string guid)
         {
+            if (!Usable(_visual) || _screen == null) return;
+            var entry = Resolve(guid);
+            if (entry == null) return;
+            _previewGuid = guid;
             if (entry.IsSelected || !Usable(_visual)) return;
+            var button = _visual.classButtons.FirstOrDefault(b => b != null && b.CharacterClassData?.Guid == guid);
+            if (button == null) return;
             _visual.InnerOnClassButtonSelectedOrNavigated(button, entry.characterClassData, fromNavigation: true);
+            _dirty = true;
         }
 
-        private static void Confirm()
+        private static void Confirm(string guid)
         {
-            var entry = Selected();
-            if (entry != null && !entry.IsUnlocked)
+            if (!Usable(_visual) || _screen == null) return;
+            var entry = Resolve(guid);
+            if (entry == null) return;
+            if (!entry.IsUnlocked)
             {
                 ScreenReader.Say(Loc.T("class_select.locked_confirm"));
                 return;
             }
-            GameButtons.Click(_visual.confirmButton);
+            Select(guid);
+            // Both handlers queue native callbacks in order, so confirmation follows preview selection.
+            _visual.classButtons.FirstOrDefault(b => b != null && b.CharacterClassData?.Guid == guid)?.Button.PlaySelectAudio();
+            _visual.OnRequestClassChange?.Invoke();
         }
 
         private static void Teardown()
@@ -153,6 +190,8 @@ namespace InkboundAccess.Screens
             Details.Clear();
             _screen = null;
             _comps = null;
+            _activeGuid = _previewGuid = null;
+            _dirty = false;
         }
 
         private static bool Usable(ClassSelectScreenVisual visual) => visual != null && visual.IsVisible() && visual.IsInteractable();
@@ -160,18 +199,17 @@ namespace InkboundAccess.Screens
         private static void Sync()
         {
             bool usable = Usable(_visual);
-            if (usable == _usable) return;
+            if (usable == _usable && !_dirty) return;
             _usable = usable;
+            if (_dirty && Resolve(_previewGuid)?.IsSelected != true) return;
+            _dirty = false;
             _root?.Refresh();
         }
 
-        private static ClassSelectButtonEntry Selected()
-        {
-            if (_screen == null) return null;
-            foreach (var entry in _screen.classButtonEntries)
-                if (entry.IsSelected) return entry;
-            return null;
-        }
+        private static ClassSelectButtonEntry Resolve(string guid) => _screen?.classButtonEntries.FirstOrDefault(e => e.characterClassData.Guid == guid);
+
+        private static bool HasQuest(ClassSelectButtonEntry entry) => !entry.IsUnlocked && entry.IsQuestAvailable
+            && entry.characterClassData.TrackableQuestData != null && _visual != null && !_visual.tutorialObject.activeSelf;
 
         // Details text. Built once per class: resolving ability text runs the game's damage preview, too slow to
         // redo each time a widget is read.
@@ -180,14 +218,14 @@ namespace InkboundAccess.Screens
         {
             public string Unlock = "";
             public string Passive = "";
+            public string PassiveName = "";
             public readonly List<string> Abilities = new List<string>();
         }
 
         private static readonly Dictionary<CharacterClassData, ClassDetails> Details = new Dictionary<CharacterClassData, ClassDetails>();
 
-        private static ClassDetails Current()
+        private static ClassDetails DetailsFor(ClassSelectButtonEntry entry)
         {
-            var entry = Selected();
             if (entry == null || _comps == null) return null;
             var data = entry.characterClassData;
             if (Details.TryGetValue(data, out var details)) return details;
@@ -199,9 +237,9 @@ namespace InkboundAccess.Screens
                     var text = GameText.Format(data.UnlockDescriptionKey, null);
                     if (text != "") details.Unlock = Loc.T("class_select.unlock", new { text });
                 }
-                details.Passive = Passive(data);
+                details.Passive = Passive(data, out details.PassiveName);
                 foreach (var ability in data.StarterAbilities)
-                    if (ability != null) details.Abilities.Add(Ability(ability));
+                    details.Abilities.Add(ability == null ? "" : Ability(ability));
             }
             catch (Exception e)
             {
@@ -211,19 +249,10 @@ namespace InkboundAccess.Screens
             return details;
         }
 
-        private static StaticText Text(string id, Func<string> label) => new StaticText(id)
-        {
-            Label = new Dynamic<string>(label),
-            Hidden = new Dynamic<bool>(() => label() == ""),
-        };
-
-        private static string Fallback(string text, string key) => text != "" ? text : Loc.T(key);
 
         private static string Difficulty(CharacterClassData data)
         {
-            int max = _visual?.classDifficultyUI.upgradePips.Count ?? 0;
-            if (max <= 0) return "";
-            return Loc.T("class_select.difficulty", new { rating = data.ClassDifficultyRating, max });
+            return Loc.T("class_select.difficulty", new { rating = data.ClassDifficultyRating });
         }
 
         /// <summary>The intro stage's hint on this screen, read from the scene since its text lives in the prefab.</summary>
@@ -238,34 +267,36 @@ namespace InkboundAccess.Screens
                 var value = locEvent != null ? GameText.Of(locEvent) : GameText.Of(text);
                 if (value != "") parts.Add(value);
             }
-            return string.Join(" ", parts);
+            return Message.Join("\n", parts.Select(part => Message.Raw(part)).ToArray()).Resolve();
         }
 
         /// <summary>The class's passive: its first default status effect the UI shows, as the class icon tooltip does.</summary>
-        private static string Passive(CharacterClassData data)
+        private static string Passive(CharacterClassData data, out string name)
         {
-            var player = _comps.networkRo.LocalEntityHandleInWorld;
+            name = "";
+            var player = _comps.player;
             foreach (var effect in data.DefaultStatusEffects)
             {
                 var statusEffect = effect.StatusEffectData;
                 if (statusEffect == null || statusEffect.GetVisualizeInUILocation() == VisualizeInUILocation.None) continue;
                 using (StatusEffectDataLocalizationContext.GetFromPool(statusEffect, player, player, _comps.worldStateRo, _comps.assetLibrary, out var context))
                 {
+                    name = Loc.T("class_select.passive_name", new { name = GameText.Format(statusEffect.NameKey, context) });
                     var text = Loc.T("class_select.passive", new
                     {
                         name = GameText.Format(statusEffect.NameKey, context),
                         description = GameText.Format(statusEffect.DescriptionKey, context),
                     });
-                    return WithKeywords(text, statusEffect.GetAdditionalHelperDatas(), context);
+                    return GameText.WithKeywords(text, statusEffect.GetAdditionalHelperDatas(), context);
                 }
             }
             return "";
         }
 
-        /// <summary>A starter ability as its card shows it: name, mana cost, cooldown, base description and keywords.</summary>
+        /// <summary>A starter binding's Will cost, cooldown, base description and keywords.</summary>
         private static string Ability(AbilityData ability)
         {
-            var player = _comps.networkRo.LocalEntityHandleInWorld;
+            var player = _comps.player;
             int mana = 0;
             foreach (var cost in ability.GetResourceCosts())
             {
@@ -286,22 +317,8 @@ namespace InkboundAccess.Screens
                 // The keywords the card's hover tooltip explains, such as a status effect it inflicts.
                 var helpers = new List<HelperData>();
                 StatusEffectHelper.PopulateAdditionalHelperDatasFromAbilityData(ability, player, _comps.statusEffectDbRo, helpers);
-                return WithKeywords(text, helpers, context);
+                return GameText.WithKeywords(text, helpers, context, sourceKey: ability.DescriptionKey, assets: _comps.assetLibrary);
             }
-        }
-
-        private static string WithKeywords(string text, IEnumerable<HelperData> helpers, ILocalizationParameterContext context)
-        {
-            var parts = new List<string> { text };
-            foreach (var helper in helpers)
-            {
-                if (helper == null) continue;
-                var name = GameText.Format(helper.NameKey, context);
-                var description = GameText.Format(helper.DescriptionKey, context);
-                if (name == "" && description == "") continue;
-                parts.Add(Loc.T("class_select.keyword", new { name, description }));
-            }
-            return string.Join(" ", parts);
         }
 
         // Patches.

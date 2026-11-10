@@ -1,0 +1,54 @@
+using System;
+using System.Reflection;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+
+// Exercise production loading transitions without Unity, network requests or speech.
+public static class RunConfigChecks
+{
+    private static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.RunConfigScreen", true);
+    private static FieldInfo Field(string name) => Adapter.GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
+    private static void Call(string name, params object[] args) => Adapter.GetMethod(name,
+        BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, args);
+    private static int checks;
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+        checks++;
+    }
+
+    public static string Run()
+    {
+        var manager = new UIManager();
+        var root = new Panel("config-test");
+        var choice = root.Add(new Button("choice"));
+        var details = root.Add(new ListWidget("details"));
+        var oldRow = details.Add(new StaticText("old") { Label = "old details" });
+        Field("_details").SetValue(null, details);
+        Field("_root").SetValue(null, root);
+        manager.Add(root, announce: false);
+        manager.SetFocus(choice, announce: false);
+        Call("BeginLoading", 0, "casual");
+        Check(manager.FocusedWidget == choice, "Loading stole dropdown focus");
+        Check(!root.Destroyed && root.Manager == manager, "Loading unmounted the panel");
+        Check(details.Children.Count == 1 && details.Children[0] is StaticText
+            && details.Children[0].Id == details.Id + ":loading", "Missing single loading text row");
+        Check(oldRow.Destroyed, "Stale details survived loading");
+        Check((bool)Field("_pending").GetValue(null), "Submission is not pending");
+        Call("FinishLoading");
+        Check(!(bool)Field("_pending").GetValue(null) && (bool)Field("_dirty").GetValue(null),
+            "Completion did not request authoritative repopulation");
+        var modal = new Panel("cover") { Layer = 100 };
+        var modalButton = modal.Add(new Button("cover:button"));
+        manager.Add(modal, announce: false);
+        Call("BeginLoading", 1, null);
+        Check(manager.FocusedWidget == modalButton, "Background loading stole modal focus");
+        int generation = (int)Field("_requestGeneration").GetValue(null);
+        Call("Shutdown");
+        Check(!(bool)Field("_pending").GetValue(null)
+            && (int)Field("_requestGeneration").GetValue(null) != generation,
+            "Shutdown did not invalidate pending callbacks");
+        manager.Destroy();
+        return "PASS: " + checks + " installed run-configuration loading/focus/lifecycle checks.";
+    }
+}

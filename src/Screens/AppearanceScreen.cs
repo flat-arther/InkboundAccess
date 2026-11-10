@@ -40,7 +40,19 @@ namespace InkboundAccess.Screens
         private static bool HasPaint => Current?.decalData != null;
         private static CharacterDecalsPanel.DecalSetting Current => _visual != null && Paint.currentNavIndex >= 0 && Paint.currentNavIndex < Paint.decalSettings.Count ? Paint.decalSettings[Paint.currentNavIndex] : null;
         private static bool Eyes => Current?.decalData?.DecalType == ShinyShoe.Ares.SharedSOs.CharacterFaceDecalType.Eyes;
-        private static Dynamic<string> Label(string key) => new Dynamic<string>(() => Loc.T("appearance." + key));
+        private static readonly Dictionary<string, string> NativeLabels = new Dictionary<string, string>
+        {
+            ["preset"] = "UI_CharacterCustomizationScreen_PresetsHeader",
+            ["skin"] = "UI_CharacterCustomizationScreen_SkinOption",
+            ["skin_tone"] = "UI_CharacterCustomizationScreen_SkinHeader",
+            ["hair"] = "UI_CharacterCustomizationScreen_HairOption",
+            ["hairstyle"] = "UI_CharacterCustomizationScreen_HairStyleHeader",
+            ["primary"] = "UI_CharacterCustomizationScreen_PrimaryColor",
+            ["accent"] = "UI_CharacterCustomizationScreen_AccentColor",
+            ["paint"] = "UI_CharacterCustomizationScreen_FacePaint",
+        };
+        private static Dynamic<string> Label(string key) => new Dynamic<string>(() =>
+            key == "close" ? GameText.DialogOption("Close") : NativeLabels.TryGetValue(key, out var native) ? GameText.UI(native) : Loc.T("appearance." + key));
 
         private static void Guard(string name, Action action)
         {
@@ -182,13 +194,13 @@ namespace InkboundAccess.Screens
                 });
             });
             _root.Add(_tabs);
-            _root.Add(new Button("appearance:confirm", () => Run(() => GameButtons.Click(v.confirmButton))) { Label = Label("confirm") }.Mirror(v.confirmButton));
-            _root.Add(new Button("appearance:change-name", () => Run(() => GameButtons.Click(v.nameChangeButton))) { Label = Label("change_name") }.Mirror(v.nameChangeButton));
+            _root.Add(new Button("appearance:confirm", () => Run(() => GameButtons.Click(v.confirmButton))) { Label = new Dynamic<string>(() => GameText.Label(v.confirmButton)) }.Mirror(v.confirmButton));
+            _root.Add(new Button("appearance:change-name", () => Run(() => GameButtons.Click(v.nameChangeButton))) { Label = new Dynamic<string>(() => GameText.Label(v.nameChangeButton)) }.Mirror(v.nameChangeButton));
             _root.Add(new Button("appearance:close", () => Run(() => GameButtons.Click(v.xButton))) { Label = Label("close") }.Mirror(v.xButton));
             _root.Add(new StaticText("appearance:summary") { Label = Label("summary"), Value = new Dynamic<string>(Summary) });
             _root.Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = Input.InputPhase.Release, Description = "action.cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = Input.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Run(() => GameButtons.Click(v.xButton)); },
             });
             SyncControls.Add(() =>
@@ -248,7 +260,7 @@ namespace InkboundAccess.Screens
             FocusSound(hex, () => area.HexInputField.Button);
             hex.OnInput.Subscribe(e =>
             {
-                if (e.Phase == Input.InputPhase.Release && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
+                if (e.Phase == Input.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
                     SelectSound(() => area.HexInputField.Button);
             });
             hex.OnValueChange.Subscribe(e =>
@@ -332,6 +344,8 @@ namespace InkboundAccess.Screens
         private static string DesignName(DecalData data)
         {
             if (data == null) return Loc.T("appearance.none");
+            var name = GameText.Key(data.NameKey);
+            if (!string.IsNullOrWhiteSpace(name)) return name;
             // Five shipped designs have EmptyString name keys. Use inspected icon descriptions by stable ID,
             // rather than dropdown positions, which include the None entry and can change with game data.
             switch (data.Guid)
@@ -343,8 +357,7 @@ namespace InkboundAccess.Screens
                 case "amgv33U0": return Loc.T("appearance.design.fleur_de_lis");
                 case "Yvn2hbUj": return Loc.T("appearance.design.respirator");
             }
-            var name = GameText.Key(data.NameKey);
-            return string.IsNullOrWhiteSpace(name) ? Loc.T("appearance.unknown_design") : name;
+            return Loc.T("appearance.unknown_design");
         }
         private static string Percent(double value) => Loc.T("appearance.percent", new { value });
         private static string Rotation(double value) => Loc.T(value == 0 || value == 360 ? "appearance.upright" : value == 180 ? "appearance.upside_down" : "appearance.degrees", new { value });

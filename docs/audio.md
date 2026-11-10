@@ -3,7 +3,18 @@
 `Plugin.Audio` owns an `AudioManager`, updated by `Ticker` and disposed at game exit. Its catalog is
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
-The catalog is available to mod features; gameplay events do not automatically play these sounds.
+The catalog is available to mod features; individual features wire gameplay events to their cues.
+It contains 24 definitions and 24 distinct WAV files: four wall tones, eight hazard cues,
+two cursor object-boundary cues and ten sonar cues. The F12 glossary describes their actual
+Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
+also removes the 14 retired files from old output/install directories. A saved sonar assignment
+to a removed cue falls back to its category's default, as reflected in its dropdown.
+See [hazard-audio.md](hazard-audio.md) for safe-ground pulses, inside-danger directional tones and
+the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
+instances and use Grimdark's directional sizzle bank at its original pitch. All seven hazard
+cues and the additional centered `TeamThreat` cue share the `hazard` tag under
+`assets/audio/hazard/`; tones live in its `sizzle/` subfolder. `team-threat.wav` is a generated
+0.32-second mono 44.1 kHz PCM cue: two decaying harmonic notes at 880 and 587.33 Hz.
 
 Use `Play(id, options)` for a cue and `PlayAt(id, worldPosition, options)` for positional playback.
 Set `Listener` to a callback returning the current world position (or null while unavailable), or pass a fixed
@@ -13,6 +24,14 @@ distance reduces volume. Defaults are 12 meters for full pan and a one octave pi
 `Queue` and `QueueAt` take delays in milliseconds; `Stop` and `Pause` also cancel queued plays for that ID.
 `SetTagVolume`, `SetTagEnabled`, `StopTag`, `PauseTag` and `MasterVolume` control groups or the entire mixer.
 The manager runs on the game thread; call it from mod features there.
+
+`PlayVoiceAt(voiceId, cueId, position, volume, options)` owns an independent emitter keyed by a
+stable caller ID. It reuses cached cue bytes and its own decoded sound, so same-cue sources can
+coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice` frees the sound
+and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
+voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
+The audio manager disposes remaining voices at shutdown. [Object sonar](sonar.md) uses these
+emitters and releases them on suspension, disappearance and world changes.
 
 `AudioPlayer` and disposable `AudioSound` expose the lower level backend: WAV, FLAC, MP3 and Ogg Vorbis
 decoding, play/resume, pause, stop/rewind, volume, pitch, pan, looping, native 3D positioning, attenuation,

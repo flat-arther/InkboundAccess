@@ -54,7 +54,7 @@ namespace InkboundAccess.UI.Widgets
             foreach (var key in new[] { Key.Enter, Key.Space })
                 Bind(new InputBinding
                 {
-                    Id = "Activate:" + key, Key = key, Phase = InputPhase.Release, Description = "action.activate",
+                    Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
                     Action = e => { if (Activate(e)) e.Prevent(); },
                 });
         }
@@ -107,7 +107,7 @@ namespace InkboundAccess.UI.Widgets
                 foreach (var key in new[] { Key.Enter, Key.Space })
                     Bind(new InputBinding
                     {
-                        Id = "Activate:" + key, Key = key, Phase = InputPhase.Release, Description = "action.activate",
+                        Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
                         Action = e => { if (Activate(e)) e.Prevent(); },
                     });
             Listen(OnFocus, e =>
@@ -206,6 +206,7 @@ namespace InkboundAccess.UI.Widgets
             if (IsHidden() || !IsEnabled()) return false;
             if (RowIndex == 0) return Table.CycleSort(Column.Key);
             if (Column.OnActivate == null) return ((DataTableRow)Parent).Activate(input);
+            Manager?.TypeToFind.ClearForAction();
             Column.OnActivate(Row);
             return true;
         }
@@ -222,6 +223,7 @@ namespace InkboundAccess.UI.Widgets
 
         public DataTable(string id = null) : base(id, navigation: false)
         {
+            TypeToFindEnabled = true;
             Role = "table";
             BindMove("Up", Key.UpArrow, false, false, -1, NavigateVertical);
             BindMove("Down", Key.DownArrow, false, false, 1, NavigateVertical);
@@ -248,7 +250,8 @@ namespace InkboundAccess.UI.Widgets
         {
             Id = id, Key = key, Shift = shift, Ctrl = ctrl,
             Description = direction == -1 ? "action.previous_item" : "action.next_item",
-            Action = e => { if (move(direction)) e.Prevent(); },
+            Action = e => { if ((!shift && !ctrl && (key == Key.UpArrow || key == Key.DownArrow)
+                && Manager?.TypeToFind.Navigate(this, direction) == true) || move(direction)) e.Prevent(); },
         });
 
         public IReadOnlyList<DataTableColumn> Columns { get; private set; } = new DataTableColumn[0];
@@ -274,6 +277,24 @@ namespace InkboundAccess.UI.Widgets
         internal void EmitTableEvent(EventSource<TableEvent> source, TableEvent e) => Emit(source, e);
 
         public int RowCount => Math.Max(0, Children.Count - 1);
+        public override IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips)
+        {
+            if (TypeToFindCandidateProvider != null)
+            {
+                foreach (var candidate in base.GetTypeToFindCandidates(includeTooltips)) yield return candidate;
+                yield break;
+            }
+            int column = 0;
+            for (var node = Manager?.FocusedWidget; node != null && node != this; node = node.Parent)
+                if (node is DataTableCell cell && cell.Table == this) { column = cell.ColumnIndex; break; }
+            for (int row = 1; row <= RowCount; row++)
+            {
+                var target = GetCell(row, column);
+                if (target == null || target.IsHidden()) continue;
+                string label = RowLabelGetter?.Invoke(target.Row) ?? "";
+                if (label.Length > 0) yield return new SearchCandidate(target, label, row);
+            }
+        }
 
         public void SetColumns(IEnumerable<DataTableColumn> columns)
         {
@@ -406,7 +427,7 @@ namespace InkboundAccess.UI.Widgets
             }
             Rebuild();
             if (Manager != null && HasFocus) Manager.Refocus();
-            Emit(_sortChanged, new TableEvent { SortColumn = SortColumnKey, Ascending = SortAscending });
+            Emit(OnSortChanged, new TableEvent { SortColumn = SortColumnKey, Ascending = SortAscending });
             return true;
         }
 

@@ -6,9 +6,10 @@
 | `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
 | `src/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
 | `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
-| `assets/audio/` | 33 cue files, grouped by sound tag |
+| `assets/audio/` | Cue files grouped by sound tag, including independent hazard and wall tone banks |
 | `native/miniaudio/` | Native C bridge and vendored miniaudio 0.11.25 with Ogg Vorbis support |
 | `decompiled/` | Game source decompiled with ILSpy (not committed; regenerate it) |
+| `decompiled/assets/` | Extracted Unity assets and decoded gameplay definitions (generated, not committed) |
 | `scripts/decompile.ps1` | Regenerates `decompiled/` from the installed game |
 | `scripts/install-bepinex.ps1` | Installs BepInEx and the unstripped core libs into the game |
 | `scripts/deploy.ps1` | Builds and installs the mod directly into the game |
@@ -18,6 +19,8 @@
 - `src/`: the mod (net472). `src/Core/Plugin.cs` is the entry point (startup order matters); `src/Core/Ticker.cs`
   drives per-frame work and shutdown.
   - `Speech/`: Prism bindings and the `ScreenReader` wrapper.
+    Native availability callbacks set an atomic flag; the ticker handles output changes on the game
+    thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
@@ -28,15 +31,125 @@
   - `UI/`: port of the Dos2Access UI manager. `UIManager` keeps a layered queue of root widgets, the focus path,
     input dispatch along it and focus announcements; `Widget` and `Widgets/` (lists, panels, dialogs, menus,
     dropdowns, trees, tabs, grids, tables, sliders).
+    Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
+    `UIPreferences` provides per-role announcement gates and Civ-style navigation preferences;
+    `TypeaheadSearch` ports Civ's matching, ranking and candidate providers; `TypeToFind` owns
+    persistent queries and their focus/action lifecycle for lists, trees, grids and tables.
+    See [Typeahead search](typeahead.md). `BindGameAction`
+    resolves both player binding slots dynamically so mounted scopes follow rebinding immediately.
+    `Screens/ScreenSceneCleanup` holds named menu-scene unloads until native screen destruction
+    finishes, then reissues the unload through the ticker; see the same document for teardown order.
   - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
+    `GameEventLog` separately captures the native ordered presentation stream; `EventJournal` aggregates
+    copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
+    filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
+    `EventDelivery` combines category and participant output levels; `EventOutputControls` shares
+    their dropdowns between F12 and the Events panel. Log-only delivery does not enter automatic speech.
+  - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
+    UI manager. Sources cover Interface, Player, scanner review, navigation objects, individual hazards
+    and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
-    bottom root.
+    bottom root during gameplay, detached outside the native World state and its transitions.
+    `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
+    a separate Tab sequence of glossary/reset/close actions. It also supplies gameplay chord capture.
+    `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
+    rewards requiring confirmation using shared dialogs; see [Notifications](notifications.md).
+    `EquipmentHud` adds the binding/consumable/vestige/trinket tree alongside the gameplay View and owns
+    number-key equipment activation. See [equipment HUD](equipment-hud.md).
+    `PartyHud` follows Equipment with live member summaries and teammate builds; `LivePartyBuild`
+    resolves current slots/data for descriptions and `PartyMenus` adapts member actions and
+    invitations/matchmaking. See [Party HUD](party-hud.md).
+    `TrackedQuests` supplies the local Party member's quest branch and O readout from native quest
+    information. `Exploration/QuestMarkers` adds current quest/dialogue markers and native redirects
+    to scanner/cursor collection. See [Objectives](objectives.md).
+    Draft adapters use `DraftReadContext` to retain read-only services independently of the game's
+    pooled callback components; the context is refreshed on local draft/replacement opening events.
+    `DraftPresentation` separates data readiness from intro playback and retires pending intro
+    callbacks before actions, closing or replacement data, preserving native completion bookkeeping.
+    `DraftInput` retains outro-only playback gates in native input handlers; `DraftSubmission`
+    holds one draft action until native layer bookkeeping completes and cancels obsolete requests
+    from the ticker.
+    `EquipmentSwapScreen` handles vestige/consumable replacement and vestige modification services through native inventory buttons,
+    sharing the draft tree's set breakdown. See [item replacement](item-swap.md).
+    `EndRunScreen` presents collapsed run-results branches and native action buttons, with
+    auxiliary party and explicit-card views. See [run results](run-results.md).
+    `RunStartScreen` presents the native run introduction as a dialog of text rows and Close,
+    with once-only intro bookkeeping. See [run-start summary](run-start.md).
+    `RunConfigScreen` adapts Inkwell Dive Rank with leader-only Rank/Challenge dropdowns
+    and one shared live read-only Details list. See [run configuration](run-config.md).
+    `DailyChallengeDetailsScreen` presents the daily player-count preview, one Details
+    list and native Leaderboard/Close actions. See [daily challenges](daily-challenge.md).
+    `HudMenu` follows Party with native menu buttons, Chat, Events and the always-present final
+    End turn status/button. `EmoteScreen` shares a direct list between gameplay/results;
+    `CosmeticsScreen` supplies category trees of native slot dropdowns; `StoreScreen` adapts the
+    Level Pass store as one catalogue tree and filters, with native visual previews and explicit
+    purchase confirmation. `StoreCatalog` shares managed eligibility/label/price rules. See [HUD menu](hud-menu.md),
+    [Emotes](emotes.md), [Cosmetics](cosmetics.md) and [Store](store.md).
+    `CosmeticArtwork` adds static image descriptions directly to cosmetic, emote and store
+    tooltips, including wide nameplates. See [Cosmetic artwork](cosmetic-artwork.md).
+    `AugmentArtwork` maps native sprite addresses to shared binding descriptions for
+    augment item buffers, following each card's requested/assigned image or its parent
+    binding's preview image. See [Augment artwork](augment-artwork.md).
+    Consumable artwork uses the existing `ItemBufferSources` equipment renderer and
+    localized item-ID keys. Its full definition and image audit is recorded in
+    [Consumable artwork](consumable-artwork.md).
+    `PauseScreen` presents the Resume-first action list and network/build text; `CodeRedeemScreen`
+    adapts the native redemption field and dialog actions. Escape bubbles from gameplay to the
+    Game View panel when not aiming. See [Pause](pause-menu.md).
+    `LogbookScreen` and its partial files adapt the seven native tabs with trees, tables and flat lists.
+    Accessible focus drives native paging; leaderboard requests use guarded continuous results.
+    See [Logbook](logbook.md).
+    `StatDetailsScreen` adapts native player stats into an expanded category tree,
+    with live formatted values and native tooltip explanations. F2 opens it through
+    the menu button. See [Player stats](player-stats.md).
+    `DesyncDialogScreen` presents native waiting/error text and mode-dependent actions
+    in one shared dialog. See [Desync dialog](desync-dialog.md).
+    `LoginQueueScreen` presents native queue status and Leave Queue in a shared dialog,
+    with silent in-place position updates. See [Login queue](login-queue.md).
+    `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
+    actions, including F8 and desync reporting. See [Feedback](feedback.md).
+    `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
+    sender actions and five communication filters. See [Chat](chat.md).
+    `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped
+    and Locked branches alongside Favorites; GUID-based focus follows state changes.
+    It uses native action callbacks, confirmation and UI sounds. See [Trinkets](trinkets.md).
+  - `Combat/`: binding availability and targeting, outgoing previews, incoming turn forecasts,
+    and cursor telegraph/hazard/aura inspection. Navigation and scanner code call this shared combat layer.
+    `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
+    `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.
+    The incoming forecast waits for the matching real turn entry. See [turns](turns.md).
+    PreviewOutcome holds copied native damage/healing/shield/status facts; PreviewReadout groups
+    completed results and compares stable entity IDs for concise in/out and outcome updates.
+    `UnitNames` supplies shared enemy identities across scanner, cursor, forecasts, buffers and Events;
+    entity mappings and per-name counters reset at combat end. See [enemy names](enemy-names.md).
+    `ThreatZones` supplies shared ground-hazard/enemy-area eligibility and geometry to audio,
+    cursor inspection, scanner boundary entries and review buffers. Cast confirmation separates
+    native external damage consequences from the binding's outgoing hits.
+    Team-wide intents have no geometric shape and use separate scanner entries and `ThreatWarnings`
+    notices. `TeamThreats` checks native action status/unlock gates and qualifies movement claims
+    for filtered selection. `AuraZones` supplies native active/team/unlock/lifetime checks to all
+    aura consumers. `TriggeredEffects` reads visible opposing-source status additions from cast
+    and turn simulation, keeping them with consequences rather than outgoing binding recipients.
+    `IncomingSpawns` shares current reinforcement-marker eligibility, stable generic identities
+    and informational footprints across scanner/cursor/buffers and the final incoming-readout total.
+    Real unit-added presentation events feed grouped spawn announcements into `EventJournal`.
+    `ZoneShapeText` owns shared shape names and concise dimensions across targeting, scanner,
+    enemy attacks and hazard buffers; dynamic geometry resolves through the native arena model.
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
+  - `Diagnostics/`: the opt-in file bridge and loopback HTTP development server. Socket requests
+    dispatch through the ticker on Unity's thread; live C# queries expose native state through
+    `DevContext`. See [development server](dev-server.md).
+  - `Localization/GameIcons.cs`: reusable localized TMP icon formatting, run by `TextUtil` before rich-text
+    stripping; `assets/text-icons.json` references audited native label keys and preserves token/stat context.
+    See [text formatting](text-formatting.md).
   - `Core/Json.cs`: small JSON reader for mod data files.
 - `assets/locale/<code>/<table>.json`: mod strings, deployed next to the DLL.
 - `decompiled/`: ILSpy output of the game. Read-only reference, git-ignored, regenerate with `scripts\decompile.ps1`.
   Game code is in `decompiled/Assembly-CSharp/`, mostly the `ShinyShoe` namespace. UI, TMP, Input System and
   Localization are decompiled next to it.
+  `source-inputs.json` records the installed assembly hashes and regeneration time for checking stale output.
+  `assets/definitions/` contains decoded gameplay data; `assets/unity/ExportedProject/Assets/` contains
+  reconstructed Unity scenes, prefabs, localization, textures and other supported assets.
 - `scripts/`: `decompile.ps1`, `install-bepinex.ps1` and `deploy.ps1`, all take `-GameDir`.
 
 ## Runtime

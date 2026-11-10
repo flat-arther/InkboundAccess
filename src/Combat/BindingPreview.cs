@@ -1,0 +1,688 @@
+using InkboundAccess.Exploration;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Buffers;
+using FixedPointy;
+using HarmonyLib;
+using InkboundAccess.Localization;
+using InkboundAccess.Screens;
+using ShinyShoe;
+using ShinyShoe.Ares;
+using UnityEngine;
+using Data = ShinyShoe.Ares.SharedSOs;
+using Outcome = InkboundAccess.Combat.PreviewOutcome;
+using StatusOutcome = InkboundAccess.Combat.PreviewStatus;
+
+namespace InkboundAccess.Combat
+{
+    // Copies completed native simulations; no parallel damage model or retained mutable world data.
+    [HarmonyPatch]
+    internal static class BindingPreview
+    {
+        private static readonly PreviewReadout Readout = new PreviewReadout();
+        private static string _lastPosition, _lastDistance, _lastAngle, _lastValidity;
+        private static float _nextRead;
+        private static bool _pendingHoverDetailed;
+        private static readonly Dictionary<int, Outcome> Outcomes = new Dictionary<int, Outcome>();
+        private static AimStamp _simulationAim;
+        private static string _announcedAbility;
+        private static int _spokenRevision = -1, _pendingOutcomeRevision = -1;
+        private static bool _readRequested;
+        private static AimStamp _previewRequested;
+        private static bool _pendingPreviewDetailed;
+        private static bool _pendingOutcomeDetailed;
+        private static bool _firstPreview;
+        private static string _castWarning;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
+        private static void Activated() { _announcedAbility = null; _previewRequested = null; Invalidate(); }
+
+        private sealed class AimStamp
+        {
+            private readonly int _ability, _player, _index;
+            private readonly string _id, _stage;
+            private readonly int _turn;
+            private readonly EntityHandle _zone;
+            private readonly EntityHandle _caster;
+            private readonly FixVec2 _pointer, _origin;
+            private readonly Data.TargetInfo.IReadonly _info;
+
+            internal AimStamp(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world)
+            {
+                var player = targeting.GetEntityHandle();
+                _ability = targeting.AbilityHandle.RawInt;
+                _player = player.Handle;
+                _id = targeting.AbilityId;
+                _stage = world.GetWorldGenerationDBRo().GetStageGuid();
+                _zone = world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player);
+                _turn = world.GetCombatZoneDBRo().TryGetCombatStateRo(_zone, out var combat)
+                    ? combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() : -1;
+                _info = targeting.GetTargetInfo();
+                TotemHelper.TryGetCasterOrTotemEntityHandle(_info, player, world.GetTotemDBRo(), out _caster);
+                _pointer = targeting.GetPointerPos();
+                _origin = _caster.IsValid ? world.GetWorldBoardDBRo().GetEntityPosition(_caster) : FixVec2.Zero;
+                _index = world.GetUnitCombatDBRo().GetDynamicTargetingIndex(player);
+            }
+
+            internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world)
+            {
+                if (_ability != targeting.AbilityHandle.RawInt || _id != targeting.AbilityId
+                    || _player != targeting.GetEntityHandle().Handle || _pointer != targeting.GetPointerPos()
+                    || !ReferenceEquals(_info, targeting.GetTargetInfo())
+                    || _stage != world.GetWorldGenerationDBRo().GetStageGuid()) return false;
+                if (_zone != world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(targeting.GetEntityHandle())
+                    || !world.GetCombatZoneDBRo().TryGetCombatStateRo(_zone, out var combat)
+                    || combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() != _turn) return false;
+                TotemHelper.TryGetCasterOrTotemEntityHandle(_info, targeting.GetEntityHandle(), world.GetTotemDBRo(), out var caster);
+                return caster == _caster && (caster.IsInvalid || _origin == world.GetWorldBoardDBRo().GetEntityPosition(caster))
+                    && _index == world.GetUnitCombatDBRo().GetDynamicTargetingIndex(targeting.GetEntityHandle());
+            }
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "UpdateTargetingState")]
+        private static void RefreshAim(CombatPreviewSystem.Components comps)
+        {
+            try
+            {
+                var targeting = comps.targetingSystemRo;
+                if (!targeting.GetIsTargeting() || !targeting.TargetIsValid) { Invalidate(); return; }
+                if (_simulationAim != null && _simulationAim.Matches(targeting, comps.predictedWorldStateRo)) return;
+                // Do not restart the native debounce timer on every cursor frame: that starves held-arrow previews.
+                comps.combatPrediction.TriggerAbilitySimulationUpdate = true;
+            }
+            catch (Exception e) { Invalidate(); Plugin.Log.LogError($"[binding:refresh] {e}"); }
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "TriggerAbilityUpdate")]
+        private static void NativeDirty() => Invalidate();
+
+        private static void Invalidate()
+        {
+            _simulationAim = null;
+            _castWarning = null;
+            Outcomes.Clear();
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "UpdateTargetingSimulation")]
+        private static void Capture(CombatPreviewSystem.Components comps)
+        {
+            try
+            {
+                Invalidate();
+                if (!comps.targetingSystemRo.GetIsTargeting() || !comps.targetingSystemRo.TargetIsValid) return;
+                GameText.Localization = WorldModel.Application.GetLocalizationRo();
+                var predicted = comps.combatPrediction.SimulatedAbilityWorldStateCopy.GetUnitCombatDBRo();
+                var current = comps.predictedWorldStateRo.GetUnitCombatDBRo();
+                var damage = new Dictionary<int, int>();
+                var effects = new Dictionary<int, Outcome>();
+                var local = comps.targetingSystemRo.GetEntityHandle();
+                bool finishesCombat = comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo
+                    .Any(change => change is WorldStateChangeCombatFinishedStartSequence);
+                var consequences = IncomingThreats.Sources(comps.predictedWorldStateRo,
+                    comps.combatPrediction.AbilitySimulatedWorldStateChanges, local, comps.assetLibrary);
+                var warnings = new List<Message>();
+                foreach (var source in consequences)
+                    if (source.Owner != local.Handle && (source.Damage > 0 || source.HpLoss > 0 || source.ShieldLoss > 0))
+                        warnings.Add(Message.Raw(Loc.T("binding.cast_damage_source", new
+                        {
+                            name = source.Name, effect = source.Effect,
+                            damage = IncomingThreats.DamageText(new List<IncomingThreats.DamageSource> { source }),
+                        })));
+                foreach (var source in TriggeredEffects.Statuses(comps.predictedWorldStateRo,
+                    comps.combatPrediction.SimulatedAbilityWorldStateCopy, comps.combatPrediction.AbilitySimulatedWorldStateChanges, local))
+                    warnings.Add(Message.Raw(Loc.T("threat.status_source", new
+                    { name = IncomingThreats.SourceName(source.Owner, current.GetHasEntity(source.Owner)
+                            ? comps.predictedWorldStateRo : comps.combatPrediction.SimulatedAbilityWorldStateCopy),
+                        effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks })));
+                if (warnings.Count > 0 && (predicted.GetIsDead(local) || predicted.GetIsNearDeath(local)
+                    || UnitCombatDBHelper.GetHpEnergyShieldStats(local, predicted).hp <= 0))
+                    warnings.Add(Message.Raw(Loc.T("incoming.lethal")));
+                _castWarning = warnings.Count == 0 ? null : Message.Join("\n", warnings.ToArray()).Resolve();
+                foreach (var change in comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo)
+                {
+                    if (change is WorldStateChangeCombatFinishedStartSequence) break;
+                    if (change is WorldStateChangeHealUnit heal)
+                    {
+                        var healing = Result(effects, heal.UnitEntityHandle.Handle);
+                        healing.HealingAttempt = true;
+                        healing.Healing += heal.HealAmount;
+                    }
+                    else if (change is WorldStateChangeAddEnergyShieldToUnit shield)
+                        Result(effects, shield.UnitEntityHandle.Handle).ShieldGain += shield.AddEnergyShield;
+                    else if (change is WorldStateChangeUnitAddStatusEffectStacks gain)
+                    {
+                        // Hostile reactions on the caster are already in the confirmation above.
+                        if (gain.TargetUnitEntityHandle != local || !TriggeredEffects.ExternalHostile(gain.CasterUnitEntityHandle,
+                            local, comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy))
+                            CaptureStatus(effects, gain.TargetUnitEntityHandle.Handle, gain.CasterUnitEntityHandle.Handle,
+                                gain.StatusEffectData, gain.StacksAdded, false, current);
+                    }
+                    else if (change is WorldStateChangeUnitRemoveStatusEffectStacks loss)
+                    {
+                        // Ending the encounter retires Weaver's combat statuses before the
+                        // formal finish event too. These are not another target of the cast.
+                        if (!finishesCombat || loss.TargetUnitEntityHandle != local)
+                            CaptureStatus(effects, loss.TargetUnitEntityHandle.Handle, loss.CasterUnitEntityHandle.Handle,
+                                loss.StatusEffectData, loss.StacksRemoved, true, current);
+                    }
+                    if (!(change is WorldStateChangeDamageUnit hit)) continue;
+                    // External reactive damage to the caster belongs to cast confirmation.
+                    if (hit.TargetUnitHandle == local && hit.SourceEntityHandle != local) continue;
+                    var result = Result(effects, hit.TargetUnitHandle.Handle);
+                    if (hit.WasDodged) { result.Dodges = true; continue; }
+                    damage.TryGetValue(hit.TargetUnitHandle.Handle, out int amount);
+                    damage[hit.TargetUnitHandle.Handle] = amount + Math.Max(0, hit.DamageAmount);
+                }
+                foreach (var handle in current.GetUnits())
+                {
+                    if (!predicted.GetHasEntity(handle) || current.GetIsDead(handle)) continue;
+                    var before = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current);
+                    var after = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted);
+                    bool despawns = predicted.GetIsDespawned(handle);
+                    bool kills = !despawns && (predicted.GetIsNearDeath(handle) || predicted.GetIsDead(handle) || after.hp <= 0);
+                    damage.TryGetValue(handle.Handle, out int damageAmount);
+                    bool hitTarget = damage.ContainsKey(handle.Handle);
+                    effects.TryGetValue(handle.Handle, out var result);
+                    // Reactive damage to the caster is announced by cast confirmation, not
+                    // as an outgoing effect. Keep actual self-healing/shield/status results.
+                    if (handle == local && !hitTarget && result == null) continue;
+                    if (before == after && !kills && !despawns && !hitTarget && result == null) continue;
+                    result = result ?? new Outcome();
+                    result.Damage = damageAmount;
+                    result.Hp = Math.Max(0, kills ? 0 : after.hp);
+                    result.MaxHp = after.maxHp;
+                    result.Shield = Math.Max(0, after.energyShield);
+                    result.ShieldChanged = before.energyShield != after.energyShield;
+                    result.Hit = hitTarget;
+                    result.Kills = kills;
+                    result.Despawns = despawns;
+                    result.Immune = current.GetInvulnerable(handle);
+                    Outcomes[handle.Handle] = result;
+                }
+                _simulationAim = new AimStamp(comps.targetingSystemRo, comps.predictedWorldStateRo);
+            }
+            catch (Exception e) { Invalidate(); Plugin.Log.LogError($"[binding:capture] {e}"); }
+        }
+
+        internal static bool Ready => WorldModel.Available && NavigationCursor.Aiming
+            && WorldModel.Application.Targeting.GetPointerPos() == NavigationCursor.Position
+            && WorldModel.Application.Targeting.TargetIsValid && _simulationAim != null
+            && _simulationAim.Matches(WorldModel.Application.Targeting, NavigationCursor.World);
+
+        internal static string CastWarning => Ready ? _castWarning : null;
+
+        internal static bool TryCastWarning(out string warning)
+        {
+            warning = CastWarning;
+            if (Ready) return true;
+            var app = WorldModel.Application;
+            bool disabled = !app.CombatPreviewState.SimulationIsEnabled;
+            foreach (var mutator in NavigationCursor.World.GetWorldGenerationDBRo().GetStageMutatorsGuids())
+                if (mutator == "3h18v2kY") disabled = true;
+            if (!disabled) return false;
+            // Native preview exclusions must not make every binding unusable. Still require
+            // confirmation on harmful ground, without claiming an unavailable damage estimate.
+            var hazards = new List<Message>();
+            foreach (var zone in ThreatZones.Collect(NavigationCursor.World, NavigationCursor.Player))
+                if (zone.Ground && zone.Intent.Hits)
+                    hazards.Add(Message.Raw(IncomingThreats.SourceName(zone.Owner, NavigationCursor.World)));
+            if (hazards.Count > 0) warning = Message.Join("\n", hazards.ToArray()).Resolve();
+            return true;
+        }
+
+        internal static Func<bool> CaptureAim()
+        {
+            var stamp = new AimStamp(WorldModel.Application.Targeting, NavigationCursor.World);
+            return () => WorldModel.Available && NavigationCursor.Aiming
+                && stamp.Matches(WorldModel.Application.Targeting, NavigationCursor.World);
+        }
+
+        private static Outcome Result(Dictionary<int, Outcome> results, int id)
+        {
+            if (!results.TryGetValue(id, out var result)) results[id] = result = new Outcome();
+            return result;
+        }
+
+        private static void CaptureStatus(Dictionary<int, Outcome> results, int targetId, int casterId,
+            Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units)
+        {
+            var target = new EntityHandle(targetId);
+            if (data == null || data.HideNotification || amount <= 0 || !units.GetHasEntity(target)
+                || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(), units.GetTeam(target) == Team.Friendly,
+                    casterId == NavigationCursor.Player.Handle)) return;
+            var result = Result(results, targetId);
+            string key = data.Guid + (removed ? ":loss" : ":gain");
+            if (!result.Effects.TryGetValue(key, out var effect))
+            {
+                effect = new StatusOutcome { Name = GameText.Key(data.NameKey), Removed = removed };
+                result.Effects.Add(key, effect);
+            }
+            effect.Amount += amount;
+        }
+
+        private static string OutcomeText(Outcome outcome, bool detailed = false) => outcome.Describe(detailed);
+
+        private static Outcome CurrentOutcome(int id)
+        {
+            if (Ready && Outcomes.TryGetValue(id, out var result)) return result;
+            var units = NavigationCursor.World.GetUnitCombatDBRo();
+            var handle = new EntityHandle(id);
+            if (!units.GetHasEntity(handle)) return null;
+            var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
+            return new Outcome { Hp = health.hp, MaxHp = health.maxHp, Shield = health.energyShield,
+                Immune = units.GetInvulnerable(handle) };
+        }
+
+        internal static string Individual(int id)
+        {
+            if (!Ready) return null;
+            var result = CurrentOutcome(id);
+            return result == null ? null : Details(result, true);
+        }
+
+        internal static string HoverHealth(int id, bool detailed)
+        {
+            var units = NavigationCursor.World.GetUnitCombatDBRo();
+            var handle = new EntityHandle(id);
+            if (!units.GetHasEntity(handle)) return null;
+            var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
+            var parts = new List<Message>();
+            if (units.GetInvulnerable(handle)) parts.Add(Message.Localized(Loc.Table, "preview.immune"));
+            if (health.maxHp > 0) parts.Add(Message.Localized(Loc.Table, detailed ? "binding.hp" : "preview.hp",
+                new { hp = health.hp, max = health.maxHp }));
+            if (health.energyShield > 0) parts.Add(Message.Localized(Loc.Table, "binding.shield", new { amount = health.energyShield }));
+            return Message.Join("\n", parts.ToArray()).Resolve();
+        }
+
+        internal static string HoverPreview(int id, bool detailed, bool includeOutcome = true)
+        {
+            if (!includeOutcome || !Ready || !Outcomes.TryGetValue(id, out var result)) return null;
+            return Details(result, detailed);
+        }
+
+        private static string Details(Outcome result, bool detailed)
+        {
+            return OutcomeText(result, detailed);
+        }
+
+        internal static string AppendHovered(string text, int id, bool detailed, bool includeOutcome = true)
+        {
+            string intent = detailed ? IncomingThreats.Individual(id) : null;
+            return Message.Join("\n", Message.Raw(text), Message.Raw(HoverHealth(id, detailed)),
+                Message.Raw(HoverPreview(id, detailed, includeOutcome)), Message.Raw(intent)).Resolve();
+        }
+
+        internal static string Append(string text, int id) => Message.Join("\n", Message.Raw(text),
+            Message.Raw(HoverHealth(id, true)), Message.Raw(HoverPreview(id, true))).Resolve();
+
+        internal static void RequestRead() { _readRequested = true; }
+        internal static void SilenceCursorRelocation(bool reset = false)
+        {
+            if (reset) { Readout.Reset(); ResetPosition(); _announcedAbility = null; }
+            Invalidate();
+            _spokenRevision = NavigationCursor.CursorRevision;
+            _pendingOutcomeRevision = -1;
+            _pendingOutcomeDetailed = _pendingHoverDetailed = false;
+            _pendingPreviewDetailed = false;
+            _previewRequested = null;
+        }
+        internal static bool CursorReadPending => _readRequested || _spokenRevision != NavigationCursor.CursorRevision
+            || _pendingOutcomeRevision == NavigationCursor.CursorRevision;
+
+        internal static void RequestPreview()
+        {
+            if (!NavigationCursor.Aiming)
+            {
+                NavigationCursor.Announce(Loc.T("preview.no_binding"));
+                return;
+            }
+            _previewRequested = new AimStamp(WorldModel.Application.Targeting, NavigationCursor.World);
+        }
+
+        internal static string PositionText()
+        {
+            string distance = _lastDistance, angle = _lastAngle;
+            try { return NavigationCursor.Aiming ? AimLine(true) : CursorPositionLine(); }
+            finally { _lastDistance = distance; _lastAngle = angle; }
+        }
+
+        internal static void Tick()
+        {
+            if (!WorldModel.Available)
+            {
+                Invalidate(); _announcedAbility = null; _readRequested = false; _previewRequested = null;
+                Readout.Reset(); ResetPosition();
+                _spokenRevision = _pendingOutcomeRevision = -1;
+                CursorZones.Reset();
+                return;
+            }
+            if (!NavigationCursor.Active) return;
+            var app = WorldModel.Application;
+            var targeting = app.Targeting;
+            GameText.Localization = app.GetLocalizationRo();
+            bool aiming = NavigationCursor.Aiming;
+            string ability = aiming ? targeting.AbilityHandle + ":" + targeting.AbilityId + ":" + targeting.CurrentTargetInfoIsMutated
+                + ":" + NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player) : null;
+            if (_announcedAbility != ability)
+            {
+                _announcedAbility = ability;
+                Readout.Reset(); ResetPosition();
+                _firstPreview = aiming;
+                _spokenRevision = NavigationCursor.CursorRevision;
+                _pendingOutcomeRevision = aiming ? NavigationCursor.CursorRevision : -1;
+                if (aiming) NavigationCursor.Announce(Describe());
+            }
+            if (!aiming) Invalidate();
+            if (!NavigationCursor.CursorSettled) return;
+            if (aiming && targeting.GetPointerPos() != NavigationCursor.Position) return;
+            bool moved = _spokenRevision != NavigationCursor.CursorRevision;
+            bool repeat = _readRequested;
+            bool previewRepeat = _previewRequested != null && aiming
+                && _previewRequested.Matches(targeting, NavigationCursor.World);
+            if (moved && _pendingOutcomeRevision != NavigationCursor.CursorRevision)
+            {
+                _pendingOutcomeDetailed = _pendingHoverDetailed = false;
+                _pendingPreviewDetailed = false;
+            }
+            if (!moved && !repeat && !previewRepeat && Time.unscaledTime < _nextRead) return;
+            _previewRequested = null;
+            _pendingPreviewDetailed |= previewRepeat;
+            _nextRead = Time.unscaledTime + .15f;
+            _spokenRevision = NavigationCursor.CursorRevision;
+            string position = null;
+            if (moved || repeat)
+            {
+                position = aiming ? AimLine(repeat) : CursorPositionLine();
+                if (!repeat && !NavigationCursor.PolarMode && position == _lastPosition) position = null;
+                else if (!NavigationCursor.PolarMode) _lastPosition = position;
+                NavigationCursor.ConsumePolarReadout();
+            }
+            _readRequested = false;
+            // Orientation is independent of simulation readiness and always queues first.
+            NavigationCursor.Announce(position);
+            string validity = aiming && !targeting.TargetIsValid
+                ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
+            string validityReadout = null;
+            if (repeat || previewRepeat || validity != _lastValidity)
+                validityReadout = validity ?? (_lastValidity != null && aiming ? Loc.T("preview.valid") : null);
+            _lastValidity = validity;
+            NavigationCursor.Announce(validityReadout);
+            string targets = null;
+            // Preserve explicit inspection of zones as well as targets while the native preview runs.
+            bool fullInspection = repeat || _pendingHoverDetailed;
+            bool contentRepeat = repeat || previewRepeat || _pendingOutcomeDetailed;
+            bool detailedHover = repeat || (Ready && _pendingHoverDetailed);
+            if (aiming && targeting.TargetIsValid)
+            {
+                if (Ready)
+                {
+                    targets = Targets(contentRepeat);
+                    if (_pendingPreviewDetailed) targets = FullTargets();
+                    _pendingPreviewDetailed = false;
+                    _pendingOutcomeRevision = -1;
+                    _pendingOutcomeDetailed = false;
+                    _firstPreview = false;
+                }
+                else
+                {
+                    _pendingOutcomeRevision = NavigationCursor.CursorRevision;
+                    _pendingOutcomeDetailed |= repeat || previewRepeat;
+                    if (!app.CombatPreviewState.SimulationIsEnabled
+                        || NavigationCursor.World.GetWorldGenerationDBRo().GetStageMutatorsGuids().Any(id => id == "3h18v2kY"))
+                    {
+                        targets = UnavailableTargets(contentRepeat);
+                        _pendingPreviewDetailed = false;
+                        _pendingOutcomeRevision = -1;
+                        _pendingOutcomeDetailed = false;
+                    }
+                    else
+                    {
+                        // Do not let hazards/object details get ahead of the matching outgoing results.
+                        // A later revision clears these requests before any delayed content is read.
+                        _pendingHoverDetailed |= repeat;
+                        return;
+                    }
+                }
+            }
+            else if (aiming)
+            {
+                Readout.Reset();
+                _pendingOutcomeRevision = -1;
+                _pendingOutcomeDetailed = _pendingHoverDetailed = false;
+                _pendingPreviewDetailed = false;
+            }
+            string zones = NavigationCursor.Inspecting || moved || fullInspection
+                ? CursorZones.Read(fullInspection, force: moved || fullInspection) : null;
+            string hover = moved || fullInspection || NavigationCursor.Inspecting
+                ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && Ready) : null;
+            _pendingHoverDetailed = false;
+            NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
+                Message.Raw(zones), Message.Raw(hover)).Resolve());
+        }
+
+        private static void ResetPosition()
+        {
+            _lastPosition = _lastDistance = _lastAngle = _lastValidity = null;
+            _pendingOutcomeDetailed = _pendingHoverDetailed = false;
+            _pendingPreviewDetailed = false;
+        }
+
+        private static string CursorPositionLine()
+        {
+            if (NavigationCursor.PolarMode) return PolarPositionLine(_readRequested || _firstPreview);
+            var delta = NavigationCursor.Position - NavigationCursor.PlayerPosition;
+            return Loc.T("binding.position", new
+            {
+                distance = Spatial.Meters(delta.GetMagnitude().ToFloat()),
+                direction = Spatial.Direction(delta.X.ToFloat(), delta.Y.ToFloat()),
+            });
+        }
+
+        private static string PolarPositionLine(bool full, bool forceRepeat = false)
+        {
+            var origin = NavigationCursor.PlayerPosition;
+            if (NavigationCursor.Aiming && TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
+                NavigationCursor.Player, NavigationCursor.World.GetTotemDBRo(), out var caster) && caster.IsValid)
+                origin = NavigationCursor.World.GetWorldBoardDBRo().GetEntityPosition(caster);
+            var delta = NavigationCursor.Position - origin;
+            int changed = full || NavigationCursor.PolarReadout == 0 ? 3 : NavigationCursor.PolarReadout;
+            string distance = Loc.T("binding.polar_distance", new { distance = Spatial.Meters(delta.GetMagnitude().ToFloat()) });
+            double heading = delta == FixVec2.Zero ? NavigationCursor.PolarHeading : Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat());
+            int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
+            string angle = Loc.T("binding.polar_angle", new
+            {
+                bearing, direction = Spatial.Direction((float)Math.Sin(heading), (float)Math.Cos(heading)),
+            });
+            bool repeat = _readRequested || forceRepeat;
+            string readDistance = (changed & 1) != 0 && (repeat || distance != _lastDistance) ? distance : null;
+            string readAngle = (changed & 2) != 0 && (repeat || angle != _lastAngle) ? angle : null;
+            _lastDistance = distance; _lastAngle = angle;
+            return Join(readDistance, readAngle);
+        }
+
+        internal static string Describe()
+        {
+            var app = WorldModel.Application;
+            var targeting = app.Targeting;
+            AbilityDBHelper.TryGetAbilityInUse(NavigationCursor.Player, targeting.AbilityHandle,
+                NavigationCursor.World.GetAbilityDBRo(), app.AssetLibrary, out var data);
+            var info = targeting.GetTargetInfo();
+            var parts = new List<string> { GameText.Key(data.NameKey), Shape(info) };
+            if (info.TryGetCastFromTotemType(out var totem))
+                parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
+            if (info.GetRangeMode() != RangeMode.SelfImmediate)
+                parts.Add(Loc.T("binding.affects." + info.GetTeamAlignment()));
+            if (info.TryGetRequiredStatusEffect(out var status))
+                parts.Add(Loc.T("binding.requires", new { name = GameText.Key(status.NameKey) }));
+            if (info.SecondaryTargetAbility != null)
+                parts.Add(AdditionalShape(info));
+            return Message.Join("\n", parts.Select(part => Message.Raw(part)).ToArray()).Resolve();
+        }
+
+        private static string AdditionalShape(Data.TargetInfo.IReadonly info)
+        {
+            // Match TargetingSystem.FindAndAddTargets and TargetSelector.FindTargetPosition.
+            string key;
+            switch (info.GetRangeMode())
+            {
+                case RangeMode.SkillShot:
+                case RangeMode.SelectUnit: key = "binding.around_target"; break;
+                case RangeMode.StraightLine:
+                case RangeMode.StraightLineVariableRange: key = "binding.at_endpoint"; break;
+                case RangeMode.RadialDistance: key = "binding.at_aim"; break;
+                case RangeMode.SelfImmediate:
+                case RangeMode.TeamImmediate: key = "binding.at_caster"; break;
+                case RangeMode.TotemRadialDistance: key = "binding.at_totem"; break;
+                default: key = "binding.additional"; break;
+            }
+            var extra = info.SecondaryTargetAbility.GetTargetInfo();
+            // These modes already describe their position relative to impact.
+            if (extra.GetRangeMode() == RangeMode.SecondarySkillshot
+                || extra.GetRangeMode() == RangeMode.SecondaryStraightLine) return Shape(extra);
+            // An anchored extra circle has no separately chosen casting distance.
+            string shape = extra.GetRangeMode() == RangeMode.RadialDistance
+                ? ZoneShapeText.Targeting(extra, 0, includePlacement: false)
+                : Shape(extra);
+            return Loc.T(key, new { shape });
+        }
+
+        private static string Shape(Data.TargetInfo.IReadonly info) => ShapeFor(info,
+            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player));
+
+        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex)
+        {
+            return WorldModel.Available
+                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos())
+                : ShapeForOwner(info, dynamicIndex, null, default, default);
+        }
+
+        internal static string ShapeForOwner(Data.TargetInfo.IReadonly info, int dynamicIndex, WorldState.IReadonly world, EntityHandle owner, FixVec2 target)
+        {
+            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target);
+            if (zone != null) return zone;
+            double min = info.GetRangeRo().GetMinRange().ToFloat();
+            var args = new
+            {
+                range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", System.Globalization.CultureInfo.CurrentCulture),
+                bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
+            };
+            string key;
+            switch (info.GetRangeMode())
+            {
+                case RangeMode.SelectUnit: key = info.GetDoesIgnoreRange() ? "unit_unlimited" : "unit"; break;
+                case RangeMode.Bounce_PlayerOnly: key = "bounce"; break;
+                case RangeMode.Spread_PlayerOnly: key = "spread"; break;
+                case RangeMode.SelfImmediate: key = "self"; break;
+                case RangeMode.TeamImmediate: key = "team"; break;
+                case RangeMode.DirectUnit: key = "direct"; break;
+                case RangeMode.DirectUnitIgnoreRange: key = "direct_unlimited"; break;
+                case RangeMode.PathDistance: key = "path"; break;
+                default: key = "none"; break;
+            }
+            return Message.Join("\n", Message.Raw(Loc.T("binding.shape." + key, args)),
+                min > 0 ? Message.Raw(Loc.T("zone.minimum", new { min = min.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) })) : null).Resolve();
+        }
+        private static string AimLine(bool detailed)
+        {
+            var targeting = WorldModel.Application.Targeting;
+            var info = targeting.GetTargetInfo();
+            var world = NavigationCursor.World;
+            TotemHelper.TryGetCasterOrTotemEntityHandle(info, NavigationCursor.Player, world.GetTotemDBRo(), out var caster);
+            if (caster.IsInvalid) return null;
+            var origin = world.GetWorldBoardDBRo().GetEntityPosition(caster);
+            var effective = TargetSelector.FindTargetPosition(NavigationCursor.Player, info, targeting.GetPointerPos(),
+                world, world.GetWorldBoardDBRo(), world.GetTotemDBRo());
+            var delta = effective - origin;
+            var mode = info.GetRangeMode();
+            bool directed = mode == RangeMode.Cone || mode == RangeMode.StraightLine || mode == RangeMode.SkillShot
+                || mode == RangeMode.Bounce_PlayerOnly || mode == RangeMode.Spread_PlayerOnly
+                || mode == RangeMode.DynamicCone || mode == RangeMode.DynamicStraightLine
+                || mode == RangeMode.StraightLineVariableRange || mode == RangeMode.RuhnstoneStraightLineTargetLimit;
+            var cursorDelta = targeting.GetPointerPos() - origin;
+            int bearing = (int)Math.Round(Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat()) * 180 / Math.PI + 360) % 360;
+            string line = Loc.T(directed ? "binding.cursor_facing" : "binding.position", new
+            {
+                direction = Spatial.Direction(cursorDelta.X.ToFloat(), cursorDelta.Y.ToFloat()),
+                distance = Spatial.Meters(cursorDelta.GetMagnitude().ToFloat()), bearing,
+            });
+            if (NavigationCursor.PolarMode) line = PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed);
+            return line;
+        }
+
+        internal static string TargetFailure()
+        {
+            var app = WorldModel.Application;
+            GameText.Localization = app.GetLocalizationRo();
+            var targeting = app.Targeting;
+            var world = NavigationCursor.World;
+            var info = targeting.GetTargetInfo();
+            var player = NavigationCursor.Player;
+            var totems = world.GetTotemDBRo();
+            if (!TotemHelper.TryGetCasterOrTotemEntityHandle(info, player, totems, out var caster) || caster.IsInvalid)
+                return info.TryGetCastFromTotemType(out var missing)
+                    ? Loc.T("binding.totem_missing", new { name = WorldObjectNames.Totem(missing) })
+                    : Loc.T("binding.origin_missing");
+            if (info.GetRangeMode().IsTotemTypeSupported() && info.TryGetCastFromTotemType(out var totem)
+                && !TotemHelper.CanUseTotem(player, caster, totems, world.GetUnitCombatDBRo(), world.GetCombatZoneDBRo()))
+                return Loc.T("binding.totem_unavailable", new { name = WorldObjectNames.Totem(totem) });
+            var pointer = targeting.GetPointerPos();
+            var effective = TargetSelector.FindTargetPosition(player, info, pointer, world, world.GetWorldBoardDBRo(), totems);
+            if (!TargetSelector.IsValid(player, info, pointer, world) || !TargetSelector.IsValid(player, info, effective, world))
+            {
+                if (info.GetRangeMode() == RangeMode.RadialDistance)
+                {
+                    var origin = world.GetWorldBoardDBRo().GetEntityPosition(caster);
+                    var distance = (pointer - origin).GetMagnitude();
+                    if (distance > info.GetRangeRo().GetMaxRange()) return Loc.T("binding.too_far");
+                    if (distance < info.GetRangeRo().GetMinRange()) return Loc.T("binding.too_close");
+                }
+                if (info.RequiresTarget || info.GetRangeMode() == RangeMode.SelectUnit || info.TryGetRequiredStatusEffect(out var _))
+                    return info.GetInvalidTargetNotif(app.GetLocalizationRo());
+                return Loc.T("binding.invalid");
+            }
+            if (AbilityDBHelper.TryGetAbilityInUse(player, targeting.AbilityHandle, world.GetAbilityDBRo(), app.AssetLibrary, out var data)
+                && data.GetCheckTargetPositionValidity()
+                && !app.GetWorldClientRo().GetNavigationRo().GetClosestPointOnNavMesh(effective, Fix.Zero, out var unused))
+                return Loc.T("binding.unwalkable_target");
+            return Loc.T("binding.invalid");
+        }
+
+        private static List<PreviewReadout.Target> TargetResults(bool available)
+        {
+            var targeting = WorldModel.Application.Targeting;
+            var ids = new HashSet<int>(targeting.GetTargetUnitHandles().Select(h => h.Handle));
+            foreach (var handle in targeting.GetTargetUnitsAffectedByAurasHandles()) ids.Add(handle.Handle);
+            if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
+            var result = new List<PreviewReadout.Target>();
+            foreach (var item in WorldModel.Collect(out var unused).OrderBy(i => i.Id))
+            {
+                if (item.IsZone || item.In("combat.ground") || item.In("combat.blight")) continue;
+                if (!ids.Contains(item.Id)) continue;
+                result.Add(new PreviewReadout.Target { Id = item.Id, Name = item.Name,
+                    Result = available ? OutcomeText(CurrentOutcome(item.Id) ?? new Outcome()) : Loc.T("preview.unavailable") });
+            }
+            int local = NavigationCursor.Player.Handle;
+            if (ids.Contains(local) && !result.Any(t => t.Id == local))
+                result.Add(new PreviewReadout.Target { Id = local, Name = Loc.T("binding.you"),
+                    Result = available ? OutcomeText(CurrentOutcome(local)) : Loc.T("preview.unavailable") });
+            return result;
+        }
+
+        private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);
+        private static string FullTargets()
+        {
+            var targets = TargetResults(true);
+            foreach (var target in targets)
+            {
+                var outcome = CurrentOutcome(target.Id);
+                if (outcome != null) target.Result = Details(outcome, true);
+            }
+            // Detailed inspection must not replace the automatic short-outcome baseline.
+            return new PreviewReadout().Read(targets, true);
+        }
+        private static string UnavailableTargets(bool detailed) => Readout.Read(TargetResults(false), detailed);
+
+        private static string Join(string first, string second) => Message.Join("\n", Message.Raw(first), Message.Raw(second)).Resolve();
+    }
+}

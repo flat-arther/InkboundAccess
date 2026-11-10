@@ -13,6 +13,16 @@ namespace InkboundAccess.Exploration
 
         public void Reset() { Selected = null; _index = 0; _entered = false; }
 
+        public int Review(IList<int> ids, int direction)
+        {
+            if (!Selected.HasValue || ids.IndexOf(Selected.Value) < 0)
+            {
+                Reset();
+                _index = direction < 0 ? Math.Max(0, ids.Count - 1) : 0;
+            }
+            return Browse(ids, direction);
+        }
+
         public int Browse(IList<int> ids, int direction)
         {
             if (ids.Count == 0) { Reset(); return -1; }

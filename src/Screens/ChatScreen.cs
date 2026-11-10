@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using InkboundAccess.Input;
+using InkboundAccess.Localization;
+using InkboundAccess.Speech;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+using ShinyShoe;
+using ShinyShoe.Ares.Networking;
+using UnityEngine.InputSystem;
+using Button = InkboundAccess.UI.Widgets.Button;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+namespace InkboundAccess.Screens
+{
+    /// <summary>Communication-only chat, using native formatting, channels and send/player handlers.</summary>
+    [HarmonyPatch]
+    internal static class ChatScreen
+    {
+        private enum Category { Local, Party, Npc, Pings, System }
+        private sealed class Entry
+        {
+            internal long Id;
+            internal Category Category;
+            internal string Text, PlayerId, PlayerName;
+            internal bool Clickable;
+        }
+
+        private const int HistoryLimit = 200;
+        private static readonly List<Entry> History = new List<Entry>();
+        private static readonly HashSet<string> RewardKeys = new HashSet<string>(new[]
+        {
+            MsgLocKey.CosmeticUnlocked.GetKey(), MsgLocKey.CosmeticBundleUnlocked.GetKey(),
+            MsgLocKey.EquipmentUnlocked.GetKey(), MsgLocKey.VaultDustObtained.GetKey(), MsgLocKey.VaultDustRefunded.GetKey(),
+        });
+        private static readonly HashSet<Category> Filters = new HashSet<Category>((Category[])Enum.GetValues(typeof(Category)));
+        private static ShinyShoe.ChatScreen _screen;
+        private static ChatScreenVisual _visual;
+        private static MessagingSystem.State _messaging;
+        private static Panel _root;
+        private static EditBox _input;
+        private static Dropdown _channel;
+        private static ListWidget _history;
+        private static Widget _previousRoot;
+        private static UIManager.FocusCapture _previousFocus;
+        private static long _nextId;
+        private static bool _dirty, _openingParty, _syncingText;
+        private static bool _lastReady, _lastSend, _lastVisible;
+        private static WebSocketMessage.ChatMode _lastMode;
+
+        private static WebSocketMessage.ChatMode CurrentMode => _messaging?.CurrentChatMode ?? WebSocketMessage.ChatMode.Local;
+        private static bool Ready => _visual != null && _screen != null && _screen.IsOpen()
+            && _visual.IsVisible() && _visual.IsInteractable() && !_visual.isLocked;
+        private static bool CanSend => Ready && _messaging != null && _messaging.IsWebSocketAvailable()
+            && _visual.inputFieldContainer.enabled;
+
+        private static void Guard(Action action)
+        {
+            try { action(); }
+            catch (Exception error) { Plugin.Log.LogError($"[ChatScreen] {error}"); }
+        }
+
+        internal static void Initialize()
+        {
+            foreach (bool party in new[] { false, true })
+            {
+                bool toParty = party;
+                string id = party ? "OpenPartyChat" : "OpenChat";
+                ModInput.RegisterGameAction(new InputBinding
+                {
+                    Id = id, Key = Key.Backslash, Shift = party, Phase = InputPhase.Press, AllowRepeat = false,
+                    Description = party ? "chat.open_party" : "chat.open",
+                    When = e => Ready,
+                    Action = e => { e.Prevent(); Guard(() => Open(toParty)); },
+                });
+                GameViewScreen.Root.BindGameAction(id);
+            }
+        }
+
+        internal static bool CanOpen => Ready;
+
+        internal static void Open(bool party)
+        {
+            if (!Ready) return;
+            _openingParty = party;
+            if (party) _visual.OnChatModeChanged?.Invoke(WebSocketMessage.ChatMode.Party);
+            _visual.SetVisualMode(ChatScreenVisual.VisualMode.Full);
+            // Native channel changes are deferred. Mount only after Party is authoritative so
+            // the first focus announcement names the requested recipient.
+        }
+
+        private static string ChannelName(WebSocketMessage.ChatMode mode) => GameText.Key(
+            mode == WebSocketMessage.ChatMode.Party ? "UI_Chat_Mode_Party" : "UI_Chat_Mode_Local");
+
+        private static void Build()
+        {
+            var manager = UIManager.Instance;
+            _previousRoot = manager.ActiveRoot;
+            _previousFocus = manager.CaptureFocus(_previousRoot);
+            CreatePanel();
+            RefreshHistory();
+            _history.DefaultIndex = Math.Max(0, _history.Children.Count - 1);
+            _lastMode = CurrentMode;
+            _channel.SetValue(CurrentMode, silent: true);
+            _input.SetText(_visual.inputFieldContainer.Text);
+            manager.Add(_root, focusTarget: _input);
+        }
+
+        private static void CreatePanel()
+        {
+            _root = new Panel("chat") { Label = new Dynamic<string>(() => GameText.UI("UI_Chat_TabNameDefault_Chat")), Layer = 55, TrapInput = true,
+                Hidden = new Dynamic<bool>(() => _visual == null || !_visual.IsVisible()) };
+            _input = _root.Add(new EditBox("chat:message")
+            {
+                Label = new Dynamic<string>(() => Loc.T("chat.message", new { channel = ChannelName(CurrentMode) })),
+                Description = new Dynamic<string>(() => CanSend ? "" : Loc.T("chat.unavailable")),
+                AlwaysEdit = true, EnterToCommit = true, CommitOnFocusLeave = false, Multiline = false,
+                MaxCharacters = _visual?.inputFieldContainer.inputField.InputField.characterLimit > 0
+                    ? (int?)_visual.inputFieldContainer.inputField.InputField.characterLimit : null,
+            });
+            _input.CommitValidator = text => CanSend ? null : Loc.T("chat.unavailable");
+            _input.OnValueChange.Subscribe(e =>
+            {
+                if (e.When == EventWhen.Before && (!CanSend || UIManager.Instance?.ActiveRoot != _root)) { e.Prevent(); return; }
+                if (e.When == EventWhen.After) Guard(() => Send((string)e.Value));
+            });
+            _input.OnTextChange.Subscribe(e => Guard(SyncNativeText));
+            _channel = _root.Add(new Dropdown("chat:channel", new[]
+            {
+                new DropdownOption { Id = "local", Value = WebSocketMessage.ChatMode.Local,
+                    Label = new Dynamic<string>(() => ChannelName(WebSocketMessage.ChatMode.Local)) },
+                new DropdownOption { Id = "party", Value = WebSocketMessage.ChatMode.Party,
+                    Label = new Dynamic<string>(() => ChannelName(WebSocketMessage.ChatMode.Party)) },
+            }) { Label = new Dynamic<string>(() => Loc.T("chat.channel")), Enabled = new Dynamic<bool>(() => Ready) });
+            _channel.ValueSetter = value => Guard(() =>
+            {
+                if (Ready && UIManager.Instance?.ActiveRoot == _root)
+                    _visual.OnChatModeChanged?.Invoke((WebSocketMessage.ChatMode)value);
+            });
+            _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
+                WrapAround = false, ConsumeNavigationAtBoundary = true });
+            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("chat.filters")) });
+            foreach (Category category in Enum.GetValues(typeof(Category)))
+            {
+                var filter = category;
+                filters.Add(new Checkbox("chat:filter:" + filter)
+                {
+                    Label = new Dynamic<string>(() => GameText.UI(filter == Category.Local ? "UI_ChatScreen_CheckboxLobby"
+                        : filter == Category.Party ? "UI_ChatScreen_CheckboxParty" : filter == Category.Npc ? "UI_ChatScreen_CheckboxNpcChat"
+                        : filter == Category.Pings ? "UI_ChatScreen_CheckboxPings" : "UI_ChatScreen_SystemHeader")),
+                    ValueGetter = () => Filters.Contains(filter),
+                    ValueSetter = value => { if (value) Filters.Add(filter); else Filters.Remove(filter); _dirty = true; },
+                });
+            }
+            _root.Add(new Button("chat:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
+            _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+                Description = "chat.close", Action = e => { e.Prevent(); Guard(Close); } });
+        }
+
+        private static void SyncNativeText()
+        {
+            if (_syncingText || _input == null || _root?.Manager == null || !Ready) return;
+            _visual.inputFieldContainer.Text = _input.Buffer;
+            // Preserve the game's localized /channel shortcuts, including changing channel on Space.
+            _visual.Update();
+            SyncInputText();
+        }
+
+        private static void SyncInputText()
+        {
+            string native = _visual.inputFieldContainer.Text;
+            if (native == _input.Buffer) return;
+            _syncingText = true;
+            try { _input.SetText(native); }
+            finally { _syncingText = false; }
+        }
+
+        private static void Send(string text)
+        {
+            if (!CanSend || UIManager.Instance?.ActiveRoot != _root) return;
+            string trimmed = (text ?? "").Trim();
+            if (trimmed.Length == 0) return;
+            _visual.OnChatTextSent?.Invoke(trimmed);
+            // Keep the panel open, as in the reference template. Only explicit commit sends.
+            _input.SetText("");
+            _visual.inputFieldContainer.Clear();
+        }
+
+        private static void Close()
+        {
+            if (_visual != null && _visual.IsConsumingInputs)
+            {
+                _visual.SetVisualMode(ChatScreenVisual.VisualMode.Default);
+                _visual.InstaHideAllChats();
+            }
+            RemovePanel();
+        }
+
+        private static void RemovePanel()
+        {
+            var manager = _root?.Manager;
+            if (manager != null) manager.Batch(() =>
+            {
+                bool restore = manager.ActiveRoot == _root;
+                manager.Remove(_root.Id, destroy: true, announce: false);
+                if (restore && _previousRoot?.Manager == manager)
+                    manager.RestoreFocus(_previousRoot, _previousFocus);
+            });
+            else if (_root != null && !_root.Destroyed) _root.Destroy();
+            _root = null; _input = null; _channel = null; _history = null;
+            _previousRoot = null; _previousFocus = null; _openingParty = false;
+        }
+
+        private static Category? Classify(ChatUIEntry entry, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
+        {
+            if (IsReward(entry.locText)) return null;
+            // NpcChat and DraftUpgrades share the same enum bit. Only the native NPC channel
+            // identifies dialogue; upgrades carrying that bit must still be excluded.
+            if (entry.channel == "npcchat") return Category.Npc;
+            const ChatSystemFilterType combat = ChatSystemFilterType.CombatSelf | ChatSystemFilterType.CombatParty
+                | ChatSystemFilterType.CombatEnemy | ChatSystemFilterType.StatusSelf | ChatSystemFilterType.StatusParty
+                | ChatSystemFilterType.StatusEnemy | ChatSystemFilterType.DraftPicks | ChatSystemFilterType.DraftUpgrades;
+            if ((filter & combat) != 0) return null;
+            if ((filter & ChatSystemFilterType.Pings) != 0) return Category.Pings;
+            if (mode == WebSocketMessage.ChatMode.Alert || mode == WebSocketMessage.ChatMode.Gameplay || entry.channel == "system")
+                return Category.System;
+            if (mode == WebSocketMessage.ChatMode.Party) return Category.Party;
+            if (mode == WebSocketMessage.ChatMode.Local) return Category.Local;
+            return null;
+        }
+
+        private static bool IsReward(MsgLocalizedText text, int depth = 0)
+        {
+            if (text == null || depth > 16) return false;
+            if (RewardKeys.Contains(text.textKey)) return true;
+            return text.textArgs != null && text.textArgs.Any(arg => arg != null && IsReward(arg.valueLoc, depth + 1));
+        }
+
+        private static string FormatMessage(ChatUIEntry entry, Category category, Func<MsgLocalizedText, string> localize)
+        {
+            var body = entry.locText;
+            bool player = (category == Category.Local || category == Category.Party) && !string.IsNullOrEmpty(entry.fromDisplayName);
+            if (player)
+            {
+                // Unwrap native sender/developer/no-parse presentation using structured arguments,
+                // preserving the censored body and any brackets the player actually typed.
+                for (int depth = 0; body != null && depth < 16; depth++)
+                {
+                    if (body.textKey != MsgLocKey.ChatFormatFromName.GetKey()
+                        && body.textKey != MsgLocKey.ChatFormatDevTeam.GetKey()
+                        && body.textKey != MsgLocKey.ChatFormatNoParse.GetKey()) break;
+                    var argument = body.textArgs?.FirstOrDefault(arg => arg != null && arg.name == MsgLocArg.Text.GetArgName());
+                    if (argument?.valueLoc == null) break;
+                    body = argument.valueLoc;
+                }
+            }
+            string text = TextUtil.StripRichText(localize(body));
+            if (!player || string.IsNullOrWhiteSpace(text)) return text;
+            return Loc.T("chat.player_message", new
+            {
+                channel = Loc.T(category == Category.Party ? "chat.channel_party" : "chat.channel_lobby"),
+                sender = TextUtil.StripRichText(entry.fromDisplayName), text,
+            });
+        }
+
+        private static void Record(Category category, string text, ChatUIEntry native)
+        {
+            History.Add(new Entry { Id = ++_nextId, Category = category, Text = text,
+                PlayerId = native.fromPlayerId, PlayerName = native.fromDisplayName,
+                Clickable = native.allowPlayerInteract && !string.IsNullOrEmpty(native.fromPlayerId)
+                    && !string.IsNullOrEmpty(native.fromDisplayName) });
+            if (History.Count > HistoryLimit) History.RemoveRange(0, History.Count - HistoryLimit);
+            _dirty = true;
+        }
+
+        private static void Activate(long id)
+        {
+            if (!Ready || UIManager.Instance?.ActiveRoot != _root) return;
+            var entry = History.FirstOrDefault(e => e.Id == id);
+            if (entry == null || !entry.Clickable || !Filters.Contains(entry.Category)) return;
+            _visual.OnChatUiSelected?.Invoke(new ChatUIEntry { allowPlayerInteract = true,
+                fromPlayerId = entry.PlayerId, fromDisplayName = entry.PlayerName });
+        }
+
+        private static void RefreshHistory()
+        {
+            var manager = _root.Manager;
+            var focus = manager?.CaptureFocus(_history);
+            var entries = History.Where(e => Filters.Contains(e.Category)).ToArray();
+            var keep = new HashSet<string>(entries.Select(e => "chat:entry:" + e.Id));
+            if (entries.Length == 0) keep.Add("chat:empty");
+            foreach (var child in _history.GetChildren())
+                if (!keep.Contains(child.Id)) _history.Remove(child, destroy: true);
+            for (int index = 0; index < entries.Length; index++)
+            {
+                var entry = entries[index];
+                string id = "chat:entry:" + entry.Id;
+                var row = _history.Children.FirstOrDefault(c => c.Id == id);
+                if (row == null)
+                {
+                    row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
+                    row.Label = entry.Text;
+                    _history.Add(row);
+                }
+                if (row.IndexInParent != index) _history.ReorderChild(row, index);
+            }
+            if (entries.Length == 0 && _history.Children.Count == 0)
+                _history.Add(new StaticText("chat:empty") { Label = new Dynamic<string>(() => Loc.T("chat.empty")) });
+            if (focus != null) manager.RestoreFocus(_history, focus, announce: false);
+            _dirty = false;
+        }
+
+        internal static void Tick() => Guard(() =>
+        {
+            if (_visual == null || _screen == null || !_screen.IsOpen()) { RemovePanel(); return; }
+            if (!_visual.IsConsumingInputs) { if (_root != null) RemovePanel(); return; }
+            if (_openingParty && CurrentMode != WebSocketMessage.ChatMode.Party) return;
+            _openingParty = false;
+            if (_root == null)
+            {
+                if (Ready) Build();
+                return;
+            }
+            var manager = _root.Manager;
+            manager.Batch(() =>
+            {
+                if (_dirty) RefreshHistory();
+                if (_lastMode != CurrentMode)
+                {
+                    _lastMode = CurrentMode;
+                    _channel.SetValue(CurrentMode, silent: true);
+                    _channel.Refresh(); _input.Refresh();
+                }
+                if (Ready) SyncInputText();
+                bool visible = _visual.IsVisible();
+                if (_lastReady != Ready || _lastSend != CanSend || _lastVisible != visible)
+                {
+                    _lastReady = Ready; _lastSend = CanSend; _lastVisible = visible;
+                    _root.Refresh(); _channel.Refresh(); _input.Refresh();
+                }
+            }, announce: false);
+        });
+
+        internal static void Shutdown()
+        {
+            RemovePanel();
+            _screen = null; _visual = null; _messaging = null;
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.ChatScreen), "OnRegisterVisual")]
+        private static void Register(ShinyShoe.ChatScreen __instance, ChatScreenVisual visual, ShinyShoe.ChatScreen.Components comps) => Guard(() =>
+        {
+            if (_visual != visual) RemovePanel();
+            _screen = __instance; _visual = visual; _messaging = comps.messaging;
+            GameText.Localization = comps.localizationRo;
+        });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ChatScreenVisual), nameof(ChatScreenVisual.AddIncomingChatMessage))]
+        private static void Incoming(ChatScreenVisual __instance, ChatUIEntry chatUiEntry, WebSocketMessage.ChatMode chatMode,
+            ChatSystemFilterType chatSystemFilterType, LocalizationSystem.State.IReadonly localizationRo) => Guard(() =>
+        {
+            if (__instance != _visual) return;
+            var category = Classify(chatUiEntry, chatMode, chatSystemFilterType);
+            if (!category.HasValue) return;
+            string text = FormatMessage(chatUiEntry, category.Value, body => localizationRo.Localize(body));
+            if (string.IsNullOrWhiteSpace(text)) return;
+            Record(category.Value, text, chatUiEntry);
+            if (Filters.Contains(category.Value)) ScreenReader.Say(text);
+        });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
+        private static void Destroy(BaseScreenVisual __instance) => Guard(() =>
+        {
+            if (ReferenceEquals(__instance, _visual)) Shutdown();
+        });
+    }
+}

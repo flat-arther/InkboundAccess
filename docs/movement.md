@@ -1,43 +1,129 @@
 # Movement, navigation cursor, and interaction
 
+Player names under the cursor append typing, sending feedback or disconnected
+when the native world flags apply, matching scanner name readouts. K repeats the
+current suffix; idle players have none. See [World scanner](scanner.md).
+
+Enter confirms an interaction or cast on initial key-down; Escape cancels aiming on initial
+key-down. Holding either key does not repeat the action. WASD and cursor arrows still use
+both key-down and key-up to start/stop their continuous movement.
+
 WASD moves the character continuously in fixed world compass directions: W north (+Z), S south, A west, and D east (+X).
 Camera angle does not change these directions; they match the scanner, wall tones, and navigation cursor.
+WASD keeps these compass directions while aiming, including polar aiming. Diagonals remain
+normalized. The optional `Navigation.AimRelativeWalking` setting (default false) restores
+forward/backward/strafe walking along the polar aim bearing for players who prefer it.
 These are input directions: the game's collision and navmesh resolution can slide the character along
 an angled boundary, producing sideways movement when pressing into it. A nearby wall tone does not
 necessarily mean that all movement from that key will stop.
-In combat, held arrows move a separate
-cursor continuously at 4 meters per second, with 60 ms exponential smoothing and no keyboard-repeat delay.
-Releasing all arrows stops immediately; diagonal movement has the same speed as cardinal movement.
-After a long frame stall, motion advances by at most 100 ms to avoid an abrupt leap. Outside combat the cursor stays at the character;
-arrow movement and Backspace travel are blocked. Cursor directions use the same fixed world compass as
-the scanner: Up is north (+Z), Right is east (+X). Entering a visible object announces its name once; leaving
-and re-entering announces it again. Detection sweeps the entire segment between frame positions against
-object collision shapes and unit targeting circles, rather than only testing the final point. Combat areas and ground hazard zones are not included in cursor entry
-announcements yet. When an available object enters the character's actual interaction range, its name is
-announced by name only, without interrupting current speech. It is not repeated while it stays in range; leaving and
-re-entering announces it again. This works for WASD and automatic travel, in and out of combat, and uses
-the same availability and range checks as Enter. The camera follows either the character or cursor, selected with Shift+V.
+Arrows move a separate exploration/aiming cursor, in and out of combat. Grid movement is continuous at 4 meters per second,
+with 60 ms exponential smoothing and no keyboard-repeat delay.
+Shift+P switches between grid and polar aiming without moving the cursor. Polar is the default;
+the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
+Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
+In polar mode each Left/Right press rotates anticlockwise/clockwise by 30 degrees while preserving
+distance, and Up/Down moves outward/inward by 1 metre while preserving direction. Shift reduces
+these steps to 5 degrees and 0.5 metres. Holding a polar arrow repeats steps after the normal
+half-second input delay, at most once every 0.2 seconds per direction.
+The center is the character, or the native casting totem while aiming a totem binding. Changing
+origin preserves the cursor's world position. Explicit arrow adjustments are clamped to the active
+range, including minimum placement distance where applicable. Scanner placement, walking and
+binding changes preserve the intended point even outside casting range; native validation still
+decides whether Enter can cast. Abilities that
+ignore range remain unrestricted. At the center, moving outward uses the remembered bearing
+(initially north). Scanner Home or `/` placement works in either mode without moving the character.
+Turning at the center changes the remembered heading and produces a settled bearing readout;
+moving outward then uses that heading. Walking uses it only with AimRelativeWalking enabled.
+Shift+arrows slow grid movement to one fifth speed. Releasing all arrows stops immediately;
+grid diagonal movement has the same speed as cardinal movement.
+After a long frame stall, motion advances by at most 100 ms to avoid an abrupt leap. The cursor keeps its
+world position after deliberate placement. An unused cursor follows the character silently until
+arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks,
+crosses rooms or enters combat; there is no distance leash. C returns it to the character and resumes
+following, including while aiming. Native teleports and area/player changes reset it to character
+follow. These automatic relocations do not read coordinates. K remains an explicit read.
+
+While aiming, Home or `/` on a unit attaches aim to its stable entity ID. The current native unit
+position is resolved every frame, so walking or unit movement retains that target, including outside
+casting range. Arrows release tracking and use the usual adjustment readout.
+If the unit dies, disappears or becomes hidden, tracking ends with a short announcement and aim stays
+at its last position; no replacement is selected. Canceling or completing targeting also releases the
+unit and retains the point. Starting another binding preserves deliberate placement. Camera follow
+and grid/polar preference are independent of placement and target tracking.
+Cursor directions use the scanner's fixed world compass: Up is north (+Z), Right is east (+X).
+Releasing all arrows requests inspection. Direction/distance announces separately first. While
+aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
+results, hazards and the hovered object. Invalid aim and disabled prediction do not wait.
+Display-identical coordinates stay silent.
+Polar aiming speaks the changed coordinate only. Home and / always repeat the full destination
+inspection, without tracking-mode announcements, including when the destination is unchanged.
+K repeats cursor position/direction and the hovered object name, marker and current HP/shield. X repeats zones; Space repeats binding results. Regular movement and polling announce changes only.
+
+Exploration hover reads current HP/shield. Grouped aim outcomes read damage and signed status
+changes without HP; Space adds predicted remaining HP/shield for surviving targets. K retains
+current hovered-object HP/shield while aiming.
+Object identity, health and preview have independent change tracking. A stationary placed cursor
+also notices updates. Leaving an object says Empty once; K on empty ground says Empty.
+
+The existing ObjectEnter and ObjectExit cues follow native hover identity during movement, polled
+every 150 ms. Empty to object plays enter; object to empty plays exit; switching objects plays exit
+followed by enter after 60 ms. Moving within one object or changing HP/preview makes no transition
+sound. Menus and app focus loss suspend automatic feedback and clear a pending enter cue.
+
+Automatic interaction speech names only the object Enter will activate, without interrupting speech.
+It announces changes to that target or label. Speech and Enter share the fresh resolver. Shift+C
+selects character or cursor camera follow. See [targeting](targeting.md) for grouped outcomes.
 
 | Default key | Action ID | Action |
 | --- | --- | --- |
-| W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east in world compass directions |
-| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Move cursor in world compass directions, in combat only |
-| Backspace | `CursorMove` | Follow a route to the cursor without interacting, in combat only |
+| W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
+| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Move cursor anywhere: compass directions unless polar aiming is active |
+| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Polar: 0.5-metre / 5-degree steps; grid: one fifth speed |
+| Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
+| Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
+| / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |
+| Backspace | `CursorMove` | Follow a route to the cursor/object without interacting, in or out of combat |
 | Enter | `WorldConfirm` | Interact near the character anywhere; while aiming, confirm the cast |
-| F | `InteractHere` | Interact with the nearest available object in range of the player, including in combat |
-| Escape | `WorldCancel` | Cancel automatic travel or aiming |
-| C | `CursorReset` | Return cursor to the character |
-| K | `CursorReadPosition` | Read cursor object, direction, and distance from the character |
-| Shift+V | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
+| Escape | `WorldCancel` | Cancel aiming; otherwise bubble to the Game View panel to open Pause |
+| C | `CursorReset` | Return cursor to the character and resume following |
+| K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
+| X | `CursorReadZones` | Repeat all zones covering the cursor |
+| Space | `BindingReadPreview` | Repeat selected binding results and cast failure, if any |
+| Shift+C | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
 | 1–5 | `AimAbility1`–`AimAbility5` | Select an available ability to aim with the cursor |
-| T | `WorldEndTurn` | End the player turn |
+| Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn toggle, including the remaining-Will warning |
+| T | `ReadTurn` | Read turn number and players still taking their turns, or Enemies' turn |
+| R | `ReadMovement` | Read remaining/max movement in meters; unlimited outside combat |
+| E | `ReadWill` | Read current/max Will |
+| G | `ReadCurrencies` | Read Kwillings and Glyphs |
+| H | `ReadHealth` | Read current/max health and shield, including zero shield |
+| Y | `ReadEffects` | Read active buff/debuff names with counts, such as 3 Heat |
+| Shift+Y | `ReadEffectsDetailed` | Read active buffs/debuffs with counts, descriptions and native progress/helper text |
+| Shift+R | `ReadMovementAnchor` | Read distance and direction from the character to the saved combat movement origin |
+| Alt+R | `ReturnMovementAnchor` | Execute the native return-to-origin command during your active turn, preserving movement/modal locks |
+| I | `IncomingSummary` | Read the current incoming-damage forecast |
+| Alt+I | `IncomingDetails` | Read grouped per-source damage, with short area shapes |
 
-The camera starts by following the character. Shift+V switches its normal gameplay follow target to the cursor
+Room and passage zones also participate in cursor zone announcements and X. They use the native
+current navigation room query, independent of object hover. Passage labels point toward the other
+room from the player's side; see [World scanner](scanner.md).
+Outside combat, room membership persists between cursor checks: staying in the same room is
+silent, while entering another room or pressing X reads its zone. Ending combat clears hazard
+membership without clearing the current room or restarting the zone polling interval.
+
+The movement anchor is the native `GetLastWorldPositionInCombat` position, refreshed
+on each read. It appears under Combat and hazards / Movement anchor during active
+combat, including when the player is already there. It is a scanner point with no
+entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor outside
+active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
+world client and does not edit position or refund committed movement itself.
+
+The camera starts by following the character. Shift+C switches its normal gameplay follow target to the cursor
 or back to the character, preserving the game's camera height, offset, and smoothing. The game's listener
 remains attached to its camera. Mod positional audio instead uses the selected character or cursor world
 coordinates, without the camera's offset or damping. Dialogue and cinematic cameras retain the game's normal transitions.
-Returning the cursor with C does not change the selected follow mode. Outside combat the camera follows the
-character because the cursor stays there. The cursor and camera follow mode reset on area/player changes.
+Returning the cursor with C does not change the selected follow mode. Cursor-follow applies during
+exploration as well as combat. The cursor and camera follow mode reset on area/player changes.
 The `ListenerToggle` action ID is retained for existing key overrides. These controls are remappable in the same InputBindings.json file as
 the scanner and only apply through Game View; accessible menus take precedence.
 
@@ -49,10 +135,20 @@ progress is blocked. WASD, cursor movement, Escape, focus loss, and opening an a
 An object that moves requires a fresh Home/Backspace/Enter request. Ground obstacles are routed around when
 the game's navmesh supplies a complete route; this does not provide hazard avoidance.
 
-Enter and F never move the character to reach an object. They interact with the nearest available object
-already in the character's interaction range, using the game's normal event after fresh visibility,
-availability, and range checks. Interaction does not bypass pickup costs or other requirements. Backspace
-travel and scanner Home never queue an interaction; use Enter after arriving.
+Enter is the only mod interaction key; F and the former `InteractHere` action are unbound. Enter never
+moves the character to reach an object. Target preference is:
+
+1. An eligible object under the navigation cursor, using native mouse selection shapes and overlap priorities.
+2. The scanner's reviewed object, if currently eligible and within native proximity interaction range.
+3. The native nearest eligible object, ranked by separation distance, including collision radii where applicable.
+
+Cursor preference also requires native proximity range. The native candidate collector owns eligibility,
+object-specific distance overrides and proximity ranges; the mod does not increase them. Out-of-range
+sibling voting choices included by native cycling do not gain cursor/review preference. Current player and
+area identity guard scanner preferences. Enter resolves again on key-down and submits the native proximity
+interaction event. Movement, targeting, cinematic, modal and native controller locks remain in force;
+pickup costs and other requirements remain native. Backspace travel and scanner Home never queue an
+interaction; use Enter after arriving.
 
 During ability targeting, arrows and scanner Home place the aim, Enter confirms a valid cast, and Escape
 cancels. Backspace travel is disabled until aiming is cancelled; WASD remains subject to the game's movement
@@ -60,4 +156,36 @@ locks. Ability selection and confirmation check turn state, resources, cooldown,
 retains its own targeting shape, range, team filters, and cast validation. Cursor placement is separate from
 the character's movement allowance, so the cursor can inspect or aim beyond where the character may walk.
 
-See [wall-tones.md](wall-tones.md) for movement clearance feedback.
+The native gameplay camera supports panning/dragging by changing its framing offset; no normal
+player-facing camera-rotation action was found in `CameraSystem` or `GameInputName`. Native debug
+free-camera controls and scripted dialogue/cinematic rotation are separate. The mod's Shift+C
+changes the follow point while preserving camera orientation; compass movement does not rotate.
+
+See [targeting.md](targeting.md) for binding descriptions, live hit/kill feedback, and individual
+damage previews. See [wall-tones.md](wall-tones.md) for movement clearance feedback.
+
+The [Player review buffer](buffers.md) reports `Movement: 5 meters remaining`.
+It uses native displacement from the saved movement origin and the current
+movement radius, not accumulated path length. Walking back toward that origin restores uncommitted
+movement; a normal binding play commits displacement and recenters the circle. The Player buffer
+does not add a functional turn total or denominator. Neither object buffer
+contains a movement-cost entry.
+
+Settled combat cursor speech starts with newly entered telegraphs or ground zones, for example
+"Inkling Cone 10 damage", before position/binding results and hovered objects. Moving within the
+same zone stays silent unless its damage changes, including crossing a scaling circle's damage band.
+These are explicitly named "Scaling circle", distinct from regular "Circle" zones.
+Overlapping sources track entry separately. Zone disappearance does not produce a named "out" announcement; returning to
+clear ground inside the arena says "Outside marked zones". The shrinking
+blight ring announces "Shrinking danger zone" and damage on entry. The inspection cursor can extend
+outside the arena; it does not announce "Outside marked zones" there.
+
+Damage is estimated against the player at the cursor, including native damage-type names.
+Incoming spawn footprints announce their stable generic marker name as informational zones;
+X repeats them and their review buffers explain the intended location. They do not produce danger
+tones or outgoing-target changes. See [Incoming enemy spawns](incoming-spawns.md).
+Active, unlocked totem auras announce entry with their source and aura name. Friendly auras do not
+block the clear-ground announcement; applicable hostile auras join danger coverage. X repeats all
+covering zones, with current damage for attacks. Stationary settled
+inspection checks four times per second for changing threats during the player's turn; enemy-turn
+transitions pause zone reads. Scanner entries remain unchanged.

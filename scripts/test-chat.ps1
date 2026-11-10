@@ -1,0 +1,66 @@
+# Validate installed chat patches/localization, then exercise the real managed adapter without Unity.
+[CmdletBinding()]
+param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Inkbound')
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+Add-Type -Path (Join-Path $GameDir 'BepInEx\core\Mono.Cecil.dll')
+$modPath = Join-Path $root 'src\bin\Debug\net472\InkboundAccess.dll'
+$mod = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($modPath)
+$game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GameDir 'Inkbound_Data\Managed\Assembly-CSharp.dll'))
+try {
+    $adapter = $mod.MainModule.GetType('InkboundAccess.Screens.ChatScreen')
+    $checks = 0
+    foreach ($patch in $adapter.Methods) {
+        foreach ($attribute in @($patch.CustomAttributes | Where-Object { $_.AttributeType.Name -eq 'HarmonyPatch' })) {
+            $arguments = $attribute.ConstructorArguments
+            $type = $game.MainModule.GetType($arguments[0].Value.FullName)
+            $targets = @($type.Methods | Where-Object Name -CEQ $arguments[1].Value)
+            if ($targets.Count -ne 1) { throw "Missing or ambiguous declared target: $($patch.Name)" }
+            $target = $targets[0]
+            foreach ($parameter in $patch.Parameters) {
+                if ($parameter.Name -eq '__instance') {
+                    if ($parameter.ParameterType.FullName -cne $target.DeclaringType.FullName) { throw "Wrong __instance: $($patch.Name)" }
+                } else {
+                    $native = @($target.Parameters | Where-Object Name -CEQ $parameter.Name)
+                    if ($native.Count -ne 1 -or $native[0].ParameterType.FullName -cne $parameter.ParameterType.FullName) {
+                        throw "Invalid parameter injection: $($patch.Name): $($parameter.Name)"
+                    }
+                }
+                $checks++
+            }
+            $checks++
+        }
+    }
+    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\ChatScreen.cs')
+    $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
+    $keys += @('Local', 'Party', 'Npc', 'Pings', 'System') | ForEach-Object { "chat.filter.$_" }
+    foreach ($key in $keys | Select-Object -Unique) {
+        if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization: $key" }
+        $checks++
+    }
+    $installed = Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll'
+    if ((Get-FileHash -LiteralPath $installed).Hash -cne (Get-FileHash -LiteralPath $modPath).Hash) { throw 'Installed DLL differs from checked build.' }
+    Write-Output "PASS: $checks declared Harmony target/injection and localization checks; installed DLL matches."
+} finally { $mod.Dispose(); $game.Dispose() }
+
+. (Join-Path $PSScriptRoot 'compile-diagnostic.ps1')
+$output = Join-Path $root 'tests\UI\bin'
+[void][IO.Directory]::CreateDirectory($output)
+$assembly = Join-Path $output 'ChatChecks.dll'
+Build-DiagnosticAssembly $GameDir (Join-Path $root 'tests\UI\ChatChecks.cs') $assembly
+$search = @((Join-Path $GameDir 'BepInEx\plugins\InkboundAccess'), (Join-Path $GameDir 'Inkbound_Data\Managed'), (Join-Path $GameDir 'BepInEx\core'))
+$resolver = [ResolveEventHandler] {
+    param($sender, $eventArgs)
+    $name = ([Reflection.AssemblyName]::new($eventArgs.Name)).Name + '.dll'
+    foreach ($directory in $search) {
+        $path = Join-Path $directory $name
+        if (Test-Path -LiteralPath $path) { return [Reflection.Assembly]::LoadFrom($path) }
+    }
+    return $null
+}
+[AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
+try {
+    $fixture = [Reflection.Assembly]::LoadFrom($assembly)
+    $fixture.GetType('ChatChecks').GetMethod('Run').Invoke($null, @())
+} finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver) }

@@ -9,7 +9,7 @@ using InputBinding = InkboundAccess.Input.InputBinding;
 namespace InkboundAccess.UI.Widgets
 {
     /// <summary>A widget whose children are navigated one at a time (Up/Down by default).</summary>
-    public class Container : Widget
+    public class Container : Widget, ICharInputHandler
     {
         private EventSource<NavigationEvent> _navigationWrap;
         private int _pageSize = 10;
@@ -17,7 +17,23 @@ namespace InkboundAccess.UI.Widgets
         public Container(string id = null, bool navigation = true) : base(id)
         {
             if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
+            Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace",
+                When = e => Manager?.TypeToFind.Active(this) == true,
+                Action = e => { if (Manager?.TypeToFind.Backspace(this) == true) e.Prevent(); } });
+            Bind(new InputBinding { Id = "SearchClear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+                When = e => Manager?.TypeToFind.Active(this) == true,
+                Description = "modsettings.search_clear", Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
         }
+
+        public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
+
+        public bool TypeToFindEnabled { get; set; }
+        /// <summary>Inclusive descent depth; list default 2, tree default 3, other containers 5.</summary>
+        public int SearchDepth { get; set; } = 5;
+        public Func<bool, IEnumerable<SearchCandidate>> TypeToFindCandidateProvider { get; set; }
+        public virtual IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips) =>
+            TypeToFindCandidateProvider != null ? TypeToFindCandidateProvider(includeTooltips)
+                : TypeaheadSearch.CollectCandidates(this, SearchDepth, includeTooltips);
 
         public EventSource<NavigationEvent> OnNavigationWrap => Source(ref _navigationWrap, "NavigationWrap");
 
@@ -46,6 +62,7 @@ namespace InkboundAccess.UI.Widgets
         public Widget Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
 
         protected void EmitNavigationWrap(int direction) => Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+        internal void NotifySearchWrap(int direction) => EmitNavigationWrap(direction);
 
         /// <summary>Visible children that can take focus.</summary>
         protected List<Widget> Candidates() =>
@@ -117,12 +134,12 @@ namespace InkboundAccess.UI.Widgets
             Bind(new InputBinding
             {
                 Id = "Previous", Key = previousKey, Description = "action.previous_item",
-                Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+                Action = e => { if (Manager?.TypeToFind.Navigate(this, -1) == true || Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
             Bind(new InputBinding
             {
                 Id = "Next", Key = nextKey, Description = "action.next_item",
-                Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+                Action = e => { if (Manager?.TypeToFind.Navigate(this, 1) == true || Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
         }
 
@@ -141,6 +158,7 @@ namespace InkboundAccess.UI.Widgets
     {
         public ListWidget(string id = null, bool navigation = true) : base(id, navigation)
         {
+            TypeToFindEnabled = true; SearchDepth = 2;
             Role = "list";
             PositionChildren = true;
             if (navigation) BindListNavigation();

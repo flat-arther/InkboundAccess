@@ -1,0 +1,112 @@
+﻿using FixedPointy;
+using ShinyShoe.Ares;
+using UnityEngine;
+using Data = ShinyShoe.Ares.SharedSOs;
+using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
+
+namespace InkboundAccess.Exploration
+{
+    internal static class TelegraphBoundary
+    {
+        private static Point PointOf(FixVec2 value) => new Point(value.X.ToFloat(), value.Y.ToFloat());
+
+        internal static bool TryNearest(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
+            Data.TargetInfo.IReadonly info, FixVec2 target, out Vector3 position, out bool isHere)
+        {
+            position = default; isHere = false;
+            if (!TryShape(world, owner, info, target, out var shape)) return false;
+            var player = PointOf(world.GetWorldBoardDBRo().GetEntityPosition(local));
+            isHere = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target);
+            var edge = shape.Nearest(player);
+            position = new Vector3((float)edge.X, 0, (float)edge.Z);
+            return true;
+        }
+
+        internal static void AddFootprint(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
+            Data.TargetInfo.IReadonly info, HazardShape shape, System.Collections.Generic.ICollection<HazardShape> output)
+        {
+            double radius = world.GetUnitCombatDBRo().GetTargetingRadius(local).ToFloat();
+            if (info.GetRangeMode() == RangeMode.DynamicCone)
+            {
+                // Preserve the native dynamic cone's separate body and side-segment ranges.
+                double body = shape.Outer * System.Math.Abs(1 - shape.Inner);
+                HazardFootprint.Add(shape, radius, output, body, info.GetRangeRo().GetMaxRange().ToFloat());
+            }
+            else HazardFootprint.Add(shape, radius, output);
+        }
+
+        // Native drawn dimensions, without inflating by player radius. Shared with scanner geometry.
+        internal static bool TryShape(WorldState.IReadonly world, EntityHandle owner,
+            Data.TargetInfo.IReadonly info, FixVec2 target, out HazardShape shape)
+        {
+            shape = null;
+            var board = world.GetWorldBoardDBRo();
+            if (!TotemHelper.TryGetCasterOrTotemEntityHandle(info, owner, world.GetTotemDBRo(), out var caster)
+                || !board.GetHasEntity(caster)) return false;
+            var origin = PointOf(board.GetEntityPosition(caster));
+            var mode = info.GetRangeMode();
+            int index = world.GetUnitCombatDBRo().GetDynamicTargetingIndex(owner);
+            if (mode == RangeMode.DynamicCone || mode == RangeMode.DynamicStraightLine || mode == RangeMode.DynamicEnemyRadialDistance)
+            {
+                var parameters = info.GetTargetingParamsFixVec2();
+                if (index < 0 || index >= parameters.Count || !CombatEngineHelper.TryGetArcToWorldPosition(world,
+                    caster, parameters[index].X, parameters[index].Y, out target)) return false;
+            }
+            var destination = PointOf(target);
+            var delta = destination - origin;
+            double distance = ZoneBoundary.Length(delta);
+            var direction = distance > 1e-10 ? delta * (1 / distance) : new Point(0, 0);
+            double min = info.GetRangeRo().GetMinRange().ToFloat();
+            double max = info.GetRangeRo().GetMaxRange().ToFloat();
+            double width = info.GetWidth().ToFloat();
+            shape = new HazardShape();
+            switch (mode)
+            {
+                case RangeMode.RadialDistance:
+                    shape.Center = destination; shape.Outer = width / 2; break;
+                case RangeMode.TotemRadialDistance:
+                    shape.Center = origin; shape.Outer = width / 2; break;
+                case RangeMode.EnemyRadialDistance:
+                case RangeMode.DynamicEnemyRadialDistance:
+                    shape.Center = destination; shape.Outer = width; break;
+                case RangeMode.ScaledRadialDistance:
+                    shape.Center = origin + direction * System.Math.Min(distance, max); shape.Outer = width; break;
+                case RangeMode.DynamicTorus:
+                    var parameters = info.GetTargetingParamsFixVec2();
+                    if (index < 0 || index >= parameters.Count) return false;
+                    shape.Kind = HazardShape.ShapeKind.Ring;
+                    shape.Center = PointOf(board.GetEntityPosition(owner));
+                    shape.Inner = parameters[index].X.ToFloat(); shape.Outer = parameters[index].Y.ToFloat(); break;
+                case RangeMode.Cone:
+                case RangeMode.DynamicCone:
+                    shape.Kind = HazardShape.ShapeKind.Sector;
+                    shape.Center = origin; shape.End = delta; shape.Inner = min;
+                    shape.Outer = mode == RangeMode.DynamicCone ? distance : max; shape.Width = width; break;
+                case RangeMode.StraightLine:
+                case RangeMode.SkillShot:
+                case RangeMode.StraightLineVariableRange:
+                case RangeMode.DynamicStraightLine:
+                case RangeMode.SecondarySkillshot:
+                case RangeMode.SecondaryStraightLine:
+                    shape.Kind = HazardShape.ShapeKind.Rectangle;
+                    var start = mode == RangeMode.SecondarySkillshot || mode == RangeMode.SecondaryStraightLine ? destination : origin;
+                    double range = mode == RangeMode.StraightLineVariableRange ? System.Math.Max(min, System.Math.Min(max, distance)) : max;
+                    shape.Center = start + direction * min;
+                    shape.End = mode == RangeMode.DynamicStraightLine ? destination : start + direction * range;
+                    shape.Width = width; break;
+                case RangeMode.RuhnstoneStraightLineTargetLimit:
+                    // Charges stop at the first eligible unit or the arena boundary. Use the
+                    // same resolver as EnemyStraightLineTargetLimitTargetingElement, rather
+                    // than extending the warning through a blocker to maximum range.
+                    var endpoint = TargetSelector.FindTargetLimitTargetPosition(owner, info, target,
+                        world, board, world.GetTotemDBRo(), out _);
+                    shape.Kind = HazardShape.ShapeKind.Rectangle;
+                    shape.End = PointOf(endpoint);
+                    shape.Center = origin + direction * System.Math.Min(min, ZoneBoundary.Length(shape.End - origin));
+                    shape.Width = width; break;
+                default: shape = null; return false; // Unit/path selection has no geometric zone boundary.
+            }
+            return true;
+        }
+    }
+}

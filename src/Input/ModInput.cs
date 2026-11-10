@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace InkboundAccess.Input
             public string Id;
             public InputBinding Default;
             public InputBinding Binding;
+            public InputBinding Default2, Binding2;
         }
 
         private struct Chord
@@ -39,6 +41,7 @@ namespace InkboundAccess.Input
         private static readonly List<GameAction> _gameActions = new List<GameAction>();
         // Id -> chord, or null for an action the user unbound.
         private static readonly Dictionary<string, Chord?> _overrides = new Dictionary<string, Chord?>();
+        private static readonly Dictionary<string, Chord?> _secondaryOverrides = new Dictionary<string, Chord?>();
         private static char _highSurrogate;
         private static bool _running;
 
@@ -99,7 +102,10 @@ namespace InkboundAccess.Input
             definition.Validate();
             UnregisterGameAction(definition.Id);
             var action = new GameAction { Id = definition.Id, Default = definition };
+            if (definition.AlternateKey != Key.None)
+                action.Default2 = definition.WithChord(definition.AlternateKey, definition.Shift, definition.Ctrl, definition.Alt, definition.Gui);
             action.Binding = ResolveGameAction(action);
+            action.Binding2 = ResolveGameAction(action, 1);
             _gameActions.Add(action);
         }
 
@@ -108,12 +114,82 @@ namespace InkboundAccess.Input
         public static IEnumerable<InputBinding> GetGameBindings()
         {
             foreach (var action in _gameActions)
+            {
                 if (action.Binding != null) yield return action.Binding;
+                if (action.Binding2 != null) yield return action.Binding2;
+            }
         }
 
-        private static InputBinding ResolveGameAction(GameAction action)
+        internal static IEnumerable<InputBinding> GetActionDefinitions() => _gameActions.Select(a => a.Default);
+        internal static InputBinding GetActionBinding(string id, int slot = 0)
         {
-            if (!_overrides.TryGetValue(action.Id, out var chord)) return action.Default;
+            var action = _gameActions.Find(a => a.Id == id);
+            return slot == 0 ? action?.Binding : action?.Binding2;
+        }
+
+        // Keep unknown actions and other JSON properties when editing one chord.
+        internal static void SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
+        {
+            if (slot != 0 && slot != 1) throw new ArgumentOutOfRangeException(nameof(slot));
+            var root = ReadBindingDocument(out var actions);
+            actions.TryGetValue(id, out var previous);
+            var slots = previous as Dictionary<string, object>;
+            if (slots == null || (!slots.ContainsKey("Binding1") && !slots.ContainsKey("Binding2")))
+            {
+                slots = new Dictionary<string, object>();
+                if (previous != null) slots["Binding1"] = previous;
+            }
+            // Fold the old independent scanner Slash action into slot 2 without losing remaps.
+            if (id == "ScannerMoveToTarget" && actions.TryGetValue("ScannerJumpToTarget", out var oldAlternate))
+            {
+                if (!slots.ContainsKey("Binding2")) slots["Binding2"] = oldAlternate;
+                actions.Remove("ScannerJumpToTarget");
+            }
+            string key = slot == 0 ? "Binding1" : "Binding2";
+            if (reset) slots.Remove(key);
+            else if (chord == null) slots[key] = false;
+            else slots[key] = new Dictionary<string, object> { ["Key"] = chord.Key.ToString(),
+                ["Shift"] = chord.Shift, ["Ctrl"] = chord.Ctrl, ["Alt"] = chord.Alt, ["Gui"] = chord.Gui };
+            if (slots.Count == 0) actions.Remove(id);
+            else actions[id] = slots;
+            WriteBindings(root);
+        }
+
+        internal static void ResetBindings()
+        {
+            var root = ReadBindingDocument(out var actions);
+            foreach (var action in _gameActions) actions.Remove(action.Id);
+            actions.Remove("ScannerJumpToTarget");
+            WriteBindings(root);
+        }
+
+        private static Dictionary<string, object> ReadBindingDocument(out Dictionary<string, object> actions)
+        {
+            var root = File.Exists(GameBindingsFile) ? Json.Parse(File.ReadAllText(GameBindingsFile)) as Dictionary<string, object>
+                : new Dictionary<string, object>();
+            if (root == null) throw new InvalidDataException("Invalid input bindings document; refusing to overwrite it.");
+            if (!root.TryGetValue("GameActions", out var raw)) root["GameActions"] = raw = new Dictionary<string, object>();
+            actions = raw as Dictionary<string, object>;
+            if (actions == null) throw new InvalidDataException("Invalid GameActions document.");
+            return root;
+        }
+
+        private static void WriteBindings(Dictionary<string, object> root)
+        {
+            var text = new System.Text.StringBuilder();
+            Diagnostics.DevJson.Write(text, root);
+            Directory.CreateDirectory(Path.GetDirectoryName(GameBindingsFile));
+            string temporary = GameBindingsFile + ".tmp";
+            File.WriteAllText(temporary, text.ToString());
+            if (File.Exists(GameBindingsFile)) File.Replace(temporary, GameBindingsFile, GameBindingsFile + ".bak");
+            else File.Move(temporary, GameBindingsFile);
+            LoadGameBindings();
+        }
+
+        private static InputBinding ResolveGameAction(GameAction action, int slot = 0)
+        {
+            var overrides = slot == 0 ? _overrides : _secondaryOverrides;
+            if (!overrides.TryGetValue(action.Id, out var chord)) return slot == 0 ? action.Default : action.Default2;
             if (chord == null) return null;
             var c = chord.Value;
             return action.Default.WithChord(c.Key, c.Shift, c.Ctrl, c.Alt, c.Gui);
@@ -126,6 +202,7 @@ namespace InkboundAccess.Input
         public static void LoadGameBindings()
         {
             _overrides.Clear();
+            _secondaryOverrides.Clear();
             if (GameBindingsFile != null && File.Exists(GameBindingsFile))
             {
                 Dictionary<string, object> actions = null;
@@ -142,11 +219,26 @@ namespace InkboundAccess.Input
                 else
                     foreach (var property in actions)
                     {
-                        if (TryParseOverride(property.Value, out var chord)) _overrides[property.Key] = chord;
+                        if (property.Value is Dictionary<string, object> slots && (slots.ContainsKey("Binding1") || slots.ContainsKey("Binding2")))
+                        {
+                            foreach (var pair in new[] { ("Binding1", _overrides), ("Binding2", _secondaryOverrides) })
+                                if (slots.TryGetValue(pair.Item1, out var value))
+                                {
+                                    if (TryParseOverride(value, out var parsed)) pair.Item2[property.Key] = parsed;
+                                    else Plugin.Log.LogError(Loc.T("input.invalid_game_binding", new { action = property.Key, file = GameBindingsFile }));
+                                }
+                        }
+                        else if (TryParseOverride(property.Value, out var chord)) _overrides[property.Key] = chord;
                         else Plugin.Log.LogError(Loc.T("input.invalid_game_binding", new { action = property.Key, file = GameBindingsFile }));
                     }
             }
-            foreach (var action in _gameActions) action.Binding = ResolveGameAction(action);
+            if (!_secondaryOverrides.ContainsKey("ScannerMoveToTarget") && _overrides.TryGetValue("ScannerJumpToTarget", out var alternate))
+                _secondaryOverrides["ScannerMoveToTarget"] = alternate;
+            foreach (var action in _gameActions)
+            {
+                action.Binding = ResolveGameAction(action);
+                action.Binding2 = ResolveGameAction(action, 1);
+            }
         }
 
         private static bool TryParseOverride(object value, out Chord? chord)
@@ -253,17 +345,16 @@ namespace InkboundAccess.Input
         public static void Tick()
         {
             if (_held.Count == 0) return;
-            double now = Time.realtimeSinceStartupAsDouble;
             foreach (var key in new List<Key>(_held.Keys))
             {
-                if (!_held.TryGetValue(key, out var next) || now < next) continue;
-                _held[key] = now + RepeatInterval;
+                if (!_held.TryGetValue(key, out var next) || Time.realtimeSinceStartupAsDouble < next) continue;
                 Deliver(key, InputPhase.Press, true);
             }
         }
 
         private static void OnFocusChanged(bool focused)
         {
+            Speech.ScreenReader.SetGameFocused(focused);
             if (!focused) ResetState();
         }
 
@@ -286,6 +377,13 @@ namespace InkboundAccess.Input
             catch (Exception ex)
             {
                 Plugin.Log.LogError(Loc.T("input.handler_error", new { handler = key.ToString(), error = ex.ToString() }));
+            }
+            finally
+            {
+                // A synchronous handler may take longer than the repeat delay. Start
+                // the next delay after it returns so a queued release can be processed first.
+                if (phase == InputPhase.Press && _held.ContainsKey(key))
+                    _held[key] = Time.realtimeSinceStartupAsDouble + (isRepeat ? RepeatInterval : RepeatDelay);
             }
             return e;
         }

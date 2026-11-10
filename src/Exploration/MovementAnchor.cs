@@ -1,0 +1,60 @@
+using System.Collections.Generic;
+using FixedPointy;
+using InkboundAccess.Localization;
+using ShinyShoe;
+using ShinyShoe.Ares;
+using UnityEngine;
+
+namespace InkboundAccess.Exploration
+{
+    internal static class MovementAnchor
+    {
+        // Reserved scanner point, distinct from real entities and telegraph IDs (int.MinValue upward).
+        internal const int ScannerId = -2;
+
+        internal static bool Available(WorldState.IReadonly world, EntityHandle player)
+            => world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player).IsValid
+                && WorldEngineHelper.GetTurnPhase(world, player)?.IsCombatActive() == true;
+
+        internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle player, Vector3 origin)
+        {
+            if (!Available(world, player)) return;
+            var position = world.GetUnitCombatDBRo().GetLastWorldPositionInCombat(player).FixVec2ToVector3();
+            var item = new ScanItem { Id = ScannerId, Name = Loc.T("movement.anchor"),
+                Description = Loc.T("movement.anchor_description"), Position = position, IsZone = true };
+            item.IsHere = item.DistanceTo(origin) < .05f;
+            item.Nodes.Add("combat.anchor");
+            items.Add(item);
+        }
+
+        internal static void Read()
+        {
+            var world = NavigationCursor.World;
+            var player = NavigationCursor.Player;
+            if (!Available(world, player)) { NavigationCursor.Announce(Loc.T("movement.no_anchor")); return; }
+            var delta = world.GetUnitCombatDBRo().GetLastWorldPositionInCombat(player) - world.GetWorldBoardDBRo().GetEntityPosition(player);
+            NavigationCursor.Announce(Loc.T("movement.anchor_position", new
+            {
+                distance = Spatial.Meters(delta.GetMagnitude().ToFloat()),
+                direction = Spatial.Direction(delta.X.ToFloat(), delta.Y.ToFloat())
+            }));
+        }
+
+        internal static void Return()
+        {
+            var app = WorldModel.Application;
+            var world = NavigationCursor.World;
+            var player = NavigationCursor.Player;
+            if (!Available(world, player)) { NavigationCursor.Announce(Loc.T("movement.no_anchor")); return; }
+            // Match MovementSystem.Update's native gates, retaining modal, loading and movement locks.
+            if (!NavigationCursor.Active || !app.Movement.IsPlayerTurn
+                || world.GetUnitCombatDBRo().GetHasEndedTurnState(player)
+                || !app.Movement.IsMovementAllowed || app.RunSim.IsMovementInputLocked
+                || app.GamepadUIContextSystem.Mode.BlocksWorldInputs()
+                || app.Screens.IsAnyScreenBlockingInput(app.Screens))
+            { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
+            ScannerMovement.Clear();
+            app.WorldClient.BufferWorldCommand(new WorldCommandRecenterCombatPosition(player));
+        }
+    }
+}

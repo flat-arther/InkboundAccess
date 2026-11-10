@@ -83,7 +83,7 @@ namespace InkboundAccess.Localization
             if (_parts != null) return ResolveComposite(strip);
 
             string text = _rawText
-                ?? (LocalizationResolver != null ? LocalizationResolver(_table, _key) : null)
+                ?? (_key != null && LocalizationResolver != null ? LocalizationResolver(_table, _key) : null)
                 ?? _key ?? "";
 
             if (_vars != null && _vars.Count > 0)

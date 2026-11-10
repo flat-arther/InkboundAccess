@@ -1,0 +1,36 @@
+namespace InkboundAccess.Combat
+{
+    // Copied arena/player/round identities only. Synchronization establishes a silent baseline.
+    internal sealed class TurnAnnouncementState
+    {
+        private string _player, _enemy, _completion;
+        private bool _ended;
+
+        internal void Seed(string identity, bool player, bool enemy, bool ended)
+        {
+            _player = player ? identity : null;
+            _enemy = enemy ? identity : null;
+            _completion = identity; _ended = ended;
+        }
+
+        internal bool ForecastReady(string identity) => identity != null && _player == identity;
+
+        internal bool Player(string identity)
+        {
+            if (identity == null || _player == identity) return false;
+            _player = identity; return true;
+        }
+
+        internal bool Enemy(string identity)
+        {
+            if (identity == null || _enemy == identity) return false;
+            _enemy = identity; return true;
+        }
+
+        internal bool Completed(string identity, bool ended)
+        {
+            if (identity == null || (_completion == identity && _ended == ended)) return false;
+            _completion = identity; _ended = ended; return true;
+        }
+    }
+}

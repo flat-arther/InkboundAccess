@@ -1,0 +1,228 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using InkboundAccess;
+using InkboundAccess.Input;
+using InkboundAccess.Localization;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+public static class SettingsChecks
+{
+    const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+    static int Checks;
+    static void Check(bool condition, string message) { if (!condition) throw new Exception(message); Checks++; }
+    static object Call(Type type, string method, params object[] args) => type.GetMethod(method, Static).Invoke(null, args);
+    static InputBinding Binding(string id, int slot) => (InputBinding)Call(typeof(ModInput), "GetActionBinding", id, slot);
+    static void Save(string id, Key key, int slot) => Call(typeof(ModInput), "SaveBinding", id, key == Key.None ? null : new InputBinding { Key = key }, false, slot);
+    static void SetInput(object input, string property, object value) => input.GetType().GetProperty(property).GetSetMethod(true).Invoke(input, new[] { value });
+    static void SendKey(UIManager manager, Key key)
+    {
+        foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
+        {
+            var e = new InputEvent(); SetInput(e, "Key", key); SetInput(e, "Phase", phase); manager.Dispatch(e);
+        }
+    }
+    static void Char(UIManager manager, string text)
+    {
+        var e = new CharInputEvent(); SetInput(e, "Text", text); manager.DispatchChar(e);
+    }
+
+    public static string Run(string repository)
+    {
+        var logField = typeof(Plugin).GetField("Log", Static);
+        logField.SetValue(null, new ManualLogSource("SettingsChecks"));
+        var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Static).GetValue(null);
+        var locale = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json")));
+        tables["ui"] = locale.ToDictionary(p => p.Key, p => (string)p.Value);
+        Message.LocalizationResolver = LocalizationManager.Get;
+        string prefix = Path.Combine(repository, "tests/UI/bin/settings-" + Guid.NewGuid().ToString("N"));
+        var config = new ConfigFile(prefix + ".cfg", false);
+        var preferences = typeof(Plugin).Assembly.GetType("InkboundAccess.UI.UIPreferences");
+        Call(preferences, "Initialize", config);
+        void Set(string section, string key, object value) => config[new ConfigDefinition(section, key)].BoxedValue = value;
+        try
+        {
+            var manager = new UIManager();
+            var root = new Panel("settings-checks");
+            var button = root.Add(new Button("button") { Label = "Label", Description = "Tooltip", Value = "Value" });
+            var slider = root.Add(new Slider("slider") { Label = "Amount", Description = "Slider tooltip" });
+            manager.Add(root, announce: false);
+            Check(button.BuildSpeech().Contains("button") && button.BuildSpeech().Contains("Tooltip"), "Default announcements");
+            Set("UI Role", "button", false);
+            Check(!button.BuildSpeech().Contains("button") && slider.BuildSpeech().Contains("slider"), "Role override scoped by control type");
+            Check(!config.Any(p => p.Key.Section == "UI Description" && p.Key.Key != "Enabled"), "Tooltip preference is global only");
+            Set("UI Description", "Enabled", false);
+            Check(!slider.BuildSpeech().Contains("Slider tooltip"), "Global tooltip gate");
+            Set("UI Description", "Enabled", true);
+            Set("UI Role", "Enabled", false);
+            Check(!slider.BuildSpeech().Contains("slider"), "Global role gate");
+            Set("UI Role", "Enabled", true);
+            button.Speech.Role = false; Set("UI Role", "button", true);
+            Check(!button.BuildSpeech().Contains("button"), "Keep widget-specific speech defaults");
+            var list = root.Add(new ListWidget("positions"));
+            var positioned = list.Add(new Button("positioned") { Label = "Positioned" });
+            list.Add(new Slider("position-other"));
+            Check(positioned.BuildSpeech(new[] { SpeechElement.Position }) == "1 of 2", "Default position announcement");
+            Check(!config.Any(p => p.Key.Section == "UI Position" && p.Key.Key != "Enabled"), "Position preference is global only");
+            Set("UI Position", "Enabled", false);
+            Check(list.Children[1].BuildSpeech(new[] { SpeechElement.Position }) == "", "Global position gate");
+
+            var tree = root.Add(new Tree("tree"));
+            var category = tree.Add(new TreeItem("category") { Label = "Group" });
+            var first = category.Add(new Button("first") { Label = "Alpha" });
+            var second = category.Add(new Button("second") { Label = "Beta", Description = "Distinctive tooltip" });
+            var other = tree.Add(new TreeItem("other") { Label = "Alpine" });
+            manager.SetFocus(category, announce: false, exact: true);
+            Set("UI navigation", "SimplifyTreeNavigation", true);
+            tree.ExpandCurrent(); Check(manager.FocusedWidget == first && category.Expanded, "Simplified expand enters");
+            tree.CollapseCurrent(); Check(manager.FocusedWidget == category && !category.Expanded, "Simplified left collapses parent");
+            Set("UI navigation", "SimplifyTreeNavigation", false);
+            tree.ExpandCurrent(); Check(manager.FocusedWidget == category && category.Expanded, "Standard expand stays on category");
+            Check(category.GetValue().Contains("2"), "Child count enabled");
+            Set("UI navigation", "SpeakTreeItemCount", false);
+            Check(!category.GetValue().Contains("2"), "Child count disabled");
+            manager.SetFocus(first, announce: false);
+            tree.NavigateToLast(); Check(manager.FocusedWidget == second, "Level End");
+            Set("UI navigation", "TreeHomeEndCurrentDepth", false);
+            tree.NavigateToLast(); Check(manager.FocusedWidget == other, "Whole-tree End");
+            tree.NavigateTreeEdge(1); Check(manager.FocusedWidget == category, "Control+Home semantics");
+            var tabs = root.Add(new TabControl("tabs"));
+            var page = tabs.AddPage(new TabPage("page")); page.Add(new Button("pagebutton"));
+            Check(tabs.GetDefaultChild() == page, "Civ default enters page");
+            Set("UI navigation", "FocusTabStripOnFirstEntry", true);
+            Check(tabs.GetDefaultChild() == tabs.TabStrip, "Tab-strip preference");
+            manager.SetFocus(page.Children[0], announce: false, exact: true);
+            Check(manager.FocusedWidget == page.Children[0], "Explicit page target keeps precedence over tab-entry preference");
+
+            manager.SetFocus(category, announce: false, exact: true);
+            Char(manager, "b"); Check(manager.FocusedWidget == second, "Type-to-find labels");
+            SendKey(manager, Key.Backspace); manager.SetFocus(category, announce: false, exact: true); Char(manager, "a");
+            Check(manager.FocusedWidget == first, "Reference focus-depth ranking precedes breadth-first order");
+            Char(manager, "a"); Check(manager.FocusedWidget == second, "Repeated-letter cycling keeps weaker matches reachable");
+            SendKey(manager, Key.UpArrow); Check(manager.FocusedWidget == first, "Arrow result navigation");
+            Check(!config.Any(p => p.Key.Section == "UI navigation" && p.Key.Key.Contains("Search")), "No search settings registered");
+            for (int i = 0; i < 120; i++) { manager.BeginTick(); manager.EndTick(); }
+            SendKey(manager, Key.DownArrow); Check(manager.FocusedWidget == second, "Search remains active until manually cleared");
+            int closes = 0;
+            root.Bind(new InputBinding { Id = "FixtureClose", Key = Key.Escape, Action = e => { e.Prevent(); closes++; } });
+            SendKey(manager, Key.Escape); Check(closes == 0, "Escape clears query before closing UI");
+            SendKey(manager, Key.Escape); Check(closes == 1, "Next Escape reaches normal close binding");
+            Char(manager, "Distinctive");
+            Check(manager.FocusedWidget == second, "Tooltip matches");
+            SendKey(manager, Key.Escape);
+            manager.SetFocus(first, announce: false);
+            Char(manager, "b"); Check(manager.FocusedWidget == second, "New query starts after manual clearing");
+            SendKey(manager, Key.Backspace);
+            SendKey(manager, Key.UpArrow); Check(manager.FocusedWidget == first, "Empty query restores normal row navigation");
+            Check(TextUtil.ReviewSections("First sentence. Second sentence.\nThird line.", 20).SequenceEqual(new[] { "First sentence.", "Second sentence.", "Third line." }), "Sentence-preserving review sections");
+
+            var speech = typeof(InkboundAccess.Speech.ScreenReader);
+            Check((IntPtr)speech.GetField("_context", Static).GetValue(null) == IntPtr.Zero, "Speech fixture has no Prism context");
+            Call(speech, "InitializeSettings", config);
+            Check((string)Call(speech, "get_Output") == "auto", "Speech settings load without a Prism context");
+            var background = config.Bind("Speech", "SpeakWhileUnfocused", true, "");
+            speech.GetField("SpeakWhileUnfocused", Static).SetValue(null, background);
+            Check((bool)Call(speech, "CanSpeak", false), "Background speech defaults on");
+            background.Value = false;
+            Check(!(bool)Call(speech, "CanSpeak", false) && (bool)Call(speech, "CanSpeak", true), "Focus speech gate");
+            background.Value = true;
+
+            typeof(ModInput).GetProperty("GameBindingsFile").GetSetMethod(true).Invoke(null, new object[] { prefix + ".json" });
+            ModInput.RegisterGameAction(new InputBinding { Id = "ScannerMoveToTarget", Key = Key.Home, AlternateKey = Key.Slash, Action = e => { } });
+            ModInput.LoadGameBindings();
+            Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Default scanner chords");
+            File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":false,\"ScannerJumpToTarget\":{\"Key\":\"F7\"}}}");
+            ModInput.LoadGameBindings();
+            Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F7, "Legacy scanner remaps preserved");
+            Save("ScannerMoveToTarget", Key.F11, 1);
+            Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F11, "Secondary save keeps primary unbound");
+            Check(!File.ReadAllText(prefix + ".json").Contains("ScannerJumpToTarget"), "Old scanner alias migrated");
+            ModInput.LoadGameBindings(); Check(Binding("ScannerMoveToTarget", 1).Key == Key.F11, "Secondary persists");
+            Save("ScannerMoveToTarget", Key.F10, 0);
+            var delegated = root.Add(new Button("delegated"));
+            int activated = 0;
+            delegated.BindGameAction("ScannerMoveToTarget", e => { e.Prevent(); activated++; });
+            manager.SetFocus(delegated, announce: false);
+            SendKey(manager, Key.F10); SendKey(manager, Key.F11); Check(activated == 2, "Both delegated chords dispatch");
+            Save("ScannerMoveToTarget", Key.F9, 1);
+            SendKey(manager, Key.F11); Check(activated == 2, "Old secondary disappears from mounted scope");
+            SendKey(manager, Key.F9); Check(activated == 3, "New secondary applies to mounted scope");
+            Save("ScannerMoveToTarget", Key.None, 1);
+            Check(Binding("ScannerMoveToTarget", 1) == null && Binding("ScannerMoveToTarget", 0).Key == Key.F10, "Unbind only selected slot");
+            Call(typeof(ModInput), "ResetBindings");
+            Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Reset both defaults");
+            var stored = (Dictionary<string, object>)Json.Parse(File.ReadAllText(prefix + ".json"));
+            Check((string)stored["metadata"] == "keep" && ((Dictionary<string, object>)stored["GameActions"]).ContainsKey("UnknownAction"), "Reset preserves unknown data");
+            File.WriteAllText(prefix + ".json", "invalid");
+            bool refused = false; try { Save("ScannerMoveToTarget", Key.F9, 1); } catch { refused = true; }
+            Check(refused && File.ReadAllText(prefix + ".json") == "invalid", "Malformed bindings not overwritten");
+            var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
+            Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
+            Check((string)Call(sonar, "ResolveCue", "Travel", "SILENT") == "silent", "Silent selection remains silent");
+            CheckEventSettings(config, prefix, root, manager);
+            return "PASS: " + Checks + " settings, announcement, navigation and dual-binding checks; no game launch or speech.";
+        }
+        finally
+        {
+            foreach (string extension in new[] { ".cfg", ".json", ".json.bak", ".json.tmp" }) if (File.Exists(prefix + extension)) File.Delete(prefix + extension);
+        }
+    }
+
+    static void CheckEventSettings(ConfigFile config, string prefix, Panel root, UIManager manager)
+    {
+        config.Bind("Events log", "AutomaticSpeech", false, "Legacy speech choice");
+        config.Bind("Events log", "Binding", false, "Legacy category choice");
+        config.Bind("Events log", "Enemies", false, "Legacy participant choice");
+        var log = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.GameEventLog");
+        Call(log, "InitializeSettings", config);
+        ConfigEntryBase Category(string key) => config[new ConfigDefinition("Events log categories", key)];
+        ConfigEntryBase Person(string key) => config[new ConfigDefinition("Events log participants", key)];
+        void Set(ConfigEntryBase entry, string mode) => entry.BoxedValue = Enum.Parse(entry.DefaultValue.GetType(), mode);
+        Check(Category("Combat").BoxedValue.ToString() == "LogOnly", "Legacy speech-off migrates enabled categories to log only");
+        Check(Category("Binding").BoxedValue.ToString() == "Disabled", "Legacy disabled category stays disabled");
+        Check(Person("Enemies").BoxedValue.ToString() == "Disabled", "Legacy disabled participant stays disabled");
+        Check(Category("Binding").DefaultValue.ToString() == "LogAndSpeech", "Reset defaults independent of migrated saved values");
+        Check(!config.Any(p => p.Key.Section == "Events log"), "Legacy booleans retired");
+        var entryType = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.LogEntry");
+        var entry = Activator.CreateInstance(entryType, true);
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var categoryField = entryType.GetField("Category", fields);
+        categoryField.SetValue(entry, Enum.Parse(categoryField.FieldType, "Combat"));
+        var peopleField = entryType.GetField("People", fields);
+        peopleField.SetValue(entry, Enum.Parse(peopleField.FieldType, "Self"));
+        Check((bool)Call(log, "Visible", entry) && !(bool)Call(log, "Spoken", entry), "Log-only entry remains reviewable without automatic speech");
+        Set(Category("Combat"), "LogAndSpeech");
+        Check((bool)Call(log, "Visible", entry) && (bool)Call(log, "Spoken", entry), "Log-and-speech entry is visible and spoken");
+        Set(Person("Self"), "LogOnly");
+        Check((bool)Call(log, "Visible", entry) && !(bool)Call(log, "Spoken", entry), "Participant can limit category to log only");
+        Set(Person("Self"), "Disabled");
+        Check(!(bool)Call(log, "Visible", entry) && !(bool)Call(log, "Spoken", entry), "Disabled participant excludes both outputs");
+        Set(Person("Self"), "LogAndSpeech");
+        Set(Category("Combat"), "Disabled");
+        Check(!(bool)Call(log, "Visible", entry) && !(bool)Call(log, "Spoken", entry), "Disabled category excludes both outputs");
+        var controls = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.EventOutputControls");
+        var dropdown = (Dropdown)Call(controls, "Create", "event-output", Category("Combat"), new Dynamic<string>(() => "Combat"));
+        root.Add(dropdown);
+        Check(dropdown.Options.Select(o => o.Label.Get()).SequenceEqual(new[] { "Disabled", "Log only", "Log and speech" }), "Delivery dropdown has three localized choices");
+        Set(Category("Combat"), "LogOnly");
+        Check(dropdown.GetValue() == "Log only", "External setting changes update collapsed dropdown");
+        manager.SetFocus(dropdown, announce: false);
+        dropdown.Open();
+        Check(dropdown.SelectedId == "LogOnly", "Opening dropdown syncs current saved mode");
+        dropdown.SetSelected("LogAndSpeech");
+        Check(Category("Combat").BoxedValue.ToString() == "LogAndSpeech", "Dropdown writes shared event preference");
+        config.Save();
+        var loaded = new ConfigFile(prefix + ".cfg", false);
+        Call(log, "InitializeSettings", loaded);
+        Check(loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue.ToString() == "LogAndSpeech"
+            && loaded[new ConfigDefinition("Events log categories", "Binding")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart without remigration");
+    }
+}

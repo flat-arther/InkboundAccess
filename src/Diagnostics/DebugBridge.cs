@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -19,7 +18,7 @@ using UnityEngine.SceneManagement;
 namespace InkboundAccess.Diagnostics
 {
     /// <summary>Opt-in local mailbox. All commands and probes execute on Unity's game thread.</summary>
-    internal static class DebugBridge
+    internal static partial class DebugBridge
     {
         private static string _directory;
         private static double _nextPoll;
@@ -37,13 +36,16 @@ namespace InkboundAccess.Diagnostics
 
         public static void Start()
         {
-            if (Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") != "1") return;
+            bool http = File.Exists(Path.Combine(Paths.ConfigPath, "InkboundAccess", "devserver.enabled"));
+            if (!http && Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") != "1") return;
             try
             {
                 var directory = Path.Combine(Paths.ConfigPath, "InkboundAccess", "debug",
                     Process.GetCurrentProcess().Id + "-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(directory);
                 _directory = directory;
+                DebugWindow.Configure(Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") == "1" ||
+                    File.Exists(Path.Combine(Paths.ConfigPath, "InkboundAccess", "devserver.hidden")));
                 _logListener = new BridgeLogListener();
                 BepInEx.Logging.Logger.Listeners.Add(_logListener);
                 Application.logMessageReceivedThreaded += OnUnityLog;
@@ -51,11 +53,11 @@ namespace InkboundAccess.Diagnostics
                     "protocol", 1, "pid", Process.GetCurrentProcess().Id, "directory", directory,
                     "startedUtc", DateTime.UtcNow.ToString("o")));
                 Plugin.Log.LogInfo("[debug] Local bridge ready: " + directory);
+                if (http) StartServer(directory);
             }
             catch (Exception e)
             {
-                DetachLogs();
-                _directory = null;
+                Shutdown();
                 Plugin.Log.LogError("[debug] Startup failed: " + e);
             }
         }
@@ -130,6 +132,7 @@ namespace InkboundAccess.Diagnostics
         public static void Tick()
         {
             if (_directory == null) return;
+            _server?.Tick();
             if (_pendingResponse != null)
             {
                 if (Held.Count != 0 || Time.frameCount < _settleFrame) return;
@@ -284,10 +287,16 @@ namespace InkboundAccess.Diagnostics
 
         public static void Shutdown()
         {
+            _server?.Dispose();
+            _server = null;
             if (_directory == null) return;
             ReleaseKeys();
             DetachLogs();
-            try { File.Delete(Path.Combine(_directory, "session.json")); }
+            try
+            {
+                File.Delete(Path.Combine(_directory, "session.json"));
+                File.Delete(Path.Combine(_directory, "http.json"));
+            }
             catch (Exception e) { Plugin.Log.LogWarning("[debug] Cleanup failed: " + e.Message); }
             _directory = null;
         }
@@ -311,50 +320,6 @@ namespace InkboundAccess.Diagnostics
             File.Move(temporary, path);
         }
 
-        // Only bridge-owned dictionaries, arrays and scalars; no game JSON dependency or reflection.
-        private static void WriteJson(StringBuilder builder, object value)
-        {
-            if (value == null) { builder.Append("null"); return; }
-            if (value is string text)
-            {
-                builder.Append('"');
-                foreach (var c in text)
-                {
-                    if (c == '"' || c == '\\') builder.Append('\\').Append(c);
-                    else if (c < 32) builder.Append("\\u").Append(((int)c).ToString("x4"));
-                    else builder.Append(c);
-                }
-                builder.Append('"');
-            }
-            else if (value is bool boolean) builder.Append(boolean ? "true" : "false");
-            else if (value is IDictionary dictionary)
-            {
-                builder.Append('{');
-                bool comma = false;
-                foreach (DictionaryEntry entry in dictionary)
-                {
-                    if (comma) builder.Append(',');
-                    comma = true;
-                    WriteJson(builder, (string)entry.Key);
-                    builder.Append(':');
-                    WriteJson(builder, entry.Value);
-                }
-                builder.Append('}');
-            }
-            else if (value is IEnumerable items)
-            {
-                builder.Append('[');
-                bool comma = false;
-                foreach (var item in items)
-                {
-                    if (comma) builder.Append(',');
-                    comma = true;
-                    WriteJson(builder, item);
-                }
-                builder.Append(']');
-            }
-            else if (value is IFormattable number) builder.Append(number.ToString(null, CultureInfo.InvariantCulture));
-            else throw new ArgumentException("Unsupported debug JSON value: " + value.GetType());
-        }
+        private static void WriteJson(StringBuilder builder, object value) => DevJson.Write(builder, value);
     }
 }

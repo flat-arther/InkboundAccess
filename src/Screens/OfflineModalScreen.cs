@@ -1,8 +1,11 @@
 using HarmonyLib;
+using System.Collections.Generic;
+using InkboundAccess.Input;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
-using Button = InkboundAccess.UI.Widgets.Button;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -11,37 +14,62 @@ namespace InkboundAccess.Screens
     public static class OfflineModalScreen
     {
         private static OfflineModalScreenVisual _visual;
-        private static Panel _root;
+        private static ListWidget _root;
+        private static Dropdown _mode;
         private static SettingsControls.Choice _regions;
+        private static bool _offline;
+        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled, string Label, string Value)> States =
+            new Dictionary<Widget, (bool, bool, string, string)>();
 
-        private static void Build(OfflineModalScreenVisual visual)
+        private static void Build(OfflineModalScreenVisual visual, bool offline)
         {
             if (UIManager.Instance == null) return;
             Teardown();
             _visual = visual;
-            _root = new Panel("offline")
+            _offline = offline;
+            _root = new ListWidget("offline")
             {
                 Label = SettingsControls.Label("online_mode"), Layer = 70,
+                TrapInput = true,
                 Hidden = new Dynamic<bool>(() => !SettingsControls.Usable(visual)),
             };
-            _root.Add(new Button("offline:online", () => Click(visual.onlineButton))
+            _mode = _root.Add(new Dropdown("offline:mode", new[]
             {
-                Label = new Dynamic<string>(() => GameText.Label(visual.onlineButton)),
-                Description = new Dynamic<string>(() => GameText.Of(visual.onlineDescLocEvent)),
-            }.Mirror(visual.onlineButton));
+                new DropdownOption
+                {
+                    Id = "online", Value = false,
+                    Label = new Dynamic<string>(() => GameText.Label(visual.onlineButton)),
+                    Description = new Dynamic<string>(() => GameText.Of(visual.onlineDescLocEvent)),
+                    Enabled = new Dynamic<bool>(() => !_offline || visual.onlineButton.CanBeActivated()),
+                },
+                new DropdownOption
+                {
+                    Id = "offline", Value = true,
+                    Label = new Dynamic<string>(() => GameText.Label(visual.offlineButton)),
+                    Enabled = new Dynamic<bool>(() => _offline || visual.offlineButton.CanBeActivated()),
+                },
+            })
+            {
+                Label = SettingsControls.Label("connection_mode"),
+                Value = new Dynamic<string>(() => GameText.Label(_offline ? visual.offlineButton : visual.onlineButton)),
+                ValueSetter = value =>
+                {
+                    if ((bool)value != _offline) Click((bool)value ? visual.offlineButton : visual.onlineButton);
+                },
+            });
+            _mode.SetValue(_offline, silent: true);
             _regions = new SettingsControls.Choice("offline:region", "region", visual.regionsDropdown,
                 i => visual.OnRegionOverrideSelected?.Invoke(visual.availableRegionKeys[i]),
                 () => SettingsControls.Usable(visual));
+            // Keep the requested two-control layout offline, where the native region selector is hidden.
+            _regions.Widget.Hidden = false;
+            _regions.Widget.Enabled = new Dynamic<bool>(() => !_offline && visual.regionsDropdown.CanBeActivated());
             _root.Add(_regions.Widget);
-            _root.Add(new Button("offline:offline", () => Click(visual.offlineButton))
+            _root.Bind(new InputBinding
             {
-                Label = new Dynamic<string>(() => GameText.Label(visual.offlineButton)),
-            }.Mirror(visual.offlineButton));
-            var close = _root.Add(new Button("offline:close", Close)
-            {
-                Label = SettingsControls.Label("close"),
-            }.Mirror(visual.xButton));
-            SettingsControls.BindClose(_root, close);
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Action = e => { e.Prevent(); Close(); },
+            });
             UIManager.Instance.Add(_root);
         }
 
@@ -58,9 +86,17 @@ namespace InkboundAccess.Screens
             if (_visual == null || _root == null || _root.Destroyed || manager == null) return;
             manager.Batch(() =>
             {
+                if (!_mode.IsOpen) _mode.SetValue(_offline, silent: true);
                 _regions.Sync();
-                // This small window may change availability when the game opens or blocks it.
-                foreach (var widget in _root.Walk()) widget.Refresh();
+                foreach (var widget in _root.Walk())
+                {
+                    var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel(), widget.GetValue());
+                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
+                    States[widget] = state;
+                    widget.Refresh();
+                }
+                // Like Settings, state-only updates leave focus to the widgets. Restoring a
+                // captured dropdown here silently enters options on Open, or reopens on Close.
             });
         }
 
@@ -68,20 +104,26 @@ namespace InkboundAccess.Screens
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null;
+            _mode = null;
             _regions = null;
             _visual = null;
+            States.Clear();
         }
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.OfflineModalScreen), nameof(ShinyShoe.OfflineModalScreen.OnRegisterVisual))]
-        private static void RegisterPostfix(OfflineModalScreenVisual visual) =>
-            SettingsControls.Guard("Mode register", () => Build(visual));
+        private static void RegisterPostfix(OfflineModalScreenVisual visual, ShinyShoe.OfflineModalScreen.Components comps) =>
+            SettingsControls.Guard("Mode register", () => Build(visual, comps.offline.IsOfflineMode()));
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.OfflineModalScreen), nameof(ShinyShoe.OfflineModalScreen.UpdateInternalWithVisual))]
-        private static void UpdatePostfix(OfflineModalScreenVisual visual) => SettingsControls.Guard("Mode update", () =>
+        private static void UpdatePostfix(OfflineModalScreenVisual visual, ShinyShoe.OfflineModalScreen.Components comps) => SettingsControls.Guard("Mode update", () =>
         {
-            if (visual == _visual) Sync();
+            if (visual == _visual)
+            {
+                _offline = comps.offline.IsOfflineMode();
+                Sync();
+            }
         });
 
         internal static void VisualDestroyed(BaseScreenVisual visual)

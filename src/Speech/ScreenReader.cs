@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace InkboundAccess.Speech
 {
     /// <summary>Speaks text through the active screen reader (NVDA, JAWS, ...) via Prism, falling back to SAPI/OneCore.</summary>
-    public static class ScreenReader
+    public static partial class ScreenReader
     {
         private static IntPtr _context;
         private static IntPtr _backend;
@@ -21,7 +21,11 @@ namespace InkboundAccess.Speech
             {
                 // prism.dll ships next to the plugin, not in the game root.
                 SetDllDirectory(pluginDir);
-                _context = Prism.prism_init(IntPtr.Zero);
+                var config = Prism.prism_config_init();
+                config.Availability = Marshal.GetFunctionPointerForDelegate(AvailabilityChanged);
+                config.PollInterval = 1000;
+                config.DebounceSamples = 2;
+                _context = Prism.Init(ref config);
                 if (_context == IntPtr.Zero)
                 {
                     Plugin.Log.LogError("prism_init failed");
@@ -39,9 +43,18 @@ namespace InkboundAccess.Speech
         public static void SelectBackend()
         {
             if (_context == IntPtr.Zero) return;
+            var next = CreateSelectedBackend();
+            if (next == IntPtr.Zero) return;
+            string name = Prism.prism_backend_name(next);
+            if (_backend != IntPtr.Zero && name == ActiveReader)
+            {
+                Prism.prism_backend_free(next);
+                return;
+            }
             FreeBackend();
-            _backend = Prism.prism_registry_create_best(_context);
-            ActiveReader = _backend == IntPtr.Zero ? null : Prism.prism_backend_name(_backend);
+            _backend = next;
+            ActiveReader = name;
+            ConfigureBackend();
             Plugin.Log.LogInfo($"Prism backend: {ActiveReader ?? "none"}");
         }
 
@@ -52,20 +65,22 @@ namespace InkboundAccess.Speech
             _context = IntPtr.Zero;
         }
 
-        public static void Say(string text, bool interrupt = true)
+        // Readouts always queue. Bound actions silence once on their initial key press.
+        public static void Say(string text)
         {
-            text = TextUtil.StripRichText(text);
+            if (!CanSpeak(_gameFocused)) return;
+            text = TextUtil.ForSpeech(text);
             if (string.IsNullOrWhiteSpace(text)) return;
             Plugin.Log.LogDebug($"Say: {text}");
-            Diagnostics.DebugBridge.RecordSpeech(text, interrupt);
-            if (_backend == IntPtr.Zero) return;
+            Diagnostics.DebugBridge.RecordSpeech(text, false);
+            if (_backend == IntPtr.Zero || Diagnostics.DebugTestMute.Muted) return;
 
-            var result = Prism.prism_backend_output(_backend, text, interrupt);
+            var result = Prism.prism_backend_output(_backend, text, false);
             if (result == Prism.Error.BackendNotAvailable)
             {
                 // The screen reader went away mid-session; fall back to whatever is available now.
                 SelectBackend();
-                if (_backend != IntPtr.Zero) result = Prism.prism_backend_output(_backend, text, interrupt);
+                if (_backend != IntPtr.Zero) result = Prism.prism_backend_output(_backend, text, false);
             }
             if (result != Prism.Error.Ok)
                 Plugin.Log.LogWarning($"Prism output failed: {Prism.prism_error_string(result)}");
@@ -73,7 +88,7 @@ namespace InkboundAccess.Speech
 
         public static void Silence()
         {
-            if (_backend != IntPtr.Zero) _ = Prism.prism_backend_stop(_backend);
+            if (_backend != IntPtr.Zero && !Diagnostics.DebugTestMute.Muted) _ = Prism.prism_backend_stop(_backend);
         }
 
         private static void FreeBackend()

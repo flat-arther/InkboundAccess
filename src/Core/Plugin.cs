@@ -32,6 +32,9 @@ namespace InkboundAccess
             PluginDir = Path.GetDirectoryName(Info.Location);
             ScreenReader.Initialize(PluginDir);
             LocalizationManager.Initialize(PluginDir);
+            GameIcons.ReportMissing = message => Log.LogWarning("[text-icons] " + message);
+            try { GameIcons.Initialize(Path.Combine(PluginDir, "assets", "text-icons.json")); }
+            catch (Exception e) { Log.LogError("[text-icons] " + e); }
             InitializeAudio();
 
             Harmony = new Harmony(Guid);
@@ -42,8 +45,14 @@ namespace InkboundAccess
             _ui.Start();
             GameViewScreen.Initialize(_ui);
             Exploration.Scanner.Initialize();
-            Exploration.NavigationCursor.Initialize();
+            Exploration.NavigationCursor.Initialize(Config);
             Exploration.WallToneSystem.Initialize(Config);
+            Exploration.HazardAudioSystem.Initialize(Config);
+            Exploration.SonarSystem.Initialize(Config);
+            Events.GameEventLog.Initialize(Config);
+            ScreenReader.InitializeSettings(Config);
+            UIPreferences.Initialize(Config);
+            ModSettingsScreen.Initialize(Config);
             Ticker.Create();
             Diagnostics.DebugBridge.Start();
 
@@ -58,6 +67,7 @@ namespace InkboundAccess
                 Audio = new AudioManager();
                 if (!Audio.Load(AudioSounds.All, Path.Combine(PluginDir, "assets", "audio"), out string error))
                     Log.LogError("[audio] " + error);
+                Diagnostics.DebugTestMute.InitializeAudio();
                 Log.LogInfo("[audio] miniaudio initialized");
             }
             catch (Exception e)

@@ -34,6 +34,29 @@ internal static class Program
     }
     public static void Main()
     {
+        CheckInteractableLifecycle();
+        Equal(1, PassageDestination.RoomNumber(0), "first run room is one-based");
+        Equal(13, PassageDestination.RoomNumber(12), "native numbering survives stage changes and old room pruning");
+        Equal(0, PassageDestination.RoomNumber(-1), "missing native room is not assigned a number");
+        Equal(2, PassageDestination.Resolve(1, 2, 1, null), "open entrance from source leads forward");
+        Equal(1, PassageDestination.Resolve(1, 2, 2, null), "same entrance from new room leads back");
+        Equal(0, PassageDestination.Resolve(1, 2, 3, null), "older nonadjacent entrance has no destination here");
+        Equal(0, PassageDestination.Resolve(2, 3, 1, null), "later nonadjacent entrance has no destination here");
+        Equal(2, PassageDestination.Resolve(1, 2, 0, -.1), "source half of bridge points forward");
+        Equal(1, PassageDestination.Resolve(1, 2, 0, .1), "destination half of bridge points back");
+        Equal(0, PassageDestination.Resolve(1, 2, 0, null), "unknown side does not invent a destination");
+        Equal(0, PassageDestination.Resolve(0, 2, 1, null), "missing source does not invent room zero");
+        Equal(0, PassageDestination.Resolve(2, 0, 2, null), "pruned destination is not reused");
+        Equal(14, PassageDestination.Resolve(13, 14, 13, null), "room thirteen's forward passage leads to fourteen");
+        Equal(13, PassageDestination.Resolve(13, 14, 14, null), "room fourteen's return passage leads to thirteen");
+        Equal(0, PassageDestination.Resolve(12, 13, 14, null), "room fourteen excludes older passage");
+        Equal(100, PassageDestination.Owner(150, new[] { 100, 200, 300 }), "old marker keeps its spawn room despite overlapping bounds");
+        Equal(200, PassageDestination.Owner(250, new[] { 300, 100, 200 }), "spawn ownership does not depend on enumeration order");
+        Equal(-1, PassageDestination.Owner(50, new[] { 100, 200 }), "pruned marker has no owner");
+        CheckCursorLeash();
+        CheckCursorAnchor();
+        CheckPolarMotion();
+        CheckZoneBoundaries();
         var motion = new CursorMotion();
         motion.Advance(1, 0, .02);
         Equal(true, motion.X > 0 && motion.X < .08, "cursor responds within 20 ms with smoothed motion");
@@ -102,17 +125,63 @@ internal static class Program
         selection.Reset();
         Equal(false, selection.Selected.HasValue, "area/category reset");
 
+        ids = new List<int> { 10, 20, 30 };
+        Equal(2, selection.Review(ids, -1), "backward review enters at farthest");
+        Equal(1, selection.Review(ids, -1), "backward review continues from selection");
+        Equal(2, selection.Review(ids, 1), "forward review continues from selection");
+        Equal(0, selection.Review(ids, 1), "review wraps forward");
+        Equal(0, selection.Review(new List<int> { 40, 50 }, 1), "different group starts at nearest");
+        Equal(2, selection.Review(ids, -1), "different group backward starts at farthest");
+        Equal(2, selection.Browse(ids, 0), "read retains reviewed selection");
+        Equal(0, selection.Browse(ids, 1), "normal browsing continues after review");
+        Equal(-1, selection.Review(new List<int>(), -1), "empty review clears selection");
+        Equal(false, selection.Selected.HasValue, "empty review clears identity");
+
         Equal("units", ScanTaxonomy.Categories[0].Key, "Units is the character category root");
+        var progressRead = new InkboundAccess.Screens.QuestProgress(3, 5, false, false, true);
+        Equal("quests.in_progress", progressRead.StatusKey, "partial objective is in progress");
+        Equal(3, progressRead.Current, "partial progress stays current");
+        Equal(true, progressRead.ShowCount, "visible native progress is readable");
+        progressRead = new InkboundAccess.Screens.QuestProgress(9, 5, false, false, true);
+        Equal("quests.complete", progressRead.StatusKey, "over-complete objective is complete");
+        Equal(5, progressRead.Current, "reported progress is capped at native requirement");
+        Equal(false, new InkboundAccess.Screens.QuestProgress(3, 5, false, true, true).ShowCount, "hidden objectives do not leak counts");
+        Equal(false, new InkboundAccess.Screens.QuestProgress(3, 5, false, false, false).ShowCount, "native hidden counts remain hidden");
+        progressRead = new InkboundAccess.Screens.QuestProgress(5, 5, true, false, true);
+        Equal("quests.blocked", progressRead.StatusKey, "completion blocker wins even after reaching count");
+        Equal(false, progressRead.ShowCount, "blocked HUD line suppresses progress count");
+        Equal("quests.complete", new InkboundAccess.Screens.QuestProgress(0, 0, false, false, false).StatusKey, "zero requirement follows native completion comparison");
         Equal(3, ScanTaxonomy.Categories[0].Children.Count, "Units has three subcategories");
         Equal("units.characters", ScanTaxonomy.Categories[0].Children[0].Key, "Characters is under Units");
         Equal("units.players", ScanTaxonomy.Categories[0].Children[1].Key, "Players is under Units");
         Equal("units.enemies", ScanTaxonomy.Categories[0].Children[2].Key, "Enemies is under Units");
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
-        Equal(5, ScanTaxonomy.Categories.Length, "five main categories");
+        Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
         Equal("travel", ScanTaxonomy.Categories[1].Key, "travel follows units");
         Equal("items", ScanTaxonomy.Categories[2].Key, "items and services follow travel");
         Equal("combat", ScanTaxonomy.Categories[3].Key, "combat and hazards precede environment");
-        Equal("environment", ScanTaxonomy.Categories[4].Key, "environment last");
+        Equal("environment", ScanTaxonomy.Categories[4].Key, "environment follows combat");
+        Equal("quests", ScanTaxonomy.Categories[5].Key, "quest interactions follows environment");
+        Equal(7, ScanTaxonomy.CategoryCount(false), "exploration has Everything and six categories");
+        Equal(8, ScanTaxonomy.CategoryCount(true), "aiming adds a category even without eligible units");
+        int validCategory = ScanTaxonomy.ValidTargetsCategory;
+        Equal("validTargets", ScanTaxonomy.CategoryKey(validCategory), "aiming category is after quest interactions");
+        for (int flags = 0; flags < 64; flags++)
+        {
+            var expected = QuestMarkerKind.None;
+            for (int bit = 0; bit < 6; bit++)
+                if ((flags & (1 << bit)) != 0) { expected = (QuestMarkerKind)(bit + 1); break; }
+            Equal(expected, QuestMarkerPriority.Select((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
+                (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0), "native marker precedence combination " + flags);
+        }
+        foreach (QuestMarkerKind kind in Enum.GetValues(typeof(QuestMarkerKind)))
+            if (kind != QuestMarkerKind.None)
+                Equal(false, string.IsNullOrWhiteSpace(InkboundAccess.Localization.Loc.T("quests.marker." + kind)), "marker localization " + kind);
+        Equal("Valid targets", InkboundAccess.Localization.Loc.T("scanner.category.validTargets"), "dynamic category has localized label");
+        Equal(validCategory, ScanTaxonomy.NormalizeCategory(validCategory, true), "empty valid category remains while aiming");
+        Equal(0, ScanTaxonomy.NormalizeCategory(validCategory, false), "leaving aim returns removed category to Everything");
+        Equal(1, ScanTaxonomy.NormalizeCategory(1, false), "leaving aim preserves ordinary category");
+        Equal((string)null, ScanTaxonomy.CategoryKey(0), "Everything has no category filter");
 
         var leaves = new HashSet<string>();
         foreach (var category in ScanTaxonomy.Categories)
@@ -129,7 +198,219 @@ internal static class Program
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scanner-interactables.json")));
         foreach (var category in new HashSet<string>(authored.Values))
             Equal(true, leaves.Contains(category), "authored interactables remain reachable: " + category);
-        Console.WriteLine("Passed " + _checks + " checks (cursor motion/sweeps, directions, meters, selection, taxonomy/localization).");
+        Console.WriteLine("Passed " + _checks + " checks (interaction lifecycle, cursor motion/sweeps, directions, meters, selection, taxonomy/localization, quest progress and marker priority).");
+    }
+
+    private static void CheckInteractableLifecycle()
+    {
+        Equal(true, InteractableLifecycle.IsSpent("NPC_Deco_FSM", "HiddenState", false), "completed Listen is excluded");
+        Equal(false, InteractableLifecycle.IsSpent("NPC_Deco_FSM", "NpcDialogState", true), "active lore dialogue remains available");
+        Equal(false, InteractableLifecycle.IsSpent("NPC_Standard_FSM", "IdleState", false), "unavailable reusable NPC is retained");
+        Equal(true, InteractableLifecycle.IsSpent("Potion_Interactable_FSM", "DisabledState", false), "claimed potion supply is excluded");
+        Equal(false, InteractableLifecycle.IsSpent("Potion_Interactable_FSM", "ActivatedState", true), "activated potion supply is still usable");
+        Equal(true, InteractableLifecycle.IsSpent("Destructible_FSM", "DestroyedState", false), "broken object is excluded despite retained collision");
+        Equal(false, InteractableLifecycle.IsSpent("Destructible_FSM", "IntactState", true), "restored intact breakable returns");
+        foreach (string machine in new[] { "ItemDraft_Instanced_FSM", "ChestOpen_Instanced_FSM", "SpawnLoot_Instanced_PREnable_FSM",
+            "AbilityDraft_Free_FSM", "AbilityDraft_Costed_FSM", "AbilityUpgradeDraft_Free_FSM",
+            "AbilityAscensionDraft_Costed_FSM", "InventoryModification_FSM" })
+            Equal(true, InteractableLifecycle.IsSpent(machine, "ActivatedState", false), "completed reward/service excluded: " + machine);
+        Equal(false, InteractableLifecycle.IsSpent("AbilityDraft_Costed_FSM", "PurchasedState", true), "purchased unfinished tuner stays");
+        Equal(false, InteractableLifecycle.IsSpent("AbilityAscensionDraft_Free_FSM", "DisabledState", false), "temporarily disabled ascension stays");
+        Equal(false, InteractableLifecycle.IsSpent("InventoryModification_FSM", "IdleState", true), "cancelled extractor stays usable");
+        Equal(false, InteractableLifecycle.IsSpent("InventoryModification_UnlimitedUses_FSM", "IdleState", true), "repeatable service stays");
+        Equal(true, InteractableLifecycle.IsSpent("Vault_Shared_ItemGatedTake_FSM", "OpenedState", false), "consumed gated vault excluded");
+        Equal(false, InteractableLifecycle.IsSpent("Vault_Shared_ItemGatedTake_FSM", "LockedState", true), "locked vault stays discoverable");
+        Equal(true, InteractableLifecycle.IsSpent("InkOrb_Shared_PRGated_FSM", "OpenedState", false), "opened fading vault excluded");
+        Equal(false, InteractableLifecycle.IsSpent("ChunkChoice_FSM", "OpenedState", false), "opened travel passage retained");
+        Equal(true, InteractableLifecycle.IsSpent("CombatStart_FSM", "OpenedState", false), "accepted Begin Combat marker excluded");
+        Equal(true, InteractableLifecycle.IsSpent("CombatStart_FSM", "InactiveState", false), "unavailable Begin Combat marker excluded");
+        Equal(false, InteractableLifecycle.IsSpent("CombatStart_FSM", "IdleState", true), "unstarted or restored Begin Combat marker retained");
+        Equal(false, InteractableLifecycle.IsSpent("CombatStart_FSM", "TargetedState", true), "usable targeted combat marker retained");
+        Equal(false, InteractableLifecycle.IsSpent("CombatStart_FSM", "OpenedState", true), "native reusable combat marker takes precedence");
+        Equal(false, InteractableLifecycle.IsSpent("Unknown_FSM", "ActivatedState", false), "unknown lifecycle not guessed");
+        Equal(false, InteractableLifecycle.IsSpent(null, null, false), "missing lifecycle not guessed");
+        Equal(false, InteractableLifecycle.IsSpent("InventoryModification_UnlimitedUses_FSM", "ActivatedState", true), "native usable state takes precedence");
+    }
+
+    private static void CheckZoneBoundaries()
+    {
+        var center = new ZoneBoundary.Point(10, 20);
+        Equal(true, ZoneBoundary.InCircle(center, center, 5), "circle center is here despite distant edge");
+        Equal(true, ZoneBoundary.InCircle(new ZoneBoundary.Point(10, 25), center, 5), "circle boundary is here");
+        Equal(false, ZoneBoundary.InCircle(new ZoneBoundary.Point(10, 25.01), center, 5), "outside circle is not here");
+        Equal(false, ZoneBoundary.InRing(center, center, 3, 8), "ring hole is not here");
+        Equal(true, ZoneBoundary.InRing(new ZoneBoundary.Point(10, 24), center, 3, 8), "inside ring is here");
+        Equal(true, ZoneBoundary.InRing(new ZoneBoundary.Point(10, 23), center, 3, 8), "ring inner boundary is here");
+        Equal(false, ZoneBoundary.InRing(new ZoneBoundary.Point(10, 29), center, 3, 8), "outside ring is not here");
+        CheckPoint(10, 25, ZoneBoundary.Circle(new ZoneBoundary.Point(10, 30), center, 5), "circle outside");
+        CheckPoint(10, 25, ZoneBoundary.Circle(new ZoneBoundary.Point(10, 21), center, 5), "circle inside goes to boundary");
+        CheckPoint(10, 25, ZoneBoundary.Circle(center, center, 5), "circle center has deterministic nearest edge");
+        CheckPoint(10, 25, ZoneBoundary.Circle(new ZoneBoundary.Point(10, 25), center, 5), "already on circle edge");
+        CheckPoint(10, 23, ZoneBoundary.Ring(new ZoneBoundary.Point(10, 24), center, 3, 8), "ring inside picks inner edge");
+        CheckPoint(10, 28, ZoneBoundary.Ring(new ZoneBoundary.Point(10, 27), center, 3, 8), "ring inside picks outer edge");
+        CheckPoint(10, 23, ZoneBoundary.Ring(new ZoneBoundary.Point(10, 21), center, 3, 8), "ring hole picks inner edge");
+        var start = new ZoneBoundary.Point(0, 0); var end = new ZoneBoundary.Point(10, 0);
+        Equal(true, ZoneBoundary.InRectangle(new ZoneBoundary.Point(5, 1), start, end, 4), "rectangle inside is here");
+        Equal(false, ZoneBoundary.InRectangle(new ZoneBoundary.Point(11, 0), start, end, 4), "rectangle past cap is not here");
+        Equal(false, ZoneBoundary.InRectangle(new ZoneBoundary.Point(5, 2.01), start, end, 4), "rectangle past side is not here");
+        CheckPoint(5, 2, ZoneBoundary.Rectangle(new ZoneBoundary.Point(5, 9), start, end, 4), "rectangle side");
+        CheckPoint(10, 2, ZoneBoundary.Rectangle(new ZoneBoundary.Point(12, 4), start, end, 4), "rectangle corner");
+        CheckPoint(0, 0, ZoneBoundary.Rectangle(new ZoneBoundary.Point(1, 0), start, end, 4), "rectangle inside nearest end cap");
+        CheckPoint(5, 2, ZoneBoundary.Rectangle(new ZoneBoundary.Point(5, 1), start, end, 4), "rectangle inside nearest side");
+        CheckPoint(5, 5, ZoneBoundary.Rectangle(new ZoneBoundary.Point(8, 2), start,
+            new ZoneBoundary.Point(10, 10), 0), "rotated degenerate rectangle");
+        var facing = new ZoneBoundary.Point(1, 0);
+        Equal(true, ZoneBoundary.InSector(new ZoneBoundary.Point(3, 1), start, facing, 2, 5, 90), "cone inside is here");
+        Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(1, 0), start, facing, 2, 5, 90), "cone inner hole is not here");
+        Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "outside cone angle is not here");
+        Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(6, 0), start, facing, 0, 5, 90), "past cone arc is not here");
+        Equal(true, ZoneBoundary.InSector(new ZoneBoundary.Point(-3, 0), start, facing, 0, 5, 360), "full circle contains behind caster");
+        Equal("Chest, here, 2 of 3", InkboundAccess.Localization.Loc.T("scanner.item_here",
+            new { name = "Chest", index = 2, count = 3, distance = "99 meters", direction = "north" }),
+            "here item readout omits both distance and direction");
+        CheckPoint(5, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(7, 0), start, facing, 0, 5, 90), "cone outer arc");
+        CheckPoint(2, 2, ZoneBoundary.Sector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "cone side outside");
+        CheckPoint(1.5, 1.5, ZoneBoundary.Sector(new ZoneBoundary.Point(2, 1), start, facing, 0, 5, 90), "cone inside nearest side");
+        CheckPoint(2, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(1, 0), start, facing, 2, 5, 90), "cone minimum range hole");
+        CheckPoint(5 / Math.Sqrt(2), 5 / Math.Sqrt(2), ZoneBoundary.Sector(new ZoneBoundary.Point(0, 8), start,
+            facing, 0, 5, 90), "cone outside past arc endpoint");
+        CheckPoint(-5, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(-4, 0), start, facing, 0, 5, 360), "full circle cone has no radial seam");
+        CheckPoint(-5, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(-7, 0), start,
+            new ZoneBoundary.Point(-1, 0), 0, 5, 90), "cone heading wraps at pi");
+    }
+
+    private static void CheckPoint(double x, double z, ZoneBoundary.Point actual, string scenario)
+    {
+        Equal(true, Math.Abs(x - actual.X) < 1e-8 && Math.Abs(z - actual.Z) < 1e-8,
+            scenario + " (got " + actual.X + ", " + actual.Z + ")");
+    }
+
+    private static void CheckCursorAnchor()
+    {
+        var anchor = new CursorAnchor();
+        Equal(true, anchor.FollowsPlayer, "unused cursor follows character");
+        anchor.Hold();
+        Equal(false, anchor.FollowsPlayer, "starting aim freezes its ground point");
+        anchor.Place(42);
+        Equal((int?)42, anchor.TargetId, "explicit unit placement attaches by stable identity");
+        anchor.Hold();
+        Equal((int?)42, anchor.TargetId, "changing binding preserves selected unit");
+        anchor.Place();
+        Equal(false, anchor.TargetId.HasValue, "manual adjustment releases unit tracking");
+        Equal(false, anchor.FollowsPlayer, "manual adjustment stays placed when walking");
+        anchor.Place(42);
+        anchor.EndAim();
+        Equal(false, anchor.TargetId.HasValue, "ending aim releases target");
+        Equal(false, anchor.FollowsPlayer, "ending aim retains last world position");
+        anchor.Reset();
+        Equal(true, anchor.FollowsPlayer, "recenter resumes character following");
+        Equal(false, anchor.TargetId.HasValue, "recenter clears target identity");
+    }
+
+    private static void CheckCursorLeash()
+    {
+        var leash = new CursorLeash();
+        double x = 30, z = 0;
+        leash.Reset(0, 0, 1, -1);
+        Equal(false, leash.Update(0, 0, 1, 1, -1, false, false, 12, ref x, ref z), "manual distant placement stays while player stationary");
+        Equal(true, leash.Update(1, 0, 1, 1, -1, false, false, 12, ref x, ref z), "walking engages leash");
+        Equal(13.0, x, "leash preserves bearing at twelve meters");
+        Equal(false, leash.Update(2, 0, 1, 1, -1, false, false, 12, ref x, ref z), "near cursor stays fixed");
+        x = 40;
+        Equal(false, leash.Update(3, 0, 1, 1, -1, false, true, 12, ref x, ref z), "aim/travel protects deliberate destination");
+        Equal(40.0, x, "protected destination unchanged");
+        Equal(false, leash.Update(3, 0, 1, 1, -1, false, false, 12, ref x, ref z), "ending protection alone does not move cursor");
+        Equal(true, leash.Update(4, 0, 1, 1, -1, false, false, 12, ref x, ref z), "next walk resumes leash");
+        Equal(16.0, x, "resumed leash position");
+        x = 9; z = 12;
+        leash.Reset(0, 0, 1, -1);
+        leash.Update(1, 0, 1, 1, -1, false, false, 12, ref x, ref z);
+        Equal(true, Math.Abs(Math.Sqrt((x - 1) * (x - 1) + z * z) - 12) < 1e-9, "diagonal leash uses radial distance");
+        x = 0; z = 0;
+        leash.Reset(10, 0, 1, -1);
+        Equal(false, leash.Update(11, 0, -1, 1, -1, false, false, 12, ref x, ref z), "bridge does not count as new room");
+        Equal(true, leash.Update(12, 0, 2, 1, -1, false, false, 12, ref x, ref z), "entering another room returns old-room cursor");
+        Equal(12.0, x, "room reset lands at player");
+        x = 40;
+        leash.Reset(10, 0, 1, -1);
+        Equal(false, leash.Update(12, 0, 2, 2, -1, false, false, 12, ref x, ref z), "cursor already in entered room is preserved");
+        leash.Reset(10, 0, 1, -1);
+        Equal(false, leash.Update(12, 0, 2, 1, -1, false, true, 12, ref x, ref z), "travel protects placement across rooms");
+        Equal(true, leash.Update(12, 0, 2, 1, 36, false, true, 12, ref x, ref z), "combat entry overrides placement protection");
+        Equal(12.0, x, "combat starts cursor at player");
+        x = 20;
+        Equal(false, leash.Update(12, 0, 2, 2, 36, false, false, 12, ref x, ref z), "same combat does not repeatedly reset cursor");
+        Equal(true, leash.Update(12, 0, 2, 2, 36, true, true, 12, ref x, ref z), "native teleport overrides aiming/travel even without displacement");
+        Equal(12.0, x, "teleport reset lands at player");
+    }
+
+    private static void CheckPolarMotion()
+    {
+        Func<PolarCursorMotion, double> radius = p => Math.Sqrt(p.X * p.X + p.Z * p.Z);
+        var polar = new PolarCursorMotion();
+        polar.Reset(0, 5);
+        for (int i = 0; i < 3; i++) polar.Step(1, 0, 0, 0, false);
+        Equal(true, Math.Abs(polar.X - 5) < 1e-9 && Math.Abs(polar.Z) < 1e-9, "three turns face east");
+        Equal(true, Math.Abs(radius(polar) - 5) < 1e-9, "turning preserves radius");
+        polar.Step(0, 1, 0, 0, false);
+        Equal(true, Math.Abs(polar.X - 6) < 1e-9, "normal outward step is one metre");
+        polar.Step(0, -1, 0, 0, true);
+        Equal(true, Math.Abs(polar.X - 5.5) < 1e-9, "fine inward step is 0.5 metres");
+        polar.Step(-1, 0, 0, 0, true);
+        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9, "fine turn is five degrees");
+        for (int i = 0; i < 10; i++) polar.Step(0, -1, 0, 0, false);
+        Equal(0.0, radius(polar), "inward steps never cross the caster");
+        double remembered = polar.Heading;
+        polar.Step(0, 1, 0, 0, false);
+        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9 && Math.Abs(radius(polar) - 1) < 1e-9, "outward from caster retains bearing");
+        polar.Step(0, -1, 0, 0, false);
+        Equal(true, polar.Step(1, 0, 0, 0, false), "turning at zero radius signals speech change");
+        remembered = polar.Heading;
+        polar.Step(0, 1, 0, 0, false);
+        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9, "outward step uses turn made at caster");
+        for (int i = 0; i < 48; i++) polar.Step(-1, 0, 0, 0, false);
+        Equal(true, polar.Heading >= -Math.PI && polar.Heading <= Math.PI, "multiple revolutions retain normalized bearing");
+        polar.Reset(10, 35);
+        polar.Constrain(10, 20, 2, 6);
+        Equal(26.0, polar.Z, "distant placement clamps around offset casting origin");
+        for (int i = 0; i < 100; i++) polar.Step(0, 1, 10, 20, false, 2, 6);
+        Equal(26.0, polar.Z, "outward steps stop at placement limit");
+        for (int i = 0; i < 100; i++) polar.Step(0, -1, 10, 20, false, 2, 6);
+        Equal(22.0, polar.Z, "inward steps respect minimum placement distance");
+        polar.Reset(5, 0);
+        polar.Constrain(0, 0, 0, 6);
+        polar.RelativeDirection(0, 1, out double walkX, out double walkZ);
+        Equal(true, Math.Abs(walkX - 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "forward follows east-facing aim");
+        polar.RelativeDirection(1, 0, out walkX, out walkZ);
+        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ + 1) < 1e-9, "right strafes south from east-facing aim");
+        polar.RelativeDirection(0, -1, out walkX, out walkZ);
+        Equal(true, Math.Abs(walkX + 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "backward opposes aim");
+        polar.Reset(0, 0);
+        polar.Constrain(0, 0, 0, 6);
+        polar.RelativeDirection(-1, 0, out walkX, out walkZ);
+        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ - 1) < 1e-9, "zero radius remembers facing");
+        double gridX = 10, gridZ = 20;
+        CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 2, 6, Math.PI / 2);
+        Equal(true, Math.Abs(gridX - 12) < 1e-9 && Math.Abs(gridZ - 20) < 1e-9,
+            "minimum range placement at origin follows remembered facing");
+        var grid = new CursorMotion();
+        grid.Reset(10, 25);
+        for (int i = 0; i < 600; i++)
+        {
+            grid.Advance(1, 1, 1.0 / 60);
+            gridX = grid.X; gridZ = grid.Z;
+            if (CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0)) grid.Reset(gridX, gridZ);
+            if (Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) > 6.000001)
+                throw new Exception("Grid aiming escaped placement radius during held movement");
+        }
+        Equal(true, Math.Abs(Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) - 6) < 1e-9,
+            "held grid aiming stays at ability limit for ten seconds");
+        gridX = 100; gridZ = -80;
+        CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
+        Equal(true, Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) <= 6.000001,
+            "scanner placement clamps distant aim before publishing position");
+        Equal(false, CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, double.PositiveInfinity, 0),
+            "native unlimited targeting remains unrestricted");
     }
 }
 

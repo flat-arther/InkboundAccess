@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using InkboundAccess.Localization;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+using ShinyShoe;
+using Button = InkboundAccess.UI.Widgets.Button;
+
+namespace InkboundAccess.Screens
+{
+    /// <summary>The native run introduction, with text rows and its single Close action.</summary>
+    [HarmonyPatch]
+    internal static class RunStartScreen
+    {
+        private static RunStartScreenVisual _visual;
+        private static Dialog _root;
+        private static bool _completed, _closing;
+        private static readonly Dictionary<Widget, (string Text, bool Hidden, bool Enabled)> States =
+            new Dictionary<Widget, (string, bool, bool)>();
+
+        private static bool Usable => _visual != null && !_closing && _visual.IsVisible() && _visual.IsInteractable();
+
+        private static void Guard(Action action)
+        {
+            try { action(); }
+            catch (Exception e) { Plugin.Log.LogError($"[RunStartScreen] {e}"); }
+        }
+
+        private static void Close()
+        {
+            if (Usable) GameButtons.Click(_visual.closeButton);
+        }
+
+        private static void Show(RunStartScreenVisual visual)
+        {
+            if (visual != _visual || !visual.IsVisible() || UIManager.Instance == null || _root != null) return;
+            // Only the input-layer notification depends on intro completion. Complete it once when
+            // data is ready; leave the independent fade running until closure or destruction.
+            visual.OnIntroAnimationCompleted?.Invoke();
+            var rows = new List<Widget>
+            {
+                new StaticText("run-start:type")
+                {
+                    Label = new Dynamic<string>(() => GameText.Of(visual.titleLocEvent)),
+                    Hidden = new Dynamic<bool>(() => !visual.titleLocEvent.gameObject.activeSelf),
+                },
+                new StaticText("run-start:rank")
+                {
+                    Label = new Dynamic<string>(() => GameText.Of(visual.runRankUI.rankLocEvent)),
+                },
+            };
+            for (int i = 0; i < visual.effectDisplays.Count; i++)
+            {
+                var effect = visual.effectDisplays[i];
+                rows.Add(new StaticText("run-start:effect:" + i)
+                {
+                    Label = new Dynamic<string>(() => GameText.Of(effect.descriptionLocalizeStringEvent)),
+                    Hidden = new Dynamic<bool>(() => effect == null || !effect.gameObject.activeSelf),
+                });
+            }
+            var close = new Button("run-start:close", () => Guard(Close))
+            {
+                Label = new Dynamic<string>(() => { var label = GameText.Label(visual.closeButton); return label.Length > 0 ? label : GameText.DialogOption("Close"); }),
+            }.Mirror(visual.closeButton);
+            _root = Dialog.Make("run-start", new Dynamic<string>(() => { string title = GameText.Of(visual.titleLocEvent);
+                return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, new[] { close });
+            _root.Layer = 70;
+            _root.Hidden = new Dynamic<bool>(() => !Usable);
+            _root.OnCancel.Subscribe(e =>
+            {
+                if (e.When != EventWhen.Before) return;
+                e.Prevent();
+                Guard(Close);
+            });
+            UIManager.Instance.Add(_root);
+        }
+
+        internal static void Tick()
+        {
+            if (_root == null) return;
+            if (_visual == null) { Shutdown(); return; }
+            UIManager.Instance?.Batch(() =>
+            {
+                foreach (var widget in _root.Walk())
+                {
+                    var state = (widget.GetLabel(), widget.IsHidden(), widget.IsEnabled());
+                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
+                    States[widget] = state;
+                    widget.Refresh();
+                }
+            });
+        }
+
+        internal static void Shutdown()
+        {
+            if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
+            _root = null;
+            _visual = null;
+            _completed = _closing = false;
+            States.Clear();
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.RunStartScreen), nameof(ShinyShoe.RunStartScreen.OnRegisterVisual))]
+        private static void Register(RunStartScreenVisual visual) => Guard(() =>
+        {
+            Shutdown();
+            _visual = visual;
+            var completed = visual.OnIntroAnimationCompleted;
+            visual.OnIntroAnimationCompleted = () => Guard(() =>
+            {
+                if (visual != _visual || _completed || _closing) return;
+                _completed = true;
+                completed?.Invoke();
+            });
+            var close = visual.OnCloseSelected;
+            visual.OnCloseSelected = () => Guard(() =>
+            {
+                if (visual != _visual || _closing) return;
+                visual.KillAnimation();
+                _closing = true;
+                _root?.Refresh();
+                close?.Invoke();
+            });
+        });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.SetRankedRun))]
+        private static void Ranked(RunStartScreenVisual __instance) => Guard(() => Show(__instance));
+
+        [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.SetDailyChallenge))]
+        private static void Daily(RunStartScreenVisual __instance) => Guard(() => Show(__instance));
+
+        [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.OnDestroyInternal))]
+        private static void Destroy(RunStartScreenVisual __instance) => Guard(() =>
+        {
+            if (ReferenceEquals(__instance, _visual)) Shutdown();
+        });
+    }
+}

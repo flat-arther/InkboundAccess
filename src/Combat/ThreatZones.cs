@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using FixedPointy;
+using InkboundAccess.Exploration;
+using ShinyShoe;
+using ShinyShoe.Ares;
+using Data = ShinyShoe.Ares.SharedSOs;
+
+namespace InkboundAccess.Combat
+{
+    // Ground controllers render independently of the ordinary unit/intent UI.
+    // Keep one eligibility path for sounds, cursor reads, scanner boundaries and buffers.
+    internal static class ThreatZones
+    {
+        internal sealed class Zone
+        {
+            internal EntityHandle Owner;
+            internal Data.UnitData Unit;
+            internal IncomingThreats.Intent Intent;
+            internal FixVec2 Target;
+            internal HazardShape Shape;
+            internal bool TeamWide => Intent.Ability.GetTargetInfo().GetRangeMode() == RangeMode.TeamImmediate;
+            internal bool Ground => Unit != null && (Unit.IsGroundGunk || Unit.IsCombatZoneBlight);
+        }
+
+        private static Data.UnitData Unit(EntityHandle owner, WorldState.IReadonly world)
+        {
+            if (world.GetScriptableObjectDBRo().TryGetGuid(owner, out var id)
+                && WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return data;
+            return null;
+        }
+
+        internal static IEnumerable<Zone> Collect(WorldState.IReadonly world, EntityHandle local)
+        {
+            var app = WorldModel.Application;
+            var units = world.GetUnitCombatDBRo();
+            var combat = units.GetCombatZoneEntityHandle(local);
+            var intents = world.GetAIActionIntentDBRo();
+            foreach (var owner in intents.GetAIActionIntentEntityHandles())
+            {
+                if (!units.GetHasEntity(owner) || units.GetCombatZoneEntityHandle(owner) != combat
+                    || units.GetIsDead(owner) || units.IsPreSpawned(owner) || units.GetIsDespawned(owner)
+                    || units.GetIsUnitSuspended(owner)) continue;
+                var data = Unit(owner, world);
+                bool ground = data != null && (data.IsGroundGunk || data.IsCombatZoneBlight);
+                if (!ground && (!units.GetTeam(owner).HasFlag(Team.Enemy)
+                    || !app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer)
+                    || !WorldModel.IsVisible(viewer))) continue;
+                var state = intents.GetAIActionIntentState(owner);
+                if (state == null || !state.TryGetRegularIntentState(out var regular, out var unused)) continue;
+                var intent = IncomingThreats.GetIntent(owner, world, app.AssetLibrary, local, includeUnshown: ground);
+                if (intent == null || intent.Direct) continue;
+                var info = intent.Ability.GetTargetInfo();
+                var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(owner), units.GetTeam(local));
+                if ((info.GetTeamAlignment() & alignment) == 0) continue;
+                bool affects = false;
+                foreach (var wrapper in intent.Ability.GetActionDataWrappers())
+                    if (!wrapper.GetSelfOnly() && (wrapper.GetTeamAlignment() & alignment) != 0) { affects = true; break; }
+                if (!affects) continue;
+                HazardShape shape = null;
+                if (info.GetRangeMode() != RangeMode.TeamImmediate
+                    && !TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out shape)) continue;
+                yield return new Zone { Owner = owner, Unit = data, Intent = intent, Target = regular.TargetPos, Shape = shape };
+            }
+        }
+    }
+}

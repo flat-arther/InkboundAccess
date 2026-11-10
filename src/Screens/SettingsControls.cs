@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Input;
@@ -42,15 +43,31 @@ namespace InkboundAccess.Screens
             catch (Exception e) { Plugin.Log.LogError($"[Settings] {name}: {e}"); }
         }
 
-        internal static Dynamic<string> Label(string key) => new Dynamic<string>(() => Loc.T("settings." + key));
+        // Native captions are siblings of the interactive components in SettingsScreen.prefab.
+        // Do not use the checkbox's On/Off text or a dropdown's selected value as its name.
+        private static readonly Dictionary<string, string> NativeLabels = new Dictionary<string, string>
+        {
+            ["title"] = "UI_Settings_Title", ["mode"] = "UI_Settings_DisplayMode",
+            ["resolution"] = "UI_Settings_Resolution", ["vsync"] = "UI_Settings_VSync",
+            ["framerate"] = "UI_Settings_TargetFramerate", ["msaa"] = "UI_Settings_MSAA",
+            ["master"] = "UI_Settings_GlobalVolume", ["music"] = "UI_Settings_BgmVolume",
+            ["effects"] = "UI_Settings_SfxVolume", ["voice"] = "UI_Settings_VoiceVolume",
+            ["mute_background"] = "UI_Settings_MuteInBackground", ["screen_shake"] = "UI_Settings_ScreenShake",
+            ["combat_details"] = "UI_Settings_CombatDetailsBehavior", ["proximity"] = "UI_Settings_KeyboardProximity",
+            ["stats_overlay"] = "UI_Settings_StatsHudDisplay", ["mana_warning"] = "UI_Settings_EndTurnRemainingWillWarning",
+            ["online_mode"] = "UI_MainMenu_ChangeMode", ["language"] = "UI_Settings_Language",
+            ["region"] = "UI_OfflineModal_PreferredRegion",
+        };
+        internal static Dynamic<string> Label(string key) => new Dynamic<string>(() =>
+            key == "close" ? GameText.DialogOption("Close") : NativeLabels.TryGetValue(key, out var native) ? GameText.UI(native) : Loc.T("settings." + key));
 
         internal static string TextUnder(Transform transform) => transform == null ? "" :
             string.Join("\n", transform.GetComponentsInChildren<LocalizeStringEvent>()
                 .Where(e => e.gameObject.activeInHierarchy).Select(GameText.Of).Where(s => s != ""));
 
-        internal static void BindClose(Panel panel, Button close) => panel.Bind(new InputBinding
+        internal static void BindClose(Widget panel, Button close) => panel.Bind(new InputBinding
         {
-            Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.cancel",
+            Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
             Action = e => { e.Prevent(); close.Activate(e); },
         });
 

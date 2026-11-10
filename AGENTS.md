@@ -4,12 +4,30 @@
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
 - Maintain a concise, player-facing [changelog](docs/changelog.md) using Keep a Changelog categories and Semantic Versioning. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable. On release, assign the appropriate SemVer version and date, retaining an empty `Unreleased` section. Keep the plugin and project versions in sync.
+- Document every added or rebound player control in its relevant topic under `docs/` in the same change.
 - Preserve startup order in `src/Core/Plugin.cs`; use `src/Core/Ticker.cs` for per-frame work and shutdown.
 - Use `Plugin.Audio` on the game thread; define cues in `AudioSounds` and place cue files in `assets/audio/`.
 - Add game screens under `Screens/` using the shared widget system. Keep `GameViewScreen` as the bottom root.
+- Prefer accessible interaction as soon as authoritative data is ready, without waiting for visual
+  animations, videos or presentation timers when they are not required for the action. Preserve real
+  loading, transaction, eligibility and modal locks. Retire unfinished intro callbacks safely before
+  selection, reroll or closure so they cannot affect a closed or replacement UI; preserve required
+  native completion bookkeeping exactly once. Keep visual animations where they can run independently.
+- Refresh mounted UIs in place: retain the root and unaffected widgets, update only changed text,
+  state or subtrees, and restore focus with `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`).
+  Use stable focus keys, restore equivalent controls silently, and never steal focus from another
+  root. Do not unmount/remount a UI to refresh it; remove roots only for actual closure, destruction
+  or replacement of the native visual. Reference the focus restoration in
+  `D:\games\Accessibility-mod-template\Accessibility-Mod-Template\src\UI\uiManager\CAIUIScreenManager.lua`.
+- Prime the intended tab and build its page before mounting a UI. For direct links, prepare
+  the target's ancestors and pass its focus key or widget to `UIManager.Add`; the first
+  focus announcement must land on the requested control, without an intermediate tab stop.
 
 ## Build, run, verify
 
+- Protect the user's desktop and screen reader: do not steal focus or send synthetic input to the real desktop
+  during background testing. If the user is playing, wait for them to hand control over before launching,
+  stopping or driving the game.
 - Build and install directly with `.\scripts\deploy.ps1`; it checks that the game is closed and BepInEx is present.
   It honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
 - Run `dotnet build` from the repo root when using the build command directly. It builds and copies the DLL, PDB and `prism.dll` to
@@ -17,9 +35,12 @@
 - Every build must install directly into the game. Do not override `PluginDir` to stage locally. If deployment
   is blocked, report the blocker; a staged build does not fulfill the build/install request.
 - Override the game directory in `GamePath.user.props` when needed; it defaults to `C:\Program Files (x86)\Steam\steamapps\common\Inkbound`.
-- Launch with `<game>\steamclient_loader.exe` (working dir = game dir), not `Inkbound.exe` directly.
-- Prefer background testing through `scripts\debug-game.ps1 -Start`. Use its `state`, `tree`, `key`, `text`,
-  `speech`, `logs` and `probe` commands. Bring the window to the foreground only when screenshots or physical
+- Launch Inkbound through Steam, including development sessions; do not launch `Inkbound.exe` directly.
+- For arbitrary live game-state queries use `scripts\dev-game.ps1 -Command eval -Code 'return ...;'`.
+  Enable the server while closed with `-Enable`, then launch from Steam. See `docs/dev-server.md`.
+- Prefer live queries through `scripts\dev-game.ps1`; `-Start -Background` requests a Steam debug launch.
+  The existing `scripts\debug-game.ps1` also provides `state`, `tree`, `key`, `text`, `speech`, `logs` and `probe`.
+  Bring the window to the foreground only when screenshots or physical
   keyboard/mouse testing require it, using Computer Use. The bridge is opt-in and runs commands on Unity's thread.
   Debug launches automatically hide the game's own window. Keep it hidden for background work; do not minimize it.
   Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden` afterward.
@@ -36,14 +57,37 @@
 - Find the game behaviour in `decompiled/` first, then patch with Harmony. `Plugin.Harmony.PatchAll` picks up
   `[HarmonyPatch]` classes in the assembly automatically.
 - Access private game members directly through the publicized `Assembly-CSharp` reference; avoid unnecessary reflection.
-- Speak with `ScreenReader.Say(text, interrupt)`. It goes to speech plus braille. Keep messages short, put the
-  important word first, and use `interrupt: false` for messages that must not cut off the previous one.
-- Every spoken string goes through `Loc.T("key", new { arg })` with the key in
-  `assets/locale/en-US/ui.json`. No hard-coded English in speech.
+- Access game objects, game APIs and UI on the game thread. Marshal background work back to that thread
+  before accessing game state.
+- Do not retain native pooled `Components` objects after a callback. Their fields are cleared on release.
+  Capture the needed service/read-only references independently and refresh them from current local events.
+- Speak with `ScreenReader.Say(text)`. It goes to speech plus braille. Keep messages short and put the
+  important word first. Readouts never request interruption, including focus announcements and action feedback.
+  Silence the screen reader once before new readouts only when the player's initial key-down triggers a bound
+  action (including actions activated on release). Never silence on key repeat, key-up, unbound keys or
+  background updates. Keep this policy in shared input dispatch, not individual speech calls.
+- Every mod-authored spoken string goes through `Loc.T("key", new { arg })` with the key in
+  `assets/locale/en-US/ui.json`. Preserve game-provided wording; no hard-coded English in speech.
+- Use native localized labels, descriptions and wording whenever the game supplies suitable text.
+  Do not invent or copy UI text into the mod locale when native text can cover it, unless the user
+  explicitly requests different wording. Mod labels are appropriate for genuinely unlabeled
+  controls and accessibility-only actions/instructions; check native controls and localization first.
+- Use the game's player-facing terminology in all new localization, never internal code names (for example,
+  aspects, bindings and Will, rather than classes, abilities and mana). Recheck this when redoing the aspect screen.
+  Format text icons through the shared localized `GameIcons` catalog; extend that catalog for reuse across screens.
+- Compose speech with localized templates and the existing `Message` operations. Do not introduce another
+  joining helper or assemble sentences with ad hoc punctuation.
+- When concatenating player-facing text, separate the parts with newlines (`\n`), not periods or commas.
+  Preserve punctuation already present in game-provided text.
 - Game state and game events come from the game's own systems (`ScreenSystem`, GameFsm states, `Signal<T>`,
   ECS events), hooked with Harmony. `EventSource` is only for the mod's widget tree.
 - Accessible UI is built as widgets added to `UIManager.Instance`; don't call `ScreenReader.Say` for anything the
   focus model can announce.
+- Model each screen explicitly with controls in player-sensible order. Read labels, state and available actions
+  from game objects and activate through game handlers. Do not derive functionality from OCR, rendered-text
+  positions or fixed screen coordinates. Game state remains authoritative; the mod owns accessible focus and navigation.
+- Keep stable entity IDs for long-lived selections and resolve them against current game state before use.
+  Validate cached Unity objects after screen changes, despawns and scene transitions.
 - Keep shared widget defaults intact. Do not override `Transparent` when creating screen widgets unless the
   user explicitly requests it; shared defaults such as transparent dialog button rows are intentional.
 - Log through `Plugin.Log`, not `Debug.Log`.
@@ -55,8 +99,8 @@
 
 - The game ships stripped `mscorlib`, `System`, `System.Core` and `Mono.Security`. BepInEx only runs because
   `doorstop_config.ini` points `dll_search_path_override` at `BepInEx\UnstrippedLibs`. Don't remove that.
-- Unstripped `System`/`Mono.Security` can break HTTPS. The community InkboundModEnabler patches
-  `MonoTlsProviderFactory.CreateDefaultProviderImpl` for this. Not needed so far; port it if online features fail.
+- Unstripped `System`/`Mono.Security` need the UnityTLS selection patch in `Core/TlsCompatibility.cs` for
+  managed HTTPS and WebSockets. Preserve it when updating the runtime libraries.
   We do not use the InkboundModEnabler plugin itself.
 - Prism text must be UTF-8; `Speech/Prism.cs` converts by hand because net472 can't marshal UTF-8 strings.
   Only the Prism functions the mod uses are bound; add more from Prism's `prism.h` as needed.

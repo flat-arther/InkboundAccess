@@ -22,10 +22,10 @@ namespace InkboundAccess.UI.Widgets
                 var when = binding.When;
                 binding.When = e => Expanded && (when == null || when(e));
             }
-            Bind(new InputBinding { Id = "Enter:Enter", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.open", Action = e => { if (Enter()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Enter:Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open", Action = e => { if (Enter()) e.Prevent(); } });
             Bind(new InputBinding { Id = "Enter:Right", Key = Key.RightArrow, Description = "action.open", Action = e => { if (Enter()) e.Prevent(); } });
             Bind(new InputBinding { Id = "Leave:Left", Key = Key.LeftArrow, Description = "action.collapse", Action = e => { if (Collapse()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Leave:Escape", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.collapse", Action = e => { if (Collapse()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Leave:Escape", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.collapse", Action = e => { if (Collapse()) e.Prevent(); } });
         }
 
         public bool Expanded { get; private set; }
@@ -79,7 +79,7 @@ namespace InkboundAccess.UI.Widgets
                     if (Manager != null && HasFocus && !IsFocused) Manager.SetFocus(this, exact: true);
                     CollapseDescendants(this);
                 }
-                if (!silent) Emit(value ? _expanded : _collapsed, new WidgetEvent());
+                if (!silent) Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
                 Manager?.Changed(ChangeKind.State, this);
             }
             if (Manager != null) Manager.Batch(Update);

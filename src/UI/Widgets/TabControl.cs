@@ -78,7 +78,8 @@ namespace InkboundAccess.UI.Widgets
         public int ActiveIndex { get; private set; } = -1;
 
         /// <summary>Land on the tab strip, rather than the active page, when focus first enters.</summary>
-        public bool FocusTabStripOnFirstEntry { get; set; }
+        private bool? _focusTabStripOnFirstEntry;
+        public bool FocusTabStripOnFirstEntry { get => _focusTabStripOnFirstEntry ?? UIPreferences.FocusTabs?.Value ?? false; set => _focusTabStripOnFirstEntry = value; }
 
         public EventSource<SelectionChangedEvent> OnSelectionChanged => Source(ref _selectionChanged, "SelectionChanged");
 

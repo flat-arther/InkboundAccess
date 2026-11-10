@@ -1,5 +1,9 @@
 # Wall tones
 
+Separate [hazard tones](hazard-audio.md) use Grimdark's directional sizzle texture inside
+marked danger. Their level describes distance to clear ground; ordinary wall tone levels
+describe nearby movement obstructions. Ctrl+F2 controls hazard audio independently.
+
 Wall tones use WotR's tone set 1 to indicate movement clearance in four compass directions when the
 camera follows the character. Each direction predicts held-key movement using the game's collision
 solver, player body, movement speed, 20 Hz simulation timestep, and navmesh projection. The tone grows
@@ -9,12 +13,12 @@ by 20 degrees on each side. A direction counts as obstructed when the walk stops
 progress, or drifts outside that corridor. Distance measures forward progress, not the length of the detour.
 Lookahead uses the current collision scene without committing movement or spending resources. It does not
 predict future motion of other characters or report turn locks, hazards, or the combat movement allowance.
-When the camera follows the navigation cursor in combat, tones instead trace geometric navmesh boundaries
+When the camera follows the navigation cursor, tones instead trace geometric navmesh boundaries
 around that cursor. This lets the cursor inspect edges independently of the character's movement.
 North and south are centered; east is heard on the right and west on the left. Tones become louder as a
 boundary approaches, using the original squared distance curve and loudness balance. The center is the
 character when the camera follows the character, or the navigation cursor when it follows the cursor.
-Outside combat it is always the character. Menus, focus loss, and cinematics silence the tones.
+The same choice applies outside combat. Menus, focus loss, and cinematics silence the tones.
 Ctrl+F1 toggles wall tones (`WallTonesToggle` in InputBindings.json). They start enabled, at 60% volume,
 with a range of 4.572 meters (15 feet). Change Enabled, Range (meters), and Volume (0 to 1) in the
 `[Wall tones]` section of `BepInEx/config/inkbound.access.cfg`. Obstacles and floor edges use the same tone set.

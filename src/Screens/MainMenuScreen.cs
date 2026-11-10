@@ -34,7 +34,7 @@ namespace InkboundAccess.Screens
             Teardown();
             _visual = visual;
 
-            var menu = new ListWidget("mainmenu:menu") { Transparent = true };
+            var menu = new ListWidget("mainmenu:menu");
             menu.Add(Item("play", visual.playButton, Play));
             menu.Add(Item("settings", visual.settingsButton));
             menu.Add(Item("discord", visual.discordButton));
@@ -43,7 +43,7 @@ namespace InkboundAccess.Screens
 
             _root = new Panel("mainmenu")
             {
-                Label = new Dynamic<string>(() => Loc.T("main_menu.title")),
+                Label = new Dynamic<string>(() => GameText.UI("UI_Pause_MainMenu")),
                 Hidden = new Dynamic<bool>(() => !Usable(visual)),
             };
             _root.Add(menu);
@@ -53,7 +53,8 @@ namespace InkboundAccess.Screens
             }.Mirror(visual.onlineModeButton));
             _root.Add(new Button("mainmenu:dlc", () => Run(() => GameButtons.Click(visual.dlcUpsellButton)))
             {
-                Label = new Dynamic<string>(() => Loc.T("main_menu.dlc")),
+                Label = new Dynamic<string>(() => { string label = GameText.Label(visual.dlcUpsellButton);
+                    return label.Length > 0 ? label : GameText.UI("UI_MainMenu_DLCUpsell"); }),
             }.Mirror(visual.dlcUpsellButton));
             _root.Add(new StaticText("mainmenu:version") { Label = new Dynamic<string>(() => GameText.Of(visual.versionLocEvent)) });
             _usable = Usable(visual);
@@ -128,7 +129,6 @@ namespace InkboundAccess.Screens
             var ui = _visual.resumeRunUI;
             var content = new List<Widget>
             {
-                Text("resume:type", () => GameText.Of(ui.inProgressLabelLocEvent)),
                 Text("resume:class", () => Named("resume.class", ui.characterClassIcon.CharacterClassData?.NameKey)),
                 Text("resume:book1", () => Book(1, ui.bookIcon1, ui.mutator1)),
                 Text("resume:book2", () => Book(2, ui.bookIcon2, ui.mutator2)),
@@ -139,14 +139,16 @@ namespace InkboundAccess.Screens
             {
                 new Button("resume:resume", () => Run(() => GameButtons.Click(ui.resumeRunButton)))
                 {
-                    Label = new Dynamic<string>(() => Fallback(GameText.Label(ui.resumeRunButton), "resume.resume")),
+                    Label = new Dynamic<string>(() => { string label = GameText.Label(ui.resumeRunButton);
+                        return label.Length > 0 ? label : GameText.UI("UI_MainMenuScreen_ResumeRunUI_Resume"); }),
                 }.Mirror(ui.resumeRunButton),
                 new Button("resume:abandon", () => Run(() => GameButtons.Click(ui.abandonRunButton)))
                 {
-                    Label = new Dynamic<string>(() => Fallback(GameText.Label(ui.abandonRunButton), "resume.abandon")),
+                    Label = new Dynamic<string>(() => { string label = GameText.Label(ui.abandonRunButton);
+                        return label.Length > 0 ? label : GameText.UI("UI_MainMenuScreen_ResumeRunUI_Abandon"); }),
                 }.Mirror(ui.abandonRunButton),
             };
-            _resume = Dialog.Make("resume", new Dynamic<string>(() => Loc.T("resume.title")), content, buttons, 0);
+            _resume = Dialog.Make("resume", new Dynamic<string>(() => GameText.Of(ui.inProgressLabelLocEvent)), content, buttons, 0);
             _resume.Layer = PanelLayer;
             _resume.Hidden = new Dynamic<bool>(() => !Usable(_visual));
             _resume.OnCancel.Subscribe(e =>
@@ -234,12 +236,13 @@ namespace InkboundAccess.Screens
                 AlwaysEdit = true,
                 EnterToCommit = false,
                 MaxCharacters = limit > 0 ? limit : (int?)null,
+                Description = new Dynamic<string>(() => GameText.UI("UI_MainMenu_NameWarning")),
             };
             _nameBox.SetText(container.Text);
             _nameBox.SetFocusSound(() => container.Button.PlayHoverAudio());
             var confirm = new Button("name:confirm", () => Run(ConfirmName))
             {
-                Label = new Dynamic<string>(() => Loc.T("main_menu.confirm_name")),
+                Label = new Dynamic<string>(() => GameText.Label(_visual.playButton)),
             };
             confirm.SetFocusSound(() => _visual?.playButton.PlayHoverAudio());
             _name = Dialog.Make("name", new Dynamic<string>(() => Loc.T("main_menu.character_name")),

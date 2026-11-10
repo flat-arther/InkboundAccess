@@ -28,7 +28,7 @@ namespace InkboundAccess.Exploration
         private static bool _playing, _failed;
         private static float _nextSample, _lastRange;
         private static bool _lastCursorMode;
-        internal static bool CursorMode => NavigationCursor.FollowCursor && NavigationCursor.InCombat;
+        internal static bool CursorMode => NavigationCursor.FollowCursor;
 
         internal static void Initialize(ConfigFile config)
         {

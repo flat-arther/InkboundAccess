@@ -1,0 +1,98 @@
+using System;
+using System.Linq;
+using InkboundAccess.Events;
+using InkboundAccess.Input;
+using InkboundAccess.Localization;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+namespace InkboundAccess.Screens
+{
+    internal static class EventLogScreen
+    {
+        private static Panel _root;
+        private static ListWidget _events;
+        private static Widget _previousRoot;
+        private static UIManager.FocusCapture _previousFocus;
+        private static int _revision = -1;
+        private static int _settingsRevision = -1;
+
+        internal static void Initialize()
+        {
+            UIManager.Instance.BindGesture(new InputBinding
+            {
+                Id = "Events.Open", Key = Key.L, Ctrl = true, Description = "log.open",
+                Action = e => { e.Prevent(); if (!e.IsRepeat) { if (_root?.Manager != null) Close(); else Open(); } },
+            });
+        }
+
+        internal static void Open()
+        {
+            if (_root?.Manager != null) return;
+            GameEventLog.Flush();
+            var manager = UIManager.Instance;
+            _previousRoot = manager.ActiveRoot;
+            _previousFocus = manager.CaptureFocus(_previousRoot);
+            _root = new Panel("events") { Label = new Dynamic<string>(() => Loc.T("log.title")),
+                Layer = (manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max()) + 1 };
+            _events = _root.Add(new ListWidget("events:list") { Label = new Dynamic<string>(() => Loc.T("log.entries")),
+                WrapAround = false, ConsumeNavigationAtBoundary = true });
+            var filters = _root.Add(new ListWidget("events:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            foreach (var entry in GameEventLog.OutputSettings)
+            {
+                var setting = entry;
+                filters.Add(EventOutputControls.Create("events:filter:" + setting.Definition.Key, setting,
+                    new Dynamic<string>(() => Loc.T("log.filter." + setting.Definition.Key))));
+            }
+            _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+                Description = "log.close", Action = e => { e.Prevent(); Close(); } });
+            Refresh();
+            _events.DefaultIndex = Math.Max(0, _events.Children.Count - 1);
+            manager.Add(_root);
+        }
+
+        private static void Close()
+        {
+            var manager = UIManager.Instance;
+            if (_root == null) return;
+            manager.Batch(() =>
+            {
+                manager.Remove(_root.Id, destroy: true, announce: false);
+                if (_previousRoot?.Manager == manager) manager.RestoreFocus(_previousRoot, _previousFocus);
+            });
+            _root = null; _events = null; _previousRoot = null; _previousFocus = null;
+        }
+
+        internal static void Tick()
+        {
+            if (_root?.Manager == null) return;
+            if (_revision != GameEventLog.Journal.Revision || _settingsRevision != GameEventLog.SettingsRevision)
+                UIManager.Instance.Batch(Refresh, announce: false);
+        }
+
+        private static void Refresh()
+        {
+            var manager = UIManager.Instance;
+            var focus = manager?.CaptureFocus(_events);
+            _revision = GameEventLog.Journal.Revision;
+            _settingsRevision = GameEventLog.SettingsRevision;
+            var entries = GameEventLog.Journal.Entries.Where(GameEventLog.Visible).ToArray();
+            var keep = entries.Select(e => "events:entry:" + e.Id).ToHashSet();
+            if (entries.Length == 0) keep.Add("events:empty");
+            foreach (var child in _events.GetChildren()) if (!keep.Contains(child.Id)) _events.Remove(child, destroy: true);
+            for (int index = 0; index < entries.Length; index++)
+            {
+                var entry = entries[index];
+                string id = "events:entry:" + entry.Id;
+                var row = _events.Children.FirstOrDefault(c => c.Id == id);
+                if (row == null) row = _events.Add(new StaticText(id) { Label = entry.Text, Description = entry.Detail });
+                if (row.IndexInParent != index) _events.ReorderChild(row, index);
+            }
+            if (entries.Length == 0 && !_events.Children.Any())
+                _events.Add(new StaticText("events:empty") { Label = new Dynamic<string>(() => Loc.T("log.empty")) });
+            if (focus != null) manager.RestoreFocus(_events, focus, announce: false);
+        }
+    }
+}

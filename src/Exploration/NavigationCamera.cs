@@ -20,7 +20,7 @@ namespace InkboundAccess.Exploration
         {
             try
             {
-                if (gameState != GameState.World || !NavigationCursor.InCombat || !NavigationCursor.FollowCursor
+                if (gameState != GameState.World || !NavigationCursor.InitializedForWorld || !NavigationCursor.FollowCursor
                     || comps.cameraState.updateMode != CameraSystem.State.UpdateMode.Gameplay)
                 { Restore(); return; }
                 var camera = comps.cameraState.unitVirtualCamera;

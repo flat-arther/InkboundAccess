@@ -60,7 +60,7 @@ namespace InkboundAccess.UI.Widgets
             foreach (var key in new[] { Key.Enter, Key.Space })
                 Bind(new InputBinding
                 {
-                    Id = "Toggle:" + key, Key = key, Phase = InputPhase.Release, Description = "action.toggle",
+                    Id = "Toggle:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.toggle",
                     Action = e => { e.Prevent(); Toggle(); },
                 });
         }

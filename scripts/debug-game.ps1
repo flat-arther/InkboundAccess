@@ -38,13 +38,9 @@ if ($Start) {
     if (Get-Process -Name Inkbound -ErrorAction SilentlyContinue) {
         throw 'Inkbound is already running. Close it before starting a debug session.'
     }
-    $previous = $env:INKBOUND_ACCESS_DEBUG
-    try {
-        $env:INKBOUND_ACCESS_DEBUG = '1'
-        Start-Process -FilePath (Join-Path $GameDir 'steamclient_loader.exe') -WorkingDirectory $GameDir -WindowStyle Hidden
-    } finally {
-        $env:INKBOUND_ACCESS_DEBUG = $previous
-    }
+    # The startup marker survives Steam's separate process; shell environment variables do not.
+    & (Join-Path $PSScriptRoot 'dev-game.ps1') -GameDir $GameDir -Enable -Background
+    Start-Process -FilePath 'steam://rungameid/1062810' -WindowStyle Hidden
 }
 
 $debugRoot = Join-Path $GameDir 'BepInEx\config\InkboundAccess\debug'
@@ -53,7 +49,10 @@ $session = $null
 do {
     $processes = @(Get-Process -Name Inkbound -ErrorAction SilentlyContinue | Where-Object {
         (-not $GameProcessId -or $_.Id -eq $GameProcessId) -and
-        [string]::Equals((Split-Path $_.Path -Parent), $GameDir, [StringComparison]::OrdinalIgnoreCase)
+        # Windows may withhold Path (including while the game is starting).
+        # In that case the PID and start time in this install's session metadata identify the bridge.
+        ([string]::IsNullOrEmpty($_.Path) -or
+            [string]::Equals((Split-Path $_.Path -Parent), $GameDir, [StringComparison]::OrdinalIgnoreCase))
     })
     if ($processes.Count -gt 1) { throw 'Multiple game processes found. Supply -GameProcessId.' }
     if ($processes.Count -eq 1 -and (Test-Path -LiteralPath $debugRoot)) {
@@ -74,7 +73,7 @@ do {
     }
     if (-not $session) { Start-Sleep -Milliseconds 100 }
 } while (-not $session -and [DateTime]::UtcNow -lt $deadline)
-if (-not $session) { throw 'No live debug bridge found. Launch with scripts\debug-game.ps1 -Start.' }
+if (-not $session) { throw 'No live debug bridge found. Enable with scripts\dev-game.ps1 -Enable while closed, then launch from Steam.' }
 
 $request = @{
     command = $(if ($Command -eq 'wait') { 'state' } else { $Command })
@@ -88,38 +87,11 @@ $request = @{
 if ($Command -eq 'probe') {
     if (-not $ProbeSource) { throw 'Supply -ProbeSource pointing to a C# file with public static string Run().' }
     $source = (Resolve-Path -LiteralPath $ProbeSource).ProviderPath
-    $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2'
-    if (-not (Test-Path -LiteralPath $framework)) { throw 'The .NET Framework 4.7.2 targeting pack is required.' }
-    $dotnetRoot = Split-Path (Get-Command dotnet).Source -Parent
-    $sdk = Get-ChildItem -LiteralPath (Join-Path $dotnetRoot 'sdk') -Directory |
-        Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
-        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-    if (-not $sdk) { throw 'A .NET SDK is required to compile probes.' }
     $probeDir = Join-Path $session 'probes'
     [void][IO.Directory]::CreateDirectory($probeDir)
     $assembly = Join-Path $probeDir ('InkboundProbe_' + [Guid]::NewGuid().ToString('N') + '.dll')
-    $responseFile = $assembly + '.rsp'
-    $references = @(
-        (Join-Path $framework 'mscorlib.dll'),
-        (Join-Path $framework 'System.dll'),
-        (Join-Path $framework 'System.Core.dll'),
-        (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll')
-    )
-    foreach ($dll in Get-ChildItem -LiteralPath (Join-Path $GameDir 'Inkbound_Data\Managed') -Filter '*.dll') {
-        $replacement = Join-Path $framework $dll.Name
-        $facade = Join-Path $framework ('Facades\' + $dll.Name)
-        if (Test-Path -LiteralPath $replacement) { $references += $replacement }
-        elseif (Test-Path -LiteralPath $facade) { $references += $facade }
-        else { $references += $dll.FullName }
-    }
-    $references += @(Get-ChildItem -LiteralPath (Join-Path $GameDir 'BepInEx\core') -Filter '*.dll' |
-        ForEach-Object { $_.FullName })
-    $lines = @('/nologo', '/target:library', '/nostdlib+', '/langversion:latest', ('/out:"' + $assembly + '"'))
-    $lines += @($references | Select-Object -Unique | ForEach-Object { '/reference:"' + $_ + '"' })
-    $lines += '"' + $source + '"'
-    [IO.File]::WriteAllLines($responseFile, [string[]]$lines, [Text.UTF8Encoding]::new($false))
-    $compilerOutput = & dotnet (Join-Path $sdk.FullName 'Roslyn\bincore\csc.dll') /noconfig "@$responseFile" 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "Probe compilation failed:`n$($compilerOutput -join "`n")" }
+    . (Join-Path $PSScriptRoot 'compile-diagnostic.ps1')
+    Build-DiagnosticAssembly $GameDir $source $assembly
     $request.assembly = $assembly
     $request.type = $ProbeType
 }

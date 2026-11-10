@@ -18,9 +18,19 @@ namespace InkboundAccess.Screens
 
         private static void Show(TutorialScreenVisual visual)
         {
-            Close(visual);
             var manager = UIManager.Instance;
-            if (manager == null || !visual.IsDisplayActive() || !visual.IsBlockingInput()) return;
+            if (manager == null) return;
+            if (!visual.IsDisplayActive() || !visual.IsBlockingInput()) { Close(visual); return; }
+            if (Open.TryGetValue(visual, out var existing))
+            {
+                var focus = manager.CaptureFocus(existing);
+                manager.Batch(() =>
+                {
+                    foreach (var widget in existing.Walk()) widget.Refresh();
+                    if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
+                });
+                return;
+            }
 
             int id = ++_nextId;
             var display = visual.dialogDisplay;

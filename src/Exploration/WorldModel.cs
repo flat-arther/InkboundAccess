@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using FixedPointy;
 using HarmonyLib;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -18,9 +19,11 @@ namespace InkboundAccess.Exploration
     {
         internal static ClientApplicationState Application;
         private static readonly Dictionary<string, string> AuthoredCategories = new Dictionary<string, string>();
+        private static readonly Dictionary<string, string> AuthoredNames = new Dictionary<string, string>();
         private static AssetLibrary _npcLibrary;
         private static readonly HashSet<string> CharacterInteractables = new HashSet<string>();
         private static readonly HashSet<int> LoggedFailures = new HashSet<int>();
+        private static readonly List<Renderer> InteractableRenderers = new List<Renderer>();
         public static bool Available => Application != null && Application.GetGameFsmRo().GetGameState() == GameState.World
             && Application.GetNetworkRo().LocalEntityHandleInWorld.IsValid
             && Application.GetWorldClientRo().GetPredictedWorldStateRo().GetWorldBoardDBRo()
@@ -30,16 +33,22 @@ namespace InkboundAccess.Exploration
 
         public static void Initialize()
         {
-            string path = Path.Combine(Plugin.PluginDir, "assets", "scanner-interactables.json");
+            LoadMap("scanner-interactables.json", AuthoredCategories);
+            LoadMap("scanner-names.json", AuthoredNames);
+        }
+
+        private static void LoadMap(string file, Dictionary<string, string> target)
+        {
+            string path = Path.Combine(Plugin.PluginDir, "assets", file);
             if (!File.Exists(path)) return;
             if (!(Json.Parse(File.ReadAllText(path)) is Dictionary<string, object> entries)) return;
             foreach (var entry in entries)
-                if (entry.Value is string category) AuthoredCategories[entry.Key] = category;
+                if (entry.Value is string value) target[entry.Key] = value;
         }
 
-        public static void Clear() => LoggedFailures.Clear();
+        public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); QuestMarkers.Clear(); }
 
-        public static List<ScanItem> Collect(out Vector3 origin)
+        public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
@@ -49,20 +58,49 @@ namespace InkboundAccess.Exploration
             var library = app.AssetLibrary;
             GameText.Localization = app.GetLocalizationRo();
             origin = Position(local, world, viewers);
+            var contacts = new List<EntityHandle>();
+            if (includeTelegraphs) world.GetPhysicsRo().OverlapPointCollision2D(board.GetEntityPosition(local), contacts);
             var items = new List<ScanItem>();
+            var markers = QuestMarkers.Collect(app, world);
+            Dictionary<int, string> choiceNames = null;
             foreach (var handle in board.GetEntityInWorlds())
             {
-                if (handle == local) continue;
+                if (handle == local && !includeLocal) continue;
                 try
                 {
                     var type = world.GetEntityDBRo().GetEntityType(handle, false);
-                    if (type != EntityType.Unit && type != EntityType.Interactable && type != EntityType.Loot
+                    bool markerDecoration = type == EntityType.Decoration && markers.ContainsKey(handle.Handle);
+                    if (!markerDecoration && type != EntityType.Unit && type != EntityType.Interactable && type != EntityType.Loot
                         && type != EntityType.Pickup && type != EntityType.Totem && type != EntityType.CombatZone) continue;
-                    // The viewer is the game's visibility authority. Ignore unloaded/hidden entities.
-                    if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !visual.GetEntityVisible()) continue;
-                    var item = Build(handle, type, local, world, library);
+                    if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
+                    var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
                     if (item == null) continue;
+                    if (handle == local) item.Name = Loc.T("binding.you");
                     item.Position = Position(handle, world, viewers);
+                    if (markers.TryGetValue(handle.Handle, out var marker)) QuestMarkers.Apply(item, marker);
+                    if (includeTelegraphs && !item.IsZone)
+                    {
+                        // Match object inspection: native point contacts, with targeting/point fallback footprints.
+                        float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
+                        item.IsHere = contacts.Contains(handle) || item.DistanceTo(origin) <= radius;
+                    }
+                    if (includeTelegraphs && type == EntityType.CombatZone)
+                    {
+                        var center = board.GetEntityPosition(handle);
+                        var edge = ZoneBoundary.Circle(new ZoneBoundary.Point(origin.x, origin.z),
+                            new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()),
+                            world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
+                        item.IsHere = ZoneBoundary.InCircle(new ZoneBoundary.Point(origin.x, origin.z),
+                            new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()),
+                            world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
+                        item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
+                    }
+                    if (type == EntityType.Interactable && string.IsNullOrWhiteSpace(item.Name))
+                    {
+                        if (choiceNames == null) choiceNames = WorldObjectNames.SeaBreachChoices(world, local,
+                            app.GetWorldClientRo().GetWorldEngineRo(), library);
+                        if (choiceNames.TryGetValue(handle.Handle, out var choiceName)) item.Name = choiceName;
+                    }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
                     items.Add(item);
                 }
@@ -71,7 +109,38 @@ namespace InkboundAccess.Exploration
                     if (LoggedFailures.Add(handle.Handle)) Plugin.Log.LogError($"[scanner:entity {handle}] {e}");
                 }
             }
+            RoomZones.Add(items, world, local, origin);
+            MovementAnchor.Add(items, world, local, origin);
+            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local);
             return items;
+        }
+
+        internal static bool IsVisible(IDataViewerEntityGeneral visual)
+        {
+            if (!visual.GetEntityVisible()) return false;
+            if (visual is WorldInteractableController interactable)
+            {
+                // NPC hiding animations disable only the body; the entity root stays active.
+                if (interactable.IsHiddenForCombat || interactable.IsDismissedAndHiding
+                    || interactable.InteractableControllerExtension?.IsHiding == true) return false;
+                if (interactable.BodyVisual != null && !interactable.BodyVisual.gameObject.activeInHierarchy) return false;
+                // Interaction FX can hide arbitrary child objects without setting BodyVisual or NPC hiding flags
+                // (including the prologue's Nib & Bin copies and future battle markers).
+                interactable.GetComponentsInChildren(true, InteractableRenderers);
+                if (InteractableRenderers.Count > 0)
+                {
+                    bool hasVisibleRenderer = false;
+                    foreach (var renderer in InteractableRenderers)
+                        if (renderer.enabled && renderer.gameObject.activeInHierarchy)
+                        {
+                            hasVisibleRenderer = true;
+                            break;
+                        }
+                    InteractableRenderers.Clear();
+                    if (!hasVisibleRenderer) return false;
+                }
+            }
+            return true;
         }
 
         private static Vector3 Position(EntityHandle handle, WorldState.IReadonly world, AppViewersDB.IReadonly viewers)
@@ -95,24 +164,42 @@ namespace InkboundAccess.Exploration
             {
                 case EntityType.Unit:
                     var units = world.GetUnitCombatDBRo();
+                    bool player = !string.IsNullOrEmpty(units.GetPlayerId(handle));
                     if (units.GetIsDead(handle) || units.IsPreSpawned(handle) || units.GetIsDespawned(handle)
-                        || units.GetIsUnitSuspended(handle) || !UnitCombatDBHelper.GetUnitIsVisible(handle, units)) return null;
+                        || (!player && units.GetIsUnitSuspended(handle)) || !UnitCombatDBHelper.GetUnitIsVisible(handle, units)) return null;
                     var unit = GetData<Data.UnitData>(handle, world, library);
-                    item.Name = units.GetDisplayName(handle);
-                    if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(unit?.NameKey);
+                    item.Name = Combat.UnitNames.Get(handle, world, library, "scanner.unnamed");
+                    if (player)
+                    {
+                        // Match native overhead priority. Keep visible suspended players
+                        // reviewable so their disconnected state can be read.
+                        var properties = world.GetPlayerPropertyDBRo();
+                        item.PlayerActivity = units.GetIsUnitSuspended(handle) ? Loc.T("player.activity.disconnected")
+                            : properties.GetIsChatting(handle) ? Loc.T("player.activity.typing")
+                            : properties.GetIsSubmittingFeedback(handle) ? Loc.T("player.activity.feedback") : null;
+                    }
                     if (world.GetRespawnOrbDBRo().GetHasEntity(handle)) item.Nodes.Add("items.revival");
                     else if (unit != null && unit.IsGroundGunk)
                         item.Nodes.Add(unit.IsCombatZoneBlight ? "combat.blight" : "combat.ground");
                     else
                     {
-                        item.Nodes.Add(!string.IsNullOrEmpty(units.GetPlayerId(handle)) ? "units.players"
+                        item.Nodes.Add(player ? "units.players"
                             : units.GetTeam(handle).HasFlag(Team.Enemy) ? "units.enemies" : "units.characters");
                     }
                     break;
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
-                    item.Name = GameText.Key(interactable.NameKey);
-                    item.Description = GameText.Key(interactable.DescriptionKey);
+                    if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
+                    // Resolve native per-player state, rather than treating a retained mesh as
+                    // an available interaction. Open passages are handled separately above.
+                    if (InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
+                        world.GetInteractableDBRo(), out var machine, out var state)
+                        && machine.TryGetStateWrapper(state, out var wrapper, false)
+                        && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
+                    ReadInteractableText(handle, interactable, world, library, item);
+                    // Authored data IDs identify unnamed entrances and hub scenery. Game wording wins.
+                    if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(interactable.Guid, out string nameKey))
+                        item.Name = Loc.T(nameKey);
                     Classify(interactable, library, item.Nodes);
                     if (!InteractableHelper.TryGetCanInteractInCurrentState(interactable, handle, local, world.GetInteractableDBRo(), out bool canInteract)
                         || !canInteract) item.State = Loc.T("scanner.unavailable");
@@ -122,7 +209,7 @@ namespace InkboundAccess.Exploration
                     if (library.TryGetData<Data.IItemable>(world.GetLootDBRo().GetItemDataId(handle), out var loot, false))
                     {
                         item.Name = GameText.Key(loot.NameKey);
-                        item.Description = GameText.Key(loot.DescriptionKey);
+                        item.Description = DescribeItem(handle, loot, local, world, library);
                         item.Nodes.Add(loot.EntityType == EntityType.HealthPod ? "items.healing" : "items.loot");
                     }
                     else item.Nodes.Add("items.loot");
@@ -133,24 +220,102 @@ namespace InkboundAccess.Exploration
                     if (!pickups.TryGetPickupDataGuid(handle, out string pickupId)
                         || !library.TryGetData<Data.PickupData>(pickupId, out var pickup, false)) return null;
                     item.Name = GameText.Key(pickup.NameKey);
-                    item.Description = GameText.Key(pickup.DescriptionKey);
+                    using (PickupLocalizationContext.GetFromPool(local, handle, library, world, out var pickupContext))
+                        item.Description = GameText.Format(pickup.DescriptionKey, pickupContext);
                     item.Nodes.Add(pickup.IsPrimaryPickupOrb ? "items.orbs" : "items.pickups");
                     if (pickups.TryGetTurnCountUntilRemoved(handle, out int turns) && turns > 0)
                         item.State = Loc.T("scanner.turns_remaining", new { turns });
                     break;
                 case EntityType.Totem:
-                    var totem = GetData<Data.TotemData>(handle, world, library);
-                    item.Name = GameText.Key(totem?.NameKey);
-                    item.Description = GameText.Key(totem?.DescriptionKey);
+                    if (!world.GetTotemDBRo().TryGetTotemDataGuid(handle, out var totemId)
+                        || !library.TryGetData<Data.TotemData>(totemId, out var totem, false)) return null;
+                    item.Name = WorldObjectNames.Totem(totem);
+                    using (UnitEntityLocalizationContext.GetFromPool(local, local, DamagePreviewType.TotemState, library, world, out var totemContext))
+                        item.Description = GameText.Format(totem?.DescriptionKey, totemContext);
                     item.Nodes.Add("combat.totems");
                     break;
                 case EntityType.CombatZone:
                     // An area entry, not an interactable. Do not expose future enemy waves or rewards.
+                    // Finished zones can retain their viewer/root. Keep initial and active zones,
+                    // but let the native FINAL phase remove resolved encounter boundaries.
+                    if (CombatZoneDBHelper.IsCombatFinished(handle, world.GetCombatZoneDBRo())) return null;
+                    item.IsZone = true;
                     item.Name = Loc.T("scanner.combat_area");
                     item.Nodes.Add("combat.areas");
                     break;
             }
             return item;
+        }
+
+        internal static string DescribeItem(EntityHandle handle, Data.IItemable item, EntityHandle local,
+            WorldState.IReadonly world, AssetLibrary library)
+        {
+            if (item is Data.EquipmentData equipment)
+            {
+                using (EquipmentDataLocalizationContext.GetFromPool(local, equipment, handle, DamagePreviewType.EquipmentData,
+                    world, library, out var context))
+                    return GameText.Format(equipment.DescriptionKey, context);
+            }
+            using (UnitEntityLocalizationContext.GetFromPool(local, local, DamagePreviewType.None, library, world, out var context))
+                return GameText.Format(item.DescriptionKey, context);
+        }
+
+        private static void ReadInteractableText(EntityHandle handle, Data.InteractableData data,
+            WorldState.IReadonly world, AssetLibrary library, ScanItem item)
+        {
+            // Boss choices intentionally have empty hover labels. The native overhead UI
+            // replaces those labels with a separate pending-boss preview panel.
+            var villain = data.VillainData;
+            if (villain != null && world.GetWorldGenerationDBRo().TryFindPendingVillain(villain.Guid, out var pendingVillain))
+            {
+                item.Name = GameText.Key(villain.NameKey);
+                if (DifficultyHelper.TryGetBossChallengeBuffAffix(villain.VillainUnit, world, library, out var buff)
+                    && buff?.StatusEffectData != null)
+                {
+                    var effect = buff.StatusEffectData;
+                    using (StatusEffectDataLocalizationContext.GetFromPool(effect, handle, handle, world, library, out var context))
+                        item.Description = Message.Join("\n", Message.Raw(GameText.Key(effect.NameKey)),
+                            Message.Raw(GameText.Format(effect.DescriptionKey, context))).Resolve();
+                }
+                else item.Description = GameText.Key(villain.DescriptionKey);
+                return;
+            }
+            item.Name = GameText.Key(OverheadScreen.GetInteractableHoverTextKey(
+                handle, data, world, Application.GetLocalizationRo(), library));
+            item.Description = GameText.Key(data.DescriptionKey);
+            if (string.IsNullOrWhiteSpace(item.Name) && data.StageToTransitionTo != null)
+            {
+                item.Name = GameText.Key(data.StageToTransitionTo.NameKey);
+                item.Description = GameText.Key(data.StageToTransitionTo.DescriptionKey);
+            }
+
+            if (string.IsNullOrEmpty(data.GameplayTagForChunkSelection)
+                || !world.GetWorldGenerationDBRo().TryGetPendingChunkChoiceForInteractable(handle, out var choice)
+                || !library.TryGetData<Data.WorldGen.Chunk>(choice.GetChunkGuid(), out var chunk, false)) return;
+
+            // Match OverheadScreen.TryUpdateNodeDisplay: an override keeps the base description;
+            // otherwise combat rewards replace the description, never the entrance title.
+            string titleKey = data.NameKey;
+            string overrideKey = chunk.interactableNameLeadingToChunkOverride;
+            if (!string.IsNullOrEmpty(overrideKey)
+                && overrideKey != "EmptyString-00000000-00000000000000000000000000000000")
+                titleKey = overrideKey;
+            else if (choice.GetCombatRewardInteractables().Count > 0)
+            {
+                var descriptor = ShinyShoe.Ares.WorldGenRuntime.StageGeneratorConnectionDescriptorHelper
+                    .ConnectionDescriptorWithGuid(choice.GetGameplayTag(), library);
+                if (descriptor?.StageGameplayTagData != null && string.IsNullOrWhiteSpace(GameText.Key(titleKey)))
+                    titleKey = descriptor.StageGameplayTagData.DisplayNameKey;
+                // Same table and count template as OverheadUI.prefab's multipleRewardsFormat.
+                var format = new UnityEngine.Localization.LocalizedString
+                {
+                    TableReference = new Guid("57086d23673b5c048ae74bbf460b3a8a"),
+                    TableEntryReference = "UI_OverheadScreen_MultipleRewards",
+                };
+                item.Description = TextUtil.StripRichText(OverheadScreen.GetCondensedLocalizedRewards(
+                    choice, format, Application.GetLocalizationRo(), library));
+            }
+            item.Name = GameText.Key(titleKey);
         }
 
         private static void Classify(Data.InteractableData data, AssetLibrary library, List<string> nodes)

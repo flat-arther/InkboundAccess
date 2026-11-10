@@ -1,0 +1,230 @@
+# Binding targeting and combat previews
+
+When a completed native cast preview predicts damage to you from a hazard or another external
+source, or a visible status addition from an opposing source, Enter first readies the cast and
+announces the source, effect and damage or status stack count. Enter again
+casts. Escape cancels and disarms confirmation; selecting another binding, changing aim or turn,
+or changing predicted consequences requires a fresh confirmation. External reactive damage and
+hostile status additions are excluded from the binding's outgoing target summary. Actual effects
+caused by the binding itself remain there. Hidden status notifications retain the existing filter.
+Safe casts need one Enter. While the native preview is updating, Enter reports that it is updating
+and does not cast. If the game disables simulation, harmful ground still requires two presses,
+with an explicit warning that the damage estimate is unavailable.
+Escape uses the native forced deactivation event used by targeting cancellation,
+so the game clears targeting and deselects the active binding through its usual handlers.
+Both routes clear the armed cast and any pending Enter request as soon as native targeting clears.
+
+Select a binding with 1–5. Once the game accepts the selection, speech gives its name, native
+targeting shape and dimensions, team filter, required status effect, and any secondary shape.
+`Combat/ZoneShapeText.cs` supplies the same shape names and concise dimensions to binding targeting,
+scanner telegraphs, hazard buffers, enemy attack entries and short incoming/cursor reads. Full-circle
+cones and totem effects are Aura; placed areas are Circle; distance-banded areas are Scaling circle.
+A full-circle shape with an inner exclusion is Ring. Lines stay Line rather than Rectangle, and
+projectiles retain their Projectile name. Geometry omits trailing decimal zeroes, zero minimums
+and duplicate facing labels. Examples after speech filtering:
+
+- `Aura, Radius 5 meters`
+- `Cone, 60 degrees, Reach 6 meters`
+- `Line, Length 6, width 2 meters, Facing east 90 degrees`
+- `Ring, Radius 2 to 5 meters`
+
+Positive minimum reach, placement range, variable length, first-hit and beyond-impact behavior
+remain readable where relevant. Dynamic arc parameters are arena angles/percentages; dimensions
+are resolved through native world geometry, rather than reading a percentage as meters. Without
+the required world context, those dimensions explicitly read unavailable.
+Additional shapes say "At endpoint", "Around target", "At aim", "At caster" or "At totem" when
+native positioning supports it; other modes say "Additional area". Shapes extending beyond impact
+retain that description. Full targeting dimensions, filters and requirements remain available.
+Totem bindings identify their casting origin. Mutation replacements use the active targeting data.
+
+Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
+Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
+submit the native binding button, preserving native selection sounds and selection state. Tree
+activation silently returns focus to gameplay; augment-child activation bubbles to its binding.
+Polar Left/Right rotate around the native
+casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
+Shift reduces polar steps to 5 degrees and 0.5 metres; grid movement retains smooth fine control.
+Polar movement applies only while aiming. Arrow adjustments stay within the active binding's
+placement range; native unlimited targeting remains unrestricted. Scanner placement and walking
+preserve the intended point, even outside range; Enter still uses native cast validation.
+WASD remains compass-based. Optional `Navigation.AimRelativeWalking` enables the previous
+forward/backward/strafe behavior while polar aiming.
+Mode changes preserve the aim and announce the selected controls. Totem bindings retain their native
+casting origin. See [movement.md](movement.md) for steps, speeds and saved settings.
+
+Home and `/` (`ScannerMoveToTarget` / `ScannerJumpToTarget`) attach aim to a scanner-selected
+unit, resolving its current native position by stable ID as the character or unit moves. Scanner
+browsing alone never changes aim; period and Shift+period retain their existing enemy review.
+Arrows release the unit for ground aiming. A lost/dead/hidden unit leaves aim at its last position
+with an announcement; no replacement is selected. Completing/canceling aiming releases tracking.
+C returns aim to the character and follows it. Binding changes preserve deliberate aim placement.
+
+While aiming, the scanner adds **Valid targets** after Quest interactions, reached with Ctrl+Page Up/Down.
+It lists visible units the current binding can affect when aimed at their position, including the
+player for suitable bindings. Native selection and play-position validation enforce range, team,
+status/source requirements, mutation geometry, bounce/spread, secondary areas and totem auras.
+This is eligibility at each candidate's position, not the current aim's affected list and not a
+damage prediction. The category remains available with zero entries and disappears when aiming
+ends. Page Up/Down browse it; Home or `/` attaches aim. Ordinary scanner categories stay unchanged.
+Automatic polar readouts speak only the adjusted coordinate: distance after radial movement,
+compass direction and angle after rotation, or both coordinates when both were adjusted.
+Target and damage feedback still follows.
+The first binding preview, scanner placement, and K read both coordinates; polar distance is
+measured from the casting origin. Grid readouts retain compass direction and distance, also
+measured from the casting origin.
+
+Releasing all cursor arrows requests inspection immediately. Display-identical coordinates stay
+silent. Polar movement reads the adjusted coordinate only; Home and K inspect both coordinates.
+Position uses the native casting origin, including casting totems. Directed grid shapes retain
+the native attack bearing.
+
+Direction/distance queues as its own announcement first, independently of preview readiness.
+Validity changes also announce immediately. While valid aim awaits an enabled native simulation,
+the remaining inspection waits for the matching completed preview, then reads grouped binding
+results, hazards and hovered-object details in that order. Within changed binding results,
+targets out precede targets in, followed by changed
+outcomes for retained targets. Telegraphs, ground hazards and aura zones never join target membership;
+zone disappearance produces no named in/out announcement. Home and / always repeat a full destination
+inspection, even on an unchanged destination, and establish the next polling baseline. K repeats
+position/direction and the hovered object's name, marker and current HP/shield. Space repeats binding
+results with damage, resulting HP/shield and status amounts; X repeats covering zones.
+Ordinary movement and polling announce changes only. Shift+K is unbound.
+Binding selection describes geometry and starts a fresh result summary even without cursor
+movement. A new cursor revision or binding discards the previous pending inspection. Invalid aim
+and disabled prediction do not wait for a preview; disabled prediction reads unavailable results.
+Completed outcomes follow without repeating position. Automatic incoming forecasts also yield to
+the pending cursor inspection. Stationary inspection checks every 150 ms; stationary hazard estimation
+retains its 250 ms limit. Menus and app focus loss suspend automatic feedback.
+
+Completed previews group targets with identical spoken outcomes. Names and outcomes use the Events
+log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
+A colon separates subjects from outcomes:
+
+    Inkling 1 and Inkling 2: 40 damage and lethal
+    Inkling 3: 24 damage and +1 Marked
+    Inkling 4 and Inkling 5: +2 Burn
+    Alex: heal 12 and shield 8
+
+Subsequent completed previews announce changes only:
+
+    Inkling 2 in: +2 Burn and -1 Frostbite
+    Inkling 3 and Inkling 4 in: 40 damage and lethal
+    Inkling 5 out
+    Inkling 2: 24 damage
+
+Existing targets receive their complete new short outcome. There is no separate announcement for
+effects absent from that replacement preview. Status changes always include signed stack amounts:
+`+1 Threaded`, `+2 Burn`, `-1 Frostbite`. A loss reports the native number of stacks lost, even
+when other stacks remain; it never implies that the whole effect disappeared.
+target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
+reads “No targets”. A new binding resets the summary.
+
+Damage sums non-dodged damage events per target; zero damage stays explicit. Status-only recipients use
+native status names. Status additions/removals come from native simulation records, including indirect
+recipients outside the selected area. Hidden/internal effects use the existing status visibility
+filter. Both automatic and explicit reads include signed amounts for single stacks too.
+Lethal retains damage and omits statuses from automatic summaries. Despawns remain distinct.
+Dodge requires a simulated WasDodged event; immunity uses the native invulnerability flag, never
+an inference from zero damage. Native primary/secondary selection, bounce, spread, mutations,
+projectiles, totems and aura membership remain authoritative.
+
+Healing reports the native effective amount after HP caps. Shield grants remain separate from final
+shield totals. Equal amounts group and unequal amounts remain distinct. A zero-gain healing attempt
+at full HP reports Full HP. Mixed damage, healing, shielding and statuses retain separate results.
+Disabled native simulation reports Preview unavailable for selected recipients.
+
+Automatic aim outcomes include damage and signed status changes without predicted remaining HP/shield.
+Space adds surviving targets' remaining HP/shield and groups identical complete results. For example:
+
+    Inkling 1 and Inkling 2: 24 damage, 16 HP remaining, +1 Threaded, +2 Burn, and -1 Frostbite
+    Inkling 3 and Inkling 4: 40 damage and lethal
+
+Different remaining HP splits the Space groups but leaves automatic damage grouping intact.
+Lethal results omit zero remaining HP. Automatic aiming hover omits HP/shield and avoids duplicating
+the grouped outgoing results; K retains current hovered-object HP/shield. Automatic hover omits
+enemy intent. A pending Space outcome request survives only
+for the same aim. Scanner browsing and R retain their short name/direction/distance/index reads.
+
+Home and / share automatic change tracking without “Aim following” announcements; arrows release
+tracking without “Ground aim”. Object transition sounds play during movement while speech waits for
+release. See [movement](movement.md) for sounds and controls.
+
+| Key | Action ID | While targeting |
+| --- | --- | --- |
+| K | `CursorReadPosition` | Read aim position/direction and hovered object name, marker and current HP/shield |
+| Space | `BindingReadPreview` | Repeat the complete affected list and binding outcomes |
+| X | `CursorReadZones` | Repeat zones covering the aim point |
+| Ctrl+Space | `WorldEndTurn` | End the player turn |
+| Enter | `WorldConfirm` | Submit the cast through native validation |
+| Escape | `WorldCancel` | Cancel targeting |
+
+## Native data and freshness
+
+`src/Combat/BindingPreview.cs` copies the completed ability simulation from
+`CombatPreviewSystem.UpdateTargetingSimulation`. Damage totals come from its
+`WorldStateChangeDamageUnit` records; remaining HP and shields come from its simulated world.
+Near-death, dead, zero-HP, and despawn outcomes follow the distinction used by the game's overhead UI.
+These are predictions for the selected binding, separate from the end-of-turn simulation.
+
+Snapshots match the exact fixed-point aim, binding handle/data, targeting info, casting origin,
+dynamic targeting index, player, and stage. Native preview invalidation clears the copy.
+Aim changes request native simulation even when target membership stays the same. This refresh
+does not restart the game's simulation debounce timer on every held-arrow frame.
+The reader keeps inspecting for a simulation matching the settled aim. Pending outcomes remain
+silent; current position, object identity and health remain available. Fresh results queue without
+interrupting speech or replaying unchanged coordinates.
+
+Shape descriptions account for Inkbound's range modes: radial and totem circles, cones, fixed and
+variable lines, skillshots, unit selection, self/team/direct effects, scaled radial areas, bounce,
+spread, dynamic rings/cones/lines/radial areas, target-limited lines, and secondary lines/skillshots.
+Dimensions follow the game's per-mode interpretation: ordinary radial width is a diameter, cone
+width is an angle, line width is thickness, and scaled/enemy radial width is a radius.
+
+## Verification
+
+Unavailable bindings announce their name and the current reason when selected or confirmed.
+Cooldowns report remaining turns (not the binding's base cooldown). Will shortages report the
+adjusted cost and current Will. Both values come from the native ability/resource databases;
+cooldown takes precedence when both cooldown and Will block a cast. Native cost adjustments and
+god mode are respected.
+
+Other explanations cover ended/enemy turns, death, action locks, cinematics, blocking screens,
+missing or unusable casting totems, minimum/maximum radial range, required targets/status effects,
+and target locations outside walkable ground. Preview and confirmation share the same explanations.
+An unclassified native rejection retains the generic invalid-target message.
+
+`VerifyBindingAvailability.cs` checks cooldown and adjusted Will failures in copied worlds,
+including exact costs, discounts, increases, and native god mode bypass. It also checks radial
+range failures using temporary targeting fields restored before returning.
+
+Build/install with `scripts/deploy.ps1`. In a debug session loaded into gameplay, run:
+
+```powershell
+.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingPreview.cs
+.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingAvailability.cs
+```
+
+The probe checks native catalog shape localization and copied-world damage, shields, lethality,
+despawns, exact aim matching, cursor distance for fixed shapes, and refresh requests when target membership is unchanged. It restores
+temporary targeting fields and does not cast a binding or change saved combat state.
+
+`VerifyCursorFeedback.cs` separately checks tiny movements, held-arrow silence, immediate release feedback, repeated
+rounded positions, returning to a previous point, and scanner placement revisions.
+
+Verification includes 729 native ability definitions and live combat bridge checks of line selection,
+tiny cursor movements, K, scanner browsing, and Home placement. Mutations, bounce, spread, secondary
+effects, and physical desktop keyboard behavior still need encounter testing.
+Scanner direct review keys are documented in [scanner.md](scanner.md); B/Shift+B includes separate
+enemy area-intent entries, with current native shape dimensions.
+
+Enemy intent and attack details remain available in the scanner and review buffers.
+
+### Live cursor verification, 2026-11-07
+
+A hidden, muted offline Weaver encounter verified Thread statuses, Constrict grouping and damage,
+Stitch lethality, in/out transitions, stationary silence, repeated Home silence, K, and hazard
+changes. Object cues reported playing with master volume zero. The encounter cleared on turn 6
+at 29/50 HP. Follow-up fixes remove empty-fragment localization warnings, combat-cleanup targets
+and duplicate K outcomes. Copied-world native checks in scripts/probes/VerifyHealingPreview.cs
+verify effective healing, shield grants, Full HP and cleanup filtering without changing live stats.
+Real ally targeting, boss immunity, dodge encounters and all mutations still need encounter coverage.

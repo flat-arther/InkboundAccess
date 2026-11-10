@@ -14,6 +14,8 @@ namespace InkboundAccess.Diagnostics
         private static bool _hidden = true;
         private static double _nextSearch;
 
+        public static void Configure(bool hidden) { _hidden = hidden; }
+
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowCallback callback, IntPtr parameter);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int capacity);
@@ -40,7 +42,7 @@ namespace InkboundAccess.Diagnostics
                 _window = window;
                 return false;
             }, IntPtr.Zero);
-            if (_window != IntPtr.Zero) Apply();
+            if (_window != IntPtr.Zero && _hidden) Apply();
         }
 
         public static string SetVisibility(bool hidden)
@@ -54,7 +56,7 @@ namespace InkboundAccess.Diagnostics
 
         private static void Apply()
         {
-            ShowWindow(_window, _hidden ? 0 /* SW_HIDE */ : 1 /* SW_SHOWNORMAL */);
+            ShowWindow(_window, _hidden ? 0 /* SW_HIDE */ : 4 /* SW_SHOWNOACTIVATE */);
             if (IsWindowVisible(_window) == _hidden)
                 throw new InvalidOperationException("Could not change Unity window visibility.");
         }

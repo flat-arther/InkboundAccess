@@ -31,6 +31,13 @@ static class Program
         throw new Exception("Expected " + typeof(T).Name);
     }
 
+    static AudioSound VoiceSound(AudioManager manager, string id)
+    {
+        var voices = (IDictionary)typeof(AudioManager).GetField("_voices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
+        var record = voices[id];
+        return (AudioSound)record.GetType().GetField("Sound").GetValue(record);
+    }
+
     static void Main()
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "audio");
@@ -44,7 +51,7 @@ static class Program
                 using var cue = player.Load(Path.Combine(directory, definition.Tag, definition.File));
                 Check(!cue.IsPlaying && !cue.Spatialized, "Cue starts stopped and unspatialized");
             }
-            using var sound = player.Load(Path.Combine(directory, "General", "tracking.wav"));
+            using var sound = player.Load(Path.Combine(directory, "General", "object_enter.wav"));
             sound.Volume = .25f;
             sound.Pan = -.75f;
             sound.Pitch = 1.25f;
@@ -95,32 +102,32 @@ static class Program
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             var loop = new PlaybackOptions { Loop = true };
-            Check(manager.Play("Tracking", loop), "Managed cue plays");
-            Check(!manager.Play("Tracking", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");
+            Check(manager.Play("ObjectEnter", loop), "Managed cue plays");
+            Check(!manager.Play("ObjectEnter", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");
             manager.SetTagVolume("General", .3f);
-            manager.SetVolume("Tracking", .4f);
+            manager.SetVolume("ObjectEnter", .4f);
             Near(manager.GetTagVolume("General"), .3f);
             manager.SetTagEnabled("General", false);
-            Check(!manager.IsPlaying("Tracking") && !manager.Play("Tracking"), "Disabled tag stops and blocks cues");
+            Check(!manager.IsPlaying("ObjectEnter") && !manager.Play("ObjectEnter"), "Disabled tag stops and blocks cues");
             manager.SetTagEnabled("General", true);
-            manager.Queue("Tracking", 0, loop);
+            manager.Queue("ObjectEnter", 0, loop);
             manager.Tick();
-            Check(manager.IsPlaying("Tracking"), "Due queue plays");
+            Check(manager.IsPlaying("ObjectEnter"), "Due queue plays");
             manager.PauseTag("General");
-            Check(!manager.IsPlaying("Tracking"), "Tag pauses");
-            manager.Queue("Tracking", 0, loop);
-            manager.Stop("Tracking");
+            Check(!manager.IsPlaying("ObjectEnter"), "Tag pauses");
+            manager.Queue("ObjectEnter", 0, loop);
+            manager.Stop("ObjectEnter");
             manager.Tick();
-            Check(!manager.IsPlaying("Tracking"), "Stop cancels queue");
-            manager.Queue("Tracking", 0, loop);
+            Check(!manager.IsPlaying("ObjectEnter"), "Stop cancels queue");
+            manager.Queue("ObjectEnter", 0, loop);
             manager.SetTagEnabled("General", false);
             manager.SetTagEnabled("General", true);
             manager.Tick();
-            Check(!manager.IsPlaying("Tracking"), "Disabling tag cancels queued playback");
+            Check(!manager.IsPlaying("ObjectEnter"), "Disabling tag cancels queued playback");
             Vector3? listener = new Vector3(0, 0, 0);
             manager.Listener = () => listener;
-            Check(manager.PlayAt("Tracking", new Vector3(6, 0, 6), loop), "Positional cue plays");
-            var positioned = ManagedSound(manager, "Tracking");
+            Check(manager.PlayAt("ObjectEnter", new Vector3(6, 0, 6), loop), "Positional cue plays");
+            var positioned = ManagedSound(manager, "ObjectEnter");
             Near(positioned.Pan, .5f);
             Near(positioned.Pitch, MathF.Pow(2, .5f));
             Near(positioned.Volume, .3f * .4f * (1 - MathF.Sqrt(72) / 30));
@@ -129,37 +136,60 @@ static class Program
             Near(positioned.Pan, .25f);
             Near(positioned.Pitch, MathF.Pow(2, .25f));
             Near(positioned.Volume, .3f * .4f * (1 - MathF.Sqrt(18) / 30));
-            manager.PlayAt("Tracking", new Vector3(-50, 0, -50), loop);
+            manager.PlayAt("ObjectEnter", new Vector3(-50, 0, -50), loop);
             Near(positioned.Pan, -1);
             Near(positioned.Pitch, .5f);
             Near(positioned.Volume, 0);
             listener = null;
             manager.Tick();
-            Check(!manager.IsPlaying("Tracking"), "Unavailable listener stops positional cue");
+            Check(!manager.IsPlaying("ObjectEnter"), "Unavailable listener stops positional cue");
             Near(positioned.Pan, 0);
             Near(positioned.Pitch, 1);
             Near(positioned.Volume, .3f * .4f);
-            Check(!manager.PlayAt("Tracking", new Vector3(0, 0, 0)), "No playback with unavailable listener");
-            manager.QueueAt("Tracking", new Vector3(2, 0, 2), 0, new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0) });
+            Check(!manager.PlayAt("ObjectEnter", new Vector3(0, 0, 0)), "No playback with unavailable listener");
+            manager.QueueAt("ObjectEnter", new Vector3(2, 0, 2), 0, new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0) });
             manager.Tick();
-            Check(manager.IsPlaying("Tracking"), "Queued fixed-listener cue plays");
+            Check(manager.IsPlaying("ObjectEnter"), "Queued fixed-listener cue plays");
             manager.Load(new[] { new SoundDefinition("Missing", "missing", "absent.wav", "name", "desc") }, directory, out error);
             Check(error.Contains("Missing") && !manager.Play("Missing"), "Failed load leaves other cues usable");
-            Check(manager.Play("Tracking", loop), "Existing cue survives partial load failure");
+            Check(manager.Play("ObjectEnter", loop), "Existing cue survives partial load failure");
+            var fixedLoop = new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0) };
+            Check(manager.PlayVoiceAt("left", "ObjectEnter", new Vector3(-6, 0, 0), .4f, fixedLoop), "First independent voice plays");
+            Check(manager.PlayVoiceAt("right", "ObjectEnter", new Vector3(6, 0, 0), .8f, fixedLoop), "Second same-cue voice plays");
+            var leftVoice = VoiceSound(manager, "left"); var rightVoice = VoiceSound(manager, "right");
+            Check(leftVoice.IsPlaying && rightVoice.IsPlaying && manager.IsPlaying("ObjectEnter"), "Independent voices and canonical cue coexist");
+            Near(leftVoice.Pan, -.5f); Near(rightVoice.Pan, .5f);
+            manager.UpdateVoicePosition("left", new Vector3(-3, 0, 0)); manager.Tick();
+            Near(leftVoice.Pan, -.25f); Near(rightVoice.Pan, .5f);
+            manager.SetTagVolume("General", .5f);
+            Near(leftVoice.Volume, .5f * .4f * .9f);
+            Near(rightVoice.Volume, .5f * .8f * .8f);
+            manager.ReleaseVoice("left");
+            Throws<ObjectDisposedException>(() => leftVoice.Play());
+            Check(rightVoice.IsPlaying, "Releasing one entity does not stop another");
+            manager.PauseTag("General");
+            Check(!rightVoice.IsPlaying, "Tag pause reaches independent voices");
+            manager.PlayVoiceAt("right", "ObjectEnter", new Vector3(6, 0, 0), .8f, fixedLoop);
+            manager.SetTagEnabled("General", false);
+            Check(!rightVoice.IsPlaying && !manager.PlayVoiceAt("blocked", "ObjectEnter", new Vector3(0, 0, 0), 1, fixedLoop), "Tag disable stops and blocks emitters");
+            manager.SetTagEnabled("General", true);
+            manager.PlayVoiceAt("right", "ObjectEnter", new Vector3(6, 0, 0), .8f, fixedLoop);
+            manager.StopTag("General"); Check(!rightVoice.IsPlaying, "Tag stop reaches independent voices");
+            manager.ReleaseVoice("right"); manager.ReleaseVoice("right");
             Throws<ArgumentException>(() => manager.Play("NotInCatalog"));
-            manager.Queue("Tracking", 10000, loop);
+            manager.Queue("ObjectEnter", 10000, loop);
             manager.Dispose();
             manager.Dispose();
             Throws<ObjectDisposedException>(() => manager.Tick());
         }
         var exiting = new AudioPlayer();
-        var stale = exiting.Load(Path.Combine(directory, "General", "tracking.wav"));
+        var stale = exiting.Load(Path.Combine(directory, "General", "object_enter.wav"));
         exiting.MasterVolume = 0;
         stale.Looping = true;
         stale.Play();
         exiting.Dispose();
         stale.Dispose();
         Throws<ObjectDisposedException>(() => stale.Play());
-        Console.WriteLine("Audio checks passed: 33 assets, playback, properties, concurrency, queues, tags, listener loss, partial load failure and shutdown.");
+        Console.WriteLine("Audio checks passed: catalog assets, playback, properties, concurrency, queues, tags, listener loss, partial load failure and shutdown.");
     }
 }

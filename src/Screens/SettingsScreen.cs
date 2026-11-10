@@ -38,7 +38,7 @@ namespace InkboundAccess.Screens
                 Label = SettingsControls.Label("title"), Layer = Layer,
                 Hidden = new Dynamic<bool>(() => !SettingsControls.Usable(visual)),
             };
-            _tabs = _root.Add(new TabControl("settings:tabs") { FocusTabStripOnFirstEntry = true });
+            _tabs = _root.Add(new TabControl("settings:tabs"));
             foreach (var entry in visual.buttonToPageEntries)
             {
                 string id;
@@ -128,8 +128,10 @@ namespace InkboundAccess.Screens
                 Label = SettingsControls.Label("online_mode"),
                 Value = new Dynamic<string>(() => GameText.Of(page.onlineModeLocEvent)),
             }.Mirror(page.onlineModeButton));
-            Choice(list, "language", page.languageDropdown,
+            var language = Choice(list, "language", page.languageDropdown,
                 i => page.OnLanguageOptionChanged?.Invoke(_comps.localizationRo.AvailableLanguages[i].Identifier.Code));
+            language.Description = new Dynamic<string>(() => page.languageDropdown.CanBeActivated()
+                ? "" : GameText.UI("UI_Settings_Language_Locked"));
             list.Add(new Button("settings:delete", () => Run(() => GameButtons.Click(page.deleteButton)))
             {
                 Label = new Dynamic<string>(() => GameText.Label(page.deleteButton)),

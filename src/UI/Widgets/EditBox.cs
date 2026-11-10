@@ -170,12 +170,12 @@ namespace InkboundAccess.UI.Widgets
         internal string Mask(string text) =>
             PasswordMask && !string.IsNullOrEmpty(text) ? new string('*', text.Length) : text ?? "";
 
-        private static void Say(string text) => ScreenReader.Say(text, true);
+        private static void Say(string text) => ScreenReader.Say(text);
 
         private static void SayLines(string first, string second)
         {
-            ScreenReader.Say(first, true);
-            ScreenReader.Say(second, false);
+            ScreenReader.Say(first);
+            ScreenReader.Say(second);
         }
 
         // Edit lifecycle.
@@ -236,7 +236,7 @@ namespace InkboundAccess.UI.Widgets
             _value = text;
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
-            if (!_alwaysEdit) ScreenReader.Say(Loc.T("edit.committed", new { text = Mask(text) }), false);
+            if (!_alwaysEdit) ScreenReader.Say(Loc.T("edit.committed", new { text = Mask(text) }));
             return true;
         }
 
@@ -247,7 +247,7 @@ namespace InkboundAccess.UI.Widgets
             _selStart = null;
             _buffer = _original;
             _cursor = _buffer.Length;
-            ScreenReader.Say(Loc.T("edit.cancelled"), false);
+            ScreenReader.Say(Loc.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
 
@@ -271,7 +271,7 @@ namespace InkboundAccess.UI.Widgets
         private void FireTextChanged()
         {
             if (CommitOnBufferChanged) _value = _buffer;
-            Emit(_textChange, new ValueChangeEvent { When = EventWhen.After, Value = _buffer });
+            Emit(OnTextChange, new ValueChangeEvent { When = EventWhen.After, Value = _buffer });
         }
 
         // Character input.
@@ -556,7 +556,7 @@ namespace InkboundAccess.UI.Widgets
         {
             Bind(new InputBinding
             {
-                Id = "Enter", Key = Key.Enter, Phase = InputPhase.Release, Description = "action.edit_enter",
+                Id = "Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.edit_enter",
                 Action = e =>
                 {
                     if (!_active)
@@ -572,7 +572,7 @@ namespace InkboundAccess.UI.Widgets
             });
             Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Release, Description = "action.edit_cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.edit_cancel",
                 When = _ => _active && !_alwaysEdit,
                 Action = e =>
                 {

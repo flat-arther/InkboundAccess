@@ -1,5 +1,10 @@
 # Appearance
 
+Native opening and closing fades are disabled; scene loading and data initialization still complete normally.
+
+Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
+activation or close key does not repeat the action; navigation retains held-key repeat.
+
 Appearance has Skin, Hair and Face Paint tabs, with a shared character preset dropdown outside the tabs.
 Each page contains an options tree. Hair colors and paint color expand as tree items with RGB sliders and a hex
 field. Sliders use Left/Right for one step, Page Up/Down for ten, and Home/End for their limits. Hex fields

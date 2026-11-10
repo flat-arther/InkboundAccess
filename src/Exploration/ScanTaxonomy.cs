@@ -19,12 +19,19 @@ namespace InkboundAccess.Exploration
         public static readonly Node[] Categories =
         {
             new Node("units", "characters", "players", "enemies"),
-            new Node("travel", "portals", "choices"),
+            new Node("travel", "portals", "choices", "rooms", "passages"),
             new Node("items", "chests", "vestiges", "bindings", "stats", "loot", "healing",
                 "orbs", "revival", "pickups", "merchants", "modifications", "services"),
-            new Node("combat", "areas", "ground", "blight", "totems"),
+            new Node("combat", "areas", "anchor", "ground", "blight", "totems", "telegraphs", "team", "auras", "spawns"),
             new Node("environment", "destructibles", "mechanisms", "other"),
+            new Node("quests"),
         };
+
+        internal static int ValidTargetsCategory => Categories.Length + 1;
+        internal static int CategoryCount(bool aiming) => Categories.Length + 1 + (aiming ? 1 : 0);
+        internal static int NormalizeCategory(int category, bool aiming) => category >= CategoryCount(aiming) ? 0 : category;
+        internal static string CategoryKey(int category) => category == 0 ? null
+            : category == ValidTargetsCategory ? "validTargets" : Categories[category - 1].Key;
 
         public static string Parent(string key)
         {
