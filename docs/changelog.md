@@ -6,15 +6,15 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- Wait until the game window is shown before announcing that Inkbound Access has loaded.
+- Added per-category playback modes, sounds, volume and detection range for combat and exploration, with inherited defaults and Delete to restore shared volume and range.
 
 ### Changed
 
-- Unify scanner sounds and object sonar with shared playback, volume, range and pulse timing, plus category overrides for combat and exploration.
-- Choose Disabled, Selected only or Always for each category, or inherit the shared mode. Adjust category volume and range independently; Delete restores their shared defaults. Enemies only appear in combat settings.
+- Unified scanner sounds and object sonar under Object sonar in F12, with shared controls above In combat and Outside combat. Omitted Enemies outside combat.
+- Removed the separate scanner-sound switches and Ctrl+F3/Ctrl+F4 sonar toggles.
 
-### Removed
+### Fixed
 
-- Retire the separate scanner-sound switches and Ctrl+F3/Ctrl+F4 sonar toggles; configure object sounds through F12.
+- Delayed the loaded announcement until the game window is shown.
