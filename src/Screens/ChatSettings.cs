@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Configuration;
+using InkboundAccess.Localization;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+
+namespace InkboundAccess.Screens
+{
+    internal enum ChatOutput { Disabled, HistoryOnly, HistoryAndSpeech }
+
+    internal static partial class ChatScreen
+    {
+        private static readonly Dictionary<Category, ConfigEntry<ChatOutput>> Outputs = new Dictionary<Category, ConfigEntry<ChatOutput>>();
+        internal static IEnumerable<ConfigEntry<ChatOutput>> OutputSettings => Outputs.Values;
+
+        internal static void InitializeSettings(ConfigFile config)
+        {
+            foreach (Category category in Enum.GetValues(typeof(Category)))
+            {
+                var setting = config.Bind("Chat announcements", category.ToString(), DefaultOutput(category),
+                    "Disable this category, keep it in history only, or keep it in history and speak incoming messages.");
+                Outputs[category] = setting;
+                setting.SettingChanged += (s, e) => _dirty = true;
+            }
+            _dirty = true;
+        }
+
+        private static ChatOutput DefaultOutput(Category category) => category == Category.Npc
+            ? ChatOutput.HistoryOnly : ChatOutput.HistoryAndSpeech;
+        private static ChatOutput Delivery(Category category) => Outputs.TryGetValue(category, out var setting)
+            ? setting.Value : DefaultOutput(category);
+        private static bool Visible(Category category) => Delivery(category) != ChatOutput.Disabled;
+        private static bool Spoken(Category category) => Delivery(category) == ChatOutput.HistoryAndSpeech;
+
+        internal static Dropdown CreateOutputControl(string id, ConfigEntry<ChatOutput> setting)
+        {
+            var category = (Category)Enum.Parse(typeof(Category), setting.Definition.Key);
+            var dropdown = new Dropdown(id, Enum.GetValues(typeof(ChatOutput)).Cast<ChatOutput>().Select(mode => new DropdownOption {
+                Id = mode.ToString(), Value = mode, Label = new Dynamic<string>(() => Loc.T("chat.output." + mode)),
+            })) {
+                Label = new Dynamic<string>(() => GameText.UI(category == Category.Local ? "UI_ChatScreen_CheckboxLobby"
+                    : category == Category.Party ? "UI_ChatScreen_CheckboxParty" : category == Category.Npc ? "UI_ChatScreen_CheckboxNpcChat"
+                    : category == Category.Pings ? "UI_ChatScreen_CheckboxPings" : "UI_ChatScreen_SystemHeader")),
+                Value = new Dynamic<string>(() => Loc.T("chat.output." + setting.Value)),
+                ValueSetter = value => setting.Value = (ChatOutput)value,
+            };
+            dropdown.SetValue(setting.Value, silent: true);
+            dropdown.Listen(dropdown.OnOpened, e => {
+                if (e.When == EventWhen.Before) dropdown.SetValue(setting.Value, silent: true);
+            });
+            return dropdown;
+        }
+    }
+}

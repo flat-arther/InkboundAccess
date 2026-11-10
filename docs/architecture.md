@@ -45,6 +45,8 @@
     filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
     `EventDelivery` combines category and participant output levels; `EventOutputControls` shares
     their dropdowns between F12 and the Events panel. Log-only delivery does not enter automatic speech.
+    `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
+    run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
     UI manager. Sources cover Interface, Player, scanner review, navigation objects, individual hazards
     and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
@@ -109,7 +111,9 @@
     `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
-    sender actions and five communication filters. See [Chat](chat.md).
+    sender actions and five communication output dropdowns. Its `ChatSettings` partial owns saved
+    history/speech levels and shares controls with F12, Announcements > Chat. Events settings appear
+    alongside them under Announcements > Events. See [Chat](chat.md).
     `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped
     and Locked branches alongside Favorites; GUID-based focus follows state changes.
     It uses native action callbacks, confirmation and UI sounds. See [Trinkets](trinkets.md).

@@ -35,6 +35,8 @@ try {
     $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\ChatScreen.cs')
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Local', 'Party', 'Npc', 'Pings', 'System') | ForEach-Object { "chat.filter.$_" }
+    $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
+    $keys += @('chat.output_settings', 'modsettings.category.chat', 'modsettings.category.events', 'modsettings.chat', 'modsettings.events')
     foreach ($key in $keys | Select-Object -Unique) {
         if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization: $key" }
         $checks++

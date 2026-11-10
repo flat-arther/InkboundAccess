@@ -43,6 +43,7 @@ namespace InkboundAccess.Screens
         internal static void Initialize(ConfigFile config)
         {
             _config = config;
+            ChatScreen.InitializeSettings(config);
             _master = config.Bind("Mod audio", "MasterVolume", 1f,
                 new ConfigDescription("Master volume of mod audio cues, independent of game audio and speech.", new AcceptableValueRange<float>(0, 1)));
             ApplyMaster();
@@ -74,9 +75,7 @@ namespace InkboundAccess.Screens
             var sonar = Group(audio, "sonar");
             BuildSonar(sonar);
             Section(Group(_tree, "navigation"), "Navigation");
-            var announcements = Group(_tree, "announcements");
-            announcements.Description = L("help.event_category");
-            foreach (var entry in GameEventLog.OutputSettings) AddEntry(announcements, entry);
+            BuildAnnouncements(Group(_tree, "announcements"));
             BuildUI(Group(_tree, "ui"));
             BuildControls(Group(_tree, "controls"));
             _speech = Group(_tree, "speech");
@@ -88,6 +87,18 @@ namespace InkboundAccess.Screens
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
             manager.Add(_root, focusTarget: _tree);
+        }
+
+        private static void BuildAnnouncements(Container announcements)
+        {
+            var events = Group(announcements, "events");
+            foreach (var entry in GameEventLog.OutputSettings) AddEntry(events, entry);
+            var chat = Group(announcements, "chat");
+            foreach (var entry in ChatScreen.OutputSettings)
+            {
+                Exposed.Add(entry);
+                chat.Add(ChatScreen.CreateOutputControl(Id(entry), entry));
+            }
         }
 
         private static TreeItem Group(Container parent, string key)

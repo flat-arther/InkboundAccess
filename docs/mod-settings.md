@@ -32,10 +32,16 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
 - Navigation: polar combat cursor and walking relative to aim. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.
-- Announcements: each event type and participant has a dropdown with Disabled, Log only and
+- Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
   Log only keeps it for manual review; Log and speech also reads new matching events. Category
   and participant preferences both apply. See [Events log](events-log.md) for mixed-participant rules.
+- Announcements > Chat: Local, Party, NPC conversation, Pings and System messages each have
+  Disabled, History only and History and speech choices. They share saved preferences with the
+  chat panel's Message output dropdowns. Disabled hides matching messages and suppresses incoming
+  speech; History only keeps them for review; History and speech also announces new messages.
+  NPC conversation defaults to History only; other categories default to History and speech.
+  Saved choices take precedence. All are included in Reset settings. See [Chat](chat.md).
 - UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
   Tab entry, tree behavior and Interface review-section length appear alongside them without
   further Announcements or Navigation subcategories. Search is
