@@ -121,7 +121,8 @@ See [turns](turns.md) for state, synchronization and announcement behavior.
 See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-tones.md) and
 [hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
 audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
-The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired. Configure shared sonar modes and category overrides through F12.
+The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
+Configure shared sonar modes and category overrides through F12.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing

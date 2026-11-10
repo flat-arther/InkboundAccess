@@ -43,10 +43,12 @@ namespace InkboundAccess.Screens
                 var context = Group(parent, combat ? "combat" : "exploration");
                 foreach (var category in SonarSettings.Categories.Where(c => c.Combat == combat))
                 {
-                    var group = context.Add(new TreeItem(context.Id + ":" + category.Name) {
+                    // Assemble locally before attachment, as with Controls, to avoid rescanning
+                    // every other setting while adding each category's dropdown and sliders.
+                    var group = new TreeItem(context.Id + ":" + category.Name) {
                         Label = L("key." + category.Name),
                         State = new Dynamic<string>(() => category.Mode.Value == SonarMode.Inherit
-                            ? Loc.T("sonar.inherit", new { value = ModeText(category.EffectiveMode) }) : ModeText(category.EffectiveMode)) });
+                            ? Loc.T("sonar.inherit", new { value = ModeText(category.EffectiveMode) }) : ModeText(category.EffectiveMode)) };
                     group.Add(SonarModeControl(category.Mode, true));
                     Exposed.Add(category.Sound);
                     var options = AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First())
@@ -64,6 +66,7 @@ namespace InkboundAccess.Screens
                     choice.Listen(choice.OnOpened, e => { if (e.When == EventWhen.Before) SyncSound(); });
                     AddSonarOverride(group, category.Volume, () => category.EffectiveVolume, category);
                     AddSonarOverride(group, category.Range, () => category.EffectiveRange, category);
+                    context.Add(group);
                 }
             }
         }

@@ -111,8 +111,9 @@ namespace InkboundAccess.Exploration
                         string cue = config.Bind("Sonar sounds", name, Cues[i], "Legacy cue.").Value;
                         bool selection = config.Bind("Sonar selection categories", name, true, "Legacy selection.").Value;
                         bool selectionPings = config.Bind("Sonar", "SelectionPings", true, "Legacy selection.").Value;
-                        Migrate(category.Sound, SonarSystem.ResolveCue(name, cue) == "silent" ? Cues[i] : SonarSystem.ResolveCue(name, cue));
-                        if (SonarSystem.ResolveCue(name, cue) == "silent" || (!selectionPings || !selection) && mode == SonarMode.SelectedOnly)
+                        string resolvedCue = SonarSystem.ResolveCue(name, cue);
+                        Migrate(category.Sound, resolvedCue == "silent" ? Cues[i] : resolvedCue);
+                        if (resolvedCue == "silent" || (!selectionPings || !selection) && mode == SonarMode.SelectedOnly)
                             Migrate(category.Mode, SonarMode.Disabled);
                     }
                 }

@@ -35,7 +35,6 @@ namespace InkboundAccess.Screens
         private static string _preview;
         private static float _previewEnd;
         private static readonly List<ConfigEntryBase> Exposed = new List<ConfigEntryBase>();
-        private static readonly List<(Dropdown Widget, ConfigEntry<string> Entry)> Choices = new List<(Dropdown, ConfigEntry<string>)>();
         private const string PreviewVoice = "mod-settings:preview";
 
         private static Dynamic<string> L(string key) => new Dynamic<string>(() => Loc.T("modsettings." + key));
@@ -67,7 +66,7 @@ namespace InkboundAccess.Screens
             _root = new Panel("modsettings") { Label = L("title"), TrapInput = true,
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
             _tree = _root.Add(new Tree("modsettings:tree") { Label = L("title"), ConsumeNavigationAtBoundary = true });
-            Exposed.Clear(); Choices.Clear();
+            Exposed.Clear();
             var audio = Group(_tree, "audio");
             AddEntry(audio, _master);
             Section(Group(audio, "walls"), "Wall tones");
@@ -136,17 +135,6 @@ namespace InkboundAccess.Screens
                     ValueGetter = () => integer.Value, ValueSetter = value => integer.Value = (int)value,
                     FormatValue = value => Loc.T("modsettings.characters", new { value = (int)value }) });
             }
-            else if (entry is ConfigEntry<string> sound)
-            {
-                var options = new List<DropdownOption> { new DropdownOption { Id = "silent", Label = L("silent") } };
-                options.AddRange(AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First()).Select(s =>
-                    new DropdownOption { Id = s.Id, Label = new Dynamic<string>(() => Loc.T(s.Name)),
-                        Description = new Dynamic<string>(() => Loc.T(s.Description)) }));
-                var choice = parent.Add(new Dropdown(Id(entry), options) { Label = label,
-                    ValueSetter = value => { sound.Value = (string)value; Preview(sound.Value, .6f); } });
-                choice.SetValue(Exploration.SonarSystem.ResolveCue(sound.Definition.Key, sound.Value), silent: true);
-                Choices.Add((choice, sound));
-            }
         }
 
         private static Dynamic<string> SettingDescription(string key)
@@ -154,7 +142,7 @@ namespace InkboundAccess.Screens
             // Explain consequences and unfamiliar navigation only; names and units speak for themselves.
             switch (key)
             {
-                case "MasterVolume": case "GroundHazards": case "SelectedOnly": case "SelectionPings":
+                case "MasterVolume": case "GroundHazards":
                 case "AimRelativeWalking": case "PolarCursor": case "TreeHomeEndCurrentDepth":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
@@ -190,9 +178,9 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
-            if (key != "Volume" && key != "EnemyVolume" && key != "MasterVolume") return;
+            if (key != "Volume" && key != "MasterVolume") return;
             string cue = section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
-                : key == "EnemyVolume" ? "UnitsEnemy" : "LootChest";
+                : "LootChest";
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }
 
@@ -283,7 +271,7 @@ namespace InkboundAccess.Screens
                 if (_owner?.Manager == manager && manager.GetTop() == _owner) manager.RestoreFocus(_owner, _returnFocus);
             });
             _root = null; _tree = null; _speech = null; _output = null; _owner = null; _returnFocus = null;
-            Exposed.Clear(); Choices.Clear();
+            Exposed.Clear();
         }
 
         private static void Reset()
@@ -299,7 +287,6 @@ namespace InkboundAccess.Screens
             finally { _config.SaveOnConfigSet = save; _config.Save(); }
             ScreenReader.ApplyParameters();
             if (_voiceChoice != null && ScreenReader.VoiceSetting != null) _voiceChoice.SetValue(ScreenReader.VoiceSetting.Value, silent: true);
-            foreach (var pair in Choices) pair.Widget.SetValue(Exploration.SonarSystem.ResolveCue(pair.Entry.Definition.Key, pair.Entry.Value), silent: true);
         }
 
         private static void Confirm(string title, string prompt, Action action)

@@ -2,8 +2,8 @@
 
 F12 opens Mod Settings over the current accessible UI, in menus or gameplay. Pressing it again
 does not create another panel. F12 executes on initial key-down, without waiting for release.
-Binding subtrees are assembled before attachment to avoid repeatedly validating the entire settings
-tree for every binding button. `scripts/probes/MeasureModSettings.cs` measures injected F12 dispatch
+Binding and sonar category subtrees are assembled before attachment to avoid repeatedly validating
+the entire settings tree for each child control. `scripts/probes/MeasureModSettings.cs` measures injected F12 dispatch
 through panel readiness in a muted dev session, with separate unprofiled and instrumented samples;
 it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and

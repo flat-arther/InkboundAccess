@@ -217,7 +217,8 @@ public static class SettingsChecks
         var volume = (Slider)enemy.Children[2];
         var range = (Slider)enemy.Children[3];
         Check(volume.GetValue().StartsWith("Default ("), "Inherited volume is identified");
-        volume.ValueSetter(.6 * 100);
+        manager.SetFocus(volume, announce: false);
+        volume.Increment(); volume.Decrement();
         Check(!volume.GetValue().StartsWith("Default"), "Explicit matching volume remains custom");
         Entry("Object sonar", "Volume").BoxedValue = .3f;
         Check(Math.Abs(volume.GetRawValue() - 60) < .001, "Custom volume ignores changed global default");
