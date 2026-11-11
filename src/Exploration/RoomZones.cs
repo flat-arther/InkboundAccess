@@ -113,7 +113,7 @@ namespace InkboundAccess.Exploration
                 var item = new ScanItem { Id = handle.Handle, IsZone = true, Name = name,
                     Description = passage ? descriptions[handle] : null,
                     IsHere = containing == handle, Position = new Vector3((float)edge.X, origin.y, (float)edge.Z) };
-                item.Nodes.Add(passage ? "travel.passages" : "travel.rooms");
+                item.Nodes.Add(passage ? "travel.passages" : "environment.rooms");
                 items.Add(item);
             }
         }

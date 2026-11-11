@@ -72,7 +72,7 @@ Used entrances are removed from object tracking. This includes all three initial
 once the native vote clears their pending previews; unusable exits and rejected choices are
 excluded even if their visual meshes remain.
 
-Travel now includes **Rooms** and **Passages** zones. The current room and its directly connected,
+Environment includes **Rooms** zones, while Travel includes **Passages** zones. The current room and its directly connected,
 unlocked neighbors use stable native chunk identities and enabled navigation bounds. An explicit
 native chunk title is retained when supplied; otherwise rooms use `Room {number}` from the native
 one-based run-wide layer. The hub uses its native stage name. Numbers survive revisits, stage
@@ -89,7 +89,8 @@ stage exits remain objects scoped to their owning room.
 Rooms and passages use nearest navigation-boundary points for scanner distance/direction and
 Home. Here follows the same native room query as game audio. Moving the navigation cursor
 between these zones announces the covering room/passage, and **X** repeats it alongside any
-combat zones. They do not become hover objects, interaction targets or object-sonar pulses.
+combat zones. They do not become hover objects or interaction targets. Passages use the Travel
+sonar cue for selection and pulses; rooms remain silent.
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 

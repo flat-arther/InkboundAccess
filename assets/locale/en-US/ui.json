@@ -679,7 +679,7 @@
   "scanner.category.travel": "All travel",
   "scanner.category.travel.portals": "Portals",
   "scanner.category.travel.choices": "Route and run choices",
-  "scanner.category.travel.rooms": "Rooms",
+  "scanner.category.environment.rooms": "Rooms",
   "scanner.category.travel.passages": "Passages",
   "scanner.passage_to_zone": "To {name}",
   "scanner.category.items": "All items and services",

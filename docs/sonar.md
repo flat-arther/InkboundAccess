@@ -64,7 +64,7 @@ keyboard bindings are preserved.
 | Rewards | LootChest | Chests, vestige drafts, binding drafts/upgrades and stat rewards |
 | Healing | LootSingle | Healing and revival objects |
 | Services | Mechanism | Merchants, modifications and services |
-| Travel | Transition | Portals and route choices |
+| Travel | Transition | Portals, route choices and passage zones |
 | Pickups | LootGeneric | Loose loot, orbs and other pickups |
 | Mechanisms | Mechanism | Quest/environment mechanisms |
 | Destructibles | LootEnvironment | Breakable objects |
@@ -74,6 +74,7 @@ Enemies has no exploration settings and cannot emit sonar in that context. Other
 can be represented by visible scanner objects in either context. Native visibility and the
 shared scanner filters remain authoritative. Objects in several groups use one cue, with
 priority units, travel, healing, services, rewards, pickups, then environment.
+Room zones remain silent. Passage zones use their nearest navigation-boundary point for audio.
 Hazards, telegraphs, ground gunk, blight, totems and combat areas use separate
 [hazard audio](hazard-audio.md), not ordinary object sonar.
 

@@ -32,7 +32,7 @@ namespace InkboundAccess.Exploration
 
         private static int CategoryOf(ScanItem item)
         {
-            if (item.IsZone || item.In("combat")) return -1;
+            if (item.In("combat") || item.IsZone && !item.In("travel.passages")) return -1;
             if (item.In("units.enemies")) return 0;
             if (item.In("units.players")) return 1;
             if (item.In("units.characters")) return 2;

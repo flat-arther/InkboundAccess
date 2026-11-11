@@ -165,6 +165,17 @@ public static class SettingsChecks
             bool refused = false; try { Save("ScannerMoveToTarget", Key.F9, 1); } catch { refused = true; }
             Check(refused && File.ReadAllText(prefix + ".json") == "invalid", "Malformed bindings not overwritten");
             var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
+            var scanItemType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.ScanItem");
+            object Zone(string node)
+            {
+                var item = Activator.CreateInstance(scanItemType, true);
+                scanItemType.GetField("IsZone").SetValue(item, true);
+                ((List<string>)scanItemType.GetField("Nodes").GetValue(item)).Add(node);
+                return item;
+            }
+            Check((int)Call(sonar, "CategoryOf", Zone("travel.passages")) == 6, "Passage zones use travel sonar");
+            Check((int)Call(sonar, "CategoryOf", Zone("environment.rooms")) == -1, "Room zones remain silent");
+            Check((int)Call(sonar, "CategoryOf", Zone("combat.areas")) == -1, "Combat zones remain outside object sonar");
             CheckSonar(config, manager, root, prefix);
             Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
             Check((string)Call(sonar, "ResolveCue", "Travel", "SILENT") == "silent", "Silent selection remains silent");

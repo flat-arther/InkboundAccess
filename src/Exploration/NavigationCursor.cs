@@ -463,7 +463,7 @@ namespace InkboundAccess.Exploration
             var destination = new FixVec2(target.Position.x.ToFix(), target.Position.z.ToFix());
             // A deliberate scanner jump inspects the destination even when it has not changed.
             Place(destination);
-            if (target.IsZone && (target.In("travel.rooms") || target.In("travel.passages")))
+            if (target.IsZone && (target.In("environment.rooms") || target.In("travel.passages")))
             { _travelZoneId = target.Id; _travelZonePosition = destination; }
             var handle = new EntityHandle(target.Id);
             if (Aiming && World.GetEntityDBRo().GetHasEntity(handle)

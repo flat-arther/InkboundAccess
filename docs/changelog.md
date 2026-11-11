@@ -16,6 +16,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Moved room zones to Environment / Rooms; passages remain in Travel.
 - Changed scanner distances, directions, nearest-first ordering and zone coverage to use the navigation cursor as origin. K reads the cursor relative to the character or selected casting origin.
 - Unified scanner sounds and object sonar under Object sonar in F12, with shared controls above In combat and Outside combat. Omitted Enemies outside combat.
 - Removed the separate scanner-sound switches and Ctrl+F3/Ctrl+F4 sonar toggles.
@@ -23,6 +24,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed passage zones playing no exit sound; they now use the Travel sonar settings for selection cues and pulses.
 - Fixed automatic travel through room and passage connections, with obstacle detours and limited replanning when movement is blocked. Scanner room and passage travel reaches inside the selected zone.
 - Fixed automatic travel stopping at interaction range instead of reaching a close, collision-safe approach. Orbs and cultivated plants remain reachable at their actual positions.
 - Fixed danger-zone coverage to account for the character's targeting footprint and retain warnings during temporary invulnerability. Automatic travel to a clear destination checks the actual arrival position before reporting Arrived.
