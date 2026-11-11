@@ -31,6 +31,8 @@ namespace InkboundAccess.Exploration
         private static float _nextObjects;
         private static List<ScanItem> _objects;
         private static int _interactionTargetId = -1;
+        private static int? _travelZoneId;
+        private static FixVec2 _travelZonePosition;
         private static string _interactionTargetText;
         private static readonly CursorFeedback Feedback = new CursorFeedback();
         private static readonly CursorMotion Motion = new CursorMotion();
@@ -124,6 +126,7 @@ namespace InkboundAccess.Exploration
                         CursorFine[direction] = fine;
                         if (CursorHeld[direction])
                         {
+                            _travelZoneId = null;
                             Anchor.Place();
                             ScannerMovement.Clear();
                             WorldModel.Application.Input.CurrentInputDeviceMode = InputDeviceType.MouseKeyboard;
@@ -263,6 +266,7 @@ namespace InkboundAccess.Exploration
             _stage = stage; _player = Player.Handle; _initialized = true;
             ResetHoveredObject(); _soundObjectId = -1;
             Position = PlayerPosition; _followCursor = false; _aimFollowOverride = null;
+            _travelZoneId = null;
             Anchor.Reset(); _wasAiming = false;
             _polarReadout = 3; _polarOrigin = null;
             Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
@@ -334,7 +338,7 @@ namespace InkboundAccess.Exploration
 
         private static void FollowPlayer()
         {
-            if (_teleported) Anchor.Reset();
+            if (_teleported) { Anchor.Reset(); _travelZoneId = null; }
             _teleported = false;
             var next = Position;
             if (Anchor.TargetId.HasValue && Aiming)
@@ -443,6 +447,7 @@ namespace InkboundAccess.Exploration
         internal static void Place(FixVec2 position)
         {
             Ensure(); ScannerMovement.Clear(); Position = position;
+            _travelZoneId = null;
             Anchor.Place();
             _polarReadout = 3;
             Array.Clear(CursorHeld, 0, CursorHeld.Length);
@@ -458,6 +463,8 @@ namespace InkboundAccess.Exploration
             var destination = new FixVec2(target.Position.x.ToFix(), target.Position.z.ToFix());
             // A deliberate scanner jump inspects the destination even when it has not changed.
             Place(destination);
+            if (target.IsZone && (target.In("travel.rooms") || target.In("travel.passages")))
+            { _travelZoneId = target.Id; _travelZonePosition = destination; }
             var handle = new EntityHandle(target.Id);
             if (Aiming && World.GetEntityDBRo().GetHasEntity(handle)
                 && World.GetEntityDBRo().GetEntityType(handle) == EntityType.Unit)
@@ -567,7 +574,13 @@ namespace InkboundAccess.Exploration
         private static void Travel()
         {
             if (Aiming) { Announce(Loc.T("nav.finish_aiming")); return; }
-            ScannerMovement.Request(Position, Hit());
+            var target = Hit();
+            if (_travelZoneId.HasValue && Position == _travelZonePosition)
+            {
+                target = WorldModel.Collect(out var unused).Find(i => i.Id == _travelZoneId.Value && i.IsZone);
+                if (target == null) { Announce(Loc.T("nav.target_gone")); return; }
+            }
+            ScannerMovement.Request(Position, target);
         }
 
         private static void Confirm()

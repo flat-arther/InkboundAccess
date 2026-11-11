@@ -15,7 +15,6 @@ namespace InkboundAccess.Exploration
         private readonly ShinyShoe.Ares.Navigation.WorldStateNavigation.IReadonly _navigation;
         private readonly VoltWorld _physics;
         private readonly VoltBody _body;
-        private readonly VoltBodyFilter _filter;
         private readonly FixVec2 _anchor, _arena, _actual;
         private readonly Fix _movementRadius, _fenceRadius, _bodyRadius;
         private readonly bool _canMove;
@@ -39,7 +38,6 @@ namespace InkboundAccess.Exploration
             _actual = world.GetWorldBoardDBRo().GetEntityPosition(local);
             _arena = world.GetWorldBoardDBRo().GetEntityPosition(zone);
             _fenceRadius = FixMath.Max(Fix.Zero, world.GetCombatZoneDBRo().GetFenceRadius(zone) - .11f.ToFix());
-            _filter = body => body != _body && !body.IsTrigger && _body.CanCollide(body) && body.CanCollide(_body);
         }
 
         private static FixVec2 Fixed(Point p) => new FixVec2(((float)p.X).ToFix(), ((float)p.Z).ToFix());
@@ -109,22 +107,7 @@ namespace InkboundAccess.Exploration
                     if (hit.Hit) return false;
                 }
             }
-            var ray = new VoltRayCast(a, b);
-            // Native AABB ray rejection uses a zero inverse on cardinal axes and can
-            // miss blockers on exactly horizontal/vertical sweeps. Collect candidates with
-            // a containing circle, then call the native shapes' exact sweep helpers directly.
-            var candidates = _physics.QueryCircle((a + b) * .5f.ToFix(), _bodyRadius + delta.GetMagnitude() * .5f.ToFix(), _filter);
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                var body = candidates[i];
-                var localRay = body.GetState(0).WorldToBodyRay(ref ray);
-                for (int s = 0; s < body.shapeCount; s++)
-                {
-                    var result = new VoltRayResult();
-                    if (body.shapes[s].ShapeCircleCast(ref localRay, _bodyRadius, ref result)) return false;
-                }
-            }
-            return true;
+            return NavigationCollision.Clear(_physics, _body, _bodyRadius, a, b);
         }
 
         public void Dispose()

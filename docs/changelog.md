@@ -23,6 +23,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed automatic travel through room and passage connections, with obstacle detours and limited replanning when movement is blocked. Scanner room and passage travel reaches inside the selected zone.
+- Fixed automatic travel stopping at interaction range instead of reaching a close, collision-safe approach. Orbs and cultivated plants remain reachable at their actual positions.
 - Fixed danger-zone coverage to account for the character's targeting footprint and retain warnings during temporary invulnerability. Automatic travel to a clear destination checks the actual arrival position before reporting Arrived.
 - Delayed the loaded announcement until the game window is shown.
 - Fixed NPC chat formatting to read NPCName: dialogue.

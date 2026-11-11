@@ -146,13 +146,20 @@ exploration as well as combat. The cursor and camera follow mode reset on area/p
 The `ListenerToggle` action ID is retained for existing key overrides. These controls are remappable in the same InputBindings.json file as
 the scanner and only apply through Game View; accessible menus take precedence.
 
-Automatic travel uses the game's navmesh route points and submits ordinary movement input. It respects
+Automatic travel uses validated native routes or a bounded search across connected mesh surfaces,
+and submits ordinary movement input. It respects
 collisions and movement locks. In combat, the entire route must fit within the current movement radius and
 arena boundary; a destination inside the radius can still be rejected if its route detours outside it. Travel
 stops if the movement context or combat anchor changes, the turn ends, the target moves away/disappears, or
-progress is blocked. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
+progress remains blocked after two replans. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
 An object that moves requires a fresh Home/Backspace/Enter request. Ground obstacles are routed around when
-the game's navmesh supplies a complete route; this does not provide hazard avoidance.
+their full character-width route is clear; this does not provide hazard avoidance.
+
+Object travel reaches a close approach point outside the object's collision shape; entering
+interaction range alone does not end travel. Home or / followed by Backspace on a room or passage
+travels inside that zone. Adjusting the cursor with arrows returns Backspace to point/object travel.
+Unreachable destinations report failure instead of Arrived. Ground destinations allow only a small
+navmesh adjustment. See the implementation notes below for tolerances and search limits.
 
 When a requested cursor destination is outside marked danger, automatic travel checks the
 character's full targeting footprint before reporting Arrived. It does not accept a navmesh snap
@@ -215,3 +222,42 @@ block the clear-ground announcement; applicable hostile auras join danger covera
 covering zones, with current damage for attacks. Stationary settled
 inspection checks four times per second for changing threats during the player's turn; enemy-turn
 transitions pause zone reads. Scanner entries remain unchanged.
+
+## Automatic travel implementation (2026-11-11)
+
+The investigation found that the old follower made one query on the starting mesh, aimed at
+exact corners without recovery, and completed object travel as soon as click-interaction range
+was met. It also allowed a 0.75m destination snap and 0.12m arrival tolerance. Click-interaction
+range differed from Enter's native proximity range. These rules explained early stops and
+identified likely passage failures; no particular reported passage was reproduced live.
+
+Travel now validates native surface coverage across enabled meshes, including overlapping bounds
+where the first mesh has no actual surface. Full character-radius sweeps use native collision
+shapes and filters, shared with hazard navigation; they permit moving away from shallow existing
+contact but reject crossing an obstacle. Native paths are retained when all segments are valid.
+Otherwise an incremental eight-neighbor search connects clear points across meshes and around
+colliders, using a 0.25m lattice, at most 64 expansions or approximately 4ms per update and 20,000
+expansions overall. Very narrow or long detours can still exceed this resolution or budget.
+
+Object requests try 24 approaches around the actual collision shape, allowing the character's
+radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
+approaches must fit native proximity range; pickups use their native proximity pickup check.
+Travel requires reaching the approach, rather than merely entering interaction range. Home or /
+on a room or passage also retains its zone identity: Backspace chooses an interior point in that
+native zone instead of stopping at the scanner's bounding-rectangle boundary. Arrows, C, native
+teleports and area/player resets discard this zone intent. No controls were added or rebound.
+
+Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. Clear-destination danger
+checks remain in force. The follower looks ahead up to 2m only along validated clear corridors,
+checks actual distance progress toward its waypoint, and permits two replans for blocked or
+stalled movement. Native input, collision resolution, movement circles, arena fences, targeting
+and modal locks remain authoritative. Routes can cross hazards; this is not safe-route planning.
+
+Verification: direct build/install succeeded without warnings/errors. The 38 installed travel
+checks cover simulated narrow passages, native circle/polygon clearance, cardinal sweeps, object
+approaches, bounded searches, alternate/unreachable goals and unchanged player state. They also
+load the installed navigation engine and log-bridge tile asset into two independent test meshes,
+verify seam routing and native movement projection, reject disabled meshes, and select zone
+interiors beyond overlapping bounds. The 16 existing hazard-navigation checks passed. No game
+launch or desktop input was used; real encounter layouts, live follower timing and networked
+movement still need in-game verification after the user hands over control.
