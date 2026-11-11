@@ -241,7 +241,9 @@ expansions overall. Very narrow or long detours can still exceed this resolution
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
-approaches must fit native proximity range; pickups use their native proximity pickup check.
+approaches must fit native proximity range; pickups use their own native activation distance,
+including per-pickup overrides. Will orbs and cultivated plants are nonblocking triggers, so
+travel reaches their actual positions; Enter activates them under the normal native rules.
 Travel requires reaching the approach, rather than merely entering interaction range. Home or /
 on a room or passage also retains its zone identity: Backspace chooses an interior point in that
 native zone instead of stopping at the scanner's bounding-rectangle boundary. Arrows, C, native
@@ -253,11 +255,13 @@ checks actual distance progress toward its waypoint, and permits two replans for
 stalled movement. Native input, collision resolution, movement circles, arena fences, targeting
 and modal locks remain authoritative. Routes can cross hazards; this is not safe-route planning.
 
-Verification: direct build/install succeeded without warnings/errors. The 38 installed travel
+Verification: direct build/install succeeded without warnings/errors. The 42 installed travel
 checks cover simulated narrow passages, native circle/polygon clearance, cardinal sweeps, object
 approaches, bounded searches, alternate/unreachable goals and unchanged player state. They also
 load the installed navigation engine and log-bridge tile asset into two independent test meshes,
 verify seam routing and native movement projection, reject disabled meshes, and select zone
-interiors beyond overlapping bounds. The 16 existing hazard-navigation checks passed. No game
+interiors beyond overlapping bounds. Pickup checks cover default and overridden activation
+distances, rejecting the wider generic proximity allowance. The 16 existing hazard-navigation
+checks passed. No game
 launch or desktop input was used; real encounter layouts, live follower timing and networked
 movement still need in-game verification after the user hands over control.

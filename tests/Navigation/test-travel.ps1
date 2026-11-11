@@ -13,6 +13,7 @@ $lines = @([IO.File]::ReadAllLines($response) -replace '/target:library', '/targ
 $lines = @($lines | Where-Object { $_ -ne ('"' + $bootstrap + '"') })
 $lines += '"' + (Join-Path $PSScriptRoot 'TravelChecks.cs') + '"'
 $lines += '"' + (Join-Path $PSScriptRoot 'NativeTravelChecks.cs') + '"'
+$lines += '"' + (Join-Path $PSScriptRoot 'PickupRangeChecks.cs') + '"'
 [IO.File]::WriteAllLines($response, [string[]]$lines)
 $dotnetRoot = Split-Path (Get-Command dotnet).Source -Parent
 $sdk = Get-ChildItem (Join-Path $dotnetRoot 'sdk') -Directory |

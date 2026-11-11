@@ -135,8 +135,10 @@ namespace InkboundAccess.Exploration
         {
             var type = comps.entityDbRo.GetEntityType(target);
             if (type == EntityType.Pickup)
-                return WorldEngineHelper.CanActivatePickupFromPosition(target, p, true, comps.worldStatePhysicsRo,
-                    comps.assetLibrary.GetOrLoadGlobalGameData(), out var unused);
+                // Enter's collector uses the pickup's own radius, including overrides, rather
+                // than CanActivatePickupFromPosition's wider generic proximity allowance.
+                return (p - comps.worldStatePhysicsRo.GetEntityCollisionPosition(target)).GetMagnitude()
+                    <= InteractableHelper.GetInteractionDistance(target, type, true, comps.worldStateRo, comps.assetLibrary);
             return type != EntityType.Interactable && type != EntityType.Loot
                 || WorldEngineHelper.CanEntitiesInteractFromPosition(comps.network.LocalEntityHandleInWorld,
                     target, type, p, true, comps.worldStateRo, comps.assetLibrary);

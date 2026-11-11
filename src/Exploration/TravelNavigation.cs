@@ -33,15 +33,21 @@ namespace InkboundAccess.Exploration
             foreach (var mesh in native.RegisteredNavMeshInstances.Values)
             {
                 if (!mesh.IsEnabled || !mesh.Bounds.ContainsPoint(p)) continue;
-                if (!_queries.TryGetValue(mesh.NavMeshId, out query))
-                {
-                    query = new NavigationQuery(mesh, 1024, native.worldStateNavigationHandle);
-                    _queries.Add(mesh.NavMeshId, query);
-                }
+                query = Query(native, mesh);
                 if (query.GetLocation(p.ToFixVec3(), .03f.ToFix(), out var nearest)
                     && (nearest.ToFixVec2() - p).GetMagnitude() <= .02f.ToFix()) return true;
             }
             return false;
+        }
+
+        private NavigationQuery Query(WorldStateNavigation native, NavMesh mesh)
+        {
+            if (!_queries.TryGetValue(mesh.NavMeshId, out var query))
+            {
+                query = new NavigationQuery(mesh, 1024, native.worldStateNavigationHandle);
+                _queries.Add(mesh.NavMeshId, query);
+            }
+            return query;
         }
 
         internal bool OnMesh(FixVec2 p)
@@ -113,11 +119,7 @@ namespace InkboundAccess.Exploration
         {
             if (!(_navigation is WorldStateNavigation native)
                 || !native.RegisteredNavMeshInstances.TryGetValue(target, out var mesh) || !mesh.IsEnabled) return;
-            if (!_queries.TryGetValue(mesh.NavMeshId, out var query))
-            {
-                query = new NavigationQuery(mesh, 1024, native.worldStateNavigationHandle);
-                _queries.Add(mesh.NavMeshId, query);
-            }
+            var query = Query(native, mesh);
             var center = mesh.Bounds.Center.ToFixVec2();
             var delta = center - boundary;
             int steps = Math.Max(1, Math.Min(64, (int)Math.Ceiling(delta.GetMagnitude().ToFloat() / .5f)));

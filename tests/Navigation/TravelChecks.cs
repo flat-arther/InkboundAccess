@@ -150,6 +150,7 @@ static partial class TravelChecks
         Check(body.Position == V(-4, 0) && body.LinearVelocity == FixVec2.Zero, "Planning preserves the actual player body and velocity");
         ((IDisposable)scope).Dispose();
         NativeMeshes(gameDir, world, player, type);
+        PickupRanges(mod);
         Console.WriteLine("Travel navigation checks passed: " + checks);
     }
 }
