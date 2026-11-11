@@ -5,6 +5,7 @@ using System.Linq;
 using BepInEx.Configuration;
 using InkboundAccess.Audio;
 using InkboundAccess.Events;
+using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
@@ -119,6 +120,18 @@ namespace InkboundAccess.Screens
             var label = L("key." + key);
             if (entry is ConfigEntry<EventOutput> output)
                 parent.Add(EventOutputControls.Create(Id(entry), output, label));
+            else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
+            {
+                var options = Enum.GetValues(typeof(HazardAudioMode)).Cast<HazardAudioMode>()
+                    .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
+                        Label = new Dynamic<string>(() => Loc.T("hazard_audio.mode." + mode)) });
+                var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                    Description = L("help." + key),
+                    Value = new Dynamic<string>(() => Loc.T("hazard_audio.mode." + hazardMode.Value)),
+                    ValueSetter = value => hazardMode.Value = (HazardAudioMode)value });
+                dropdown.SetValue(hazardMode.Value, silent: true);
+                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(hazardMode.Value, silent: true); });
+            }
             else if (entry is ConfigEntry<bool> boolean)
             {
                 parent.Add(new Checkbox(Id(entry)) { Label = label,
@@ -135,7 +148,7 @@ namespace InkboundAccess.Screens
                     Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
                     ValueGetter = () => number.Value * scale,
                     ValueSetter = value => { number.Value = (float)(value / scale); ChangedNumber(number); },
-                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") ? "seconds" : "meters"),
+                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) }) });
             }
             else if (entry is ConfigEntry<int> integer)
@@ -154,6 +167,7 @@ namespace InkboundAccess.Screens
             switch (key)
             {
                 case "MasterVolume": case "GroundHazards":
+                case "InsideBed": case "BedVolume": case "GuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "AimRelativeWalking": case "PolarCursor": case "TreeHomeEndCurrentDepth":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
@@ -189,8 +203,8 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
-            if (key != "Volume" && key != "MasterVolume") return;
-            string cue = section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
+            if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "GuidanceVolume") return;
+            string cue = key == "BedVolume" ? "HazardBedLeft" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
                 : "LootChest";
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }

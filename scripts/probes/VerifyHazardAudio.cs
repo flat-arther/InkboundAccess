@@ -23,8 +23,11 @@ public static class InkboundProbe
         if ((bool)system.GetField("_failed", Static).GetValue(null)) throw new Exception("Hazard audio failed");
         var audio = (AudioManager)typeof(Plugin).GetField("Audio", Static).GetValue(null);
         var records = (IDictionary)typeof(AudioManager).GetField("_sounds", Instance).GetValue(audio);
-        foreach (string id in new[] { "HazardEnter", "HazardLeave", "HazardZone", "HazardNorth", "HazardSouth", "HazardEast", "HazardWest" })
+        int count = 0;
+        foreach (var cue in AudioSounds.All)
         {
+            if (cue.Tag != "hazard") continue;
+            string id = cue.Id; count++;
             if (!records.Contains(id)) throw new Exception("Missing loaded cue " + id);
             if (audio.IsPlaying(id)) throw new Exception("Unexpected hazard cue during menu/startup: " + id);
         }
@@ -41,6 +44,6 @@ public static class InkboundProbe
         GetWindowThreadProcessId(GetForegroundWindow(), out foregroundPid);
         if (foregroundPid == System.Diagnostics.Process.GetCurrentProcess().Id)
             throw new Exception("Game owns real desktop foreground");
-        return "PASS: seven hazard cues loaded and silent in menu; Ctrl+F2 registered; actual desktop foreground belongs to another process. Unity isFocused=" + Application.isFocused;
+        return "PASS: " + count + " hazard cues loaded and silent in menu; Ctrl+F2 registered; actual desktop foreground belongs to another process. Unity isFocused=" + Application.isFocused;
     }
 }

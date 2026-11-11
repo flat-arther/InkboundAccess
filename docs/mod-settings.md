@@ -24,7 +24,10 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
 ## Categories
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
-  range and existing hazard inclusion/pulse settings. Master volume affects mod cues, independently
+  range and hazard inclusion/pulse settings. Hazard audio has separate inside/outside Off, Directional
+  pulse and Four tones choices, an independent inside bed and relative bed/guidance volumes.
+  Defaults use outside sizzles, inside reachable-exit pulses and the bed. See [Hazard audio](hazard-audio.md).
+  Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
 - Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly
   before In combat and Outside combat. Each applicable category has an inheritable mode, sound,

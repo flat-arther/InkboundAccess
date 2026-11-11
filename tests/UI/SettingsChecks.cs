@@ -169,12 +169,50 @@ public static class SettingsChecks
             Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
             Check((string)Call(sonar, "ResolveCue", "Travel", "SILENT") == "silent", "Silent selection remains silent");
             CheckEventSettings(config, prefix, root, manager);
+            CheckHazardSettings(config, root, manager);
             return "PASS: " + Checks + " settings, announcement, navigation and dual-binding checks; no game launch or speech.";
         }
         finally
         {
             foreach (string extension in new[] { ".cfg", ".json", ".json.bak", ".json.tmp" }) if (File.Exists(prefix + extension)) File.Delete(prefix + extension);
         }
+    }
+
+    static void CheckHazardSettings(ConfigFile config, Panel root, UIManager manager)
+    {
+        var assembly = typeof(Plugin).Assembly;
+        var system = assembly.GetType("InkboundAccess.Exploration.HazardAudioSystem");
+        var screen = assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+        Call(system, "Initialize", config);
+        ConfigEntryBase Entry(string key) => config[new ConfigDefinition("Hazard audio", key)];
+        Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Hazard outside defaults to sizzles");
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Hazard inside defaults to reachable-exit pulses");
+        Check((bool)Entry("InsideBed").BoxedValue && (float)Entry("BedVolume").BoxedValue == .45f, "Inside bed defaults match Grimdark");
+        Check((float)Entry("ExitPulsePeriod").BoxedValue == .2f && (float)Entry("ExitRoundGap").BoxedValue == .35f, "Exit cadence defaults match Grimdark");
+        var tree = root.Add(new Tree("hazard-settings-checks"));
+        foreach (var entry in config.Where(p => p.Key.Section == "Hazard audio").Select(p => p.Value).ToArray())
+            Call(screen, "AddEntry", tree, entry);
+        Check(tree.Children.Count == config.Count(p => p.Key.Section == "Hazard audio"), "Every hazard preference is exposed");
+        Widget Widget(string key) => tree.Children.Single(w => w.Id == "modsettings:value:Hazard audio:" + key);
+        var inside = (Dropdown)Widget("InsideMode"); var outside = (Dropdown)Widget("OutsideMode");
+        Check(inside.Options.Count == 3 && outside.Options.Count == 3, "Both modes expose pulse, tones and off");
+        Check(inside.GetValue() == "Directional pulse" && outside.GetValue() == "Four tones", "Localized mode values");
+        var tones = inside.Options.Single(o => o.Id == "Tones").Value;
+        inside.SetValue(tones);
+        Check(Entry("InsideMode").BoxedValue.Equals(tones), "Inside dropdown changes persisted feature setting");
+        Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Inside changes preserve outside choice");
+        var disabled = inside.Options.Single(o => o.Id == "Disabled").Value;
+        inside.SetValue(disabled);
+        Check((bool)Entry("InsideBed").BoxedValue, "Disabling inside guidance preserves independent bed");
+        var gap = (Slider)Widget("ExitRoundGap"); gap.SetValue(.5, announce: false);
+        Check(gap.GetValue().Contains("seconds"), "Exit round pause uses seconds rather than meters");
+        var bed = (Slider)Widget("BedVolume"); Entry("BedVolume").BoxedValue = .25f;
+        Check(bed.GetRawValue() == 25, "Bed volume has its own percentage slider");
+        foreach (var widget in tree.Children)
+            Check(!widget.GetLabel().StartsWith("modsettings."), "Hazard control label is localized");
+        var exposed = (IList)screen.GetField("Exposed", Static).GetValue(null);
+        Check(config.Where(p => p.Key.Section == "Hazard audio").All(p => exposed.Contains(p.Value)), "Reset includes all hazard preferences");
+        tree.Destroy();
     }
 
     static void CheckSonar(ConfigFile config, UIManager manager, Panel root, string prefix)

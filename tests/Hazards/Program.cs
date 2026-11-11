@@ -91,6 +91,7 @@ static class Program
         field.Shapes.Clear();
         Check(!field.Contains(origin), "Removing all sources clears membership");
         CheckFootprints();
+        HazardExitChecks.Run();
         Console.WriteLine($"Hazard field checks passed: {checks}");
         SonarChecks.Run();
     }

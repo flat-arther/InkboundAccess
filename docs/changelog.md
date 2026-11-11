@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added separate hazard guidance modes inside and outside danger, reachable-exit pulses, distinct inside tones, and an optional low bed, with volume and timing settings in F12.
 - Added per-category playback modes, sounds, volume and detection range for combat and exploration, with inherited defaults and Delete to restore shared volume and range.
 - Added saved chat output settings shared between F12 and the chat panel: Disabled, History only, and History and speech for each message category.
 

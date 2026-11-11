@@ -51,8 +51,8 @@ sets that flag on five procs across three status definitions (Monopoly, RollTheD
 enemy-death-stat trinket). The mod preserves those exclusions and never invents their results.
 Effects without simulation records or persistent intents cannot be promised by these readouts.
 
-See [hazard-audio.md](hazard-audio.md) for implemented safe-ground boundary pulses, combined-zone
-directional tones inside danger, entry/leave cues, controls, configuration and geometry limits.
+See [hazard-audio.md](hazard-audio.md) for independent inside/outside pulse and tone modes,
+reachable-exit guidance, the inside bed, entry/leave cues, controls and geometry limits.
 
 Initial source investigation and first incoming-damage implementation on 2026-10-25.
 
@@ -239,9 +239,10 @@ are entity centers. `NavigationCursor` excludes ground zones from object hover; 
 reads their actual coverage separately before the object readout. Automatic travel follows the
 navmesh without hazard avoidance. `BindingPreview` reports the
 selected binding's effects; `IncomingThreats` handles the incoming enemy turn separately.
-`HazardAudioSystem` now drives `HazardZone` pulses on clear ground and directional tones inside
-the combined hit footprint, accounting for the local player's targeting radius with the native
-shape-specific rules. Native cursor membership and incoming forecasts remain separate.
+`HazardAudioSystem` offers independent pulse/tone modes outside and inside the combined hit
+footprint. Outside sizzles and inside reachable-exit pulses plus a low bed are the defaults;
+optional inside tones use a separate hollow bank. Native shape-specific rules account for the
+local player's targeting radius. Cursor membership and incoming forecasts remain separate.
 
 ### Settled cursor inspection
 

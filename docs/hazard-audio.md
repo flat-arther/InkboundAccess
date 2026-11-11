@@ -1,151 +1,149 @@
 # Hazard audio
 
-Ground hazard eligibility uses the shared `ThreatZones` filter, including active blight/lava
-controllers with hidden unit viewers or unshown intents. These sources also supply cursor
-inspection, scanner boundaries and hazard buffers. Audio converts their drawn shapes into
-footprints that account for the local player's targeting radius.
+Hazard audio describes the combined hit footprint of enemy area telegraphs, active hostile auras
+applicable to the player and, by default, ground gunk and combat blight during the local player's
+active combat turn. `ThreatZones` and `AuraZones` share eligibility with cursor inspection,
+scanner boundaries and hazard buffers. `HazardFootprint` accounts for the player's targeting
+radius using the native overlap rules. Direct attacks and team-wide effects have no ground
+footprint; helpful auras are excluded.
 
-Hazard audio describes the combined hit footprint of visible enemy area telegraphs and, by default,
-ground gunk and combat blight, plus active opposing-team auras applicable to the player, during
-the local player's active combat turn. Direct attacks have
-no ground footprint and are excluded. Helpful totem auras are not hazards in this field.
+## Modes and controls
 
-## Clear ground: pulse
+F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
+guidance dropdowns. Each offers Directional pulse, Four tones and Off. Defaults follow Grimdark:
+outside sizzles, inside exit pulses and an enabled low, wide inside-danger bed. Choosing Off for
+guidance leaves the independently controlled bed and entry/leave cues available. Overall hazard,
+directional guidance and inside-bed volumes are separate. Settings apply immediately and persist;
+existing saved range and volume preferences take precedence over new defaults.
 
-When the listening position is outside every included zone, one positional `HazardZone` pulse
-comes from the nearest danger boundary, rather than an enemy or zone center. It repeats faster
-near the edge and slower farther away, using logarithmic distance interpolation. Distance also
-reduces volume. Nothing pulses beyond the configured range. Ring holes count as clear ground:
-from inside a hole the pulse comes from the ring's inner edge.
+Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
+Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
+No new shortcut is introduced. The F12 Audio glossary previews both tone banks, the bed and
+the pointer with descriptions of their meanings.
 
-There is one pulse stream for the combined field, not one per enemy. More specific source,
-shape and damage details remain available through scanner browsing, cursor inspection/X, I and Alt+I.
+The listening position is the character normally, or the combat cursor when Shift+C enables
+cursor follow. In cursor mode, an exit route begins at the hypothetical cursor location, but
+destinations must still fit the character's current movement region and arena. An out-of-budget
+or off-mesh cursor does not receive reachable-exit pulses.
 
-## Inside danger: directional tones
+## Outside danger
 
-Hazard pulses stop while the listening position is inside any included zone. Four continuous
-tones describe distance to clear ground north, south, east and west. East pans right, west left,
-and north/south are centered with distinct pitches. These use Grimdark's directional sizzle bank
-at its original pitch, with independent playback, volume and enable state. Its rough texture
-distinguishes it from wall tones. The copied bank is already level-balanced, so it does not use
-the old wall bank's per-direction gain boosts.
+Four tones uses Grimdark's unchanged rough directional sizzles: higher north, lower south,
+east right and west left. Louder means a nearer danger boundary. Each direction checks three
+lanes, spaced 0.5 meters apart. The nearest hazard in any lane wins, with squared proximity
+gain. Analytic shape crossings detect thin hazards without fixed-step marching. Native navmesh
+and player-sized collision checks prevent warnings through obstacles. Outside warnings do not
+depend on available movement; danger beyond this turn's movement radius still matters.
 
-For each direction, the field finds the first stretch of ground outside **all** included shapes.
-Overlapping and touching zones behave as one zone: crossing into another constituent does not
-count as reaching clear ground. This includes chains of circles, strips, cones and rings.
-Gaps remain clear only if the player's center fits between the hit footprints; a drawn gap
-narrower than the player's diameter can disappear. The calculation does not march in fixed steps.
-An isolated point of contact is not a stretch of clear ground.
+Directional pulse retains the previous single positional `HazardZone` stream from the nearest
+danger boundary. It repeats faster and louder near the edge; ring holes pulse toward their inner
+boundary. It describes geometric proximity and does not validate a walking route to the hazard.
+Only one combined pulse stream plays, regardless of source count. No outside guidance plays
+beyond the configured detection range.
 
-Tones grow stronger where danger extends farther, and quieter toward a nearby exit. A small
-level floor preserves feedback beside an edge. Maximum strength means danger continues at
-least to the configured range; it does not promise an exit at that distance. There are at most
-four tones regardless of source count. Loudness describes clearance, not damage or overlap count.
-There is no single nearest-exit pointer.
+## Inside danger
 
-The field follows the existing audio center: character normally, combat cursor when Shift+C
-selects cursor follow. Walking the character or moving the cursor explores specific boundaries.
-Switching the listening mode starts a fresh feedback context.
+Directional pulse surveys the walkable region within 15 meters on a fixed one-meter grid,
+searching through danger to clear ground and grouping connected clear samples into areas.
+Up to four areas are sounded per round, with a longer pause after the last pulse. Each area's
+entry favors the shorter crossing through danger. Shared cells preserve area identity; the old
+entry stays within one meter of the best crossing, and another area overtakes its predecessor
+only when more than two meters nearer. This limits bearing and ordering changes while moving.
 
-## Enter and leave
+The short triangle pointer has a 440 Hz base with compass pitch spanning 220 Hz south to 880 Hz
+north. East/west controls pan independently of distance. Playback resampling changes its
+90 ms base duration with pitch. The cue points along the first visible portion of the route,
+so a destination around a wall initially points toward its corner. Routes use the native navmesh,
+collision body radius, collision filters, arena fence and maximum movement radius around the
+turn's movement anchor. Movement locks suppress exit pointers. Trigger volumes do not block routes.
+The route is checked again before each pulse. No destination means no pointer; the bed can still
+indicate danger. No movement or resources are committed by these read-only queries.
 
-The former Up/Down sounds are now `hazard/hazard_enter.wav` (`HazardEnter`) and
-`hazard/hazard_leave.wav` (`HazardLeave`); their audio content is unchanged. Enter plays when
-entering the combined footprint, including first activation inside danger. Leave plays only
-after leaving every included zone. Internal overlap/touching boundaries do not play transitions.
-Geometry changes, growth and source removal can also change membership. Starting on clear ground
-does not play leave. These cues follow the listening position, including cursor follow.
+Four tones uses a separate hollow, gently warbling bank, keeping the same compass pitch bands
+and panning as the outside sizzles. Quieter means nearer reachable clear ground along that compass
+ray; louder means danger extends farther. The first genuinely clear interval must leave **all**
+included shapes. Overlapping and touching zones have no internal exit. A blocked straight route,
+an exit beyond movement/arena limits, or no exit within range gives maximum strength. The small
+level floor preserves inside feedback beside an edge. These are straight cardinal measurements;
+the pulse mode can instead guide around corners and toward diagonal exits.
 
-Menus, focus loss, cinematics, combat exit and the end of the player's turn silence feedback.
-Resume, turn, stage, player, arena and listening-mode changes start a fresh membership context;
-they do not generate a spurious leave cue. Sounds do not interrupt screen reader speech.
+The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5.
+It remains the same in either guidance mode, with a default relative volume of 45 percent.
+The inside warbles and outside sizzles remain distinguishable when the bed is disabled.
 
-## Controls and configuration
+## Transitions and suspension
 
-Ctrl+F2 toggles hazard audio (`HazardAudioToggle`). It applies through Game View, with accessible
-menus taking precedence. Rebind through `BepInEx/config/InkboundAccess/InputBindings.json`, then
-restart. Example: `{"GameActions":{"HazardAudioToggle":{"Key":"F3"}}}`.
+`HazardEnter` plays on entering the union, including first activation inside it. `HazardLeave`
+plays only after leaving every included zone. Internal overlap boundaries do not play transitions;
+source removal and geometry changes can change membership. Starting on clear ground does not play
+leave. The files remain `hazard_enter.wav` and `hazard_leave.wav`.
 
-Settings live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
+Menus, focus loss, cinematics, combat exit, death and the end of the player's turn silence feedback
+and retire exit search state. Stage, player, arena, turn, listening-mode and settings changes start
+a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 15 hazard
+cues, including the centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
+Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
+hazard Enabled/Volume preferences independently of the guidance mode.
 
-| Setting | Default | Meaning |
+## Saved configuration
+
+Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
+
+| Setting | Fresh default | Meaning |
 | --- | --- | --- |
-| Enabled | true | Enable pulse, tones and transitions |
-| GroundHazards | true | Include visible gunk/blight alongside enemy telegraphs |
-| Range | 12 | Pulse detection and tone clearance range in meters (0.5–40) |
-| Volume | 0.6 | Hazard audio level (0–1), independent of wall tones |
-| NearPeriod | 0.3 | Pulse interval near a boundary in seconds (0.15–2) |
-| FarPeriod | 1.2 | Pulse interval at maximum range in seconds (0.15–4) |
+| Enabled | true | Whole feature, including transitions and bed |
+| GroundHazards | true | Include ground gunk/blight |
+| OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
+| InsideMode | Pulse | Disabled, Pulse or Tones inside danger |
+| InsideBed | true | Independent inside indication |
+| Range | 10 | Outside detection and cardinal inside clearance, meters (0.5–40) |
+| Volume | 1 | Overall hazard level (0–1) |
+| GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
+| BedVolume | 0.45 | Relative inside-bed level (0–1) |
+| ExitPulsePeriod | 0.2 | Seconds between pointers within a round |
+| ExitRoundGap | 0.35 | Additional seconds after the final pointer |
+| NearPeriod | 0.3 | Outside pulse interval near the danger boundary |
+| FarPeriod | 1.2 | Outside pulse interval at maximum range |
 
-The far interval is clamped to at least the near interval. These are configuration-file settings,
-not controls in the game's Settings screen. Master mod audio volume also applies.
+The far interval is clamped to at least the near interval. Exit search radius, grid spacing,
+four-area cap, pan spread and hysteresis are fixed defaults following Grimdark.
+The fresh range/volume defaults do not overwrite existing saved values.
 
-All hazard cues share the singular `hazard` audio tag: the four directional loops, entry, leave
-and the outside `HazardZone` pulse. Files live in `assets/audio/hazard/`, with the four unchanged
-Grimdark files in `sizzle/north.wav`, `sizzle/south.wav`, `sizzle/east.wav` and `sizzle/west.wav`.
-The pulse is `hazard-zone.wav` at the tag root. Tag volume, enable, stop and pause apply to all
-seven sounds together. These replace the initial octave-lowered wall tone copies.
+## Geometry and limitations
 
-## Geometry and limits
+The existing analytic union preserves circles, rings, sectors and rounded strips, including native
+player-radius targeting rules and center-only shrinking-blight rings. `HazardField.EntryDistance`
+also supplies outside approach lanes and rejects thin hazard crossings when connecting clear cells.
+Searches run every 250 ms, or before a due pulse after listener movement. Field membership and
+tones refresh at the game's 50 ms simulation interval. Only copied points and grid identities
+persist between searches; native services and bodies are resolved in a short-lived query scope.
+One native navigation query per mesh is reused within that scope and disposed at the end of the
+tick, avoiding per-cell creation/destruction without retaining queries across frames.
 
-`TelegraphBoundary.TryShape` supplies the same native drawn dimensions used for scanner boundaries:
-current placement, dynamic targeting parameters, caster/totem origin, circles, rings, cones and
-strips. `HazardFootprint` converts these into player-center hit regions before `HazardField`
-unions them for membership and directional exits. Circles expand by the player's targeting
-radius. Lines expand with rounded corners, matching native rectangle/circle overlap. Native
-cones shift their radial limits and test overlap against their two side segments; their inner
-exclusion is not a generic inward expansion. Dynamic cones preserve the game's separate body
-and side-segment ranges. DynamicTorus (shrinking blight) retains center-only ring membership.
-Analytic circle
-and segment crossings split each ray into intervals; containment rejects internal edges. State
-is read on the game thread every simulation interval (50 ms), without moving the player,
-spending resources or requesting combat simulations.
+`HazardNavigation` collects collision candidates with a containing-circle query and calls native
+shape sweep helpers directly. This avoids the native AABB sweep's rejection of exactly horizontal
+or vertical rays without modifying game collision code or moving bodies.
 
-Only visible, alive, active ordinary sources in the player's arena qualify; gunk/blight can qualify
-independently of unit-viewer visibility. Regular intent presentation None is accepted, matching the
-native area renderer (including newly spawned bombs). Target and action team
-alignment must include the player. Unknown/non-geometric modes have no audio footprint.
-Exceptions suspend hazard audio and log rather than announce a false leave.
+The bounded one-meter exit survey can miss small clear pockets or narrow navigable connections,
+and distances rank sampled crossing routes rather than exact optimal paths. Clear samples never
+connect across an analytically detected intervening hazard. Exit guidance checks current positions
+and locks; it cannot guarantee against moving enemies, future growth or changing blockers.
+Target-limited charges still resolve blockers at current world positions, rather than simulating
+every possible player location. Fixed-point rounding can differ slightly at exact boundaries.
 
-Target-limited charges (Ruhnstone hands, Charger and Quillion) use the native first-unit/arena
-endpoint resolver. Team-wide actions have no footprint in this field. Active hostile aura circles
-do join the field, expanded by the player's targeting radius; friendly auras do not. See the
-[telegraph coverage audit](telegraphs-hazards.md#telegraph-coverage-audit-2026-11-08) for scope and
-remaining cases. Charge blockers are resolved at the current world positions, not simulated at
-each possible listener position along an escape ray.
-
-Team-wide effects use a centered two-note `TeamThreat` cue with a fresh or changed next-turn
-warning. It shares the existing hazard Enabled/Volume settings and tag controls, and does not
-suggest an escape direction. Cancellation is silent. Scanner and incoming readouts remain
-available when audio is disabled. No additional key binding is introduced.
-
-This is a geometric hit footprint for the local player's radius at the listening point, not an
-incoming-damage forecast. Double-precision geometry can differ slightly at exact boundaries from
-the game's fixed-point targeting. Status immunity, direct attacks, enemy movement, growth and
-future attack phases can change actual exposure. Cursor speech uses native targeting on a copied
-player at the cursor; I/Alt+I forecast the character's current position. "Outside marked zones at
-cursor" does not promise that the character will take no damage. Wall
-tones independently describe obstacles; hazard tones do not check navmesh reachability, movement
-allowance or arena limits. Use X and the native incoming forecast for exact details.
+Outside all marked zones does not mean no incoming damage: direct attacks, status effects and
+future phases remain separate. Use X for cursor details and I/Alt+I for the native incoming forecast.
+See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage details.
 
 ## Verification
 
-`dotnet run --no-restore --project tests/Hazards/HazardChecks.csproj` passes 59 geometry checks,
-including player-radius pool edges, rounded line corners, body-sized gaps, overlaps, native cone
-inner exclusions and unchanged shrinking-blight rings. `tests/Hazards/test-native.ps1` compares
-the footprint against the installed game's actual cone and rectangle targeting helpers without
-launching Inkbound. It requires .NET 10 and the .NET Framework targeting pack used by diagnostic
-compilation. It passed 181,464 comparisons across radii, cone widths, inner ranges and rotated
-lines; 12 samples within 0.01 m of a boundary differed because of fixed-point rounding and were
-excluded. Dynamic cone integration and live encounter transitions still require runtime checks.
-
-`tests/Hazards/HazardChecks.csproj` runs 38 production geometry checks without Unity: overlapping
-and touching chains, source-order independence, narrow gaps, ring holes, filled holes, cones,
-rotated strips, boundary-collinear rays, range limits, nearest-edge pulses and 100 overlapping
-telegraphs. Live mixed encounters still need checks for dynamic gunk/blight, retargeting, source
-death, team filtering and the perceptual distinction between wall and hazard tones.
-
-The hidden startup smoke probe `scripts/probes/VerifyHazardAudio.cs` confirmed all seven relevant
-cues load, remain silent in the main menu and register the Ctrl+F2 control. The window remained
-hidden. Unity reported `windowFocused=true`, but a Win32 foreground-process check confirmed the
-game did not own the real desktop foreground. No live encounter was driven during this change.
+`dotnet run --no-restore --project tests/Hazards/HazardChecks.csproj` covers analytic unions,
+player footprints, approach boundaries, connected clear areas, overlapping sources, blocked/bent
+routes, movement restrictions, entry/order stability and thin separating hazards.
+`tests/Hazards/test-navigation.ps1` exercises the installed production navigation adapter against
+real native collision bodies and a controlled navigation surface without launching Unity.
+`scripts/test-mod-settings.ps1` checks mode defaults, independent controls, localized values,
+percentage/time formatting and reset registration. The muted audio backend suite loads every
+catalog file. `scripts/probes/VerifyHazardAudio.cs` can check all hazard cues at hidden startup.
+Live encounter transitions, native navmesh search cost and perceptual mixing still need an in-game
+listening pass; the new banks have not yet been auditioned in combat.

@@ -23,6 +23,9 @@
     thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
+    `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
+    `HazardExitSearch` keeps copied clear-area identities; `HazardNavigation` scopes native navmesh
+    queries and collision checks to one tick, including current arena and movement limits.
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
     `Message` for deferred/composed strings.
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits

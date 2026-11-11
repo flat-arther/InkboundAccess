@@ -102,6 +102,27 @@ namespace InkboundAccess.Exploration
             return false;
         }
 
+        internal bool ClearSegment(Point start, Point end)
+        {
+            if (Contains(start) || Contains(end)) return false;
+            double length = ZoneBoundary.Length(end - start);
+            return length < 1e-8 || EntryDistance(start, (end - start) * (1 / length), length) >= length;
+        }
+
+        // Analytic approach distance; thin hazards must not disappear between samples.
+        internal double EntryDistance(Point p, Point direction, double range)
+        {
+            _cuts.Clear(); _cuts.Add(0); _cuts.Add(range);
+            foreach (var shape in Shapes) shape.Cuts(p, direction, range, _cuts);
+            _cuts.Sort();
+            for (int i = 0; i + 1 < _cuts.Count; i++)
+            {
+                double start = _cuts[i], end = _cuts[i + 1];
+                if (end - start > 1e-7 && Contains(p + direction * ((start + end) / 2))) return start;
+            }
+            return range;
+        }
+
         // First interval of genuinely clear ground along a ray through the union. Touching and
         // overlapping zones have no internal exit, including chains of different shape types.
         internal double ExitDistance(Point p, Point direction, double range)
