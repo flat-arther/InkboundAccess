@@ -471,22 +471,24 @@ namespace InkboundAccess.Combat
         private static string CursorPositionLine()
         {
             if (NavigationCursor.PolarMode) return PolarPositionLine(_readRequested || _firstPreview);
-            var delta = NavigationCursor.Position - NavigationCursor.PlayerPosition;
-            return Loc.T("binding.position", new
+            var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
+            var position = Loc.T("binding.position", new
             {
                 distance = Spatial.Meters(delta.GetMagnitude().ToFloat()),
                 direction = Spatial.Direction(delta.X.ToFloat(), delta.Y.ToFloat()),
             });
+            return Message.Join("\n", Message.Raw(position),
+                !NavigationCursor.Aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
+                    ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
         }
 
         private static string PolarPositionLine(bool full, bool forceRepeat = false)
         {
-            var origin = NavigationCursor.PlayerPosition;
-            if (NavigationCursor.Aiming && TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
-                NavigationCursor.Player, NavigationCursor.World.GetTotemDBRo(), out var caster) && caster.IsValid)
-                origin = NavigationCursor.World.GetWorldBoardDBRo().GetEntityPosition(caster);
+            var origin = NavigationCursor.DistanceOrigin;
             var delta = NavigationCursor.Position - origin;
-            int changed = full || NavigationCursor.PolarReadout == 0 ? 3 : NavigationCursor.PolarReadout;
+            // Turning around a remote caster can change both coordinates relative to the character.
+            int changed = full || NavigationCursor.PolarReadout == 0 || origin != NavigationCursor.CastingOrigin
+                ? 3 : NavigationCursor.PolarReadout;
             string distance = Loc.T("binding.polar_distance", new { distance = Spatial.Meters(delta.GetMagnitude().ToFloat()) });
             double heading = delta == FixVec2.Zero ? NavigationCursor.PolarHeading : Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat());
             int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
@@ -589,7 +591,8 @@ namespace InkboundAccess.Combat
             var info = targeting.GetTargetInfo();
             var world = NavigationCursor.World;
             TotemHelper.TryGetCasterOrTotemEntityHandle(info, NavigationCursor.Player, world.GetTotemDBRo(), out var caster);
-            if (caster.IsInvalid) return null;
+            if (caster.IsInvalid || !world.GetWorldBoardDBRo().GetHasEntity(caster))
+                return NavigationCursor.PolarMode ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed) : CursorPositionLine();
             var origin = world.GetWorldBoardDBRo().GetEntityPosition(caster);
             var effective = TargetSelector.FindTargetPosition(NavigationCursor.Player, info, targeting.GetPointerPos(),
                 world, world.GetWorldBoardDBRo(), world.GetTotemDBRo());
@@ -599,7 +602,7 @@ namespace InkboundAccess.Combat
                 || mode == RangeMode.Bounce_PlayerOnly || mode == RangeMode.Spread_PlayerOnly
                 || mode == RangeMode.DynamicCone || mode == RangeMode.DynamicStraightLine
                 || mode == RangeMode.StraightLineVariableRange || mode == RangeMode.RuhnstoneStraightLineTargetLimit;
-            var cursorDelta = targeting.GetPointerPos() - origin;
+            var cursorDelta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
             int bearing = (int)Math.Round(Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat()) * 180 / Math.PI + 360) % 360;
             string line = Loc.T(directed ? "binding.cursor_facing" : "binding.position", new
             {

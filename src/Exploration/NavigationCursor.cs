@@ -37,6 +37,10 @@ namespace InkboundAccess.Exploration
         private static readonly PolarCursorMotion PolarMotion = new PolarCursorMotion();
         private static ConfigEntry<bool> _polar;
         private static ConfigEntry<bool> _aimRelativeWalking;
+        private static ConfigEntry<bool> _followCursorWhileAiming;
+        private static ConfigEntry<bool> _useCastingOriginForCursorDistance;
+        private static bool _followCursor;
+        private static bool? _aimFollowOverride;
         private static readonly CursorAnchor Anchor = new CursorAnchor();
         private static bool _wasAiming;
         private static bool _teleported;
@@ -53,7 +57,8 @@ namespace InkboundAccess.Exploration
         private static readonly bool[] Walking = new bool[4];
         private static readonly Key[] WalkKeys = new Key[4];
         public static FixVec2 Position { get; private set; }
-        public static bool FollowCursor { get; private set; }
+        public static bool FollowCursor => Aiming && _followCursorWhileAiming.Value
+            ? _aimFollowOverride ?? true : _followCursor;
         internal static int CursorRevision => Feedback.Revision;
         internal static bool Inspecting => Aiming || !Anchor.FollowsPlayer;
         internal static bool CursorSettled => Feedback.IsSettled(Array.Exists(CursorHeld, held => held));
@@ -66,6 +71,23 @@ namespace InkboundAccess.Exploration
         internal static WorldState.IReadonly World => WorldModel.Application.GetWorldClientRo().GetPredictedWorldStateRo();
         internal static EntityHandle Player => WorldModel.Application.GetNetworkRo().LocalEntityHandleInWorld;
         internal static FixVec2 PlayerPosition => World.GetWorldBoardDBRo().GetEntityPosition(Player);
+        internal static FixVec2 CastingOrigin
+        {
+            get
+            {
+                if (Aiming && TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
+                    Player, World.GetTotemDBRo(), out var caster) && World.GetWorldBoardDBRo().GetHasEntity(caster))
+                    return World.GetWorldBoardDBRo().GetEntityPosition(caster);
+                return PlayerPosition;
+            }
+        }
+        internal static FixVec2 DistanceOrigin => _useCastingOriginForCursorDistance.Value ? CastingOrigin : PlayerPosition;
+
+        internal static Vector3 ScannerOrigin()
+        {
+            Ensure();
+            return Position.FixVec2ToVector3();
+        }
 
         public static void Initialize(ConfigFile config)
         {
@@ -73,6 +95,10 @@ namespace InkboundAccess.Exploration
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
             _polar = config.Bind("Navigation", "PolarCursor", true,
                 "Use polar combat cursor movement: left/right rotate, up/down change distance. Toggle with Shift+P.");
+            _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", true,
+                "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
+            _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
+                "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
                 Role = "silent", Label = new Dynamic<string>(() => _announcement ?? Loc.T("nav.ready")),
@@ -146,7 +172,9 @@ namespace InkboundAccess.Exploration
             });
             Bind("ListenerToggle", Key.C, () =>
             {
-                Ensure(); FollowCursor = !FollowCursor;
+                Ensure();
+                if (Aiming && _followCursorWhileAiming.Value) _aimFollowOverride = !FollowCursor;
+                else _followCursor = !FollowCursor;
                 Announce(Loc.T(FollowCursor ? "nav.camera_cursor" : "nav.camera_player"));
             }, shift: true);
             Bind("CursorReadPosition", Key.K, ReadPosition);
@@ -234,7 +262,7 @@ namespace InkboundAccess.Exploration
             ClearMotion();
             _stage = stage; _player = Player.Handle; _initialized = true;
             ResetHoveredObject(); _soundObjectId = -1;
-            Position = PlayerPosition; FollowCursor = false;
+            Position = PlayerPosition; _followCursor = false; _aimFollowOverride = null;
             Anchor.Reset(); _wasAiming = false;
             _polarReadout = 3; _polarOrigin = null;
             Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
@@ -251,13 +279,14 @@ namespace InkboundAccess.Exploration
             if (!WorldModel.Available)
             {
                 if (_initialized) ClearMotion();
-                _initialized = false; FollowCursor = false;
+                _initialized = false; _followCursor = false; _aimFollowOverride = null;
                 ResetInteractionTarget();
                 return;
             }
             Ensure();
             if (Aiming && !_wasAiming) Anchor.Hold();
             if (!Aiming && _wasAiming) Anchor.EndAim();
+            if (!Aiming) _aimFollowOverride = null;
             _wasAiming = Aiming;
             FollowPlayer();
             for (int i = 0; i < Walking.Length; i++)
@@ -274,10 +303,7 @@ namespace InkboundAccess.Exploration
                 float seconds = Math.Min(Time.unscaledDeltaTime, .1f);
                 if (PolarMode)
                 {
-                    var origin = PlayerPosition;
-                    if (Aiming && TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
-                        Player, World.GetTotemDBRo(), out var caster) && caster.IsValid)
-                        origin = World.GetWorldBoardDBRo().GetEntityPosition(caster);
+                    var origin = CastingOrigin;
                     if (!_polarOrigin.HasValue || _polarOrigin.Value != origin) _polarReadout = 3;
                     _polarOrigin = origin;
                     if (horizontal != 0) _polarReadout |= 2;
@@ -355,10 +381,7 @@ namespace InkboundAccess.Exploration
 
         private static void StepPolar(int direction, bool fine)
         {
-            var origin = PlayerPosition;
-            if (TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
-                Player, World.GetTotemDBRo(), out var caster) && caster.IsValid)
-                origin = World.GetWorldBoardDBRo().GetEntityPosition(caster);
+            var origin = CastingOrigin;
             AimRange(out double min, out double max);
             int turn = direction == 3 ? 1 : direction == 2 ? -1 : 0;
             int outward = direction == 0 ? 1 : direction == 1 ? -1 : 0;
@@ -396,10 +419,7 @@ namespace InkboundAccess.Exploration
         private static void ConstrainAim()
         {
             if (!Aiming) return;
-            var origin = PlayerPosition;
-            if (TotemHelper.TryGetCasterOrTotemEntityHandle(WorldModel.Application.Targeting.GetTargetInfo(),
-                Player, World.GetTotemDBRo(), out var caster) && caster.IsValid)
-                origin = World.GetWorldBoardDBRo().GetEntityPosition(caster);
+            var origin = CastingOrigin;
             AimRange(out double min, out double max);
             double x = Position.X.ToFloat(), z = Position.Y.ToFloat();
             if (!CursorMotion.ClampRadius(ref x, ref z, origin.X.ToFloat(), origin.Y.ToFloat(), min, max, PolarMotion.Heading)) return;

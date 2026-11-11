@@ -168,7 +168,8 @@ namespace InkboundAccess.Screens
             {
                 case "MasterVolume": case "GroundHazards":
                 case "InsideBed": case "BedVolume": case "GuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
-                case "AimRelativeWalking": case "PolarCursor": case "TreeHomeEndCurrentDepth":
+                case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
+                case "UseCastingOriginForCursorDistance":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
                 default: return default;

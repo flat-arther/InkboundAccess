@@ -1,5 +1,12 @@
 # World scanner
 
+Scanner distances, compass directions, nearest-first ordering and "here" checks use the navigation
+cursor as their origin, independently of camera follow. Zone boundary destinations are chosen from
+the cursor too. K reads the cursor's distance/direction from the character, or from the current
+casting point while aiming when F12 > Navigation > Use casting point for cursor distance is enabled
+(the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
+Ctrl+K still reads the character's area coordinates.
+
 Player names in scanner announcements and cursor hover/repeat readouts append
 their current native activity: typing, sending feedback or disconnected. A single
 status follows the name, before any quest marker, separated by a newline. Native
@@ -106,7 +113,7 @@ distance, and index (for example, "Jabber, northeast, 8 meters, 2 of 12"). Healt
 damage previews are omitted from scanner labels. K inspects the hovered object, including its
 current marker, in exploration and combat. See [Tracked quests and quest markers](objectives.md).
 End refreshes only the scanner target's distance and direction, using the scanner's distance-then-direction format.
-When the character is on an object's footprint or inside/on a zone, browsing says
+When the cursor is on an object's footprint or inside/on a zone, browsing says
 "name, here, index of count" and End says only "here", omitting direction and distance.
 Objects use the game's collision point contacts with the same targeting-radius/point fallback as object
 inspection. Zone containment uses the current zone geometry; a ring's hole is outside the zone.
@@ -151,7 +158,7 @@ change. The first item key reads the nearest object; subsequent presses cycle, w
 Direct review keys select their category/subcategory and cycle its entries. When the current selection belongs
 to that group, review continues from it; otherwise forward starts at the nearest entry and Shift starts at the
 farthest. Both directions wrap. Page Up/Down, R, Shift+X, Home and End then use the reviewed selection.
-Review keys use the same visibility filtering and player-relative distances as ordinary browsing.
+Review keys use the same visibility filtering and cursor-relative distances as ordinary browsing.
 Environment remains available through category browsing. Camera follow now uses Shift+C.
 
 Distances are horizontal straight-line distances in meters, measured to object positions or the nearest zone
@@ -174,7 +181,7 @@ pickups and services; combat areas/hazards/blight/totems; and destructibles/ques
 uses game flags and data fields plus `assets/scanner-interactables.json`, a small data-ID map for authored healing,
 destructible, service, and quest objects confirmed in the extracted definitions. Hidden/unloaded entities and
 loot the game hides from the local player are excluded. Combat areas and attack telegraph zones use the
-boundary point nearest the character for distance/direction and Home. Inside a zone, speech says "here"
+boundary point nearest the cursor for distance/direction and Home. Inside a zone, speech says "here"
 while Home still selects the nearest edge; rings choose the closer inner or outer edge. Combat areas use the game's fence radius.
 
 Combat and hazards also contains Movement anchor. This point follows the player's
@@ -184,8 +191,9 @@ entry; Alt+R invokes the native return action during your active turn. Home or /
 the scanner entry places the cursor there. It has no native entity interaction,
 binding-target eligibility or object-sonar pulse. The anchor disappears outside
 active combat; it is distinct from the navigation cursor's follow/hold state.
-For attack zones, "here" uses native targeting against the character, including targeting-radius
-overlap beyond the drawn edge. Distance and Home still refer to the drawn boundary; hazard audio
+For attack zones, "here" tests whether the character's targeting footprint at the cursor overlaps
+the zone, using the same expanded geometry as hazard audio. Distance and Home
+refer to the drawn boundary; hazard audio
 uses the expanded hit footprint instead.
 Telegraphs use current native centers, widths, ranges, directions and dynamic targeting parameters for circles,
 rings, rectangular strips and cones. Totems retain object entries, with separate active aura

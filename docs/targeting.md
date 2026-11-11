@@ -37,6 +37,11 @@ native positioning supports it; other modes say "Additional area". Shapes extend
 retain that description. Full targeting dimensions, filters and requirements remain available.
 Totem bindings identify their casting origin. Mutation replacements use the active targeting data.
 
+K and automatic cursor distance/direction readouts use the current casting point by default,
+including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
+measurements to the character when turned off. Polar controls and native cast validation still
+use the actual casting point. Scanner distances and directions always measure from the cursor.
+
 Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
 submit the native binding button, preserving native selection sounds and selection state. Tree

@@ -48,7 +48,8 @@ namespace InkboundAccess.Exploration
 
         public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); QuestMarkers.Clear(); }
 
-        public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false)
+        public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
+            Vector3? comparisonOrigin = null)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
@@ -57,9 +58,10 @@ namespace InkboundAccess.Exploration
             var viewers = app.GetAppViewersDBRo();
             var library = app.AssetLibrary;
             GameText.Localization = app.GetLocalizationRo();
-            origin = Position(local, world, viewers);
+            origin = comparisonOrigin ?? Position(local, world, viewers);
             var contacts = new List<EntityHandle>();
-            if (includeTelegraphs) world.GetPhysicsRo().OverlapPointCollision2D(board.GetEntityPosition(local), contacts);
+            if (includeTelegraphs) world.GetPhysicsRo().OverlapPointCollision2D(
+                comparisonOrigin.HasValue ? new FixVec2(origin.x.ToFix(), origin.z.ToFix()) : board.GetEntityPosition(local), contacts);
             var items = new List<ScanItem>();
             var markers = QuestMarkers.Collect(app, world);
             Dictionary<int, string> choiceNames = null;
@@ -109,9 +111,9 @@ namespace InkboundAccess.Exploration
                     if (LoggedFailures.Add(handle.Handle)) Plugin.Log.LogError($"[scanner:entity {handle}] {e}");
                 }
             }
-            RoomZones.Add(items, world, local, origin);
+            RoomZones.Add(items, world, local, origin, compareAtOrigin: comparisonOrigin.HasValue);
             MovementAnchor.Add(items, world, local, origin);
-            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local);
+            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin);
             return items;
         }
 

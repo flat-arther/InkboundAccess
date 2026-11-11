@@ -16,6 +16,16 @@ namespace InkboundAccess.Exploration
             => world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player).IsValid
                 && WorldEngineHelper.GetTurnPhase(world, player)?.IsCombatActive() == true;
 
+        internal static bool OutOfRange(WorldState.IReadonly world, EntityHandle player, FixVec2 position)
+        {
+            if (!Available(world, player)) return false;
+            var units = world.GetUnitCombatDBRo();
+            WorldEngineHelper.CalculateMaxMovementRadiusForPlayer(player, units, out var radius, out var unused);
+            var distance = (position - units.GetLastWorldPositionInCombat(player)).GetMagnitude();
+            // Native movement clamps points at the maximum radius inward; the origin itself remains reachable.
+            return distance > Fix.Zero && distance >= radius;
+        }
+
         internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle player, Vector3 origin)
         {
             if (!Available(world, player)) return;

@@ -59,6 +59,20 @@ Polar aiming speaks the changed coordinate only. Home and / always repeat the fu
 inspection, without tracking-mode announcements, including when the destination is unchanged.
 K repeats cursor position/direction and the hovered object name, marker and current HP/shield. X repeats zones; Space repeats binding results. Regular movement and polling announce changes only.
 
+K and automatic cursor distance/direction readouts use the character as origin outside aiming.
+F12 > Navigation > Use casting point for cursor distance is on by default
+(`Navigation.UseCastingOriginForCursorDistance`): while aiming, these readouts use the current
+native casting point, including the Shardglobe. Turning it off measures from the character instead.
+A missing casting point falls back to the character. This preference controls readouts; polar
+movement and range checks continue to use the native casting origin. Scanner object distances,
+directions, ordering and "here" checks always use the cursor.
+
+When not aiming, cursor distance/direction readouts (including K) append "Not enough movement"
+if the cursor is outside the native combat movement radius around the saved movement origin.
+The check uses that origin even after the character walks; returning toward it can remain in
+range despite a long distance from the character. No warning is added while aiming or outside
+active combat. It checks movement range, not route length, obstacles or danger zones.
+
 Exploration hover reads current HP/shield. Grouped aim outcomes read damage and signed status
 changes without HP; Space adds predicted remaining HP/shield for surviving targets. K retains
 current hovered-object HP/shield while aiming.
@@ -118,7 +132,12 @@ entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor ou
 active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
 world client and does not edit position or refund committed movement itself.
 
-The camera starts by following the character. Shift+C switches its normal gameplay follow target to the cursor
+The camera starts by following the character. F12 > Navigation > Follow cursor while aiming is on
+by default (`Navigation.FollowCursorWhileAiming`). While aiming, the camera automatically follows
+the cursor; completing or canceling the aim restores the previous follow choice. Shift+C overrides
+follow for the current aim without changing that previous choice. Turning the setting off leaves
+camera follow entirely under manual control. Mod positional audio follows the same effective mode.
+Shift+C switches its normal gameplay follow target to the cursor
 or back to the character, preserving the game's camera height, offset, and smoothing. The game's listener
 remains attached to its camera. Mod positional audio instead uses the selected character or cursor world
 coordinates, without the camera's offset or damping. Dialogue and cinematic cameras retain the game's normal transitions.
@@ -134,6 +153,13 @@ stops if the movement context or combat anchor changes, the turn ends, the targe
 progress is blocked. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
 An object that moves requires a fresh Home/Backspace/Enter request. Ground obstacles are routed around when
 the game's navmesh supplies a complete route; this does not provide hazard avoidance.
+
+When a requested cursor destination is outside marked danger, automatic travel checks the
+character's full targeting footprint before reporting Arrived. It does not accept a navmesh snap
+back into danger or stop just short while still overlapping a zone. It finishes the last centimeters
+when possible, or reports that it cannot finish outside marked danger and asks for a point farther
+from the boundary. A destination that becomes dangerous cancels this clear-destination travel.
+The route can still cross hazards; these checks concern arrival, not safe-route planning.
 
 Enter is the only mod interaction key; F and the former `InteractHere` action are unbound. Enter never
 moves the character to reach an object. Target preference is:

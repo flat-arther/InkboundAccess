@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FixedPointy;
 using HarmonyLib;
+using InkboundAccess.Combat;
 using InkboundAccess.Localization;
 using ShinyShoe;
 using ShinyShoe.Ares;
@@ -20,6 +21,7 @@ namespace InkboundAccess.Exploration
         private static readonly List<FixVec2> Path = new List<FixVec2>();
         private static int _waypoint;
         private static bool _requested, _travelling;
+        private static bool _requireClearArrival;
         private static ScanItem _target;
         private static FixVec2 _destination, _lastProgress, _anchor;
         private static EntityHandle _combatZone;
@@ -32,6 +34,7 @@ namespace InkboundAccess.Exploration
         {
             bool owned = _requested || _travelling;
             _requested = _travelling = false;
+            _requireClearArrival = false;
             _target = null; Path.Clear();
             if (owned && WorldModel.Application != null) WorldModel.Application.Interactables.pendingInteraction.Reset();
         }
@@ -89,6 +92,8 @@ namespace InkboundAccess.Exploration
             if (!CanMove(comps) || comps.targeting.GetIsTargeting()) { Fail("nav.cannot_move"); return; }
             var player = comps.network.LocalEntityHandleInWorld;
             var start = comps.worldBoardDbRo.GetEntityPosition(player);
+            _requireClearArrival = comps.unitCombatDbRo.GetCombatZoneEntityHandle(player).IsValid
+                && !ThreatZones.DangerAt(comps.worldStateRo, player, _destination);
             if (_target != null)
             {
                 var entity = new EntityHandle(_target.Id);
@@ -96,14 +101,16 @@ namespace InkboundAccess.Exploration
                 var type = comps.entityDbRo.GetEntityType(entity);
                 var separation = WorldEngineHelper.GetClickMoveSeparationDistance(entity, type, comps.worldStateRo, comps.assetLibrary);
                 _destination = comps.worldStatePhysicsRo.GetPositionToMoveEntityToOtherEntity(player, entity, separation, false);
-                if (InRange(entity)) { Complete(); return; }
+                if (InRange(entity) && CanArrive(comps, start)) { Complete(); return; }
             }
             var navigation = comps.worldClient.GetNavigationRo();
             if (!navigation.GetClosestPointOnNavMesh(_destination, .75f.ToFix(), out var end)
                 || (end - _destination).GetMagnitude() > .75f.ToFix()) { Fail("nav.no_path"); return; }
+            if (_requireClearArrival && ThreatZones.DangerAt(comps.worldStateRo, player, end))
+            { Fail("nav.destination_danger"); return; }
             if (!AllowedPoint(end, comps)) { Fail("nav.out_of_movement"); return; }
             Path.Clear();
-            if ((start - end).GetMagnitude() <= .12f.ToFix()) { Complete(); return; }
+            if ((start - end).GetMagnitude() <= .12f.ToFix() && CanArrive(comps, start)) { Complete(); return; }
             if (!navigation.TryFindPath(start, end, Path) || Path.Count < 2
                 || (Path[Path.Count - 1] - end).GetMagnitude() > .25f.ToFix())
             { Fail("nav.no_path"); return; }
@@ -131,6 +138,10 @@ namespace InkboundAccess.Exploration
             NavigationCursor.Announce(Loc.T("nav.arrived"));
         }
 
+        private static bool CanArrive(RunSimSystem.Components comps, FixVec2 position)
+            => !_requireClearArrival || !ThreatZones.DangerAt(comps.worldStateRo,
+                comps.network.LocalEntityHandleInWorld, position);
+
         private static FixVec2 RouteDirection(RunSimSystem.Components comps)
         {
             var player = comps.network.LocalEntityHandleInWorld;
@@ -152,11 +163,23 @@ namespace InkboundAccess.Exploration
                 var original = new FixVec2(_target.Position.x.ToFix(), _target.Position.z.ToFix());
                 if ((comps.worldBoardDbRo.GetEntityPosition(entity) - original).GetMagnitude() > .75f.ToFix())
                 { Fail("nav.route_changed"); return FixVec2.Zero; }
-                if (InRange(entity)) { Complete(); return FixVec2.Zero; }
+                if (InRange(entity) && CanArrive(comps, current)) { Complete(); return FixVec2.Zero; }
             }
             for (int i = _waypoint; i < Path.Count; i++)
                 if (!AllowedPoint(Path[i], comps)) { Fail("nav.out_of_movement"); return FixVec2.Zero; }
-            while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .12f.ToFix()) _waypoint++;
+            if (_requireClearArrival && !CanArrive(comps, Path[Path.Count - 1]))
+            { Fail("nav.destination_danger"); return FixVec2.Zero; }
+            while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .12f.ToFix())
+            {
+                if (_waypoint == Path.Count - 1 && !CanArrive(comps, current))
+                {
+                    // Finish the last centimeters instead of stopping inside an overlapping danger zone.
+                    if ((Path[_waypoint] - current).GetMagnitude() <= .01f.ToFix())
+                    { Fail("nav.destination_danger"); return FixVec2.Zero; }
+                    break;
+                }
+                _waypoint++;
+            }
             if (_waypoint == Path.Count) { Complete(); return FixVec2.Zero; }
             if ((current - _lastProgress).GetMagnitude() > .15f.ToFix())
             { _lastProgress = current; _lastProgressTime = Time.unscaledTime; }

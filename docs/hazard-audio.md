@@ -7,6 +7,13 @@ scanner boundaries and hazard buffers. `HazardFootprint` accounts for the player
 radius using the native overlap rules. Direct attacks and team-wide effects have no ground
 footprint; helpful auras are excluded.
 
+Cursor zone speech and scanner danger-zone "here" checks use these same character-sized
+footprints, rather than checking only whether the cursor's center is inside a drawn zone.
+Speech also retains a positive native hit check at the hypothetical cursor position for fixed-point
+edge cases. Temporary invulnerability does not make geometric danger coverage disappear.
+The ground-gunk/blight audio toggle filters sounds only; cursor speech and arrival checks still
+include those zones. Friendly auras and pending spawn markers are informational, not danger.
+
 ## Modes and controls
 
 F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
