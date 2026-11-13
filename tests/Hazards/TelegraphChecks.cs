@@ -145,7 +145,83 @@ internal static class TelegraphChecks
         AuraChecks(mod, world, owner, blocker, arena, library);
         SpawnChecks(mod, world, blocker, arena, library);
         TriggerChecks(mod, world, owner, blocker);
+        CursorFootprintChecks(mod);
+        MovementRangeChecks(mod, world, blocker, arena);
         Console.WriteLine("PASS: " + checks + " installed telegraph/native-world checks.");
+    }
+
+    static void CursorFootprintChecks(Assembly mod)
+    {
+        var world = new WorldState();
+        var owner = new EntityHandle(31);
+        var local = new EntityHandle(32);
+        Add(world, owner, 0, 0, Team.Enemy);
+        Add(world, local, 0, 0, Team.Friendly);
+        var contains = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary")
+            .GetMethod("ContainsFootprint", BindingFlags.NonPublic | BindingFlags.Static);
+        var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(3)), RangeMode.RadialDistance,
+            F(4), TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+        void At(double x, double z, FixVec2 target, bool expected, string label)
+        {
+            var position = V(x, z);
+            var shape = Shape(world, owner, info, target);
+            bool covered = (bool)contains.Invoke(null, new object[] { world, owner, local, info, shape, position });
+            world.GetWorldBoardDB().SetEntityPosition(local, position);
+            bool native = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target);
+            Check(covered == expected && covered == native, label);
+        }
+        At(2.25, 0, V(0, 0), true, "Cursor center outside circle still overlaps with player radius");
+        At(2.5, 0, V(0, 0), true, "Touching pool boundary remains danger");
+        At(2.51, 0, V(0, 0), false, "Full player footprint clears pool");
+        // A point declared clear can be approached from a still-dangerous position inside the old arrival tolerance.
+        At(2.45, 0, V(0, 0), true, "Stopping 0.06m short of clear destination is still danger");
+        At(2.51, 0, V(0, 0), false, "Actual final position must leave the whole footprint");
+        At(2.3, 0, V(0, 0), true, "Navmesh snapping a clear point inward can restore danger");
+        var circle = Shape(world, owner, info, V(0, 0));
+        world.GetUnitCombatDB().SetInvulnerable(local, true);
+        Check(!ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, V(0, 0)),
+            "Native hit predicate suppresses danger during temporary invulnerability");
+        Check((bool)contains.Invoke(null, new object[] { world, owner, local, info, circle, V(2.3, 0) }),
+            "Shared zone coverage does not call temporary invulnerability clear ground");
+        world.GetUnitCombatDB().SetInvulnerable(local, false);
+        info.SetRangeMode(RangeMode.StraightLine); info.SetWidth(F(2));
+        At(1, 1.25, V(3, 0), true, "Line side uses full character footprint");
+        At(3.3, 1.3, V(3, 0), true, "Line corner uses circle overlap");
+        At(3.4, 1.4, V(3, 0), false, "Character is not an expanded axis-aligned box");
+        info.SetRangeMode(RangeMode.Cone); info.SetWidth(F(90));
+        At(2, 2.25, V(3, 0), true, "Cone side overlap beyond drawn boundary");
+        At(3.25, 0, V(3, 0), true, "Cone outer range includes player radius");
+        At(3.51, 0, V(3, 0), false, "Cone clears beyond full radius");
+        info.SetRangeMode(RangeMode.DynamicTorus);
+        Set(info, "targetingParamsFixVec2", new List<FixVec2> { V(1, 2) });
+        world.GetUnitCombatDB().SetDynamicTargetingIndex(owner, 0);
+        At(.75, 0, V(3, 0), false, "Native blight hole uses center distance without shrinking by player radius");
+        At(1.25, 0, V(3, 0), true, "Native blight ring remains danger");
+        At(2.25, 0, V(3, 0), false, "Native blight outer edge does not expand with player radius");
+    }
+
+    static void MovementRangeChecks(Assembly mod, WorldState world, EntityHandle local, EntityHandle arena)
+    {
+        var method = mod.GetType("InkboundAccess.Exploration.MovementAnchor")
+            .GetMethod("OutOfRange", BindingFlags.Static | BindingFlags.NonPublic);
+        bool Outside(double x) => (bool)method.Invoke(null, new object[] { world, local, V(x, 0) });
+        var units = world.GetUnitCombatDB();
+        units.SetCombatZoneEntityHandle(local, arena);
+        units.SetLastWorldPositionInCombat(local, V(0, 0));
+        units.SetStat(local, "kvrYgaKv", 50);
+        world.GetWorldBoardDB().SetEntityPosition(local, V(4, 0));
+        Check(!Outside(4.9), "Cursor inside native movement region is in range");
+        Check(Outside(5), "Native maximum boundary clamps inward");
+        Check(Outside(5.1), "Cursor beyond native movement region is out of range");
+        Check(!Outside(-4), "Movement compares with saved origin, not distance from moved character");
+        units.SetStat(local, "kvrYgaKv", 0);
+        Check(Outside(.1) && !Outside(0), "Zero movement allows only the saved origin");
+        units.SetGodModeEnabled(local, true);
+        Check(!Outside(100), "Unlimited native movement does not warn");
+        units.SetGodModeEnabled(local, false);
+        units.SetCombatZoneEntityHandle(local, EntityHandle.InvalidEntity);
+        Check(!Outside(100), "Exploration movement does not warn");
+        units.SetCombatZoneEntityHandle(local, arena);
     }
 
     static void TeamChecks(Assembly mod, WorldState world, EntityHandle owner, EntityHandle local,
@@ -208,14 +284,19 @@ internal static class TelegraphChecks
         var type = mod.GetType("InkboundAccess.Combat.AuraZones");
         var collect = type.GetMethod("CollectNative", BindingFlags.NonPublic | BindingFlags.Static);
         var affects = type.GetMethod("Affects", BindingFlags.NonPublic | BindingFlags.Static);
+        var covers = type.GetMethod("Covers", BindingFlags.NonPublic | BindingFlags.Static);
         Func<EntityHandle, bool> visible = h => true;
         Func<object[]> zones = () => ((IEnumerable)collect.Invoke(null, new object[] { world, local, library, visible })).Cast<object>().ToArray();
         var found = zones();
         Check(found.Length == 1 && (bool)found[0].GetType().GetField("Hostile", Members).GetValue(found[0]), "Opposing-team aura classified hostile");
         world.GetWorldBoardDB().SetEntityPosition(local, V(3.5, 0));
         Check((bool)affects.Invoke(null, new[] { found[0], (object)local, world }), "Aura includes targeting-radius overlap at edge");
+        Check((bool)covers.Invoke(null, new[] { found[0], (object)local, world, V(3.5, 0) }),
+            "Cursor/scanner aura check includes full player radius");
         world.GetWorldBoardDB().SetEntityPosition(local, V(3.6, 0));
         Check(!(bool)affects.Invoke(null, new[] { found[0], (object)local, world }), "Outside aura radius is clear");
+        Check(!(bool)covers.Invoke(null, new[] { found[0], (object)local, world, V(3.6, 0) }),
+            "Cursor/scanner aura check clears only outside full radius");
         totems.SetIsRemoved(id, true);
         Check(zones().Length == 0, "Removed totem has no aura zones");
         totems.SetIsRemoved(id, false);

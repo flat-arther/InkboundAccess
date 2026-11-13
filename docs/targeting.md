@@ -14,6 +14,10 @@ Escape uses the native forced deactivation event used by targeting cancellation,
 so the game clears targeting and deselects the active binding through its usual handlers.
 Both routes clear the armed cast and any pending Enter request as soon as native targeting clears.
 
+Charged bindings announce **Critical charge ready** when selected for aiming.
+Equipment's binding rows and their live item buffers expose the same native
+per-binding state. Selecting or inspecting a charged binding does not consume it.
+
 Select a binding with 1–5. Once the game accepts the selection, speech gives its name, native
 targeting shape and dimensions, team filter, required status effect, and any secondary shape.
 `Combat/ZoneShapeText.cs` supplies the same shape names and concise dimensions to binding targeting,
@@ -36,6 +40,11 @@ Additional shapes say "At endpoint", "Around target", "At aim", "At caster" or "
 native positioning supports it; other modes say "Additional area". Shapes extending beyond impact
 retain that description. Full targeting dimensions, filters and requirements remain available.
 Totem bindings identify their casting origin. Mutation replacements use the active targeting data.
+
+K and automatic cursor distance/direction readouts use the current casting point by default,
+including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
+measurements to the character when turned off. Polar controls and native cast validation still
+use the actual casting point. Scanner distances and directions always measure from the cursor.
 
 Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows

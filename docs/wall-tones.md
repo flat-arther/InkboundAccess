@@ -1,7 +1,8 @@
 # Wall tones
 
-Separate [hazard tones](hazard-audio.md) use Grimdark's directional sizzle texture inside
-marked danger. Their level describes distance to clear ground; ordinary wall tone levels
+Separate [hazard tones](hazard-audio.md) use Grimdark's directional sizzles outside
+marked danger and a distinct hollow warble inside. Outside levels describe approaching danger;
+inside levels describe clearance to reachable clear ground. Ordinary wall tone levels
 describe nearby movement obstructions. Ctrl+F2 controls hazard audio independently.
 
 Wall tones use WotR's tone set 1 to indicate movement clearance in four compass directions when the

@@ -20,17 +20,18 @@ namespace InkboundAccess.Exploration
 
         internal static void Clear() { Ids.Clear(); LoggedFailures.Clear(); _nextId = int.MinValue; }
 
-        internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local)
+        internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local,
+            Vector3? comparisonOrigin = null)
         {
             var units = world.GetUnitCombatDBRo();
             var zone = units.GetCombatZoneEntityHandle(local);
             if (!world.GetCombatZoneDBRo().TryGetCombatStateRo(zone, out var combat)
                 || combat.GetTurnPhaseStateMachineRo().GetCurrentTurnPhase() != TurnPhase.PlayerTurn) return;
             var app = WorldModel.Application;
+            var origin = comparisonOrigin ?? world.GetWorldBoardDBRo().GetEntityPosition(local).FixVec2ToVector3();
+            var point = new ZoneBoundary.Point(origin.x, origin.z);
             foreach (var spawn in IncomingSpawns.Collect(world, local))
             {
-                var player = world.GetWorldBoardDBRo().GetEntityPosition(local);
-                var point = new ZoneBoundary.Point(player.X.ToFloat(), player.Y.ToFloat());
                 var edge = spawn.Shape.Nearest(point);
                 string key = zone.Handle + ":" + spawn.Key;
                 if (!Ids.TryGetValue(key, out int id)) Ids.Add(key, id = _nextId++);
@@ -51,6 +52,13 @@ namespace InkboundAccess.Exploration
                     Vector3 position;
                     bool isHere = false;
                     if (threat.TeamWide) position = world.GetWorldBoardDBRo().GetEntityPosition(owner).FixVec2ToVector3();
+                    else if (comparisonOrigin.HasValue)
+                    {
+                        var edge = threat.Shape.Nearest(point);
+                        position = new Vector3((float)edge.X, 0, (float)edge.Z);
+                        isHere = ThreatZones.Covers(threat, world, local,
+                            new FixVec2(origin.x.ToFix(), origin.z.ToFix()));
+                    }
                     else if (!TelegraphBoundary.TryNearest(world, owner, local, info, threat.Target, out position, out isHere)) continue;
                     // Turn and ability distinguish a new attack from a previous selection; position can move freely.
                     string key = zone.Handle + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn()
@@ -82,15 +90,16 @@ namespace InkboundAccess.Exploration
             }
             foreach (var aura in AuraZones.Collect(world, local))
             {
-                var player = world.GetWorldBoardDBRo().GetEntityPosition(local);
-                var edge = aura.Shape.Nearest(new ZoneBoundary.Point(player.X.ToFloat(), player.Y.ToFloat()));
+                var edge = aura.Shape.Nearest(point);
                 string key = zone.Handle + ":" + aura.Key;
                 if (!Ids.TryGetValue(key, out int id)) Ids.Add(key, id = _nextId++);
                 string description;
                 using (TotemAuraDataLocalizationContext.GetFromPool(aura.Aura, local, aura.Creator, aura.Owner,
                     DamagePreviewType.TotemAuraState, world, app.AssetLibrary, out var context))
                     description = GameText.Format(aura.Aura.DescriptionKey, context);
-                var item = new ScanItem { Id = id, IsZone = true, IsHere = AuraZones.Affects(aura, local, world),
+                var item = new ScanItem { Id = id, IsZone = true,
+                    IsHere = comparisonOrigin.HasValue ? AuraZones.Covers(aura, local, world,
+                        new FixVec2(origin.x.ToFix(), origin.z.ToFix())) : AuraZones.Affects(aura, local, world),
                     Name = Loc.T("threat.aura_entry", new { name = WorldObjectNames.Totem(aura.Data),
                         effect = GameText.Key(aura.Aura.NameKey), kind = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura") }),
                     Description = Localization.Message.Join("\n", Localization.Message.Raw(Combat.ZoneShapeText.Describe(aura.Shape, aura: true)),

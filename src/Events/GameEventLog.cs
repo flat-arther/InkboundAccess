@@ -107,6 +107,16 @@ namespace InkboundAccess.Events
             Flush();
         }
 
+        // Objectives use the same chronological log and speech preferences as other progression events.
+        internal static void Instruction(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            Flush();
+            Add(new LogFact { Kind = "instruction", Effect = text,
+                Category = LogCategory.Progression, People = LogPeople.Self });
+            Flush();
+        }
+
         // The native presentation stream excludes hover/end-turn simulations. Prediction wrappers
         // for healing/pickups are accepted only once the result is real, never on prediction or rollback.
         [HarmonyPatch]

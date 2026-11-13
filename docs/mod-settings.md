@@ -2,8 +2,8 @@
 
 F12 opens Mod Settings over the current accessible UI, in menus or gameplay. Pressing it again
 does not create another panel. F12 executes on initial key-down, without waiting for release.
-Binding subtrees are assembled before attachment to avoid repeatedly validating the entire settings
-tree for every binding button. `scripts/probes/MeasureModSettings.cs` measures injected F12 dispatch
+Binding and sonar category subtrees are assembled before attachment to avoid repeatedly validating
+the entire settings tree for each child control. `scripts/probes/MeasureModSettings.cs` measures injected F12 dispatch
 through panel readiness in a muted dev session, with separate unprofiled and instrumented samples;
 it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
@@ -24,18 +24,32 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
 ## Categories
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
-  range and existing hazard inclusion/pulse settings. Master volume affects mod cues, independently
+  range and hazard inclusion/pulse settings. Hazard audio has separate inside/outside Off, Directional
+  pulse and Four tones choices, an independent inside bed and relative bed/guidance volumes.
+  Defaults use outside sizzles, inside reachable-exit pulses and the bed. See [Hazard audio](hazard-audio.md).
+  Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
-- Object sonar, inside Audio cues: separate In combat and Outside combat branches, each with enabled, selected-only,
-  range, enemy/other volume, pulse intervals and category switches. Scanner selection pings have
-  their own enabled/category switches, independent of automatic sonar. Category sounds are shared
-  across profiles; selecting a cue previews it. Silent disables that category's sound.
-- Navigation: polar combat cursor and walking relative to aim. These edit the same values used
+- Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly
+  before In combat and Outside combat. Each applicable category has an inheritable mode, sound,
+  volume and range. Scanner selection sounds use these same settings. Delete on a category volume
+  or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
+- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (on by default).
+  Camera follow switches to the cursor during aiming and restores the previous mode afterward;
+  Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.
-- Announcements: each event type and participant has a dropdown with Disabled, Log only and
+  Use casting point for cursor distance is also on by default. K and automatic cursor readouts
+  measure from the current casting point (including the Shardglobe) while aiming; disabling it
+  measures from the character. Scanner distances always measure from the cursor.
+- Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
   Log only keeps it for manual review; Log and speech also reads new matching events. Category
   and participant preferences both apply. See [Events log](events-log.md) for mixed-participant rules.
+- Announcements > Chat: Local, Party, NPC conversation, Pings and System messages each have
+  Disabled, History only and History and speech choices. They share saved preferences with the
+  chat panel's Message output dropdowns. Disabled hides matching messages and suppresses incoming
+  speech; History only keeps them for review; History and speech also announces new messages.
+  NPC conversation defaults to History only; other categories default to History and speech.
+  Saved choices take precedence. All are included in Reset settings. See [Chat](chat.md).
 - UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
   Tab entry, tree behavior and Interface review-section length appear alongside them without
   further Announcements or Navigation subcategories. Search is

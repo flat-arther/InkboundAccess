@@ -12,12 +12,12 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | Backslash (`\`) in gameplay, Equipment or Party | Open chat using the current send channel (`OpenChat`) |
 | Shift+Backslash | Open chat set to Party before the first focus announcement (`OpenPartyChat`) |
 | Enter in Message | Commit/send through the native handler; clear the field and keep editing |
-| Tab / Shift+Tab | Move between Message, Channel, History, Show messages and Close |
+| Tab / Shift+Tab | Move between Message, Channel, History, Message output and Close |
 | Enter / Space on Channel | Open the Local/Party dropdown; arrows browse, Enter selects, Escape cancels |
-| Up / Down in History or Show messages | Browse messages or filter checkboxes |
+| Up / Down in History or Message output | Browse messages or category dropdowns |
 | Home / End, Page Up / Page Down in a list | Jump within the list |
 | Enter / Space on an actionable message | Open the sender's native player actions |
-| Enter / Space on a filter | Toggle the category |
+| Enter / Space on a category | Open its output dropdown; arrows browse, Enter selects, Escape cancels |
 | Escape, or activate Close | Close chat and restore previous focus |
 
 Both opening actions are remappable through `InputBindings.json`. Openings land directly in
@@ -34,19 +34,31 @@ or callback Components. Player messages read `Lobby, FlatArther: hi` or `Party, 
 in both history and incoming speech. The native sender wrappers are replaced using structured
 message arguments; the censored body and player-authored brackets are preserved. This localized
 chat template uses the requested comma/colon punctuation. List positions follow through the shared widgets.
+NPC messages read `NPCName: dialogue`, using the native localized sender name and dialogue
+body without the native sender wrapper, in both history and incoming speech.
 Eligible player messages are buttons invoking the native chat player handler;
 other entries are static text. Player actions reuse the existing adapter, including Block/Unblock.
 
-The five filters are Local, Party, NPC conversation, Pings and System messages. All start enabled
-and retain their state for this process. They govern both displayed history and automatic incoming
-speech; hidden messages remain in bounded history for later review. All included incoming messages,
-including the local player's native send echo, queue speech without interruption. No speech settings
-or native tab customization are exposed. Combat, status, draft-pick and upgrade narration is excluded
+The five output categories are Local, Party, NPC conversation, Pings and System messages.
+Each has Disabled, History only and History and speech choices, shared with F12 under
+Announcements > Chat. Disabled hides matching messages and suppresses incoming speech;
+History only keeps them for manual review; History and speech also announces new messages,
+including the local player's native send echo, without interruption. NPC conversation defaults to
+History only; other categories default to History and speech. Saved choices take precedence.
+Changes apply immediately and persist under `Chat announcements` in
+`BepInEx/config/inkbound.access.cfg`; Reset settings restores these defaults.
+Hidden messages remain in bounded history for later review. Reenabling a category restores its
+retained messages without replaying speech. The send channel is independent of output settings.
+Native tab customization is not exposed. Combat, status, draft-pick and upgrade narration is excluded
 at collection, leaving that to Events. Reward/unlock notices (vestiges/equipment, cosmetics and bundles,
 Vault Dust rewards/refunds) are also excluded from history and chat speech by native message identity,
-including nested localized messages. Ordinary system notices remain available. The native NPC channel distinguishes conversation from draft
-upgrades, which share a filter enum bit. Native NPC text is included when its filter is enabled,
-including dialogue also handled by the conversation UI.
+including nested localized messages. Party level-ups, friendship increases, mid-run modifier
+activation and run-quest abandonment are routed to Events instead of accessible chat history or
+chat speech. They follow Events output preferences independently of Chat preferences; native
+visual chat is unchanged. Invitations, party changes, command feedback and server alerts remain
+available in chat. The native NPC channel distinguishes conversation from draft
+upgrades, which share a filter enum bit. Native NPC text includes dialogue also handled by the
+conversation UI; selecting History only keeps that text reviewable without extra chat speech.
 
 New entries and filter changes reconcile only history rows, retaining the root, input draft, other
 controls and surviving message widgets. Focus restoration is scoped and silent; updates never take
@@ -59,6 +71,9 @@ Tick/shutdown run through `Core/Ticker.cs`; plugin startup order is unchanged.
 DLL, then runs `tests/UI/ChatChecks.cs` against that installed assembly without launching Unity.
 The managed checks exercise category exclusion (including the NPC/upgrade alias), opening chords,
 panel order, explicit-commit policy, draft retention on focus changes, actionable rows, bounded
-history, filter reconciliation, surviving widgets, eviction fallback and modal focus protection.
+history, output levels and persistence, shared F12 settings/reset registration, dropdown synchronization,
+filter reconciliation, surviving widgets, eviction fallback and modal focus protection. Notice
+checks cover Events categories/participants, nested identities, native wording, local level-up
+echo suppression and preservation of communication notices and player-authored text.
 Native screen timing, actual chat delivery, multiplayer actions and audible output still require
 live gameplay verification. No diagnostic sends messages to other players.

@@ -1,141 +1,123 @@
 # Object sonar
 
-Object sonar repeats positional sounds for visible nearby scanner objects, in and out of combat.
-It has separate combat and exploration profiles, enabled and selected-only by default. NPCs and exits/route choices
-automatically sound outside combat and stay silent during combat by default. This implementation uses Inkbound's scanner registries and visibility
-filters, with scheduling adapted from the WotR/Grimdark comparison. Exact names, counts and
-descriptions remain available through the scanner.
+Object sonar and scanner selection sounds share one set of preferences under
+F12 > Audio cues > Object sonar. Shared controls appear directly in Object sonar, followed
+by In combat and Outside combat. There is no separate global-settings branch, automatic-pulse
+checkbox, scanner-sound branch or category-enable checkbox.
 
-Hazards use the separate [hazard audio](hazard-audio.md) field. Combat areas, telegraphs, ground
-gunk, blight and totems do not produce ordinary object-sonar pulses.
+## Settings tree
 
-## Controls
+```text
+Object sonar
+  Mode: Selected only
+  Volume: 60%
+  Detection range: 25 m
+  Near pulse interval: 0.5 s
+  Far pulse interval: 1.6 s
+  In combat
+    Enemies
+      Mode: Inherit (Selected only)
+      Sound: Enemy
+      Volume: Default (60%)
+      Detection range: Default (25 m)
+    ...other categories
+  Outside combat
+    ...applicable categories, without Enemies
+```
 
-| Default key | Action ID | Action |
+The shared Mode offers Disabled, Selected only and Always. Every category defaults to Inherit
+and can override the mode with Disabled, Selected only or Always. Category rows summarize the
+current mode; inherited choices include the effective shared mode. Both context branches are
+always available for configuration, regardless of the current context or nearby objects.
+
+| Effective mode | Scanner selection/review | Repeating pulses |
 | --- | --- | --- |
-| Ctrl+F3 | SonarToggle | Toggle automatic sonar for the current combat/exploration profile |
-| Ctrl+F4 | SonarSelectedOnlyToggle | Switch the current profile between all eligible nearby objects and the scanner-selected object |
+| Disabled | Silent | None |
+| Selected only | Immediate positional cue | Scanner-selected object only |
+| Always | Immediate positional cue | All eligible nearby objects in the category |
 
-Both actions apply through Game View; menus take precedence. They ignore key repeats and save
-the resulting setting independently for combat and exploration. Announcements identify which
-profile changed. Rebind in BepInEx/config/InkboundAccess/InputBindings.json, then restart.
-For example: `{"GameActions":{"SonarToggle":{"Key":"F6"}}}`.
+Disabled applies to both scanner cues and repetition. Shared Disabled is a default, so an
+explicit category override can still sound. Scanner browsing and speech remain available even
+when sounds are disabled. Selection changes, category browsing, direct review and R use the
+same category sound, volume and detection range as repeating pulses. Reviewing an object uses
+its existing entity voice and delays its next pulse by a full interval to avoid a doubled cue.
+Disappearing targets stop sounding; another object is not silently substituted.
 
-Scanner browsing, direct review keys, category/subcategory changes and R also ping the selected
-object. These selection pings remain available when automatic sonar or that context's automatic
-category is off, unless SelectionPings or the separate selection category is disabled. Thus explicitly
-reviewing an NPC or exit during combat can still play one cue. Ctrl+F4 changes the automatic mode
-without enabling automatic sonar. In selected-only
-mode, select an object with the scanner to start tracking it. Disappearing targets stop sounding;
-sonar does not silently replace them with another object.
+Category volume and range initially show Default with the inherited value. Adjusting the
+slider stores a custom value; it remains custom even if it equals the shared value. **Delete**
+on either category slider restores inheritance and announces the current default. Changing a
+shared value updates inheriting controls in place, preserving the mounted tree and focus.
+Pulse timing stays shared. Sound choices are independent for each category and context;
+choosing a sound previews it at the category's effective volume.
 
-## Sounds
+The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
+Use the Mode dropdowns in F12. Old saved bindings for those action IDs are inert; unrelated
+keyboard bindings are preserved.
 
-| Category | Default cue ID | What it covers |
+## Categories and sounds
+
+| Category | Default cue ID | Coverage |
 | --- | --- | --- |
-| Enemies | UnitsEnemy | Visible enemy units |
+| Enemies | UnitsEnemy | Visible enemy units; combat only |
 | Allies | UnitsAlly | Other player characters |
-| Characters | UnitsNeutral | NPC characters and other non-enemy units |
+| Characters | UnitsNeutral | NPCs and other non-enemy units |
 | Rewards | LootChest | Chests, vestige drafts, binding drafts/upgrades and stat rewards |
 | Healing | LootSingle | Healing and revival objects |
 | Services | Mechanism | Merchants, modifications and services |
-| Travel | Transition | Portals and route choices |
+| Travel | Transition | Portals, route choices and passage zones |
 | Pickups | LootGeneric | Loose loot, orbs and other pickups |
 | Mechanisms | Mechanism | Quest/environment mechanisms |
-| Destructibles | LootEnvironment | Breakable objects; enabled by default |
+| Destructibles | LootEnvironment | Breakable objects |
 | Other | Unknown | Remaining visible environment objects |
 
-Combat automatic categories default on except Characters (NPCs) and Travel (portals/exits/route choices).
-Exploration and selection categories default on, including Destructibles. Selection categories are
-independent of both automatic lists. Both contexts default to sounding only the scanner selection;
-Ctrl+F4 or the profile's Only the selected object checkbox switches to all eligible objects.
-
-An object belonging to several scanner groups has one sonar cue, using the priority in the
-implementation (units, travel, healing, services, rewards, pickups, environment). Hidden/unloaded
-objects and loot hidden from the local player are excluded by the shared scanner. Visible
-interactables can still sound while temporarily unavailable, matching scanner browsing.
-New category coverage can be auditioned by changing its configured cue; no new sound files
-were generated for ordinary object sonar.
+Enemies has no exploration settings and cannot emit sonar in that context. Other categories
+can be represented by visible scanner objects in either context. Native visibility and the
+shared scanner filters remain authoritative. Objects in several groups use one cue, with
+priority units, travel, healing, services, rewards, pickups, then environment.
+Room zones remain silent. Passage zones use their nearest navigation-boundary point for audio.
+Hazards, telegraphs, ground gunk, blight, totems and combat areas use separate
+[hazard audio](hazard-audio.md), not ordinary object sonar.
 
 ## Position and timing
 
-The listener follows the character normally, or the navigation cursor when Shift+C selects cursor
-follow. East pans right, west left, north raises pitch and south lowers it, using the existing
-mod positional mixer. Camera rotation does not change the compass. Distance reduces volume
-and increases pulse interval, with logarithmic interpolation from one meter to the detection
-radius. Distance does not also alter pitch. Distances here are to object centers, not route length.
+The listener follows the character, or the navigation cursor when Shift+C selects cursor follow.
+East pans right, west left, north raises pitch and south lowers it. Camera rotation does not
+change the compass. Distance reduces volume and increases pulse interval logarithmically from
+one meter to the category's effective detection range; it does not also alter pitch. Range is
+measured to object centers, not route length, and applies to scanner cues as well as repetition.
 
-Each object has a stable entity ID and an independent playback voice. Several enemies using
-UnitsEnemy therefore do not cut each other off. Positions and visibility refresh every 100 ms
-from current world registries, without retaining Unity object references. Active voices follow
-those refreshed positions and the live listener. Moving objects, despawns and scene changes
-cannot leave a source permanently anchored at an old snapshot.
+Sources have stable entity IDs and independent voices, even when they share a sound. Positions
+and visibility refresh every 100 ms. Stable ID-derived initial phases and at least 60 ms between
+same-cue starts prevent a dense crowd from sounding simultaneously. The oldest overdue source
+runs first. Short visibility/radius gaps preserve phase for 1.5 seconds; stalls do not cause
+catch-up bursts. The effective far interval is at least the near interval.
 
-The scheduler seeds new entities at stable ID-derived phases. It spaces actual same-cue starts
-by at least 60 ms and serves the oldest overdue entity first, so a dense crowd lengthens the
-effective intervals rather than starving some objects. Short visibility/radius gaps preserve
-phase for 1.5 seconds. Frame stalls produce no catch-up bursts. These timings are starting
-values for listening tests; cue loudness and crowd density still need player feedback.
+Menus, focus loss, cinematics, world exit and changes of stage, player, listening mode or combat
+context release old voices and scheduling. Setting changes also release obsolete voices.
+Combat context uses the native combat-zone handle, independently of whose turn it is.
 
-Menus, focus loss, cinematics, world exit and changes of stage/player/listening mode release
-sonar voices and reset scheduling. Entering/leaving combat also releases the old voices and
-switches profiles immediately. Combat membership comes from the game's combat-zone handle,
-not whether the current turn belongs to the player. Other audio features retain their own voices and settings.
+## Persistence and migration
 
-## Configuration
+Preferences live in `BepInEx/config/inkbound.access.cfg`. Shared values use `[Object sonar]`.
+Category sections are named, for example, `[Object sonar in combat Enemies]` or
+`[Object sonar outside combat Travel]`. Category Mode defaults to `Inherit`; numeric overrides
+use `-1` for inheritance. Volume accepts 0-1 and range accepts 1-60 meters. Shared defaults are
+SelectedOnly, volume 0.6, range 25, near interval 0.5 and far interval 1.6 seconds.
 
-Settings are in BepInEx/config/inkbound.access.cfg. Restart after editing the file.
-
-Automatic settings below exist independently in both [Sonar in combat] and [Sonar out of combat].
-
-| Key in each automatic profile | Default | Meaning |
-| --- | --- | --- |
-| Enabled | true | Automatic object pulses |
-| SelectedOnly | true | Track only the scanner selection |
-| Range | 25 | Detection radius in meters (1–60) |
-| Volume | 0.6 | Non-enemy volume (0–1) |
-| EnemyVolume | 0.6 | Enemy volume (0–1) |
-| NearPeriod | 0.5 | Interval at one meter or closer, seconds (0.15–3) |
-| FarPeriod | 1.6 | Interval at detection radius, seconds (0.15–5) |
-
-The effective far period is at least the near period. Every category name in the sound table
-is a boolean under [Sonar in combat categories] and [Sonar out of combat categories], and a
-shared cue ID under [Sonar sounds]. [Sonar] / SelectionPings (default true) and the booleans under
-[Sonar selection categories] control manual scanner pings separately. Selection pings use the
-current profile's volume and range. Set a sound to
-`silent` to mute that category. Unknown cue IDs fall back to the category default. Category
-switches affect their own automatic context or manual selection list. The former combined
-[Sonar] automatic keys and [Sonar categories] section, if left in an older config file, are no
-longer used. If upgrading from the first split-profile build, set Characters and Travel to false
-under [Sonar in combat categories] and true under [Sonar out of combat categories]; saved values
-take precedence over code defaults. If combat pickups are silent, check Enabled=true and
-SelectedOnly=false under [Sonar in combat], plus Pickups=true under its category section.
-Existing audio-tag volume, enable,
-stop and pause operations also affect the independent voices using that tag.
+The one-time migration adopts exploration volume, range, pulse timing and selected-only mode
+as shared defaults. Existing combat differences become category overrides; enemy volume is
+preserved separately in the combat Enemies category. Enabled categories map to their former
+selected-only/all-object behavior, while disabled categories/profiles and silent cues map to
+Disabled. A muted selection category maps to Disabled when its old automatic mode was
+selected-only. Independent scanner/automatic enable combinations cannot all be represented by
+the unified model. Existing new-format values win migration, and reset restores clean inherited
+defaults. Old bound sonar sections are retired after migration.
 
 ## Verification
 
-The standalone native audio suite verifies simultaneous same-cue voices, independent position
-and volume, release, tag volume/pause/stop/disable, and disposal. The scheduler checks include
-log-distance cadence, stable phases, same-cue spacing, frame stalls, grace, resets and a
-100-object crowded field in which every object is heard.
-
-Hidden prologue checks found two Inkling Jabbers, Nib & Bin and a route marker, with independent
-native voices playing at nonzero volume. Ctrl+F4 reduced the automatic candidate set to one;
-Ctrl+F3 removed automatic voices; scanner review still created a selection voice while automatic
-sonar was off. Menu and app-focus suspension released voices and resume rebuilt candidates.
-No movement, casts or turn advancement were used. Other categories and larger live encounters
-still require listening tests. Hazard encounters were not tested as part of this addition.
-
-For the separate profiles, the production category predicate was checked against the live NPC
-and route-marker entries. That first check used reversed defaults, corrected after player feedback:
-NPCs/exits now default off in combat and on outside combat. Combat
-toggle/mode checks left exploration settings unchanged and produced localized combat feedback.
-The test did not advance combat to exercise an actual combat-exit transition.
-
-## Remaining ideas
-
-WotR's distinct direct-route, detour and unreachable selection sounds, a serialized sweep option
-and a broader interactive sound glossary remain possible follow-ups. They are not implemented.
-Grimdark's rejected crowd-volume compression and tiny per-entity pitch variations were not
-adopted; its newer stable-ID pulse scheduling informed this implementation.
+Offline settings checks cover the tree structure, applicable contexts, mode inheritance,
+matching custom/global values, live defaults, Delete reset, context independence, saved values
+and legacy migration. Scheduler checks cover category-specific range/cadence and scanner-review
+pulse postponement, alongside stable phases, same-cue spacing, stalls, grace and crowded fields.
+The native audio suite separately covers independent positional voices. The revised settings
+have not yet had an in-game listening test.

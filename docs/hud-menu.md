@@ -15,7 +15,7 @@ their game handlers and sounds. End turn always remains the final row, even when
 | Up / Down in Menu | Browse buttons |
 | Home / End, Page Up / Page Down | Jump within Menu; End reaches End turn |
 | Enter / Space | Activate the focused button |
-| F4 | Open the cosmetic store directly (`OpenStore`); Ctrl+F4 sonar is unchanged |
+| F4 | Open the cosmetic store directly (`OpenStore`) |
 | Escape in Menu | Return to gameplay |
 
 The final row changes between End turn and Resume turn, and reads Taking turn, Turn ended,

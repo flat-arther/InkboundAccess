@@ -71,8 +71,10 @@ namespace InkboundAccess.Combat
                 {
                     var owner = zone.Owner;
                     var intent = zone.Intent;
-                    if (!intent.Hits) continue;
                     if (zone.TeamWide) continue; // Global warnings do not imply a cursor boundary or escape direction.
+                    // Inspect the whole character footprint, shared with hazard audio and scanner coverage.
+                    // Temporary immunity is not a geometric escape from a marked zone.
+                    if (!ThreatZones.Covers(zone, world, local, NavigationCursor.Position)) continue;
                     string damage = DamageAtCursor(intent, world, local);
                     string speech = zone.Unit?.IsCombatZoneBlight == true
                         ? Loc.T("cursor.shrinking_danger", new { damage }) : Loc.T("cursor.zone", new
@@ -140,7 +142,7 @@ namespace InkboundAccess.Combat
         {
             foreach (var aura in AuraZones.Collect(world, local))
             {
-                if (!AuraZones.Affects(aura, local, world)) continue;
+                if (!AuraZones.Covers(aura, local, world, NavigationCursor.Position)) continue;
                 zones.Add(new ZoneTransitions.Zone { Id = aura.Key, Danger = aura.Hostile,
                     Speech = Loc.T("cursor.aura", new { name = WorldObjectNames.Totem(aura.Data),
                         shape = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura"), effect = GameText.Key(aura.Aura.NameKey) }) });

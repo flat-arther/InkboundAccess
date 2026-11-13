@@ -39,7 +39,8 @@ namespace InkboundAccess.Exploration
             return number > 0 ? Loc.T("scanner.room", new { room = number }) : null;
         }
 
-        internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local, Vector3 origin)
+        internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local, Vector3 origin,
+            bool compareAtOrigin = false)
         {
             var app = WorldModel.Application;
             var library = app.AssetLibrary;
@@ -47,6 +48,9 @@ namespace InkboundAccess.Exploration
             var navigation = app.GetWorldClientRo().GetNavigationRo() as WorldStateNavigation;
             if (navigation == null) return;
             var current = RoomPassages.Containing(local, world, library);
+            var containing = current;
+            if (compareAtOrigin)
+                navigation.TryGetNavMeshInstanceWithPointInBounds(new FixVec2(origin.x.ToFix(), origin.z.ToFix()), out containing);
             var rooms = new HashSet<EntityHandle>();
             if (current.IsValid) rooms.Add(current);
             var passages = new Dictionary<EntityHandle, string>();
@@ -108,8 +112,8 @@ namespace InkboundAccess.Exploration
                     max.Z.ToFloat() - min.Z.ToFloat());
                 var item = new ScanItem { Id = handle.Handle, IsZone = true, Name = name,
                     Description = passage ? descriptions[handle] : null,
-                    IsHere = current == handle, Position = new Vector3((float)edge.X, origin.y, (float)edge.Z) };
-                item.Nodes.Add(passage ? "travel.passages" : "travel.rooms");
+                    IsHere = containing == handle, Position = new Vector3((float)edge.X, origin.y, (float)edge.Z) };
+                item.Nodes.Add(passage ? "travel.passages" : "environment.rooms");
                 items.Add(item);
             }
         }

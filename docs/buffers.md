@@ -86,6 +86,7 @@ Gameplay adds these sources after Interface, in this cycle order:
    affected-allies claims; see [Incoming enemy spawns](incoming-spawns.md).
    See the hazard layout below. Auras use native active/unlocked and team filters.
 5. Run details: native location name and room, completed encounters in the current stage,
+   shared lives remaining during a run (including zero, from the native shared pool),
    rank as one concise entry (`Rank 2`, the party's selected rank in the hub), challenge
    name, villain description and its native challenge buff, and the challenge or difficulty
    tooltip explanations. Daily challenges include the current native calculated score and

@@ -17,7 +17,7 @@ namespace InkboundAccess
     {
         public const string Guid = "inkbound.access";
         public const string Name = "Inkbound Access";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -38,7 +38,9 @@ namespace InkboundAccess
             InitializeAudio();
 
             Harmony = new Harmony(Guid);
+            Diagnostics.TutorialTestProfile.Initialize();
             InstallPatches();
+            Diagnostics.TutorialTestProfile.VerifyPatches();
 
             ModInput.Start(Path.Combine(Paths.ConfigPath, "InkboundAccess", "InputBindings.json"));
             _ui = new UIManager();
@@ -53,11 +55,11 @@ namespace InkboundAccess
             ScreenReader.InitializeSettings(Config);
             UIPreferences.Initialize(Config);
             ModSettingsScreen.Initialize(Config);
+            ModTutorialScreen.Initialize(Config);
             Ticker.Create();
             Diagnostics.DebugBridge.Start();
 
             Log.LogInfo($"{Name} {Version} loaded");
-            ScreenReader.Say(Loc.T("mod.loaded", new { name = Name, version = Version }));
         }
 
         private static void InitializeAudio()

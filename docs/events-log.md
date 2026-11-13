@@ -1,11 +1,24 @@
 # Events log
 
+Tutorial objectives are concise Progression/Self events. They speak according to
+the usual output settings and remain in chronological history without special
+pinning, replacement or retention. Full dialog text and first-use explanations
+are not copied into Events. See [Tutorials](tutorials.md).
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 The Events log keeps the latest 1,000 short event entries for the current game process. It stays
 available across combat, menus and scene changes. Restarting the game starts a new history.
 Nothing is written into the game's chat and collection is independent of native chat filters.
+
+Native party level-up messages, friendship increases and mid-run modifier activation are
+collected under Progression. Run-quest abandonment is collected under Quests. These notices use
+their native localized wording and are excluded from accessible chat history and automatic chat
+speech, regardless of Chat preferences. Teammate level-ups use Allies; the other notices use You.
+The local player's party level-up echo is skipped because the existing local level-up banner
+already supplies its Events entry. Native party level-up messages identify the player only by
+display name, so echo suppression compares that argument with the current character's native name.
 
 Actual player-turn starts add Turn 5, Turn 6, etc. as Combat/Self entries. Enemy-phase starts add
 Enemies' turn as Combat/Enemies entries. These follow the category/participant output preferences;
@@ -98,7 +111,7 @@ Enemy 1, Enemy 2, and Enemy 3 died.
 
 Output preferences cover combat outcomes, status changes, binding use, consumable use,
 equipment/upgrades, currency, quests, progression, and participants (you, allies, enemies).
-Each dropdown has three choices, shared between this panel and F12, Announcements:
+Each dropdown has three choices, shared between this panel and F12, Announcements > Events:
 
 - Disabled: exclude matching entries from the panel, Events buffer and automatic speech.
 - Log only: include entries in the panel and buffer for manual review without automatically speaking them.
@@ -119,6 +132,12 @@ to Log only when the old AutomaticSpeech preference was off; subsequent launches
 Changing modes refreshes mounted views in place, preserving focus and unrelated widgets.
 
 ## Collection and verification
+
+`Events/ChatNotices.cs` identifies those four native message keys, including nested localized
+messages, as they reach the native chat presentation callback. It copies text/category/participant
+facts into the normal notification path, preserving Events filters and delivery order without
+adding another announcement path or retaining native message objects. `scripts/test-chat.ps1`
+checks this routing and communication-message exclusions against the installed assembly.
 
 `Events/GameEventLog.cs` patches the declared `EventOrchestrationSystem.ExecuteWorldStateChange`
 method, the ordered native presentation stream behind chat and animation updates. Eligibility

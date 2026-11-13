@@ -16,6 +16,14 @@ static class SonarChecks
         Near(1.6, field.PeriodFor(25), "Far endpoint");
         Near(1.6, field.PeriodFor(200), "Far distance clamps");
         Near(1.05, field.PeriodFor(5), "Logarithmic midpoint");
+        Near(1.05, field.PeriodFor(10, 100), "Category range determines logarithmic cadence");
+        Near(1.6, field.PeriodFor(10, 10), "Category range sets its far endpoint");
+        var reviewed = new List<SonarField.Candidate> { new SonarField.Candidate { Id = 42, Cue = "review", Distance = 10, Range = 10 } };
+        field.Played(42, "review", 10, 10, 0);
+        Check(field.Update(reviewed, .1).Count == 0, "Review does not immediately double with an automatic pulse");
+        Check(field.Update(reviewed, 1.59).Count == 0, "Review waits full category interval");
+        Check(field.Update(reviewed, 1.61).Count == 1, "Automatic pulse resumes after review interval");
+        field.Reset();
         var items = new List<SonarField.Candidate> { Item(1), Item(2) };
         Check(field.Update(items, 0).Count == 0, "Arrivals seed without a simultaneous chord");
         Check(field.Update(items, 2).Count == 1, "Same-cue overdue pulses are separated");

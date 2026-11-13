@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using System.IO;
+using BepInEx.Configuration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -26,15 +28,67 @@ public static class ChatChecks
         checks++;
     }
     private static object Category(string name) => Enum.Parse(Adapter.GetNestedType("Category", BindingFlags.NonPublic), name);
+    private static object Mode(string name) => Enum.Parse(Adapter.Assembly.GetType("InkboundAccess.Screens.ChatOutput"), name);
     private static string Classify(string channel, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
         => Call("Classify", new ChatUIEntry { channel = channel }, mode, filter)?.ToString();
     private static void Record(string category, string text, bool clickable = false)
         => Call("Record", Category(category), text, new ChatUIEntry { allowPlayerInteract = clickable,
             fromPlayerId = clickable ? "fixture-player" : "", fromDisplayName = clickable ? "Fixture player" : "" });
 
+    private static void CheckNotices()
+    {
+        var notices = Adapter.Assembly.GetType("InkboundAccess.Events.ChatNotices");
+        var find = notices.GetMethod("Find", Static);
+        var describe = notices.GetMethod("Describe", Static);
+        foreach (var key in new[] { MsgLocKey.LeveledUp, MsgLocKey.FriendshipIncreased,
+            MsgLocKey.MutatorActivated, MsgLocKey.RunQuestAbandoned })
+        {
+            var body = new MsgLocalizedText { textKey = key.GetKey(), textArgs = new[] {
+                new MsgLocalizedTextArg { name = MsgLocArg.PlayerName.GetArgName(), value = "Teammate" },
+            } };
+            var entry = new ChatUIEntry { channel = "system", locText = body };
+            foreach (var mode in new[] { WebSocketMessage.ChatMode.Local, WebSocketMessage.ChatMode.Party,
+                WebSocketMessage.ChatMode.Gameplay })
+                Check(Call("Classify", entry, mode, ChatSystemFilterType.AlwaysOn) == null, "Gameplay notice leaked into chat: " + key + mode);
+            var wrapper = new MsgLocalizedText { textKey = MsgLocKey.GeneralList.GetKey(), textArgs = new[] {
+                new MsgLocalizedTextArg { name = "text", valueLoc = body },
+            } };
+            Check(ReferenceEquals(find.Invoke(null, new object[] { wrapper, 0 }), body), "Nested notice identity: " + key);
+            entry.locText = wrapper;
+            Check(Call("Classify", entry, WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn) == null, "Nested notice leaked into chat: " + key);
+            Func<MsgLocalizedText, string> localize = value => {
+                Check(ReferenceEquals(value, body), "Localize the native notice without its presentation wrapper: " + key);
+                return "<b>Native notice</b>";
+            };
+            var fact = describe.Invoke(null, new object[] { body, "Local player", localize });
+            object Field(string name) => fact.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fact);
+            Check((string)Field("Effect") == "Native notice", "Preserve native notice wording: " + key);
+            Check(Field("Category").ToString() == (key == MsgLocKey.RunQuestAbandoned ? "Quests" : "Progression"), "Events category: " + key);
+            Check(Field("People").ToString() == (key == MsgLocKey.LeveledUp ? "Allies" : "Self"), "Events participant: " + key);
+            if (key == MsgLocKey.LeveledUp)
+            {
+                Func<MsgLocalizedText, string> unexpected = value => { throw new Exception("Local level-up echo was localized"); };
+                Check(describe.Invoke(null, new object[] { body, "Teammate", unexpected }) == null, "Local level-up echo duplicates the banner");
+            }
+        }
+        foreach (var key in new[] { MsgLocKey.InvitedYou, MsgLocKey.JoinedParty, MsgLocKey.LeftParty,
+            MsgLocKey.PlayerReported, MsgLocKey.CommandNotSupported, MsgLocKey.ServerShutdown_Minutes })
+        {
+            var body = new MsgLocalizedText { textKey = key.GetKey() };
+            Check(find.Invoke(null, new object[] { body, 0 }) == null, "Communication notice was routed to Events: " + key);
+            Check(Call("Classify", new ChatUIEntry { channel = "system", locText = body },
+                WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn)?.ToString() == "System", "Communication notice omitted from chat: " + key);
+        }
+        var quoted = new MsgLocalizedText { textKey = MsgLocKey.RawText.GetKey(), textArgs = new[] {
+            new MsgLocalizedTextArg { name = "text", value = "FriendshipIncreased: I leveled up!" },
+        } };
+        Check(find.Invoke(null, new object[] { quoted, 0 }) == null, "Player-authored quoted notice was routed to Events");
+    }
+
     public static string Run()
     {
         Message.LocalizationResolver = (table, key) => key == "chat.player_message" ? "{channel}, {sender}: {text}"
+            : key == "chat.npc_message" ? "{sender}: {text}"
             : key == "chat.channel_lobby" ? "Lobby" : key == "chat.channel_party" ? "Party" : key;
         Check(Classify("server", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn) == "Local", "Local classification");
         Check(Classify("party", WebSocketMessage.ChatMode.Party, ChatSystemFilterType.AlwaysOn) == "Party", "Party classification");
@@ -47,6 +101,7 @@ public static class ChatChecks
         Check(Classify("system", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn) == "System", "System classification");
         Check(Classify("alert", WebSocketMessage.ChatMode.Alert, 0) == "System", "Alert classification");
         Check(Classify("server", WebSocketMessage.ChatMode.None, 0) == null, "Unknown mode should be omitted");
+        CheckNotices();
 
         foreach (var key in new[] { MsgLocKey.EquipmentUnlocked, MsgLocKey.CosmeticUnlocked,
             MsgLocKey.CosmeticBundleUnlocked, MsgLocKey.VaultDustObtained, MsgLocKey.VaultDustRefunded })
@@ -75,12 +130,49 @@ public static class ChatChecks
         };
         Check((string)Call("FormatMessage", player, Category("Local"), resolveBody) == "Lobby, FlatArther: hi [party]", "Lobby format/bracket preservation");
         Check((string)Call("FormatMessage", player, Category("Party"), resolveBody) == "Party, FlatArther: hi [party]", "Party format/bracket preservation");
+        var npc = new ChatUIEntry { channel = "npcchat", fromDisplayName = "<b>Test NPC</b>",
+            locText = new MsgLocalizedText { textKey = MsgLocKey.ChatFormatFromNameNpc.GetKey(), textArgs = new[]
+                { new MsgLocalizedTextArg { name = MsgLocArg.Text.GetArgName(), valueLoc = raw } } } };
+        Check((string)Call("FormatMessage", npc, Category("Npc"), resolveBody) == "Test NPC: hi [party]", "NPC name/body format and wrapper removal");
+        Check(string.IsNullOrWhiteSpace((string)Call("FormatMessage", npc, Category("Npc"), new Func<MsgLocalizedText, string>(body => "  "))), "Empty NPC body stays empty");
+        npc.fromDisplayName = null;
+        Check((string)Call("FormatMessage", npc, Category("Npc"), new Func<MsgLocalizedText, string>(body => "Native fallback")) == "Native fallback", "Unnamed NPC preserves native formatting");
         raw.textArgs[0].value = "Vestige Unlocked! Whittling Mitts";
         Check(Call("Classify", player, WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn)?.ToString() == "Local",
             "Player quoting a reward was incorrectly excluded");
         var notice = new ChatUIEntry { channel = "system", locText = raw };
         Func<MsgLocalizedText, string> resolveNotice = body => "Ordinary system notice";
         Check((string)Call("FormatMessage", notice, Category("System"), resolveNotice) == "Ordinary system notice", "System notice was reformatted as player chat");
+
+        string configPath = Path.Combine(Path.GetDirectoryName(typeof(ChatChecks).Assembly.Location), "chat-" + Guid.NewGuid().ToString("N") + ".cfg");
+        var config = new ConfigFile(configPath, false);
+        Call("InitializeSettings", config);
+        foreach (string category in new[] { "Local", "Party", "Npc", "Pings", "System" })
+        {
+            var setting = config[new ConfigDefinition("Chat announcements", category)];
+            Check(setting.BoxedValue.ToString() == (category == "Npc" ? "HistoryOnly" : "HistoryAndSpeech"), "Default chat output: " + category);
+            if (category == "Npc") Check(!(bool)Call("Spoken", Category(category)) && (bool)Call("Visible", Category(category)), "NPC defaults to reviewable history without speech");
+            foreach (string mode in new[] { "Disabled", "HistoryOnly", "HistoryAndSpeech" })
+            {
+                setting.BoxedValue = Mode(mode);
+                Check((bool)Call("Visible", Category(category)) == (mode != "Disabled"), "History gate: " + category + mode);
+                Check((bool)Call("Spoken", Category(category)) == (mode == "HistoryAndSpeech"), "Speech gate: " + category + mode);
+            }
+        }
+        config[new ConfigDefinition("Chat announcements", "Local")].BoxedValue = Mode("HistoryOnly");
+        config[new ConfigDefinition("Chat announcements", "System")].BoxedValue = Mode("Disabled");
+        config.Save();
+        var loaded = new ConfigFile(configPath, true);
+        Call("InitializeSettings", loaded);
+        Check(!(bool)Call("Spoken", Category("Local")) && (bool)Call("Visible", Category("Local")), "History-only survives restart");
+        Check(!(bool)Call("Visible", Category("System")), "Disabled survives restart");
+        Check((bool)Call("Spoken", Category("Npc")), "Saved NPC speech choice overrides history-only default");
+        var npcSetting = loaded[new ConfigDefinition("Chat announcements", "Npc")];
+        npcSetting.BoxedValue = npcSetting.DefaultValue;
+        Check(!(bool)Call("Spoken", Category("Npc")) && (bool)Call("Visible", Category("Npc")), "Reset restores NPC history-only default");
+        foreach (var pair in loaded) pair.Value.BoxedValue = Mode("HistoryAndSpeech");
+        File.Delete(configPath);
+        loaded.SaveOnConfigSet = false;
 
         // Register the actual remappable definitions against an isolated gameplay root.
         var gameplay = new Panel("chat-test-gameplay");
@@ -142,15 +234,36 @@ public static class ChatChecks
             Record("Local", "Incoming");
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(manager.FocusedWidget == second && history.Children[0] == first && unmounts == 0, "Incoming message moved focus or recreated rows/root");
-            var localFilter = (Checkbox)filters.Children[0];
+            var localFilter = (Dropdown)filters.Children[0];
+            Check(filters.Children.All(c => c is Dropdown) && localFilter.Options.Count == 3, "Three-level output dropdowns");
+            var setting = loaded[new ConfigDefinition("Chat announcements", "Local")];
+            var settingsScreen = Adapter.Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+            var settingsTree = new Tree("chat-test-settings");
+            settingsScreen.GetMethod("BuildAnnouncements", Static).Invoke(null, new object[] { settingsTree });
+            Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
+                && settingsTree.Children[1].Id.EndsWith(":chat"), "F12 groups Events before Chat");
+            var chatSettings = (Container)settingsTree.Children[1];
+            Check(chatSettings.Children.Count == 5 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes five chat dropdowns");
+            var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
+            Check(loaded.All(pair => exposed.Contains(pair.Value)), "Chat preferences participate in settings reset");
+            var shared = (Dropdown)chatSettings.Children[0];
             manager.SetFocus(localFilter, announce: false);
-            localFilter.ValueSetter(false);
+            localFilter.ValueSetter(Mode("Disabled"));
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 4 && manager.FocusedWidget == localFilter, "Filter refresh moved focus or included hidden category");
             Check(input.Buffer == "Unsent draft" && root.Children[0] == input && root.Children[1] == channel, "History refresh recreated unrelated controls");
-            localFilter.ValueSetter(true);
+            shared.ValueSetter(Mode("HistoryOnly"));
+            Check(localFilter.GetValue() == "chat.output.HistoryOnly" && (bool)Get("_dirty"), "Shared preference updates mounted dropdown and marks history dirty");
+            localFilter.Open();
+            Check(localFilter.RawValue.Equals(Mode("HistoryOnly")), "Opening dropdown primes current shared preference");
+            localFilter.Close(silent: true);
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 6 && manager.FocusedWidget == localFilter, "Re-enabling filter did not restore retained history");
+            Record("Local", "History only incoming");
+            manager.Batch(() => Call("RefreshHistory"), announce: false);
+            Check(history.Children.Last().GetLabel() == "History only incoming" && !(bool)Call("Spoken", Category("Local")), "History-only incoming remains reviewable without automatic speech");
+            settingsTree.Destroy();
+            exposed.Clear();
 
             manager.SetFocus(second, announce: false);
             var modal = new Panel("chat-test-modal") { Layer = 100 };
@@ -166,7 +279,7 @@ public static class ChatChecks
             Check(((ICollection)Get("History")).Count == 200 && history.Children.Count == 200, "History bound");
             Check(second.Destroyed && manager.FocusedWidget.Parent == history, "Eviction did not fall back within history");
             Check(history.Children[0].GetLabel() == "Retained 5" && history.Children.Last().GetLabel() == "Retained 204", "History order or eviction");
-            foreach (Checkbox filter in filters.Children) filter.ValueSetter(false);
+            foreach (Dropdown filter in filters.Children) filter.ValueSetter(Mode("Disabled"));
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 1 && history.Children[0].Id == "chat:empty", "Empty filtered history");
             Check(unmounts == 0, "Refresh unmounted chat");

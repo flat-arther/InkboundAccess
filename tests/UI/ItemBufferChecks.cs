@@ -345,8 +345,8 @@ public static class ItemBufferChecks
         string setTooltip = GameText.WithKeywords("Trinket effect", evisceratorHelpers, null, sourceKey: "eviscerator.trinket", assets: assets);
         Check(!setTooltip.Contains("Eviscerator 2") && !setTooltip.Contains("+5 Bleed Damage") && setTooltip.Contains("Vigor"),
             "Shared tooltip explanations must omit tier breakdowns while retaining their keywords");
-        Check(Loc.T("buffers.movement", new { remaining = "5" }) == "Movement: 5 meters remaining"
-            && !Loc.Has("stats.movement_conversion"), "Movement must not append the added turn total or converted allowance");
+        Check(Loc.T("buffers.movement", new { remaining = "5", max = "8" }) == "Movement: 5 of 8 meters"
+            && !Loc.Has("stats.movement_conversion"), "Movement reads remaining distance and allowance without obsolete conversion text");
         string setEntry = (string)source.GetMethod("SetEntry", Static).Invoke(null, new object[] { set, 4, null });
         Check(setEntry.StartsWith("Bastion\nCurrent count: 4"), "Set name/count missing");
         Check(setEntry.Contains("+3 Shielding") && !setEntry.Contains("+1 maximum HP"),

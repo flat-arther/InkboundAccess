@@ -35,7 +35,7 @@ namespace InkboundAccess.Exploration
         }
 
         // Native PruneChunks uses these spawn ranges to associate non-loot entities with their chunks.
-        private static EntityHandle Owner(EntityHandle handle, WorldState.IReadonly world) => new EntityHandle(
+        internal static EntityHandle Owner(EntityHandle handle, WorldState.IReadonly world) => new EntityHandle(
             PassageDestination.Owner(handle.Handle, world.GetWorldGenerationDBRo().GetActiveStageChunks().Select(c => c.Handle)));
 
         // Use the same navigation query as the game's current-room audio tracking. Authored chunk

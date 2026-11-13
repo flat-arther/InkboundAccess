@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FixedPointy;
 using HarmonyLib;
+using InkboundAccess.Combat;
 using InkboundAccess.Localization;
 using ShinyShoe;
 using ShinyShoe.Ares;
@@ -18,10 +19,15 @@ namespace InkboundAccess.Exploration
     {
         private static RunSimSystem.Components _scope;
         private static readonly List<FixVec2> Path = new List<FixVec2>();
+        private static readonly List<FixVec2> Goals = new List<FixVec2>();
+        private static TravelSearch _search;
+        private static int _replans;
         private static int _waypoint;
         private static bool _requested, _travelling;
+        private static bool _requireClearArrival;
         private static ScanItem _target;
-        private static FixVec2 _destination, _lastProgress, _anchor;
+        private static FixVec2 _destination, _targetPosition, _anchor;
+        private static float _bestDistance;
         private static EntityHandle _combatZone;
         private static byte _movementContext;
         private static float _lastProgressTime;
@@ -32,7 +38,8 @@ namespace InkboundAccess.Exploration
         {
             bool owned = _requested || _travelling;
             _requested = _travelling = false;
-            _target = null; Path.Clear();
+            _requireClearArrival = false;
+            _target = null; _search = null; Path.Clear(); Goals.Clear();
             if (owned && WorldModel.Application != null) WorldModel.Application.Interactables.pendingInteraction.Reset();
         }
 
@@ -50,15 +57,6 @@ namespace InkboundAccess.Exploration
             && WorldEngineHelper.EvalMovementAllowed(comps.worldStateRo, comps.network.LocalEntityHandleInWorld,
                 comps.unitCombatDbRo.GetMovementContext(comps.network.LocalEntityHandleInWorld));
 
-        private static bool InRange(EntityHandle entity)
-        {
-            var world = NavigationCursor.World;
-            var type = world.GetEntityDBRo().GetEntityType(entity);
-            return type == EntityType.Pickup
-                ? WorldEngineHelper.AreEntitiesWithinPickupRange(NavigationCursor.Player, entity, false, world, WorldModel.Application.AssetLibrary, out var unused)
-                : WorldEngineHelper.AreEntitiesWithinInteractionRange(NavigationCursor.Player, entity, type, false, world, world.GetPhysicsRo(), WorldModel.Application.AssetLibrary);
-        }
-
         internal static void InteractHere()
         {
             Clear();
@@ -66,6 +64,7 @@ namespace InkboundAccess.Exploration
             { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
             var item = InteractionTarget.Resolve();
             if (item == null) { NavigationCursor.Announce(Loc.T("nav.nothing_nearby")); return; }
+            if (item.In("items") && Screens.ModTutorialScreen.BlockCommit()) return;
             var entity = new EntityHandle(item.Id);
             WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, true));
             NavigationCursor.Announce(Loc.T("nav.interacting", new { name = item.SpokenName }));
@@ -89,38 +88,95 @@ namespace InkboundAccess.Exploration
             if (!CanMove(comps) || comps.targeting.GetIsTargeting()) { Fail("nav.cannot_move"); return; }
             var player = comps.network.LocalEntityHandleInWorld;
             var start = comps.worldBoardDbRo.GetEntityPosition(player);
-            if (_target != null)
-            {
-                var entity = new EntityHandle(_target.Id);
-                if (!WorldModel.Collect(out var unused).Exists(i => i.Id == _target.Id)) { Fail("nav.target_gone"); return; }
-                var type = comps.entityDbRo.GetEntityType(entity);
-                var separation = WorldEngineHelper.GetClickMoveSeparationDistance(entity, type, comps.worldStateRo, comps.assetLibrary);
-                _destination = comps.worldStatePhysicsRo.GetPositionToMoveEntityToOtherEntity(player, entity, separation, false);
-                if (InRange(entity)) { Complete(); return; }
-            }
-            var navigation = comps.worldClient.GetNavigationRo();
-            if (!navigation.GetClosestPointOnNavMesh(_destination, .75f.ToFix(), out var end)
-                || (end - _destination).GetMagnitude() > .75f.ToFix()) { Fail("nav.no_path"); return; }
-            if (!AllowedPoint(end, comps)) { Fail("nav.out_of_movement"); return; }
-            Path.Clear();
-            if ((start - end).GetMagnitude() <= .12f.ToFix()) { Complete(); return; }
-            if (!navigation.TryFindPath(start, end, Path) || Path.Count < 2
-                || (Path[Path.Count - 1] - end).GetMagnitude() > .25f.ToFix())
-            { Fail("nav.no_path"); return; }
-            // Legal regions are circles. Validating all vertices also keeps connecting segments
-            // inside them, so an obstacle detour cannot escape the player's movement radius.
-            // The initial point is already the player's actual position; it can sit on the
-            // native boundary slightly beyond our conservative planning margin.
-            for (int i = 1; i < Path.Count; i++)
-                if (!AllowedPoint(Path[i], comps)) { Fail("nav.out_of_movement"); return; }
-            _waypoint = 1; _travelling = true;
-            _lastProgress = start; _lastProgressTime = Time.unscaledTime;
-            _nextVisibilityCheck = Time.unscaledTime + .2f;
+            _requireClearArrival = comps.unitCombatDbRo.GetCombatZoneEntityHandle(player).IsValid
+                && !ThreatZones.DangerAt(comps.worldStateRo, player, _destination);
             _combatZone = comps.unitCombatDbRo.GetCombatZoneEntityHandle(player);
             _anchor = comps.unitCombatDbRo.GetLastWorldPositionInCombat(player);
             _movementContext = comps.unitCombatDbRo.GetMovementContext(player);
+            _replans = 0;
+            using (var navigation = new TravelNavigation(comps.worldStateRo, player, comps.worldClient.GetNavigationRo()))
+            {
+                if (_target != null)
+                {
+                    var entity = new EntityHandle(_target.Id);
+                    if (!WorldModel.Collect(out var unused).Exists(i => i.Id == _target.Id)) { Fail("nav.target_gone"); return; }
+                    _targetPosition = comps.worldBoardDbRo.GetEntityPosition(entity);
+                    if (_target.IsZone) navigation.ZonePoints(entity, _destination, Goals);
+                    else
+                    {
+                        navigation.Approaches(entity, start, Goals);
+                        if (Goals.Count == 0) Goals.Add(_targetPosition);
+                        Goals.RemoveAll(p => !ObjectRange(comps, entity, p));
+                    }
+                }
+                else
+                {
+                    // Small projection tolerance only; a wall/object interior is not a substitute
+                    // destination. Physical object requests use surface approaches above.
+                    var end = _destination;
+                    if (!navigation.Free(end) && (!comps.worldClient.GetNavigationRo().GetClosestPointOnNavMesh(_destination, .1f.ToFix(), out end)
+                        || (end - _destination).GetMagnitude() > .1f.ToFix())) { Fail("nav.no_path"); return; }
+                    Goals.Add(end);
+                }
+                if (Goals.Count == 0) { Fail("nav.no_path"); return; }
+                bool hasAllowed = Goals.Exists(p => AllowedPoint(p, comps));
+                Goals.RemoveAll(p => !AllowedPoint(p, comps) || !navigation.Free(p));
+                if (Goals.Count == 0) { Fail(hasAllowed ? "nav.no_path" : "nav.out_of_movement"); return; }
+                Goals.RemoveAll(p => !CanArrive(comps, p));
+                if (Goals.Count == 0) { Fail("nav.destination_danger"); return; }
+                _travelling = true;
+                Plan(comps, navigation, start);
+            }
+            _nextVisibilityCheck = Time.unscaledTime + .2f;
             WorldModel.Application.Interactables.pendingInteraction.Reset();
             NavigationCursor.Announce(Loc.T(_target == null ? "nav.moving_cursor" : "scanner.moving", new { name = _target?.Name }));
+        }
+
+        private static bool ObjectRange(RunSimSystem.Components comps, EntityHandle target, FixVec2 p)
+        {
+            var type = comps.entityDbRo.GetEntityType(target);
+            if (type == EntityType.Pickup)
+                // Enter's collector uses the pickup's own radius, including overrides, rather
+                // than CanActivatePickupFromPosition's wider generic proximity allowance.
+                return (p - comps.worldStatePhysicsRo.GetEntityCollisionPosition(target)).GetMagnitude()
+                    <= InteractableHelper.GetInteractionDistance(target, type, true, comps.worldStateRo, comps.assetLibrary);
+            return type != EntityType.Interactable && type != EntityType.Loot
+                || WorldEngineHelper.CanEntitiesInteractFromPosition(comps.network.LocalEntityHandleInWorld,
+                    target, type, p, true, comps.worldStateRo, comps.assetLibrary);
+        }
+
+        private static void Plan(RunSimSystem.Components comps, TravelNavigation navigation, FixVec2 start)
+        {
+            Path.Clear(); _search = null;
+            Goals.Sort((a, b) => (a - start).GetMagnitude().Raw.CompareTo((b - start).GetMagnitude().Raw));
+            foreach (var goal in Goals)
+                if (navigation.Free(goal) && navigation.Link(start, goal))
+                { Path.Add(start); Path.Add(goal); RouteReady(start); return; }
+            // Keep native detours when they have full collider clearance. Native paths alone
+            // cannot connect rooms, and their corners sometimes need the fallback search.
+            var candidate = new List<FixVec2>();
+            for (int g = 0; g < Math.Min(Goals.Count, 4); g++)
+            {
+                if (!navigation.NativePath(start, Goals[g], candidate) || candidate.Count < 2
+                    || (candidate[candidate.Count - 1] - Goals[g]).GetMagnitude() > .02f.ToFix()) continue;
+                bool valid = true;
+                var previous = start;
+                for (int i = 1; i < candidate.Count; i++)
+                {
+                    if (!AllowedPoint(candidate[i], comps) || !navigation.Link(previous, candidate[i])) { valid = false; break; }
+                    previous = candidate[i];
+                }
+                if (!valid) continue;
+                Path.Add(start); Path.AddRange(candidate.GetRange(1, candidate.Count - 1)); RouteReady(start); return;
+            }
+            _search = new TravelSearch(start, Goals);
+        }
+
+        private static void RouteReady(FixVec2 start)
+        {
+            _waypoint = 1;
+            _bestDistance = (Path[_waypoint] - start).GetMagnitude().ToFloat();
+            _lastProgressTime = Time.unscaledTime;
         }
 
         private static void Fail(string key) { Clear(); NavigationCursor.Announce(Loc.T(key)); }
@@ -130,6 +186,10 @@ namespace InkboundAccess.Exploration
             Clear();
             NavigationCursor.Announce(Loc.T("nav.arrived"));
         }
+
+        private static bool CanArrive(RunSimSystem.Components comps, FixVec2 position)
+            => !_requireClearArrival || !ThreatZones.DangerAt(comps.worldStateRo,
+                comps.network.LocalEntityHandleInWorld, position);
 
         private static FixVec2 RouteDirection(RunSimSystem.Components comps)
         {
@@ -149,22 +209,67 @@ namespace InkboundAccess.Exploration
                     if (!WorldModel.Collect(out var unused).Exists(i => i.Id == _target.Id))
                     { Fail("nav.target_gone"); return FixVec2.Zero; }
                 }
-                var original = new FixVec2(_target.Position.x.ToFix(), _target.Position.z.ToFix());
-                if ((comps.worldBoardDbRo.GetEntityPosition(entity) - original).GetMagnitude() > .75f.ToFix())
+                if ((comps.worldBoardDbRo.GetEntityPosition(entity) - _targetPosition).GetMagnitude() > .15f.ToFix())
                 { Fail("nav.route_changed"); return FixVec2.Zero; }
-                if (InRange(entity)) { Complete(); return FixVec2.Zero; }
             }
-            for (int i = _waypoint; i < Path.Count; i++)
-                if (!AllowedPoint(Path[i], comps)) { Fail("nav.out_of_movement"); return FixVec2.Zero; }
-            while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .12f.ToFix()) _waypoint++;
-            if (_waypoint == Path.Count) { Complete(); return FixVec2.Zero; }
-            if ((current - _lastProgress).GetMagnitude() > .15f.ToFix())
-            { _lastProgress = current; _lastProgressTime = Time.unscaledTime; }
-            else if (Time.unscaledTime - _lastProgressTime > 1.5f) { Fail("nav.blocked"); return FixVec2.Zero; }
-            var delta = Path[_waypoint] - current;
-            var global = comps.assetLibrary.GetOrLoadGlobalGameData();
-            var speed = _combatZone.IsValid ? global.GetPlayerCombatSpeed() : global.GetPlayerNonCombatSpeed();
-            return delta.Normalize() * FixMath.Min(Fix.One, delta.GetMagnitude() / (speed * .1f.ToFix()));
+            using (var navigation = new TravelNavigation(comps.worldStateRo, player, comps.worldClient.GetNavigationRo()))
+            {
+                if (_search != null)
+                {
+                    _search.Advance(p => AllowedPoint(p, comps) && navigation.Free(p), navigation.Link);
+                    if (!_search.Done) return FixVec2.Zero;
+                    if (_search.Result.Count < 2) { Fail("nav.no_path"); return FixVec2.Zero; }
+                    Path.AddRange(_search.Result); _search = null; RouteReady(current);
+                }
+                for (int i = _waypoint; i < Path.Count; i++)
+                    if (!AllowedPoint(Path[i], comps)) { Fail("nav.out_of_movement"); return FixVec2.Zero; }
+                if (_requireClearArrival && !CanArrive(comps, Path[Path.Count - 1]))
+                { Fail("nav.destination_danger"); return FixVec2.Zero; }
+                int before = _waypoint;
+                // Skip corners only when the full character corridor is actually clear.
+                for (int i = _waypoint + 1; i < Path.Count; i++)
+                {
+                    if ((Path[i] - current).GetMagnitude() > 2f.ToFix()) break;
+                    if (navigation.Link(current, Path[i])) _waypoint = i;
+                }
+                while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .035f.ToFix())
+                {
+                    if (_waypoint == Path.Count - 1 && !CanArrive(comps, current))
+                    {
+                        // Finish the last centimeters instead of stopping inside an overlapping danger zone.
+                        if ((Path[_waypoint] - current).GetMagnitude() <= .01f.ToFix())
+                        { Fail("nav.destination_danger"); return FixVec2.Zero; }
+                        break;
+                    }
+                    if (_waypoint < Path.Count - 1 && !navigation.Link(current, Path[_waypoint + 1])) break;
+                    _waypoint++;
+                }
+                if (_waypoint == Path.Count)
+                {
+                    if (_target != null && _target.IsZone && !navigation.InZone(new EntityHandle(_target.Id), current))
+                    { Fail("nav.blocked"); return FixVec2.Zero; }
+                    if (_target != null && !_target.IsZone && !ObjectRange(comps, new EntityHandle(_target.Id), current))
+                    { Fail("nav.blocked"); return FixVec2.Zero; }
+                    Complete(); return FixVec2.Zero;
+                }
+                float distance = (Path[_waypoint] - current).GetMagnitude().ToFloat();
+                if (_waypoint != before || distance < _bestDistance - .04f)
+                { _bestDistance = distance; _lastProgressTime = Time.unscaledTime; }
+                var forward = Path[_waypoint] - current;
+                var probe = current + forward.Normalize() * FixMath.Min(forward.GetMagnitude(), 2f.ToFix());
+                if (!navigation.Link(current, probe) || Time.unscaledTime - _lastProgressTime > 1f)
+                {
+                    if (++_replans > 2) { Fail("nav.blocked"); return FixVec2.Zero; }
+                    Goals.RemoveAll(p => !AllowedPoint(p, comps) || !CanArrive(comps, p) || !navigation.Free(p));
+                    if (Goals.Count == 0) { Fail("nav.blocked"); return FixVec2.Zero; }
+                    Plan(comps, navigation, current);
+                    return FixVec2.Zero;
+                }
+                var delta = Path[_waypoint] - current;
+                var global = comps.assetLibrary.GetOrLoadGlobalGameData();
+                var speed = _combatZone.IsValid ? global.GetPlayerCombatSpeed() : global.GetPlayerNonCombatSpeed();
+                return delta.Normalize() * FixMath.Min(Fix.One, delta.GetMagnitude() / (speed * .1f.ToFix()));
+            }
         }
 
         [HarmonyPrefix, HarmonyPatch(typeof(RunSimSystem), "UpdateInWorld")]

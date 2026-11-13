@@ -35,6 +35,15 @@ namespace InkboundAccess.Exploration
             else HazardFootprint.Add(shape, radius, output);
         }
 
+        internal static bool ContainsFootprint(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
+            Data.TargetInfo.IReadonly info, HazardShape shape, FixVec2 position)
+        {
+            var footprint = new System.Collections.Generic.List<HazardShape>();
+            AddFootprint(world, owner, local, info, shape, footprint);
+            var point = PointOf(position);
+            return footprint.Exists(part => part.Contains(point));
+        }
+
         // Native drawn dimensions, without inflating by player radius. Shared with scanner geometry.
         internal static bool TryShape(WorldState.IReadonly world, EntityHandle owner,
             Data.TargetInfo.IReadonly info, FixVec2 target, out HazardShape shape)

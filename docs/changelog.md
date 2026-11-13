@@ -5,3 +5,34 @@ Player-facing changes to Inkbound Access are recorded here, following
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-11-13
+
+### Added
+
+- Added guided prologue lessons with spoken objectives in Events, plus contextual explanations for combat mechanics, co-op revival, the Atheneum, Sea Breaches and the Carver.
+- Added first-use tutorials combining concepts and controls for reward drafts, progression screens, individual Logbook tabs, equipment, vestige extraction and run results.
+- Added critical-charge readiness to binding and equipment readouts, and shared lives remaining to Run details and the Party tree.
+- Added enabled-by-default Navigation settings to follow the cursor while aiming and measure cursor distance from the current casting point, including the Shardglobe.
+- Added "Not enough movement" after cursor distance and direction when not aiming and the cursor is beyond the available combat movement range.
+- Added separate hazard guidance modes inside and outside danger, reachable-exit pulses, distinct inside tones, and an optional low bed, with volume and timing settings in F12.
+- Added per-category playback modes, sounds, volume and detection range for combat and exploration, with inherited defaults and Delete to restore shared volume and range.
+- Added saved chat output settings shared between F12 and the chat panel: Disabled, History only, and History and speech for each message category.
+
+### Changed
+
+- Moved room zones to Environment / Rooms; passages remain in Travel.
+- Changed scanner distances, directions, nearest-first ordering and zone coverage to use the navigation cursor as origin. K reads the cursor relative to the character or selected casting origin.
+- Unified scanner sounds and object sonar under Object sonar in F12, with shared controls above In combat and Outside combat. Omitted Enemies outside combat.
+- Removed the separate scanner-sound switches and Ctrl+F3/Ctrl+F4 sonar toggles.
+- Grouped F12 announcements under Events and Chat. Set NPC conversations to History only by default; saved preferences take precedence.
+
+### Fixed
+
+- Fixed passage zones playing no exit sound; they now use the Travel sonar settings for selection cues and pulses.
+- Fixed automatic travel through room and passage connections, with obstacle detours and limited replanning when movement is blocked. Scanner room and passage travel reaches inside the selected zone.
+- Fixed automatic travel stopping at interaction range instead of reaching a close, collision-safe approach. Orbs and cultivated plants remain reachable at their actual positions.
+- Fixed danger-zone coverage to account for the character's targeting footprint and retain warnings during temporary invulnerability. Automatic travel to a clear destination checks the actual arrival position before reporting Arrived.
+- Delayed the loaded announcement until the game window is shown.
+- Fixed NPC chat formatting to read NPCName: dialogue.
+- Routed party level-ups, friendship increases, mid-run modifier activation and run-quest abandonment to Events instead of accessible chat, with local level-up echoes suppressed.

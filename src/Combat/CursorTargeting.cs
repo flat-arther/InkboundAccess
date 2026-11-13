@@ -38,6 +38,8 @@ namespace InkboundAccess.Combat
                 if (!_scope || (_armedAim != null && !_armedAim())) Disarm();
                 if (!_confirm) return;
                 _confirm = false;
+                if (InkboundAccess.Screens.ModTutorialScreen.BlockCommit())
+                { Disarm(); return; }
                 string failure = BindingAvailability.Failure(comps.targeting.AbilityHandle);
                 if (!_scope || failure != null)
                 {

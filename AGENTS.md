@@ -1,9 +1,11 @@
 # Working instructions
 
+- Work on the `beta` branch. When the user requests wrapup, review and commit the completed work on `beta`. Merge into `main` only when the user explicitly requests it.
 - Read [README.md](README.md) for the repository overview and [docs/architecture.md](docs/architecture.md) for source layout.
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
-- Maintain a concise, player-facing [changelog](docs/changelog.md) using Keep a Changelog categories and Semantic Versioning. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable. On release, assign the appropriate SemVer version and date, retaining an empty `Unreleased` section. Keep the plugin and project versions in sync.
+- Maintain a concise, player-facing [changelog](docs/changelog.md), using past tense for the change verb (Added, Changed, Fixed, etc.) while describing current behavior in present tense. Order categories `Added`, `Changed`, then `Fixed`; omit empty categories and include removals under `Changed`. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable.
+- Increment the SemVer version only when the user requests merging and pushing to `main`, including `fullsend`. At that point, assign the appropriate version and date to the accumulated Unreleased changes, retain an empty `Unreleased` section, and keep the plugin and project versions in sync. Wrapup and other development work keep entries in `Unreleased` without changing versions.
 - Document every added or rebound player control in its relevant topic under `docs/` in the same change.
 - Preserve startup order in `src/Core/Plugin.cs`; use `src/Core/Ticker.cs` for per-frame work and shutdown.
 - Use `Plugin.Audio` on the game thread; define cues in `AudioSounds` and place cue files in `assets/audio/`.

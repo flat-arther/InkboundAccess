@@ -330,7 +330,10 @@ namespace InkboundAccess.Buffers
                 if (room > 0) lines.Add(("room", Loc.T("scanner.room", new { room })));
             }
             if (!WorldGenerationHelper.IsCurrentWorldHub(generation))
+            {
                 lines.Add(("encounters", Loc.T("buffers.encounters", new { count = generation.GetNumEncountersCompletedThisStage() })));
+                lines.Add(("lives", SharedLives(world.GetUnitCombatDBRo())));
+            }
             UnitEntityLocalizationContext unitContext;
             using (UnitEntityLocalizationContext.GetFromPool(Player, Player, DamagePreviewType.None, library, world, out unitContext))
             {
@@ -345,6 +348,8 @@ namespace InkboundAccess.Buffers
             }
             return lines;
         }
+
+        internal static string SharedLives(UnitCombatDB.IReadonly units) => Loc.T("buffers.shared_lives", new { count = units.GetLifePoints() });
 
         private static void AddRunHud(List<(string Id, string Text)> lines, WorldState.IReadonly world, ILocalizationParameterContext context)
         {

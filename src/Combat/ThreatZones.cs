@@ -29,6 +29,20 @@ namespace InkboundAccess.Combat
             return null;
         }
 
+        internal static bool Covers(Zone zone, WorldState.IReadonly world, EntityHandle local, FixVec2 position)
+            => !zone.TeamWide && ((position == world.GetWorldBoardDBRo().GetEntityPosition(local) && zone.Intent.Hits)
+                || TelegraphBoundary.ContainsFootprint(world, zone.Owner, local,
+                    zone.Intent.Ability.GetTargetInfo(), zone.Shape, position));
+
+        internal static bool DangerAt(WorldState.IReadonly world, EntityHandle local, FixVec2 position)
+        {
+            foreach (var zone in Collect(world, local))
+                if (Covers(zone, world, local, position)) return true;
+            foreach (var aura in AuraZones.Collect(world, local))
+                if (aura.Hostile && AuraZones.Covers(aura, local, world, position)) return true;
+            return false;
+        }
+
         internal static IEnumerable<Zone> Collect(WorldState.IReadonly world, EntityHandle local)
         {
             var app = WorldModel.Application;

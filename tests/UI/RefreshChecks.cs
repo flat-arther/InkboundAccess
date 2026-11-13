@@ -82,7 +82,38 @@ public static class RefreshChecks
         CheckPartyInviteIds(manager);
         CheckKeyDown(manager);
         CheckContinuousRefreshSpeech();
+        CheckTutorialRows();
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckTutorialRows()
+    {
+        var content = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.TutorialDialogContent", true);
+        var create = content.GetMethod("Create", BindingFlags.Static | BindingFlags.NonPublic);
+        var refresh = content.GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic);
+        var rows = (StaticText[])create.Invoke(null, new object[] { "tutorial-rows", "Purpose\n\nFirst control\nSecond control" });
+        Check(rows.Length == 3 && rows[1].Label.Get() == "First control", "Tutorial explanations are separate readable rows");
+        var continueButton = new Button("tutorial-rows:continue");
+        var dialog = Dialog.Make("tutorial-rows", "Screen name", rows, new[] { continueButton });
+        var manager = new UIManager();
+        manager.Add(dialog, announce: false, focusTarget: rows[1]);
+        var buttons = dialog.ButtonRow;
+        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control\nSecond control" });
+        Check(dialog.GetContent()[1] == rows[1] && rows[1].Label.Get() == "Updated control",
+            "Tutorial refresh updates existing text rows in place");
+        Check(manager.FocusedWidget == rows[1] && dialog.ButtonRow == buttons && dialog.DefaultAction == continueButton,
+            "Tutorial text refresh retains focus and Continue");
+        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control\nSecond control\nAnother control" });
+        Check(dialog.GetContent().Count == 4 && dialog.Children[4] == buttons && dialog.GetContent()[0] == rows[0],
+            "Additional explanation rows precede the unchanged button row");
+        var cover = new Panel("tutorial-cover") { Layer = 1000 };
+        var close = cover.Add(new Button("tutorial-cover:close"));
+        manager.Add(cover, announce: false, focusTarget: close);
+        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control" });
+        Check(manager.FocusedWidget == close && dialog.GetContent().Count == 2,
+            "Refreshing covered tutorial content does not steal focus");
+        manager.Remove(cover.Id, destroy: true, announce: false);
+        manager.Remove(dialog.Id, destroy: true, announce: false);
     }
 
     private static void CheckContinuousRefreshSpeech()

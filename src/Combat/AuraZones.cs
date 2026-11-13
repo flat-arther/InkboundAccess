@@ -57,6 +57,10 @@ namespace InkboundAccess.Combat
             }
         }
 
+        internal static bool Covers(Zone zone, EntityHandle target, WorldState.IReadonly world, FixVec2 position)
+            => (position - world.GetWorldBoardDBRo().GetEntityPosition(zone.Owner)).GetMagnitude()
+                - world.GetUnitCombatDBRo().GetTargetingRadius(target) <= zone.Data.AuraRange;
+
         internal static bool Affects(Zone zone, EntityHandle target, WorldState.IReadonly world)
         {
             var units = world.GetUnitCombatDBRo();
@@ -65,8 +69,7 @@ namespace InkboundAccess.Combat
                 || units.GetCombatZoneEntityHandle(target) != units.GetCombatZoneEntityHandle(zone.Creator)
                 || !world.GetWorldBoardDBRo().GetHasEntity(target)) return false;
             return (zone.Aura.TeamAlignment & TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(zone.Creator), units.GetTeam(target))) != 0
-                && (world.GetWorldBoardDBRo().GetEntityPosition(target) - world.GetWorldBoardDBRo().GetEntityPosition(zone.Owner)).GetMagnitude()
-                    - units.GetTargetingRadius(target) <= zone.Data.AuraRange;
+                && Covers(zone, target, world, world.GetWorldBoardDBRo().GetEntityPosition(target));
         }
     }
 }

@@ -43,7 +43,8 @@ namespace InkboundAccess.Screens
 
             _root = new Panel("mainmenu")
             {
-                Label = new Dynamic<string>(() => GameText.UI("UI_Pause_MainMenu")),
+                Label = new Dynamic<string>(() => Diagnostics.TutorialTestProfile.Active
+                    ? Loc.T("tutorial.test_menu") : GameText.UI("UI_Pause_MainMenu")),
                 Hidden = new Dynamic<bool>(() => !Usable(visual)),
             };
             _root.Add(menu);
@@ -78,6 +79,8 @@ namespace InkboundAccess.Screens
 
         private static void Play()
         {
+            if (Diagnostics.TutorialTestProfile.Active && !Diagnostics.TutorialTestProfile.Ready)
+            { ScreenReader.Say(Loc.T("tutorial.test_failed")); return; }
             // With the name field showing and empty, the game ignores Play; ask for the name instead, as a
             // sighted player would click into the field.
             if (_visual.inputHolder.activeSelf && _visual.inputFieldContainer.Text.Trim() == "")

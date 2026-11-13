@@ -23,6 +23,13 @@
     thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
+    `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
+    `HazardExitSearch` keeps copied clear-area identities; `HazardNavigation` scopes native navmesh
+    queries and collision checks to one tick, including current arena and movement limits.
+    `ScannerMovement` follows validated routes using native movement input; `TravelNavigation`
+    scopes cross-mesh surface queries and object/zone approaches. `TravelSearch` retains only
+    copied points for bounded incremental searches. `NavigationCollision` shares exact filtered
+    character-width sweeps with hazard guidance. See [Movement](movement.md).
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
     `Message` for deferred/composed strings.
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits
@@ -45,11 +52,25 @@
     filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
     `EventDelivery` combines category and participant output levels; `EventOutputControls` shares
     their dropdowns between F12 and the Events panel. Log-only delivery does not enter automatic speech.
+    `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
+    run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
     UI manager. Sources cover Interface, Player, scanner review, navigation objects, individual hazards
     and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
+    `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`
+    controller, with topic-specific dialogs, exit/combat progression and spoken objectives
+    in ordinary Events history. `TutorialDialogContent` supplies separately readable
+    rows and preserves mounted text widgets and focus during updates.
+    `TutorialExplanations` owns first-screen/concept acknowledgements and pending messages.
+    `Tutorials/FirstUseTutorials` maps contexts to combined concept/control tutorials; draft
+    variants use native mode and item type instead of sharing one generic acknowledgement.
+    `CombatTutorials` observes native encounter state for contextual combat explanations.
+    `RoomTutorials` matches the occupied native room to Sea Breach or Carver
+    interactions for contextual introductions, deferring unfinished lessons elsewhere.
+    `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
+    See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
     a separate Tab sequence of glossary/reset/close actions. It also supplies gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
@@ -109,7 +130,9 @@
     `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
-    sender actions and five communication filters. See [Chat](chat.md).
+    sender actions and five communication output dropdowns. Its `ChatSettings` partial owns saved
+    history/speech levels and shares controls with F12, Announcements > Chat. Events settings appear
+    alongside them under Announcements > Events. See [Chat](chat.md).
     `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped
     and Locked branches alongside Favorites; GUID-based focus follows state changes.
     It uses native action callbacks, confirmation and UI sounds. See [Trinkets](trinkets.md).

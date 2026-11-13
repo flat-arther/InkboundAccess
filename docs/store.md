@@ -73,7 +73,7 @@ the native whole-set ownership rule. Native aspect/ownership checkbox callbacks 
 | Escape in confirmation | Cancel and restore the store selection |
 | Escape in the store, or Close | Close the preview and store through native handlers |
 
-Ctrl+F4 still changes sonar's selected-only mode; plain F4 introduces no sonar conflict.
+Object sonar modes are configured through F12; its former Ctrl+F4 toggle is retired.
 Roots, filters, set branches and surviving item/content rows remain mounted. Reconciliation uses
 stable set/item GUID paths and scoped silent focus restoration, preserving surviving expansion,
 selection and modal focus. Balance/ownership updates refresh labels and availability in place.

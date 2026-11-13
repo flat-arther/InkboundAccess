@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
@@ -17,7 +18,7 @@ namespace InkboundAccess.Screens
 {
     /// <summary>Communication-only chat, using native formatting, channels and send/player handlers.</summary>
     [HarmonyPatch]
-    internal static class ChatScreen
+    internal static partial class ChatScreen
     {
         private enum Category { Local, Party, Npc, Pings, System }
         private sealed class Entry
@@ -35,10 +36,10 @@ namespace InkboundAccess.Screens
             MsgLocKey.CosmeticUnlocked.GetKey(), MsgLocKey.CosmeticBundleUnlocked.GetKey(),
             MsgLocKey.EquipmentUnlocked.GetKey(), MsgLocKey.VaultDustObtained.GetKey(), MsgLocKey.VaultDustRefunded.GetKey(),
         });
-        private static readonly HashSet<Category> Filters = new HashSet<Category>((Category[])Enum.GetValues(typeof(Category)));
         private static ShinyShoe.ChatScreen _screen;
         private static ChatScreenVisual _visual;
         private static MessagingSystem.State _messaging;
+        private static IPlayerAccountSystemStateReadonly _playerAccount;
         private static Panel _root;
         private static EditBox _input;
         private static Dropdown _channel;
@@ -141,19 +142,10 @@ namespace InkboundAccess.Screens
             });
             _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
-            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("chat.filters")) });
-            foreach (Category category in Enum.GetValues(typeof(Category)))
-            {
-                var filter = category;
-                filters.Add(new Checkbox("chat:filter:" + filter)
-                {
-                    Label = new Dynamic<string>(() => GameText.UI(filter == Category.Local ? "UI_ChatScreen_CheckboxLobby"
-                        : filter == Category.Party ? "UI_ChatScreen_CheckboxParty" : filter == Category.Npc ? "UI_ChatScreen_CheckboxNpcChat"
-                        : filter == Category.Pings ? "UI_ChatScreen_CheckboxPings" : "UI_ChatScreen_SystemHeader")),
-                    ValueGetter = () => Filters.Contains(filter),
-                    ValueSetter = value => { if (value) Filters.Add(filter); else Filters.Remove(filter); _dirty = true; },
-                });
-            }
+            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("chat.output_settings")),
+                Description = new Dynamic<string>(() => Loc.T("modsettings.category.chat")) });
+            foreach (var setting in OutputSettings)
+                filters.Add(CreateOutputControl("chat:filter:" + setting.Definition.Key, setting));
             _root.Add(new Button("chat:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "chat.close", Action = e => { e.Prevent(); Guard(Close); } });
@@ -215,7 +207,7 @@ namespace InkboundAccess.Screens
 
         private static Category? Classify(ChatUIEntry entry, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
         {
-            if (IsReward(entry.locText)) return null;
+            if (IsReward(entry.locText) || ChatNotices.Find(entry.locText) != null) return null;
             // NpcChat and DraftUpgrades share the same enum bit. Only the native NPC channel
             // identifies dialogue; upgrades carrying that bit must still be excluded.
             if (entry.channel == "npcchat") return Category.Npc;
@@ -242,13 +234,15 @@ namespace InkboundAccess.Screens
         {
             var body = entry.locText;
             bool player = (category == Category.Local || category == Category.Party) && !string.IsNullOrEmpty(entry.fromDisplayName);
-            if (player)
+            bool npc = category == Category.Npc && !string.IsNullOrEmpty(entry.fromDisplayName);
+            if (player || npc)
             {
                 // Unwrap native sender/developer/no-parse presentation using structured arguments,
                 // preserving the censored body and any brackets the player actually typed.
                 for (int depth = 0; body != null && depth < 16; depth++)
                 {
                     if (body.textKey != MsgLocKey.ChatFormatFromName.GetKey()
+                        && body.textKey != MsgLocKey.ChatFormatFromNameNpc.GetKey()
                         && body.textKey != MsgLocKey.ChatFormatDevTeam.GetKey()
                         && body.textKey != MsgLocKey.ChatFormatNoParse.GetKey()) break;
                     var argument = body.textArgs?.FirstOrDefault(arg => arg != null && arg.name == MsgLocArg.Text.GetArgName());
@@ -257,6 +251,8 @@ namespace InkboundAccess.Screens
                 }
             }
             string text = TextUtil.StripRichText(localize(body));
+            if (npc && !string.IsNullOrWhiteSpace(text))
+                return Loc.T("chat.npc_message", new { sender = TextUtil.StripRichText(entry.fromDisplayName), text });
             if (!player || string.IsNullOrWhiteSpace(text)) return text;
             return Loc.T("chat.player_message", new
             {
@@ -279,7 +275,7 @@ namespace InkboundAccess.Screens
         {
             if (!Ready || UIManager.Instance?.ActiveRoot != _root) return;
             var entry = History.FirstOrDefault(e => e.Id == id);
-            if (entry == null || !entry.Clickable || !Filters.Contains(entry.Category)) return;
+            if (entry == null || !entry.Clickable || !Visible(entry.Category)) return;
             _visual.OnChatUiSelected?.Invoke(new ChatUIEntry { allowPlayerInteract = true,
                 fromPlayerId = entry.PlayerId, fromDisplayName = entry.PlayerName });
         }
@@ -288,7 +284,7 @@ namespace InkboundAccess.Screens
         {
             var manager = _root.Manager;
             var focus = manager?.CaptureFocus(_history);
-            var entries = History.Where(e => Filters.Contains(e.Category)).ToArray();
+            var entries = History.Where(e => Visible(e.Category)).ToArray();
             var keep = new HashSet<string>(entries.Select(e => "chat:entry:" + e.Id));
             if (entries.Length == 0) keep.Add("chat:empty");
             foreach (var child in _history.GetChildren())
@@ -346,7 +342,7 @@ namespace InkboundAccess.Screens
         internal static void Shutdown()
         {
             RemovePanel();
-            _screen = null; _visual = null; _messaging = null;
+            _screen = null; _visual = null; _messaging = null; _playerAccount = null;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.ChatScreen), "OnRegisterVisual")]
@@ -354,6 +350,7 @@ namespace InkboundAccess.Screens
         {
             if (_visual != visual) RemovePanel();
             _screen = __instance; _visual = visual; _messaging = comps.messaging;
+            _playerAccount = comps.playerAccount;
             GameText.Localization = comps.localizationRo;
         });
 
@@ -362,12 +359,20 @@ namespace InkboundAccess.Screens
             ChatSystemFilterType chatSystemFilterType, LocalizationSystem.State.IReadonly localizationRo) => Guard(() =>
         {
             if (__instance != _visual) return;
+            var notice = ChatNotices.Find(chatUiEntry.locText);
+            if (notice != null)
+            {
+                var fact = ChatNotices.Describe(notice, _playerAccount?.CurrentCharacterDisplayName,
+                    body => localizationRo.Localize(body));
+                if (fact != null) GameEventLog.Notification(fact.Effect, fact.Category, fact.People);
+                return;
+            }
             var category = Classify(chatUiEntry, chatMode, chatSystemFilterType);
             if (!category.HasValue) return;
             string text = FormatMessage(chatUiEntry, category.Value, body => localizationRo.Localize(body));
             if (string.IsNullOrWhiteSpace(text)) return;
             Record(category.Value, text, chatUiEntry);
-            if (Filters.Contains(category.Value)) ScreenReader.Say(text);
+            if (Spoken(category.Value)) ScreenReader.Say(text);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

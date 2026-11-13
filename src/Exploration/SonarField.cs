@@ -6,7 +6,7 @@ namespace InkboundAccess.Exploration
     // Engine-free pulse scheduler: stable entity phases, actual same-cue spacing, no catch-up bursts.
     internal sealed class SonarField
     {
-        internal struct Candidate { internal int Id; internal string Cue; internal double Distance; }
+        internal struct Candidate { internal int Id; internal string Cue; internal double Distance, Range; }
         private sealed class Slot { internal double Due, Seen; internal Candidate Item; }
         internal double NearPeriod = .5, FarPeriod = 1.6, NearDistance = 1, FarDistance = 25;
         internal double Grace = 1.5, Gap = .06;
@@ -16,9 +16,11 @@ namespace InkboundAccess.Exploration
         private readonly List<int> _remove = new List<int>();
         private readonly List<int> _fired = new List<int>();
 
-        internal double PeriodFor(double distance)
+        internal double PeriodFor(double distance) => PeriodFor(distance, FarDistance);
+
+        internal double PeriodFor(double distance, double range)
         {
-            double lo = Math.Max(.01, NearDistance), hi = Math.Max(lo + .01, FarDistance);
+            double lo = Math.Max(.01, NearDistance), hi = Math.Max(lo + .01, range);
             double u = Math.Log(Math.Max(lo, Math.Min(hi, distance)) / lo) / Math.Log(hi / lo);
             return Math.Max(.05, NearPeriod) + u * (Math.Max(NearPeriod, FarPeriod) - Math.Max(.05, NearPeriod));
         }
@@ -39,7 +41,7 @@ namespace InkboundAccess.Exploration
             {
                 if (!_slots.TryGetValue(item.Id, out var slot) || slot.Item.Cue != item.Cue)
                 {
-                    _slots[item.Id] = new Slot { Item = item, Seen = now, Due = now + Phase(item.Id) * PeriodFor(item.Distance) };
+                    _slots[item.Id] = new Slot { Item = item, Seen = now, Due = now + Phase(item.Id) * PeriodFor(item.Distance, item.Range > 0 ? item.Range : FarDistance) };
                     continue;
                 }
                 slot.Item = item; slot.Seen = now;
@@ -51,12 +53,20 @@ namespace InkboundAccess.Exploration
                 if (_lastCue.TryGetValue(slot.Item.Cue, out double last) && now - last < Gap)
                     continue; // Keep its original due time: oldest first prevents starvation in a dense pack.
                 _fired.Add(slot.Item.Id); _lastCue[slot.Item.Cue] = now;
-                double period = PeriodFor(slot.Item.Distance);
+                double period = PeriodFor(slot.Item.Distance, slot.Item.Range > 0 ? slot.Item.Range : FarDistance);
                 slot.Due += (Math.Floor((now - slot.Due) / period) + 1) * period;
             }
             foreach (var entry in _slots) if (now - entry.Value.Seen > Grace) _remove.Add(entry.Key);
             foreach (int id in _remove) _slots.Remove(id);
             return _fired;
+        }
+
+        // Scanner review shares the entity voice and postpones the next automatic pulse.
+        internal void Played(int id, string cue, double distance, double range, double now)
+        {
+            _slots[id] = new Slot { Item = new Candidate { Id = id, Cue = cue, Distance = distance, Range = range },
+                Seen = now, Due = now + PeriodFor(distance, range) };
+            _lastCue[cue] = now;
         }
 
         internal void Reset() { _slots.Clear(); _lastCue.Clear(); _due.Clear(); _fired.Clear(); }

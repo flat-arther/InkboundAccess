@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using InkboundAccess.Combat;
+using ShinyShoe;
 using ShinyShoe.Ares;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -137,7 +138,8 @@ namespace InkboundAccess.Exploration
             if (_stage != stage || _player != player) { Reset(); _stage = stage; _player = player; }
             bool aiming = NavigationCursor.Aiming;
             NormalizeCategory();
-            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming);
+            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
+                comparisonOrigin: NavigationCursor.ScannerOrigin());
             ValidTargets.Clear();
             if (aiming)
                 foreach (var item in _items)
@@ -154,6 +156,7 @@ namespace InkboundAccess.Exploration
 
         private static string NodeKey => _subcategory == 0 ? ScanTaxonomy.CategoryKey(_category)
             : ScanTaxonomy.Categories[_category - 1].Children[_subcategory - 1].Key;
+        internal static string CurrentNode => NodeKey;
         private static string Label => NodeKey == null ? Loc.T("scanner.everything") : Loc.T("scanner.category." + NodeKey);
         private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => item.In(key));
 
@@ -231,12 +234,13 @@ namespace InkboundAccess.Exploration
         private static void WhereAmI()
         {
             Rebuild();
+            var position = NavigationCursor.PlayerPosition.FixVec2ToVector3();
             Announce(Loc.T("scanner.position", new
             {
-                eastWest = Spatial.Meters(Math.Abs(_origin.x)),
-                eastWestDirection = Loc.T(_origin.x < 0 ? "scanner.direction.west" : "scanner.direction.east"),
-                northSouth = Spatial.Meters(Math.Abs(_origin.z)),
-                northSouthDirection = Loc.T(_origin.z < 0 ? "scanner.direction.south" : "scanner.direction.north"),
+                eastWest = Spatial.Meters(Math.Abs(position.x)),
+                eastWestDirection = Loc.T(position.x < 0 ? "scanner.direction.west" : "scanner.direction.east"),
+                northSouth = Spatial.Meters(Math.Abs(position.z)),
+                northSouthDirection = Loc.T(position.z < 0 ? "scanner.direction.south" : "scanner.direction.north"),
             }));
         }
 

@@ -158,6 +158,9 @@ internal static class Program
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
         Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
         Equal("travel", ScanTaxonomy.Categories[1].Key, "travel follows units");
+        Equal(false, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key.EndsWith(".rooms")), "travel excludes rooms");
+        Equal(true, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key == "travel.passages"), "travel includes passages");
+        Equal(true, ScanTaxonomy.Categories[4].Children.Exists(c => c.Key == "environment.rooms"), "environment includes rooms");
         Equal("items", ScanTaxonomy.Categories[2].Key, "items and services follow travel");
         Equal("combat", ScanTaxonomy.Categories[3].Key, "combat and hazards precede environment");
         Equal("environment", ScanTaxonomy.Categories[4].Key, "environment follows combat");

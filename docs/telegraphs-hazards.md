@@ -51,8 +51,8 @@ sets that flag on five procs across three status definitions (Monopoly, RollTheD
 enemy-death-stat trinket). The mod preserves those exclusions and never invents their results.
 Effects without simulation records or persistent intents cannot be promised by these readouts.
 
-See [hazard-audio.md](hazard-audio.md) for implemented safe-ground boundary pulses, combined-zone
-directional tones inside danger, entry/leave cues, controls, configuration and geometry limits.
+See [hazard-audio.md](hazard-audio.md) for independent inside/outside pulse and tone modes,
+reachable-exit guidance, the inside bed, entry/leave cues, controls and geometry limits.
 
 Initial source investigation and first incoming-damage implementation on 2026-10-25.
 
@@ -197,7 +197,9 @@ Coverage after the follow-up implementation above:
   possible damage source. Native preview exclusions remain in force.
 - Visibility/lifecycle/team checks still deliberately exclude hidden ordinary units, inactive
   sources, other arenas and inapplicable actions. Geometry audio does not evaluate every status
-  immunity or action-wrapper eligibility condition; cursor membership uses native targeting.
+  immunity or action-wrapper eligibility condition. Cursor membership combines native targeting
+  with the same character-sized geometric footprint; temporary invulnerability cannot make
+  an overlapping marked zone announce clear ground.
 
 `tests/Hazards/test-telegraphs.ps1` checks the installed mod with actual native world objects,
 without launching the game. Checks cover charge blocking, the arena fence, retargeting,
@@ -239,9 +241,10 @@ are entity centers. `NavigationCursor` excludes ground zones from object hover; 
 reads their actual coverage separately before the object readout. Automatic travel follows the
 navmesh without hazard avoidance. `BindingPreview` reports the
 selected binding's effects; `IncomingThreats` handles the incoming enemy turn separately.
-`HazardAudioSystem` now drives `HazardZone` pulses on clear ground and directional tones inside
-the combined hit footprint, accounting for the local player's targeting radius with the native
-shape-specific rules. Native cursor membership and incoming forecasts remain separate.
+`HazardAudioSystem` offers independent pulse/tone modes outside and inside the combined hit
+footprint. Outside sizzles and inside reachable-exit pulses plus a low bed are the defaults;
+optional inside tones use a separate hollow bank. Native shape-specific rules account for the
+local player's targeting radius. Cursor membership and incoming forecasts remain separate.
 
 ### Settled cursor inspection
 
@@ -256,7 +259,8 @@ scanner, hazard-buffer and enemy-attack readouts. Dynamic arena percentages are 
 native world geometry before being described as meters.
 Leaving one overlapping zone announces its source/shape followed by “out” while another remains. Entering clear
 ground within the native arena fence says "Outside marked zones"; outside the fence it
-does not. This describes the cursor, while I/Alt+I forecast the character's current position.
+does not. This describes the character's targeting footprint placed at the cursor, while I/Alt+I
+forecast the character's current position.
 Direct attacks, other damage sources and enemy movement can still produce incoming damage.
 Combat blight
 uses its native ring membership and reads "Shrinking danger zone" with damage on entry. X repeats
@@ -265,8 +269,11 @@ intent visibility filters ordinary attacks; gunk/blight controllers display zone
 of the intent visibility enum. Sources must be visible, alive and in the player's combat zone.
 
 The reader copies the predicted world and moves only the copied player's board position to the
-cursor. `TargetSelector` membership (via the intent helper) preserves radius, team/status filters,
-dynamic phases and ring holes. Damage uses native action collection against the copied player;
+cursor. Membership combines the native `TargetSelector` hit check with the character-sized
+footprint shared by hazard audio and scanner coverage. The geometric check prevents temporary
+invulnerability from announcing clear ground inside a marked zone; the native check retains
+fixed-point hit decisions at edges. Dynamic phases and native ring holes remain intact.
+Damage uses native action collection against the copied player;
 each action's native damage tag accompanies its amount. The native tooltip collector supplies a
 null mutable world, which otherwise bypasses `DamageHelper.CalculateDistanceScalingMultiplier`.
 A scoped `DamageHelper.GetDamage` prefix supplies the isolated copy only while collecting cursor
@@ -275,8 +282,10 @@ native distance segments, rounding and damage reduction order rather than scalin
 
 Active unlocked totem auras affecting the player at the cursor read the totem and aura names,
 using native range/radius and alignment rules. They do not invent damage for non-damage effects.
-This is point inspection, not an end-turn simulation or a safe-route guarantee. Scanner labels
-are unchanged. Auras do not suppress the clear-combat-area fallback. Membership resets on combat
+This inspects a hypothetical character position, not an end-turn simulation or a safe-route guarantee.
+Hostile aura overlap suppresses the clear-combat-area fallback; helpful auras remain informational.
+Scanner zone coverage uses the same character-sized footprint, while distance/Home still use
+drawn boundary points. Membership resets on combat
 exit and stage/player/arena changes. A settled stationary cursor polls at 250 ms intervals for
 changing threat coverage, with reads suspended outside the player's active turn. Failed intent
 checks withhold the transition update rather than announcing clear ground from incomplete data.

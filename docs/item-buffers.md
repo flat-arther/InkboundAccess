@@ -15,7 +15,12 @@ The ordinary Interface source remains available for other controls and empty slo
 Live refreshes of the focused item preserve the selected buffer and entry,
 including when reviewing a trinket's related binding buffers.
 
+Focused vestige set rows already announce the current count, thresholds and bonuses.
+Their review buffers include these details together with further keyword explanations.
 ## Entry order
+
+Live charged bindings include **Critical charge ready**, read from the native
+per-binding charge flag. Static collection/draft descriptions do not invent a charge.
 
 Bindings and ascensions:
 
