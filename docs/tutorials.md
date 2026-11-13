@@ -175,8 +175,8 @@ are not copied into Events.
 
 Alt+Left/Right selects Events; Alt+Up/Down reviews entries and Alt+End reaches the
 newest event. Ctrl+L opens the Events panel. Resume can announce the objective again
-without reopening an acknowledged dialog. Between encounters, an unfinished combat
-lesson supplies a travel objective and continues at the next prologue fight.
+without reopening an acknowledged dialog. Finishing the first combat advances to
+rewards even if its optional orb explanation has not appeared or been acknowledged.
 
 ## Wording and source checks
 

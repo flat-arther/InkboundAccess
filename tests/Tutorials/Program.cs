@@ -174,6 +174,12 @@ internal static class Program
         Check(turn.ShouldOfferReview(true, 2), "Aiming on a later turn remains eligible");
         Check(turn.Reconcile(false, false, false, false, false) && turn.Step == Lesson.Rewards && !turn.Practising,
             "Finishing without picking up the orb introduces rewards before travel guidance");
+        foreach (var interrupted in new[] { Lesson.EnemyTurn, Lesson.AwaitOrb, Lesson.CollectOrb })
+        {
+            var fastFinish = Start(interrupted);
+            Check(fastFinish.Reconcile(false, false, false, false, false) && fastFinish.Step == Lesson.Rewards,
+                "Combat finishing before optional teaching still introduces rewards: " + interrupted);
+        }
         turn = LessonProgress.Load(turn.Save());
         Check(turn.Step == Lesson.Rewards && !turn.Practising && !turn.Done,
             "Unacknowledged reward teaching survives reload without skipping to travel");

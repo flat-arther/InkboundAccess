@@ -101,6 +101,8 @@ namespace InkboundAccess.Tutorials
             if (inHub && Step >= Lesson.Rewards && !Done) next = Lesson.Complete;
             else if (!combat && guardianDefeated && Step >= Lesson.Rewards && Step <= Lesson.GuardianFight) next = Lesson.TalkAfterGuardian;
             else if (guardianCombat && Step >= Lesson.Rewards && Step < Lesson.GuardianFight) next = Lesson.GuardianFight;
+            // Completion takes precedence over an optional explanation that has not appeared yet.
+            else if (!combat && Step >= Lesson.CombatMovement && Step <= Lesson.FinishCombat) next = Lesson.Rewards;
             else if (combat && Step <= Lesson.FindExit) next = Lesson.CombatMovement;
             else if (Step < Lesson.FindExit && openingComplete) next = Lesson.FindExit;
             // The simulation can finish the entire enemy phase between presentation ticks.
@@ -110,7 +112,6 @@ namespace InkboundAccess.Tutorials
             else if (combat && Step >= Lesson.FindEnemy && Step <= Lesson.EndTurn && (ended || enemyPhase)) next = Lesson.EnemyTurn;
             else if (Step == Lesson.EnemyTurn && enemyPhase && playerTurn) next = Lesson.AwaitOrb;
             else if (Step == Lesson.CollectOrb && Practising) next = Lesson.FinishCombat;
-            else if (Step == Lesson.FinishCombat && Practising && !combat) next = Lesson.Rewards;
             if (next == Step) return false;
             Move(next); return true;
         }

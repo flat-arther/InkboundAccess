@@ -225,14 +225,6 @@ namespace InkboundAccess.Screens
             // the native successful customization event, not a transient gameplay gap.
             if (_lesson.Step == Lesson.FindExit && !_lesson.AppearanceConfirmed)
             { Close(); return; }
-            // Lessons never block story/travel. If a fight ends early, continue the unfinished
-            // combat concept in the next prologue fight instead of demanding a dead target.
-            if (!_combat && _lesson.Step >= Lesson.CombatMovement && _lesson.Step < Lesson.CollectOrb)
-            {
-                Close();
-                PublishObjective("FindExit");
-                return;
-            }
             var app = WorldModel.Application;
             if (_lesson.Done)
             {

@@ -22,4 +22,3 @@ try {
     & dotnet "$output/TutorialChecks.dll"
     if ($LASTEXITCODE -ne 0) { throw 'Tutorial checks failed' }
 } finally { Pop-Location }
-
