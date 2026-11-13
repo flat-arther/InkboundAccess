@@ -100,6 +100,17 @@ namespace InkboundAccess.Input
         public static void RegisterGameAction(InputBinding definition)
         {
             definition.Validate();
+            var perform = definition.Action;
+            string actionId = definition.Id;
+            definition.Action = e =>
+            {
+                perform(e);
+                if (e.Phase == InputPhase.Press && !e.IsRepeat)
+                {
+                    try { GameActionPerformed?.Invoke(actionId); }
+                    catch (Exception error) { Plugin.Log.LogError($"[action-observer] {error}"); }
+                }
+            };
             UnregisterGameAction(definition.Id);
             var action = new GameAction { Id = definition.Id, Default = definition };
             if (definition.AlternateKey != Key.None)
@@ -110,6 +121,7 @@ namespace InkboundAccess.Input
         }
 
         public static void UnregisterGameAction(string id) => _gameActions.RemoveAll(a => a.Id == id);
+        internal static event Action<string> GameActionPerformed;
 
         public static IEnumerable<InputBinding> GetGameBindings()
         {

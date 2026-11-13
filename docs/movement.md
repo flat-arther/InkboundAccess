@@ -1,5 +1,12 @@
 # Movement, navigation cursor, and interaction
 
+The guided first combat briefly requires R to read movement, then Alt+R to return
+to the anchor. Trying a position is optional; an accepted return while already at
+the anchor counts. Casting, consumables, item pickups and End turn give a tutorial
+reminder until return is confirmed. Casting and item actions then become available;
+End turn waits for the first confirmed binding use. Scanning, walking, selecting
+bindings, aiming and previews remain available. See [Tutorials](tutorials.md).
+
 Player names under the cursor append typing, sending feedback or disconnected
 when the native world flags apply, matching scanner name readouts. K repeats the
 current suffix; idle players have none. See [World scanner](scanner.md).

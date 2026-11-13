@@ -1,5 +1,18 @@
 # Keyboard input and remapping
 
+During the first combat's short movement lesson, the current Read movement binding
+(default R) advances to anchor return. The current Return to anchor binding (default
+Alt+R), followed by confirmed native anchor position, releases the temporary gate on
+casting, consumables and pickups. End turn stays gated until the first confirmed
+binding use; selecting or aiming alone does not count. Readouts and return requests count on
+initial presses; holding a key does not complete another step. See [Tutorials](tutorials.md).
+
+Tutorial Continue adds the practice objective to the existing Events log and speaks
+it according to normal Progression/Self output settings. Alt+Left/Right selects
+Events; Alt+Up/Down reviews entries and Alt+End reaches the latest event. Objectives
+remain in chronological history. No tutorial-specific shortcut is added.
+See [Tutorials](tutorials.md).
+
 F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
 Audio glossary, Reset settings and Close buttons reached with Tab/Shift+Tab. Escape clears
 an active search before cancelling the current dropdown or closing the panel. Closing restores

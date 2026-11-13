@@ -30,6 +30,7 @@ namespace InkboundAccess.Screens
         private static Panel _root;
         private static bool _active;
         private static bool _modification;
+        private static VestigeModificationType _modificationType;
         private static int _generation;
         private static string _identity;
 
@@ -40,6 +41,10 @@ namespace InkboundAccess.Screens
             && _hand != null && !_hand.isLocked
             && (_modification ? _hand.swapInteractionType == SwapInteractionType.Action && _hand.actionInteractableHandle.IsValid
                 : _hand.swapInteractionType == SwapInteractionType.ActivelySwapping && _visual.GetItemCardUI()?.ItemData is EquipmentData);
+
+        internal static string TutorialKind => Ready && _modification
+            && _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently
+                ? "equipmentswap.extractor" : null;
 
         private static InventoryItemUI[] Slots() => !_modification && _screen.SwapType == GameScreen.SwapScreenType.Consumable
             ? new[] { _hand.worldItem1, _hand.worldItem2 }
@@ -270,6 +275,7 @@ namespace InkboundAccess.Screens
             _identity = null;
             _context = DraftReadContext.Capture(comps);
             _modification = true;
+            _modificationType = ev.WorldStateChange.VestigeModificationType;
             _active = true;
         });
 

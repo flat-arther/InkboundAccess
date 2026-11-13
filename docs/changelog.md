@@ -8,6 +8,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added guided prologue lessons with spoken objectives in Events, plus contextual explanations for combat mechanics, co-op revival, the Atheneum, Sea Breaches and the Carver.
+- Added first-use tutorials combining concepts and controls for reward drafts, progression screens, individual Logbook tabs, equipment, vestige extraction and run results.
+- Added critical-charge readiness to binding and equipment readouts, and shared lives remaining to Run details and the Party tree.
 - Added enabled-by-default Navigation settings to follow the cursor while aiming and measure cursor distance from the current casting point, including the Shardglobe.
 - Added "Not enough movement" after cursor distance and direction when not aiming and the cursor is beyond the available combat movement range.
 - Added separate hazard guidance modes inside and outside danger, reachable-exit pulses, distinct inside tones, and an optional low bed, with volume and timing settings in F12.

@@ -136,6 +136,7 @@ namespace InkboundAccess.Screens
             var ui = Consumable(slot);
             if (identity == "") { ScreenReader.Say(Loc.T("hud.empty_consumable", new { slot = slot + 1 })); return; }
             if (!ui.AllowClicks || !CurrentItem(ui)) return;
+            if (ModTutorialScreen.BlockCommit()) return;
             NavigationCursor.PrepareEquipmentActivation();
             if (GameButtons.Click(ui.GetGameUIButton())) UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
         }
@@ -246,6 +247,8 @@ namespace InkboundAccess.Screens
             parts.Add(Message.Raw(GameText.WillCost(will)));
             parts.Add(Message.Raw(GameText.Cooldown(data.CooldownTurnCount)));
             parts.Add(Message.Raw(Loc.T("hud.cooldown_remaining", new { turns = abilities.GetAbilityCooldownTurnCount(Player, ui.AbilityHandle) })));
+            if (abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged)
+                parts.Add(Message.Raw(Loc.T("binding.critical_ready")));
             using (AbilityDataLocalizationContext.GetFromPool(data, ui.AbilityHandle, Player, Player, DamagePreviewType.AbilityState,
                 world, app.GetLocalizationRo(), app.AssetLibrary, out var context))
                 parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, context)));

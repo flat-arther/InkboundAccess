@@ -156,6 +156,7 @@ namespace InkboundAccess.Exploration
 
         private static string NodeKey => _subcategory == 0 ? ScanTaxonomy.CategoryKey(_category)
             : ScanTaxonomy.Categories[_category - 1].Children[_subcategory - 1].Key;
+        internal static string CurrentNode => NodeKey;
         private static string Label => NodeKey == null ? Loc.T("scanner.everything") : Loc.T("scanner.category." + NodeKey);
         private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => item.In(key));
 

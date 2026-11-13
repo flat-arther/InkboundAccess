@@ -68,6 +68,15 @@ namespace InkboundAccess.Exploration
         private static ConfigEntry<float> Number(ConfigFile config, string key, float value, float min, float max)
             => config.Bind("Hazard audio", key, value, new ConfigDescription(key, new AcceptableValueRange<float>(min, max)));
 
+        internal static string TutorialDescription()
+        {
+            if (_enabled?.Value != true) return Loc.T("tutorial.hazard.disabled");
+            return Message.Join("\n",
+                Message.Raw(Loc.T("tutorial.hazard.outside." + _outsideMode.Value)),
+                Message.Raw(Loc.T("tutorial.hazard.inside." + _insideMode.Value)),
+                Message.Raw(Loc.T(_bed.Value ? "tutorial.hazard.bed" : "tutorial.hazard.no_bed"))).Resolve();
+        }
+
         internal static void Tick()
         {
             if (Plugin.Audio == null || _failed) return;

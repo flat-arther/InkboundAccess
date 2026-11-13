@@ -59,6 +59,18 @@
     and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
+    `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`
+    controller, with topic-specific dialogs, exit/combat progression and spoken objectives
+    in ordinary Events history. `TutorialDialogContent` supplies separately readable
+    rows and preserves mounted text widgets and focus during updates.
+    `TutorialExplanations` owns first-screen/concept acknowledgements and pending messages.
+    `Tutorials/FirstUseTutorials` maps contexts to combined concept/control tutorials; draft
+    variants use native mode and item type instead of sharing one generic acknowledgement.
+    `CombatTutorials` observes native encounter state for contextual combat explanations.
+    `RoomTutorials` matches the occupied native room to Sea Breach or Carver
+    interactions for contextual introductions, deferring unfinished lessons elsewhere.
+    `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
+    See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
     a separate Tab sequence of glossary/reset/close actions. It also supplies gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts

@@ -14,3 +14,8 @@ is frontmost. Bring Forward and Send Backward change overlap order while keeping
 For paired eye designs, horizontal placement controls the distance between the eyes. Current Appearance
 reads the settings together. Confirm saves; closing in the hub offers to save or discard pending changes.
 Change Display Name opens a separate accessible editor in the hub.
+
+During the guided prologue, the exits lesson waits for successful native appearance
+confirmation. Closing the opening conversation or choosing an aspect does not show
+it early. The completion event is persisted for tutorial progress; the lesson opens
+once gameplay is available after confirmation.

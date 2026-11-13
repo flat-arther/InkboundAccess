@@ -407,7 +407,7 @@ namespace InkboundAccess.Screens
             })) { Label = L("reset_defaults") });
         }
 
-        private static string ChordText(InputBinding binding)
+        internal static string ChordText(InputBinding binding)
         {
             if (binding == null) return Loc.T("modsettings.unbound");
             return Loc.T("modsettings.chord", new { ctrl = binding.Ctrl ? Loc.T("modsettings.ctrl") : "",

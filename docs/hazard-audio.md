@@ -28,8 +28,9 @@ Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.js
 No new shortcut is introduced. The F12 Audio glossary previews both tone banks, the bed and
 the pointer with descriptions of their meanings.
 
-The listening position is the character normally, or the combat cursor when Shift+C enables
-cursor follow. In cursor mode, an exit route begins at the hypothetical cursor location, but
+The listening position follows the same character/cursor choice as the camera.
+Shift+C switches that choice; aiming automatically follows the cursor by default,
+as configured under Navigation > Follow cursor while aiming. In cursor mode, an exit route begins at the hypothetical cursor location, but
 destinations must still fit the character's current movement region and arena. An out-of-budget
 or off-mesh cursor does not receive reachable-exit pulses.
 
@@ -92,6 +93,15 @@ cues, including the centered `TeamThreat` cue, share the `hazard` tag and master
 Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
 hazard Enabled/Volume preferences independently of the guidance mode.
 
+## Prologue explanation
+
+The second-combat Area attacks dialog introduces these sounds in separate readable
+rows. It describes the configured outside and inside guidance modes, the enabled
+or disabled continuous inside sound, and the whole-feature disabled state. It also
+explains entry/leave cues for combined coverage, character/cursor following and the
+lack of an exit pulse when no reachable clear area is found. Existing Shift+C and
+Ctrl+F2 controls and the F12 Audio glossary are included. No sound is automatically
+previewed over the explanation, and there is no required audio exercise.
 ## Saved configuration
 
 Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using FixedPointy;
 using InkboundAccess.Localization;
 using ShinyShoe;
@@ -11,6 +12,7 @@ namespace InkboundAccess.Exploration
     {
         // Reserved scanner point, distinct from real entities and telegraph IDs (int.MinValue upward).
         internal const int ScannerId = -2;
+        internal static event Action ReturnRequested;
 
         internal static bool Available(WorldState.IReadonly world, EntityHandle player)
             => world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player).IsValid
@@ -65,6 +67,7 @@ namespace InkboundAccess.Exploration
             { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
             ScannerMovement.Clear();
             app.WorldClient.BufferWorldCommand(new WorldCommandRecenterCombatPosition(player));
+            ReturnRequested?.Invoke();
         }
     }
 }

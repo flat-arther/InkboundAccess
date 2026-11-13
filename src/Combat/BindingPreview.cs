@@ -511,6 +511,8 @@ namespace InkboundAccess.Combat
                 NavigationCursor.World.GetAbilityDBRo(), app.AssetLibrary, out var data);
             var info = targeting.GetTargetInfo();
             var parts = new List<string> { GameText.Key(data.NameKey), Shape(info) };
+            if (NavigationCursor.World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(NavigationCursor.Player,
+                targeting.AbilityHandle, out var charged) && charged) parts.Add(Loc.T("binding.critical_ready"));
             if (info.TryGetCastFromTotemType(out var totem))
                 parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
             if (info.GetRangeMode() != RangeMode.SelfImmediate)

@@ -44,8 +44,31 @@ internal static class Program
         Check(!rows[0].Text.Contains("description") && rows[0].Detail.Contains("Keyword"), "Details separate from short readout");
         Check(journal.Flush().Count == 0, "Flushed facts cannot replay");
 
+        var objectives = new EventJournal();
+        const string instruction = "Try walking before committing movement\nPress R to check movement";
+        objectives.Add(new LogFact { Kind = "instruction", Effect = instruction,
+            Category = LogCategory.Progression, People = LogPeople.Self });
+        objectives.Add(Hit(2, "Enemy 1", 3));
+        objectives.Add(new LogFact { Kind = "instruction", Effect = instruction,
+            Category = LogCategory.Progression, People = LogPeople.Self });
+        rows = objectives.Flush();
+        Check(rows.Count == 3 && rows[0].Instruction && !rows[1].Instruction && rows[2].Instruction,
+            "Objective delivery remains separate from combat outcomes");
+        Check(rows[0].Text == instruction && rows[2].Text == instruction && rows[0].Detail == "",
+            "Objective text is available directly in the Events buffer");
+        Check(objectives.Entries.Count(e => e.Instruction) == 2 && objectives.Entries[1].Text == rows[1].Text,
+            "Objectives remain in chronological history around combat events");
+        Check(objectives.Flush().Count == 0, "Acknowledged instructions cannot replay after flushing");
+
+        objectives.Add(Hit(2, "Enemy 1", 1)); objectives.Flush();
+        Check(!objectives.Entries.Last().Instruction && objectives.Entries.Count(e => e.Instruction) == 2,
+            "New combat events follow objectives naturally without moving or deleting them");
+        for (int i = 0; i < EventJournal.Capacity + 5; i++) { objectives.Add(Hit(2, "Enemy 1", 1)); objectives.Flush(); }
+        Check(objectives.Entries.Count == EventJournal.Capacity && !objectives.Entries.Any(e => e.Instruction),
+            "Old objectives use ordinary history capacity rather than special retention");
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Add(Hit(3, "Enemy 2", 8));
         rows = journal.Flush();
+
         Check(rows.Count == 1 && rows[0].Text.Contains("5 damage to Enemy 1") && rows[0].Text.Contains("8 damage to Enemy 2"), "Unequal damage preserves amounts");
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Add(Hit(2, "Enemy 1", 7));
         Check(journal.Flush().Single().Text.Contains("12 damage"), "Repeated hits sum per target");

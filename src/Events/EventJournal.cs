@@ -25,6 +25,7 @@ namespace InkboundAccess.Events
         internal string Text, Detail;
         internal LogCategory Category;
         internal LogPeople People;
+        internal bool Instruction;
     }
 
     internal sealed class EventJournal
@@ -66,7 +67,8 @@ namespace InkboundAccess.Events
                 var entry = new LogEntry { Id = ++_nextId, Text = Format(group),
                     Detail = Message.Join("\n", group.Select(f => f.Detail).Where(s => !string.IsNullOrWhiteSpace(s))
                         .Distinct().Select(s => Message.Raw(s)).ToArray()).Resolve(),
-                    Category = first.Category, People = group.Aggregate((LogPeople)0, (p, f) => p | f.People) };
+                    Category = first.Category, People = group.Aggregate((LogPeople)0, (p, f) => p | f.People),
+                    Instruction = first.Kind == "instruction" };
                 if (string.IsNullOrWhiteSpace(entry.Text)) continue;
                 Entries.Add(entry); result.Add(entry);
             }
@@ -94,7 +96,7 @@ namespace InkboundAccess.Events
         {
             var f = facts[0];
             if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
-            if (f.Kind == "notification") return f.Effect;
+            if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
             if (f.Kind == "currency_gain" || f.Kind == "currency_loss")
                 return Loc.T("log." + f.Kind, new { target = f.Target, amount = f.CurrencyAmount, effect = f.Effect, balance = f.Balance });
             if (f.Kind == "damage")

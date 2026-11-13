@@ -38,7 +38,9 @@ namespace InkboundAccess
             InitializeAudio();
 
             Harmony = new Harmony(Guid);
+            Diagnostics.TutorialTestProfile.Initialize();
             InstallPatches();
+            Diagnostics.TutorialTestProfile.VerifyPatches();
 
             ModInput.Start(Path.Combine(Paths.ConfigPath, "InkboundAccess", "InputBindings.json"));
             _ui = new UIManager();
@@ -53,6 +55,7 @@ namespace InkboundAccess
             ScreenReader.InitializeSettings(Config);
             UIPreferences.Initialize(Config);
             ModSettingsScreen.Initialize(Config);
+            ModTutorialScreen.Initialize(Config);
             Ticker.Create();
             Diagnostics.DebugBridge.Start();
 

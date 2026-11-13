@@ -32,7 +32,9 @@ before invitation controls, with one read-only row per entry in the
 [Run details buffer](buffers.md), in the same order and with the same complete readout. Both
 views use the same live data, including location/room, encounters, difficulty/challenge information,
 modifiers and keys when applicable. Personal Kwillings/Glyphs belong to the Player buffer
-and member summaries. Rows refresh in place and retain focus as values
+and member summaries. During a run, Run details also includes Shared lives remaining,
+read live from the same native pool as the review buffer, including zero. It keeps
+the stable `lives` row as the value changes. Rows refresh in place and retain focus as values
 change. Use the existing Right/Left and Up/Down Party controls to expand and browse the category.
 Vestige sets contains one leaf for every set with a positive
 total count, including sets below their first bonus threshold and sets contributed entirely by

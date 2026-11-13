@@ -1,5 +1,20 @@
 # Sea Breach events
 
+## First-encounter tutorial
+
+The first time the character enters an unlocked room containing a native Sea
+Breach event interaction, a tutorial explains the story/choice concept, possible
+costs and consequences, scanner approach, choice controls and Leave. It opens
+when ordinary gameplay focus and native movement/modal locks permit, before the
+event dialog is required. Choices remain optional; Continue completes the lesson.
+
+`Screens/RoomTutorials.cs` matches the character's current navigation room to
+the event interaction's native chunk ownership. Generated destinations, adjacent
+rooms and scanner selection cannot trigger it. An unfinished introduction waits
+for another Sea Breach room; it cannot appear during unrelated combat or block
+other pending concepts. Completion and pending state use the existing per-profile
+explanation store. See [Tutorials](tutorials.md).
+
 Outside the event dialog, scanner and cursor readouts name choice objects from the current
 native event choice states when their ordinary hover names are blank. Native instance matching
 keeps repeated choice prefabs associated with the correct choice title. Unnamed narrator-only

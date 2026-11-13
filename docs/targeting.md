@@ -14,6 +14,10 @@ Escape uses the native forced deactivation event used by targeting cancellation,
 so the game clears targeting and deselects the active binding through its usual handlers.
 Both routes clear the armed cast and any pending Enter request as soon as native targeting clears.
 
+Charged bindings announce **Critical charge ready** when selected for aiming.
+Equipment's binding rows and their live item buffers expose the same native
+per-binding state. Selecting or inspecting a charged binding does not consume it.
+
 Select a binding with 1–5. Once the game accepts the selection, speech gives its name, native
 targeting shape and dimensions, team filter, required status effect, and any secondary shape.
 `Combat/ZoneShapeText.cs` supplies the same shape names and concise dimensions to binding targeting,

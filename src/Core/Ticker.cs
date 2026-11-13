@@ -77,6 +77,7 @@ namespace InkboundAccess
             Run(Screens.StoreScreen.Tick, "store");
             Run(Screens.NotificationScreens.Tick, "notifications");
             Run(Screens.StartupNotice.Tick, "startup-notice");
+            Run(Screens.ModTutorialScreen.Tick, "tutorial");
             Run(Events.GameEventLog.Tick, "events-log");
             Run(() => manager.ReviewBuffers?.Tick(), "review-buffers");
             // End this frame's completions, then open the next frame: work deferred during frame N runs at the
@@ -90,6 +91,8 @@ namespace InkboundAccess
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            Run(Screens.ModTutorialScreen.Shutdown, "tutorial-shutdown");
+            Run(Screens.TutorialExplanations.Close, "explanation-shutdown");
             Run(Screens.ScreenSceneCleanup.Shutdown, "screen-scene-cleanup-shutdown");
             Run(Screens.DraftSubmission.Shutdown, "draft-submit-shutdown");
             Run(Exploration.HazardAudioSystem.Reset, "hazard-audio-shutdown");

@@ -23,6 +23,19 @@ Daily challenges retain their leaderboard request and destination. Other modal s
 native action locks still apply. Other menu fades are also disabled; their content animations remain enabled.
 Opening timestamps appear under `[screen-opening]` in the mod log.
 
+## First-use tutorials
+
+A brief first-use Logbook introduction covers tab navigation and closing. Each tab
+then has its own independently acknowledged lesson: Quests, Progression, Milestones,
+Collection, Victory Board, Leaderboard and Statistics. The selected page must be
+built, visible and enabled. Its live tab name supplies the dialog title. The first
+selected tab follows the overall introduction; other lessons appear on first visit.
+Completed lessons persist across saves. Closing a lesson restores the same page and
+control. A page change retires an unfinished lesson for a later visit, and another
+modal retains focus.
+
+Collection's vestige guidance explains that focusing set rows reads their current
+counts, thresholds and bonuses; item buffers add further keyword explanations.
 ## Pages
 
 - **Quests:** tree of available native groups, sets, categories and quests. Distinct single-child levels
