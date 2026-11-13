@@ -6,6 +6,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-13
+
 ### Added
 
 - Added guided prologue lessons with spoken objectives in Events, plus contextual explanations for combat mechanics, co-op revival, the Atheneum, Sea Breaches and the Carver.
@@ -27,7 +29,6 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
-- Fixed prologue rewards waiting when the first fight finishes before the optional orb explanation.
 - Fixed passage zones playing no exit sound; they now use the Travel sonar settings for selection cues and pulses.
 - Fixed automatic travel through room and passage connections, with obstacle detours and limited replanning when movement is blocked. Scanner room and passage travel reaches inside the selected zone.
 - Fixed automatic travel stopping at interaction range instead of reaching a close, collision-safe approach. Orbs and cultivated plants remain reachable at their actual positions.

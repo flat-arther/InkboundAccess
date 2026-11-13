@@ -17,7 +17,7 @@ namespace InkboundAccess
     {
         public const string Guid = "inkbound.access";
         public const string Name = "Inkbound Access";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
