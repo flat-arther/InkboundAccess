@@ -6,10 +6,6 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
-### Added
-
-- Added a root deployment script that installs missing BepInEx runtime files and builds and installs the complete mod.
-
 ### Changed
 
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
