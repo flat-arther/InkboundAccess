@@ -30,6 +30,8 @@
     scopes cross-mesh surface queries and object/zone approaches. `TravelSearch` retains only
     copied points for bounded incremental searches. `NavigationCollision` shares exact filtered
     character-width sweeps with hazard guidance. See [Movement](movement.md).
+    `CursorNavigation` reuses continuous surface checks to clip inspection movement at walls
+    and floor edges without treating units and pickups as cursor obstacles.
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
     `Message` for deferred/composed strings.
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits

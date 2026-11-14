@@ -61,7 +61,15 @@ namespace InkboundAccess.Exploration
 
         internal bool Link(FixVec2 a, FixVec2 b)
         {
-            if (_body == null || !OnMesh(a) || !OnMesh(b)) return false;
+            // Meshes include baked agent clearance; sweep the actual body for live obstacles.
+            return _body != null && SurfaceLink(a, b)
+                && NavigationCollision.Clear(_physics, _body, _radius, a, b);
+        }
+
+        // Cursor inspection follows map geometry without colliding with units or pickups.
+        internal bool SurfaceLink(FixVec2 a, FixVec2 b)
+        {
+            if (!OnMesh(a) || !OnMesh(b)) return false;
             if (_navigation is WorldStateNavigation)
             {
                 // A query cannot see another room's mesh. Split at short intervals and switch
@@ -88,9 +96,7 @@ namespace InkboundAccess.Exploration
                 _navigation.Raycast(a, b, ref hit);
                 if (hit.Hit) return false;
             }
-            // Meshes already include their baked agent clearance. Sweep the actual collider
-            // against physics instead of eroding narrow passages by another character radius.
-            return NavigationCollision.Clear(_physics, _body, _radius, a, b);
+            return true;
         }
 
         internal void Approaches(EntityHandle target, FixVec2 from, List<FixVec2> points)
@@ -112,6 +118,36 @@ namespace InkboundAccess.Exploration
                 var hit = new VoltRayResult();
                 for (int s = 0; s < body.shapeCount; s++) body.shapes[s].ShapeCircleCast(ref local, _radius + .08f.ToFix(), ref hit);
                 if (hit.IsValid && !hit.IsContained) points.Add(outside + ray.direction * hit.Distance);
+            }
+        }
+
+        internal void ProjectApproaches(List<FixVec2> points, Fix range)
+        {
+            // Authored NPCs can stand beyond the walkable surface. Their collider's
+            // immediate perimeter is then unreachable even though interaction is allowed
+            // from nearby floor. Keep every projected candidate subject to the caller's
+            // native interaction range, movement allowance and route checks.
+            int count = points.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var point = points[i];
+                if (Free(point)) continue;
+                if (_navigation is WorldStateNavigation native)
+                {
+                    foreach (var mesh in native.RegisteredNavMeshInstances.Values)
+                    {
+                        if (!mesh.IsEnabled) continue;
+                        if (Query(native, mesh).GetLocation(point.ToFixVec3(), range, out var nearest))
+                            Add(nearest.ToFixVec2());
+                    }
+                }
+                else if (_navigation.GetClosestPointOnNavMesh(point, range, out var nearest)) Add(nearest);
+
+                void Add(FixVec2 nearest)
+                {
+                    if ((nearest - point).GetMagnitude() <= range && Free(nearest) && !points.Contains(nearest))
+                        points.Add(nearest);
+                }
             }
         }
 

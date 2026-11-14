@@ -64,6 +64,8 @@ casting origin. See [movement.md](movement.md) for steps, speeds and saved setti
 Home and `/` (`ScannerMoveToTarget` / `ScannerJumpToTarget`) attach aim to a scanner-selected
 unit, resolving its current native position by stable ID as the character or unit moves. Scanner
 browsing alone never changes aim; period and Shift+period retain their existing enemy review.
+Regular arrow movement stops at navigation walls and floor edges. Home and `/` place aim directly
+on the selected target; scanner placement and unit tracking bypass cursor wall blocking.
 Arrows release the unit for ground aiming. A lost/dead/hidden unit leaves aim at its last position
 with an announcement; no replacement is selected. Completing/canceling aiming releases tracking.
 C returns aim to the character and follows it. Binding changes preserve deliberate aim placement.

@@ -33,8 +33,8 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   before In combat and Outside combat. Each applicable category has an inheritable mode, sound,
   volume and range. Scanner selection sounds use these same settings. Delete on a category volume
   or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (on by default).
-  Camera follow switches to the cursor during aiming and restores the previous mode afterward;
+- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
+  When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
   Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts

@@ -6,6 +6,19 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Changed
+
+- Changed Follow cursor while aiming to off by default; saved preferences still apply.
+- Clarified that entering Creeping Blight, Blight Pools or lava puddles does not itself deal damage; binding use or the enemy phase can trigger it.
+- Simplified the opening tutorial's Continue instruction.
+
+### Fixed
+
+- Fixed arrow-based inspection cursor movement crossing navigation walls and floor edges, and reset the cursor when a map reloads. Scanner placement and unit tracking still reach targets directly.
+- Fixed automatic travel to characters whose nearby interaction positions extend beyond the walkable surface, including Nib & Bin.
+- Fixed Blight Pools and lava puddles using native radius targeting missing from hazard audio, ground-effect inspection and tutorial detection.
+- Delayed the second-combat Nib & Bin objective until victory and XP banners finish, followed by a three-second pause.
+
 ## [0.2.0] - 2026-11-13
 
 ### Added

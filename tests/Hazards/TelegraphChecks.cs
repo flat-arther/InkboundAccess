@@ -146,8 +146,41 @@ internal static class TelegraphChecks
         SpawnChecks(mod, world, blocker, arena, library);
         TriggerChecks(mod, world, owner, blocker);
         CursorFootprintChecks(mod);
+        GroundPoolChecks(mod);
         MovementRangeChecks(mod, world, blocker, arena);
         Console.WriteLine("PASS: " + checks + " installed telegraph/native-world checks.");
+    }
+
+    static void GroundPoolChecks(Assembly mod)
+    {
+        var world = new WorldState();
+        var owner = new EntityHandle(71);
+        var local = new EntityHandle(72);
+        Add(world, owner, 0, 0, Team.Enemy);
+        Add(world, local, 0, 0, Team.Friendly);
+        var boundary = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary");
+        var groundShape = boundary.GetMethod("TryGroundShape", BindingFlags.NonPublic | BindingFlags.Static);
+        var contains = boundary.GetMethod("ContainsFootprint", BindingFlags.NonPublic | BindingFlags.Static);
+        foreach (double inner in new[] { 0.0, 1.0 })
+        {
+            var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(inner), F(2.2)), RangeMode.DirectUnit,
+                Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+            object[] args = { world, owner, info, V(10, 10), null };
+            Check((bool)groundShape.Invoke(null, args), "DirectUnit pool has a ground footprint");
+            object[] ordinary = { world, owner, info, V(10, 10), null };
+            Check(!(bool)tryShape.Invoke(null, ordinary), "Ordinary direct attacks have no ground footprint");
+            foreach (double radius in new[] { .25, 1.0 })
+            foreach (double x in new[] { 0, .5, 1.01, 2.19, 2.21, 2.6 })
+            {
+                world.GetUnitCombatDB().SetTargetingRadius(local, F(radius));
+                var position = V(x, 0);
+                world.GetWorldBoardDB().SetEntityPosition(local, position);
+                bool covered = (bool)contains.Invoke(null, new object[] { world, owner, local, info, args[4], position });
+                bool native = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, V(10, 10));
+                Check(covered == native && covered == (x >= inner && x <= 2.2),
+                    "Pool matches native center-distance range without player-radius expansion: " + x);
+            }
+        }
     }
 
     static void CursorFootprintChecks(Assembly mod)

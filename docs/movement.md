@@ -25,6 +25,10 @@ an angled boundary, producing sideways movement when pressing into it. A nearby 
 necessarily mean that all movement from that key will stop.
 Arrows move a separate exploration/aiming cursor, in and out of combat. Grid movement is continuous at 4 meters per second,
 with 60 ms exponential smoothing and no keyboard-repeat delay.
+Regular arrow movement stops at native navigation walls and floor edges, in both grid and polar
+mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
+Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
+target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 Shift+P switches between grid and polar aiming without moving the cursor. Polar is the default;
 the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
 Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
@@ -48,7 +52,8 @@ world position after deliberate placement. An unused cursor follows the characte
 arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks,
 crosses rooms or enters combat; there is no distance leash. C returns it to the character and resumes
 following, including while aiming. Native teleports and area/player changes reset it to character
-follow. These automatic relocations do not read coordinates. K remains an explicit read.
+follow. Reloading a map also resets it, even when the stage ID is unchanged.
+These automatic relocations do not read coordinates. K remains an explicit read.
 
 While aiming, Home or `/` on a unit attaches aim to its stable entity ID. The current native unit
 position is resolved every frame, so walking or unit movement retains that target, including outside
@@ -139,8 +144,8 @@ entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor ou
 active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
 world client and does not edit position or refund committed movement itself.
 
-The camera starts by following the character. F12 > Navigation > Follow cursor while aiming is on
-by default (`Navigation.FollowCursorWhileAiming`). While aiming, the camera automatically follows
+The camera starts by following the character. F12 > Navigation > Follow cursor while aiming is off
+by default (`Navigation.FollowCursorWhileAiming`). When enabled and aiming, the camera automatically follows
 the cursor; completing or canceling the aim restores the previous follow choice. Shift+C overrides
 follow for the current aim without changing that previous choice. Turning the setting off leaves
 camera follow entirely under manual control. Mod positional audio follows the same effective mode.
@@ -163,7 +168,9 @@ An object that moves requires a fresh Home/Backspace/Enter request. Ground obsta
 their full character-width route is clear; this does not provide hazard avoidance.
 
 Object travel reaches a close approach point outside the object's collision shape; entering
-interaction range alone does not end travel. Home or / followed by Backspace on a room or passage
+interaction range alone does not end travel. If the object's immediate perimeter is off the
+walkable surface, travel also considers nearby floor within the native interaction range.
+These approaches still require collision clearance and a valid route. Home or / followed by Backspace on a room or passage
 travels inside that zone. Adjusting the cursor with arrows returns Backspace to point/object travel.
 Unreachable destinations report failure instead of Arrived. Ground destinations allow only a small
 navmesh adjustment. See the implementation notes below for tolerances and search limits.

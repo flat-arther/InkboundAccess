@@ -4,8 +4,11 @@ Hazard audio describes the combined hit footprint of enemy area telegraphs, acti
 applicable to the player and, by default, ground gunk and combat blight during the local player's
 active combat turn. `ThreatZones` and `AuraZones` share eligibility with cursor inspection,
 scanner boundaries and hazard buffers. `HazardFootprint` accounts for the player's targeting
-radius using the native overlap rules. Direct attacks and team-wide effects have no ground
-footprint; helpful auras are excluded.
+radius using the native overlap rules. Blight Pools and lava puddles with regular
+`DirectUnit` ground intents use their native minimum/maximum center-distance range,
+without player-radius expansion. Ordinary direct attacks and team-wide effects have no
+ground footprint; helpful auras are excluded. These ground warnings describe exposure;
+entering a pool does not itself deal damage. Binding use or the enemy phase can activate it.
 
 Cursor zone speech and scanner danger-zone "here" checks use these same character-sized
 footprints, rather than checking only whether the cursor's center is inside a drawn zone.

@@ -11,6 +11,7 @@ using InkboundAccess.UI;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
+using ShinyShoe.Ares.Navigation;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -97,7 +98,7 @@ namespace InkboundAccess.Exploration
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
             _polar = config.Bind("Navigation", "PolarCursor", true,
                 "Use polar combat cursor movement: left/right rotate, up/down change distance. Toggle with Shift+P.");
-            _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", true,
+            _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", false,
                 "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
             _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
@@ -300,6 +301,7 @@ namespace InkboundAccess.Exploration
                 if (CursorHeld[i] && !ModInput.IsPressed(CursorKeys[i])) CursorHeld[i] = false;
             // Exploration uses the same independent grid cursor as combat without a selected binding.
             {
+                var previousPosition = Position;
                 int horizontal = (CursorHeld[3] ? 1 : 0) - (CursorHeld[2] ? 1 : 0);
                 int vertical = (CursorHeld[0] ? 1 : 0) - (CursorHeld[1] ? 1 : 0);
                 bool fine = ModInput.IsPressed(Key.LeftShift) || ModInput.IsPressed(Key.RightShift);
@@ -325,6 +327,7 @@ namespace InkboundAccess.Exploration
                     PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
                 }
                 if (horizontal != 0 || vertical != 0) ConstrainAim();
+                StopAtWall(previousPosition);
                 Feedback.MoveTo(Position);
             }
             if (Time.unscaledTime >= _nextHover)
@@ -385,6 +388,7 @@ namespace InkboundAccess.Exploration
 
         private static void StepPolar(int direction, bool fine)
         {
+            var previousPosition = Position;
             var origin = CastingOrigin;
             AimRange(out double min, out double max);
             int turn = direction == 3 ? 1 : direction == 2 ? -1 : 0;
@@ -392,6 +396,7 @@ namespace InkboundAccess.Exploration
             if (!PolarMotion.Step(turn, outward, origin.X.ToFloat(), origin.Y.ToFloat(), fine, min, max)) return;
             _polarReadout |= turn != 0 ? 2 : 1;
             Position = new FixVec2(((float)PolarMotion.X).ToFix(), ((float)PolarMotion.Z).ToFix());
+            StopAtWall(previousPosition);
             Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             Feedback.MoveTo(Position, force: true);
         }
@@ -472,6 +477,38 @@ namespace InkboundAccess.Exploration
                 Anchor.Place(target.Id);
             }
             BindingPreview.RequestRead();
+        }
+
+        private static FixVec2 ClipToMap(FixVec2 start, FixVec2 end)
+        {
+            if (start == end) return end;
+            using (var navigation = new TravelNavigation(World, Player, WorldModel.Application.GetWorldClientRo().GetNavigationRo()))
+                return CursorNavigation.Clip(navigation, start, end);
+        }
+
+        private static void StopAtWall(FixVec2 previous)
+        {
+            var clipped = ClipToMap(previous, Position);
+            if (clipped == Position) return;
+            Position = clipped;
+            // Discard motion beyond the boundary so reversing responds immediately.
+            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
+            PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
+        }
+
+        [HarmonyPatch(typeof(WorldStateNavigation), nameof(WorldStateNavigation.UnloadNavMeshAssetAll))]
+        private static class MapResetPatch
+        {
+            [HarmonyPostfix]
+            private static void After(WorldStateNavigation __instance)
+            {
+                try
+                {
+                    if (WorldModel.Application != null && ReferenceEquals(__instance,
+                        WorldModel.Application.GetWorldClientRo().GetNavigationRo())) _initialized = false;
+                }
+                catch (Exception error) { Plugin.Log.LogError("[navigation:map-reset] " + error); }
+            }
         }
 
         private static List<ScanItem> Objects()

@@ -62,7 +62,7 @@ namespace InkboundAccess.Combat
                 var state = intents.GetAIActionIntentState(owner);
                 if (state == null || !state.TryGetRegularIntentState(out var regular, out var unused)) continue;
                 var intent = IncomingThreats.GetIntent(owner, world, app.AssetLibrary, local, includeUnshown: ground);
-                if (intent == null || intent.Direct) continue;
+                if (intent == null || (intent.Direct && !ground)) continue;
                 var info = intent.Ability.GetTargetInfo();
                 var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(owner), units.GetTeam(local));
                 if ((info.GetTeamAlignment() & alignment) == 0) continue;
@@ -71,8 +71,13 @@ namespace InkboundAccess.Combat
                     if (!wrapper.GetSelfOnly() && (wrapper.GetTeamAlignment() & alignment) != 0) { affects = true; break; }
                 if (!affects) continue;
                 HazardShape shape = null;
-                if (info.GetRangeMode() != RangeMode.TeamImmediate
-                    && !TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out shape)) continue;
+                if (info.GetRangeMode() != RangeMode.TeamImmediate)
+                {
+                    bool shaped = ground
+                        ? TelegraphBoundary.TryGroundShape(world, owner, info, regular.TargetPos, out shape)
+                        : TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out shape);
+                    if (!shaped) continue;
+                }
                 yield return new Zone { Owner = owner, Unit = data, Intent = intent, Target = regular.TargetPos, Shape = shape };
             }
         }

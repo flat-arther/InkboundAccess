@@ -29,6 +29,7 @@ namespace InkboundAccess.Screens
         private static LessonProgress _lesson;
         private static string _profile, _lastObjective, _objectiveStep, _lastCombatState;
         private static float _objectiveAt;
+        private static float? _guardianObjectiveAt;
         private static Dialog _dialog;
         private static bool _covered;
         private static Widget _owner;
@@ -131,6 +132,7 @@ namespace InkboundAccess.Screens
                 if (_lesson.LegacyReviewAcknowledged) TutorialExplanations.AcknowledgeScreen("reviewbuffers");
                 Save();
                 _npc = EntityHandle.InvalidEntity; _enemy = -1; _lastObjective = _objectiveStep = _lastCombatState = null;
+                _guardianObjectiveAt = null;
                 _dialogueSeen = _openingComplete = _played = _enemyPhase = false;
                 _dialogueSeen = _lesson.Step <= Lesson.ApproachNpc && _lesson.Has(1);
                 _resumeObjective = _lesson.Practising || _lesson.Done;
@@ -348,6 +350,19 @@ namespace InkboundAccess.Screens
         {
             string objectiveStep = step ?? _lesson.Step.ToString();
             float now = UnityEngine.Time.unscaledTime;
+            if (objectiveStep == nameof(Lesson.TalkAfterGuardian))
+            {
+                // The victory record leads its presentation. Let queued victory/XP and
+                // level-up banners finish, then leave a short gap before this readout.
+                var notifications = WorldModel.Application.Screens.FindScreen(ScreenName.Notification)?.GetVisual()
+                    as NotificationScreenVisual;
+                if (!_guardianObjectiveAt.HasValue || (notifications != null
+                    && (notifications.notifInfosTop.Count > 0 || notifications.isVideoPlayingOrPausedTop
+                        || notifications.screenBlockersActive || notifications.pauseNotifications)))
+                    _guardianObjectiveAt = now + 3f;
+                if (now < _guardianObjectiveAt.Value) return;
+            }
+            else _guardianObjectiveAt = null;
             // Refresh remapped controls without formatting every binding on every frame.
             if (_objectiveStep == objectiveStep && now - _objectiveAt < .5f) return;
             _objectiveStep = objectiveStep; _objectiveAt = now;

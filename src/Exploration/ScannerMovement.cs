@@ -106,6 +106,8 @@ namespace InkboundAccess.Exploration
                     {
                         navigation.Approaches(entity, start, Goals);
                         if (Goals.Count == 0) Goals.Add(_targetPosition);
+                        navigation.ProjectApproaches(Goals, InteractableHelper.GetInteractionDistance(entity,
+                            comps.entityDbRo.GetEntityType(entity), true, comps.worldStateRo, comps.assetLibrary));
                         Goals.RemoveAll(p => !ObjectRange(comps, entity, p));
                     }
                 }

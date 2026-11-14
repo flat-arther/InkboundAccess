@@ -75,6 +75,18 @@ static partial class TravelChecks
         var scope = Activator.CreateInstance(type, Members, null, new object[] { world, player, nav }, null);
         var free = (Func<FixVec2, bool>)type.GetMethod("Free", Members).CreateDelegate(typeof(Func<FixVec2, bool>), scope);
         var link = (Func<FixVec2, FixVec2, bool>)type.GetMethod("Link", Members).CreateDelegate(typeof(Func<FixVec2, FixVec2, bool>), scope);
+        var cursorClip = mod.GetType("InkboundAccess.Exploration.CursorNavigation", true)
+            .GetMethod("Clip", BindingFlags.Static | BindingFlags.NonPublic);
+        FixVec2 Clip(FixVec2 a, FixVec2 b) => (FixVec2)cursorClip.Invoke(null, new object[] { scope, a, b });
+        Check(Clip(V(-4, 0), V(4, 0)) == V(4, 0), "Cursor reaches an unobstructed destination");
+        var edge = Clip(V(9, 0), V(12, 0));
+        Check(edge.X <= F(10) && edge.X > F(9.99), "Cursor stops at the floor edge");
+        nav.Passage = true;
+        var wall = Clip(V(-4, 2), V(4, 2));
+        Check(wall.X <= F(-1) && wall.X > F(-1.01), "Cursor cannot jump across a wall to valid floor");
+        Check(Clip(wall, V(-4, 2)) == V(-4, 2), "Cursor can immediately reverse away from a wall");
+        Check(Clip(V(-4, 0), V(4, 0)) == V(4, 0), "Cursor passes through a clear doorway");
+        nav.Passage = false;
 
         List<FixVec2> Search(FixVec2 start, List<FixVec2> goals, Func<FixVec2, bool> canStand, Func<FixVec2, FixVec2, bool> canLink)
         {
@@ -104,6 +116,7 @@ static partial class TravelChecks
         Check(!link(V(-4, 0), V(4, 0)), "Character width blocks a center-line-clear horizontal shortcut");
         Check(!link(V(0, -4), V(0, 4)), "Cardinal vertical sweep detects collisions");
         Check(!free(V(0, .8)), "A destination inside an obstacle is rejected");
+        Check(Clip(V(-4, 0), V(4, 0)) == V(4, 0), "Cursor inspection does not collide with object bodies");
         Check(link(V(-1, .8), V(-2, .8)), "Travel can move away from an existing wall contact");
         Check(!link(V(-1, .8), V(2, .8)), "A wall contact cannot permit crossing through the obstacle");
         route = Search(V(-4, 0), new List<FixVec2> { V(4, 0) }, free, link);

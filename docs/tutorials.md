@@ -137,6 +137,8 @@ There are no added or rebound controls.
     independent, once-only acknowledgements, with no target-choice advice.
 17. **Talk to Nib & Bin after the battle**: the native Guardian victory record,
     after combat has ended, assigns an objective to have the final conversation.
+    Its automatic readout waits for queued victory/XP and level-up banners to
+    finish, then pauses three seconds. Movement and interaction remain available.
     Its separate native quest record advances to the final travel objective after
     dialogue closure. Selection alone and the previous conversation do not count.
 18. **Leave for the Atheneum**: an objective to scan travel destinations, approach
@@ -305,8 +307,8 @@ player's active turn, including co-op ended-turn state.
 
 | Topic | First encounter that queues it | What it explains |
 | --- | --- | --- |
-| Creeping Blight | A living, active combat-blight controller exists in the local arena, even before it covers the character | Inward spread, changing boundaries, ground-hazard audio, Combat and hazards scanning and effect/forecast inspection |
-| Blight pools and other ground effects | A non-combat-blight ground threat covers the character, using the shared native/player-sized footprint | Binding use can trigger damage during the player's turn; entering does not itself mean damage; effect-specific rules, X/C and harmful-cast confirmation |
+| Creeping Blight | A living, active combat-blight controller exists in the local arena, even before it covers the character | Inward spread, changing boundaries, binding-use and enemy-phase damage rather than damage on entry, ground-hazard audio, Combat and hazards scanning and effect/forecast inspection |
+| Blight pools and other ground effects | A non-combat-blight ground effect covers the character, using shared native center-distance pool ranges or area footprints, including pools without area telegraphs | Binding use or the enemy phase can trigger damage; entering does not itself mean damage; effect-specific rules, X/C and harmful-cast confirmation |
 | Incoming reinforcements | A revealed pending reinforcement marker exists in the local arena | B/Shift+Page subcategory inspection, I/Alt+I counts, ordinary wave timing and the difference from damaging areas or summons; initial waves are excluded |
 | Critical charges | A confirmed native local charge-gain event; an existing ready charge also catches resume | Per-binding stored charge, consumption on use, Critical Chance/Damage and the live ready-state readouts |
 | Shield | The player's native Shield is positive | Absorption versus healing, ordinary expiry at the next player-turn start, and current/forecast readouts |
