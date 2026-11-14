@@ -358,6 +358,8 @@ namespace InkboundAccess.Screens
                     as NotificationScreenVisual;
                 if (!_guardianObjectiveAt.HasValue || (notifications != null
                     && (notifications.notifInfosTop.Count > 0 || notifications.isVideoPlayingOrPausedTop
+                        // Native bottom-banner updates can clear the top playback flag.
+                        || (notifications.canvasGroupTop != null && notifications.canvasGroupTop.gameObject.activeSelf)
                         || notifications.screenBlockersActive || notifications.pauseNotifications)))
                     _guardianObjectiveAt = now + 3f;
                 if (now < _guardianObjectiveAt.Value) return;
