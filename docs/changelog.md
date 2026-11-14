@@ -6,6 +6,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added a root deployment script that installs missing BepInEx runtime files and builds and installs the complete mod.
+
 ### Changed
 
 - Changed Follow cursor while aiming to off by default; saved preferences still apply.

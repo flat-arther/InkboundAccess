@@ -14,6 +14,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 | `src/` | BepInEx plugin source, project file, and native runtime libraries |
 | `assets/` | Localization, audio cues, and scanner data |
 | `native/miniaudio/` | Native audio bridge and vendored sources |
+| `deploy.ps1` | Installs the required mod runtime, then builds and deploys the mod |
 | `scripts/` | Setup, decompilation, build, deployment, and debugging tools |
 | `tests/Audio/` | Standalone audio backend checks |
 | `decompiled/` | Generated game source and extracted assets for reference |

@@ -12,6 +12,7 @@
 | `decompiled/assets/` | Extracted Unity assets and decoded gameplay definitions (generated, not committed) |
 | `scripts/decompile.ps1` | Regenerates `decompiled/` from the installed game |
 | `scripts/install-bepinex.ps1` | Installs BepInEx and the unstripped core libs into the game |
+| `deploy.ps1` | Installs missing runtime prerequisites, then builds and installs the mod |
 | `scripts/deploy.ps1` | Builds and installs the mod directly into the game |
 
 ## Mod structure
