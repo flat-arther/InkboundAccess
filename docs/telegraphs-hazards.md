@@ -258,7 +258,7 @@ All these names and dimension templates come from `Combat/ZoneShapeText.cs`, als
 scanner, hazard-buffer and enemy-attack readouts. Dynamic arena percentages are resolved through
 native world geometry before being described as meters.
 Leaving one overlapping zone announces its source/shape followed by “out” while another remains. Entering clear
-ground within the native arena fence says "Outside marked zones"; outside the fence it
+ground within the native arena fence says "Clear ground"; outside the fence it
 does not. This describes the character's targeting footprint placed at the cursor, while I/Alt+I
 forecast the character's current position.
 Direct attacks, other damage sources and enemy movement can still produce incoming damage.

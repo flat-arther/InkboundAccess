@@ -1231,7 +1231,7 @@
   "incoming.effect_source": "{effect} from {name}",
   "cursor.zone": "{name} {shape} {damage}",
   "cursor.aura": "{name}\n{shape}\n{effect}",
-  "cursor.combat_area": "Outside marked zones",
+  "cursor.combat_area": "Clear ground",
   "cursor.shrinking_danger": "Shrinking danger zone {damage}",
   "endrun.title": "Run results",
   "endrun.summary": "Summary:\n{lines}",

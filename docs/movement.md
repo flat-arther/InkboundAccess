@@ -49,9 +49,11 @@ Shift+arrows slow grid movement to one fifth speed. Releasing all arrows stops i
 grid diagonal movement has the same speed as cardinal movement.
 After a long frame stall, motion advances by at most 100 ms to avoid an abrupt leap. The cursor keeps its
 world position after deliberate placement. An unused cursor follows the character silently until
-arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks,
-crosses rooms or enters combat; there is no distance leash. C returns it to the character and resumes
-following, including while aiming. Native teleports and area/player changes reset it to character
+arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks
+or crosses rooms; there is no distance leash. C returns it to the character without a spoken confirmation and resumes
+following, including while aiming. Entering or leaving combat returns it to the character and
+resumes following, clearing held movement, pending targeting and automatic travel.
+Native teleports and area/player changes reset it to character
 follow. Reloading a map also resets it, even when the stage ID is unchanged.
 These automatic relocations do not read coordinates. K remains an explicit read.
 
@@ -223,9 +225,9 @@ Settled combat cursor speech starts with newly entered telegraphs or ground zone
 same zone stays silent unless its damage changes, including crossing a scaling circle's damage band.
 These are explicitly named "Scaling circle", distinct from regular "Circle" zones.
 Overlapping sources track entry separately. Zone disappearance does not produce a named "out" announcement; returning to
-clear ground inside the arena says "Outside marked zones". The shrinking
+clear ground inside the arena says "Clear ground". The shrinking
 blight ring announces "Shrinking danger zone" and damage on entry. The inspection cursor can extend
-outside the arena; it does not announce "Outside marked zones" there.
+outside the arena; it does not announce "Clear ground" there.
 
 Damage is estimated against the player at the cursor, including native damage-type names.
 Incoming spawn footprints announce their stable generic marker name as informational zones;

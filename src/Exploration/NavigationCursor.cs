@@ -46,6 +46,7 @@ namespace InkboundAccess.Exploration
         private static bool? _aimFollowOverride;
         private static readonly CursorAnchor Anchor = new CursorAnchor();
         private static bool _wasAiming;
+        private static bool _wasInCombat;
         private static bool _teleported;
         private static int _polarReadout = 3; // distance=1, angle=2; track input rather than quantization noise.
         private static FixVec2? _polarOrigin;
@@ -172,7 +173,6 @@ namespace InkboundAccess.Exploration
             {
                 Place(PlayerPosition);
                 Anchor.Reset();
-                if (!Aiming) Announce(Loc.T("nav.cursor_following"));
             });
             Bind("ListenerToggle", Key.C, () =>
             {
@@ -269,6 +269,7 @@ namespace InkboundAccess.Exploration
             Position = PlayerPosition; _followCursor = false; _aimFollowOverride = null;
             _travelZoneId = null;
             Anchor.Reset(); _wasAiming = false;
+            _wasInCombat = InCombat;
             _polarReadout = 3; _polarOrigin = null;
             Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
@@ -293,6 +294,18 @@ namespace InkboundAccess.Exploration
             if (!Aiming && _wasAiming) Anchor.EndAim();
             if (!Aiming) _aimFollowOverride = null;
             _wasAiming = Aiming;
+            bool inCombat = InCombat;
+            if (inCombat != _wasInCombat)
+            {
+                _wasInCombat = inCombat;
+                ClearMotion();
+                _travelZoneId = null;
+                Anchor.Reset();
+                ResetHoveredObject();
+                _objects = null;
+                // FollowPlayer applies the current character position without placement speech.
+                BindingPreview.SilenceCursorRelocation();
+            }
             FollowPlayer();
             for (int i = 0; i < Walking.Length; i++)
                 if (Walking[i] && !ModInput.IsPressed(WalkKeys[i])) Walking[i] = false;

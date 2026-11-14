@@ -12,6 +12,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
+- Changed the cursor to return to the character and resume following when combat begins or ends.
 - Changed Follow cursor while aiming to off by default; saved preferences still apply.
 - Clarified that entering Creeping Blight, Blight Pools or lava puddles does not itself deal damage; binding use or the enemy phase can trigger it.
 - Simplified the opening tutorial's Continue instruction.
