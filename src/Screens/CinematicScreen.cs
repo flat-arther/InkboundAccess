@@ -33,11 +33,8 @@ namespace InkboundAccess.Screens
                 && (playing.CinematicType == FxCinematicType.LevelStart || playing.CinematicType == FxCinematicType.Villain);
         }
 
-        private static void Sync(GameInputSystem.Components comps)
+        private static void Sync()
         {
-            _input = comps.input;
-            _effects = comps.vfxRequest;
-            _viewers = comps.viewers;
             if (_visual == null || !_visual.IsVisible() || !_input.IsInSkippableCutscene
                 || !_effects.TryGetCinematicPlaying(_viewers, out var playing)
                 || (playing.CinematicType != FxCinematicType.LevelStart && playing.CinematicType != FxCinematicType.Villain))
@@ -69,6 +66,7 @@ namespace InkboundAccess.Screens
             });
             BindSkip(Key.Enter);
             BindSkip(Key.Escape);
+            ScreenLifecycle.Track(_visual, _root, NativeRefresh);
             UIManager.Instance.Add(_root);
         }
 
@@ -112,12 +110,26 @@ namespace InkboundAccess.Screens
         {
             Close();
             _visual = visual;
+            ScreenLifecycle.Schedule(NativeRefresh);
         });
 
-        // This declared method computes the game's skip eligibility before the panel observes it.
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(GameInputSystem), nameof(GameInputSystem.Update))]
-        private static void UpdatePostfix(GameInputSystem.Components comps) => Guard("Update", () => Sync(comps));
+        private static void NativeRefresh() => Guard("native cinematic", () =>
+        {
+            var app = InkboundAccess.Exploration.WorldModel.Application;
+            if (app == null) { Close(); return; }
+            _input = app.Input; _effects = app.VisualEffectsState; _viewers = app.AppViewersDB;
+            Sync();
+        });
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(GameInputSystem.State), nameof(GameInputSystem.State.IsInSkippableCutscene), MethodType.Setter)]
+        private static void SkippableChanged(GameInputSystem.State __instance, bool value)
+        {
+            if (__instance.IsInSkippableCutscene != value) ScreenLifecycle.Schedule(NativeRefresh);
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(VisualEffectsSystem), "HandleEventCinematicPlaying")]
+        private static void CinematicChanged() => ScreenLifecycle.Schedule(NativeRefresh);
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

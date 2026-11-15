@@ -89,6 +89,8 @@ namespace InkboundAccess.Screens
             state.Dialog = Dialog.Make(id,
                 new Dynamic<string>(() => GameText.Of(visual.questTitleLabelLocEvent)),
                 content, new[] { state.Accept, state.TurnIn });
+            ScreenLifecycle.Track(visual, state.List);
+            ScreenLifecycle.Track(visual, state.Dialog);
             state.Dialog.Layer = 70;
             state.Dialog.Hidden = true;
             state.Dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });

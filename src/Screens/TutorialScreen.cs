@@ -13,7 +13,6 @@ namespace InkboundAccess.Screens
     public static class TutorialScreen
     {
         private static readonly Dictionary<TutorialScreenVisual, Dialog> Open = new Dictionary<TutorialScreenVisual, Dialog>();
-        private static readonly Dictionary<TutorialScreenVisual, bool> Visible = new Dictionary<TutorialScreenVisual, bool>();
         private static int _nextId;
 
         private static void Show(TutorialScreenVisual visual)
@@ -26,7 +25,7 @@ namespace InkboundAccess.Screens
                 var focus = manager.CaptureFocus(existing);
                 manager.Batch(() =>
                 {
-                    foreach (var widget in existing.Walk()) widget.Refresh();
+                    existing.Refresh();
                     if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
                 });
                 return;
@@ -55,7 +54,8 @@ namespace InkboundAccess.Screens
             // The game offers confirmation only; Escape must not dismiss or advance the tutorial.
             dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
             Open[visual] = dialog;
-            Visible[visual] = Usable(visual);
+
+            ScreenLifecycle.Track(visual, dialog);
             manager.Add(dialog);
         }
 
@@ -67,7 +67,7 @@ namespace InkboundAccess.Screens
         {
             if (!Open.TryGetValue(visual, out var dialog)) return;
             Open.Remove(visual);
-            Visible.Remove(visual);
+
             if (!dialog.Destroyed) dialog.RemoveFromParent(destroy: true);
         }
 
@@ -100,15 +100,5 @@ namespace InkboundAccess.Screens
             if (__instance is TutorialScreenVisual visual) Close(visual);
         });
 
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(TutorialScreenVisual), "Update")]
-        private static void UpdatePostfix(TutorialScreenVisual __instance) => Guard("Update", () =>
-        {
-            if (!Open.TryGetValue(__instance, out var dialog)) return;
-            bool visible = Usable(__instance);
-            if (Visible[__instance] == visible) return;
-            Visible[__instance] = visible;
-            dialog.Refresh();
-        });
     }
 }

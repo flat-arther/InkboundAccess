@@ -225,15 +225,15 @@ vestige acquisition retains its Equipment-oriented fallback.
 | New binding choices | Combat bindings and limited binding slots | Offers, costs/effects, selection and the separate replacement flow |
 | Stat/passive choices | Character-wide stat or passive upgrades | Upgrade list, descriptions, selection and native actions |
 | Other item choices | Item offers and type-specific effects | Item tree, available details and native actions |
-| Player Stats | Current stat values, units and effect-dependent capabilities | Read-only category tree, expanded stats and Close |
-| Logbook overview | Purpose and page organization | Brief tab navigation and Close introduction |
+| Player Stats | Current stat values, units and effect-dependent capabilities | Read-only category tree, expanded stats and Escape to close |
+| Logbook overview | Purpose and page organization | Brief tab navigation and Escape to close |
 | Each Logbook tab | The selected page's concept | Its own controls, taught on first visit after the page is built |
 | Cosmetic Vault | Cosmetic ownership, bundles and wearing versus purchasing | Catalogue, balance/prices, filters, bundle children and explicit confirmation |
-| Run Details | Party rank/challenge rules and leadership | Dropdowns versus confirmed Details, Loading, selection and Close; configuration does not start a run |
-| Trinkets | One equipped trinket per current aspect, unlocking and Favorites | Equipped/Unequipped/Locked tree, keys, Favorites, item actions and Close |
+| Run Details | Party rank/challenge rules and leadership | Dropdowns versus confirmed Details, Loading, selection and Escape to close; configuration does not start a run |
+| Trinkets | One equipped trinket per current aspect, unlocking and Favorites | Equipped/Unequipped/Locked tree, keys, Favorites, item actions and Escape to close |
 | Aspect selection | Aspect passive, starting bindings and unlock requirements | Aspect tree, passive/binding children, equipped/locked states and available buttons |
 | Appearance | Cosmetic choices, layered face paint and preview versus confirmation | Preset, tabs, option trees, RGB/hex controls, layer actions and save/discard |
-| Mod Settings | Presentation/input preferences and saved changes | Category tree, setting roles, rebinding, glossary, separate resets and Close |
+| Mod Settings | Presentation/input preferences and saved changes | Category tree, setting roles, rebinding, glossary, separate resets and Escape to close |
 | Equipment HUD | Bindings, consumables, passive equipment and reading versus activation | Tree branches, item buffers, activation and focus movement among HUD sections |
 | Vestige Extractor | Consumed vestige loses its own stats/effects and frees a slot; twice its set contributions persist for this run | Equipped vestige tree, focused set details, immediate extraction and available cancellation |
 | Run results | Ended run's outcome, rank/challenge, accolades, final build and applicable daily score | Results tree, focused build details, Continue sequencing and available party/emote views |

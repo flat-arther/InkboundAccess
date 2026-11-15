@@ -15,7 +15,7 @@ queued preview close cannot access already-destroyed Unity objects. No fade is r
 
 F4 (`OpenStore`, remappable) or the HUD Menu's Cosmetic Vault button opens the native store
 destination. `Screens/StoreScreen.cs` supplies one panel containing a Cosmetics tree, Filters
-list and Close. `StoreCatalog.cs` holds managed catalogue, price, type and label rules.
+list. Escape closes the panel. `StoreCatalog.cs` holds managed catalogue, price, type and label rules.
 
 The tree label includes the balance and native currency name, for example
 `Cosmetics, 200 Vault Dust`. Balance-unavailable state is explicit. Sets start collapsed and
@@ -61,7 +61,7 @@ the native whole-set ownership rule. Native aspect/ownership checkbox callbacks 
 | --- | --- |
 | F4 in gameplay, Equipment, Party or Menu | Open the store (`OpenStore`) |
 | F4 in the store | Close using the configured OpenStore chord |
-| Tab / Shift+Tab in the store panel | Move between Cosmetics, Filters and Close |
+| Tab / Shift+Tab in the store panel | Move between Cosmetics and Filters |
 | Up / Down, Home / End, Page Up / Page Down | Browse/jump within the tree or filters |
 | Right / Left on a set or bundle | Expand/enter or collapse/return |
 | Enter on a set | Toggle expansion |

@@ -28,7 +28,6 @@ namespace InkboundAccess.Screens
             ["store"] = "LevelPassStore", ["emotes"] = "Emote", ["pause"] = "Escape",
         };
         private static ListWidget _list;
-        private static readonly Dictionary<Widget, (bool, bool, string)> States = new Dictionary<Widget, (bool, bool, string)>();
         private static bool CanAct => UIManager.Instance?.ActiveRoot == GameViewScreen.Root;
         private static bool MenuReady => _menu != null && _menu.IsVisible() && _menu.canReadInputs && !_menu.isLocked;
         internal static bool CanOpenCosmetics => MenuReady && _menu.cosmeticsButton.CanBeActivated();
@@ -119,21 +118,8 @@ namespace InkboundAccess.Screens
 
         internal static bool OpenCosmetics() => CanOpenCosmetics && GameButtons.Click(_menu.cosmeticsButton);
 
-        internal static void Tick()
-        {
-            if (_list?.Manager == null) return;
-            _list.Manager.Batch(() =>
-            {
-                foreach (var row in _list.Children)
-                {
-                    var state = (row.IsHidden(), row.IsEnabled(), row.GetValue());
-                    if (States.TryGetValue(row, out var previous) && previous == state) continue;
-                    States[row] = state; row.Refresh();
-                }
-            }, announce: false);
-        }
 
-        internal static void Shutdown() { States.Clear(); _list = null; _menu = null; _endTurn = null; _endTurnScreen = null; }
+        internal static void Shutdown() { _list = null; _menu = null; _endTurn = null; _endTurnScreen = null; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(MenuBarScreen), "OnRegisterVisual")]
         private static void Register(MenuBarScreenVisual visual) => Guard(() => _menu = visual);

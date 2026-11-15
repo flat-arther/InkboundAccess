@@ -22,9 +22,9 @@ namespace InkboundAccess.Screens
                 var setting = config.Bind("Chat announcements", category.ToString(), DefaultOutput(category),
                     "Disable this category, keep it in history only, or keep it in history and speak incoming messages.");
                 Outputs[category] = setting;
-                setting.SettingChanged += (s, e) => _dirty = true;
+                setting.SettingChanged += (s, e) => { _dirty = true; ScreenLifecycle.Schedule(Tick); };
             }
-            _dirty = true;
+            _dirty = true; ScreenLifecycle.Schedule(Tick);
         }
 
         private static ChatOutput DefaultOutput(Category category) => category == Category.Npc

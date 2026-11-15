@@ -60,6 +60,8 @@ namespace InkboundAccess.Screens
             if (state == GameState.World)
             {
                 if (Root.Manager == null) UIManager.Instance.Add(Root, announce: false);
+                ScreenLifecycle.Schedule(EquipmentHud.Refresh);
+                ScreenLifecycle.Schedule(PartyHud.Refresh);
             }
             else if (state != GameState.WorldTransitionIn && state != GameState.WorldTransitionOut)
             {

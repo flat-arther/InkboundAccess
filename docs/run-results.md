@@ -66,9 +66,9 @@ Results inspection cannot cast bindings, consume, move or drop equipment.
 
 The Continue button submits the game's handler, preserving credits, progression/logbook,
 daily leaderboard and hub sequencing. Party details opens a separate tree of native player
-builds and a Close button. Emotes opens the shared [direct emote list](emotes.md);
+builds, closed with Escape. Emotes opens the shared [direct emote list](emotes.md);
 Enter/Space plays the selected emote through the native slot handler. Explicit detail cards have
-an accessible details tree and Close button; incidental hover cards do not take focus.
+an accessible details tree, closed with Escape; incidental hover cards do not take focus.
 Party/detail-card auxiliary adapters are scoped to the run-results flow; emotes use their own handler.
 
 Native population hooks copy text while localization contexts are valid. No pooled screen

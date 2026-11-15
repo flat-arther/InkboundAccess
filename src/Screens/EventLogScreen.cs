@@ -14,8 +14,6 @@ namespace InkboundAccess.Screens
     {
         private static Panel _root;
         private static ListWidget _events;
-        private static Widget _previousRoot;
-        private static UIManager.FocusCapture _previousFocus;
         private static int _revision = -1;
         private static int _settingsRevision = -1;
 
@@ -33,8 +31,6 @@ namespace InkboundAccess.Screens
             if (_root?.Manager != null) return;
             GameEventLog.Flush();
             var manager = UIManager.Instance;
-            _previousRoot = manager.ActiveRoot;
-            _previousFocus = manager.CaptureFocus(_previousRoot);
             _root = new Panel("events") { Label = new Dynamic<string>(() => Loc.T("log.title")),
                 Layer = (manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max()) + 1 };
             _events = _root.Add(new ListWidget("events:list") { Label = new Dynamic<string>(() => Loc.T("log.entries")),
@@ -57,12 +53,8 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null) return;
-            manager.Batch(() =>
-            {
-                manager.Remove(_root.Id, destroy: true, announce: false);
-                if (_previousRoot?.Manager == manager) manager.RestoreFocus(_previousRoot, _previousFocus);
-            });
-            _root = null; _events = null; _previousRoot = null; _previousFocus = null;
+            manager.Remove(_root.Id, destroy: true);
+            _root = null; _events = null;
         }
 
         internal static void Tick()

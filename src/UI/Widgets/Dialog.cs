@@ -89,6 +89,7 @@ namespace InkboundAccess.UI.Widgets
                     if (focus != null) Manager.RestoreFocus(ButtonRow, focus, announce: false);
                     return;
                 }
+                if (buttons.Count == 0) { DefaultAction = null; return; }
                 var row = new HorizontalList(Id + ":buttons") { Transparent = true, PositionChildren = false, WrapAround = false };
                 row.BindNavigation(Key.UpArrow, Key.DownArrow);
                 row.Bind(new InputBinding

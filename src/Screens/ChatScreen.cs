@@ -44,11 +44,9 @@ namespace InkboundAccess.Screens
         private static EditBox _input;
         private static Dropdown _channel;
         private static ListWidget _history;
-        private static Widget _previousRoot;
-        private static UIManager.FocusCapture _previousFocus;
         private static long _nextId;
         private static bool _dirty, _openingParty, _syncingText;
-        private static bool _lastReady, _lastSend, _lastVisible;
+
         private static WebSocketMessage.ChatMode _lastMode;
 
         private static WebSocketMessage.ChatMode CurrentMode => _messaging?.CurrentChatMode ?? WebSocketMessage.ChatMode.Local;
@@ -98,14 +96,13 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             var manager = UIManager.Instance;
-            _previousRoot = manager.ActiveRoot;
-            _previousFocus = manager.CaptureFocus(_previousRoot);
             CreatePanel();
             RefreshHistory();
             _history.DefaultIndex = Math.Max(0, _history.Children.Count - 1);
             _lastMode = CurrentMode;
             _channel.SetValue(CurrentMode, silent: true);
             _input.SetText(_visual.inputFieldContainer.Text);
+            ScreenLifecycle.Track(_visual, _root);
             manager.Add(_root, focusTarget: _input);
         }
 
@@ -146,7 +143,6 @@ namespace InkboundAccess.Screens
                 Description = new Dynamic<string>(() => Loc.T("modsettings.category.chat")) });
             foreach (var setting in OutputSettings)
                 filters.Add(CreateOutputControl("chat:filter:" + setting.Definition.Key, setting));
-            _root.Add(new Button("chat:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "chat.close", Action = e => { e.Prevent(); Guard(Close); } });
         }
@@ -193,16 +189,10 @@ namespace InkboundAccess.Screens
         private static void RemovePanel()
         {
             var manager = _root?.Manager;
-            if (manager != null) manager.Batch(() =>
-            {
-                bool restore = manager.ActiveRoot == _root;
-                manager.Remove(_root.Id, destroy: true, announce: false);
-                if (restore && _previousRoot?.Manager == manager)
-                    manager.RestoreFocus(_previousRoot, _previousFocus);
-            });
+            if (manager != null) manager.Remove(_root.Id, destroy: true);
             else if (_root != null && !_root.Destroyed) _root.Destroy();
             _root = null; _input = null; _channel = null; _history = null;
-            _previousRoot = null; _previousFocus = null; _openingParty = false;
+            _openingParty = false;
         }
 
         private static Category? Classify(ChatUIEntry entry, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
@@ -268,7 +258,7 @@ namespace InkboundAccess.Screens
                 Clickable = native.allowPlayerInteract && !string.IsNullOrEmpty(native.fromPlayerId)
                     && !string.IsNullOrEmpty(native.fromDisplayName) });
             if (History.Count > HistoryLimit) History.RemoveRange(0, History.Count - HistoryLimit);
-            _dirty = true;
+            _dirty = true; ScreenLifecycle.Schedule(Tick);
         }
 
         private static void Activate(long id)
@@ -330,12 +320,7 @@ namespace InkboundAccess.Screens
                     _channel.Refresh(); _input.Refresh();
                 }
                 if (Ready) SyncInputText();
-                bool visible = _visual.IsVisible();
-                if (_lastReady != Ready || _lastSend != CanSend || _lastVisible != visible)
-                {
-                    _lastReady = Ready; _lastSend = CanSend; _lastVisible = visible;
-                    _root.Refresh(); _channel.Refresh(); _input.Refresh();
-                }
+
             }, announce: false);
         });
 
@@ -351,6 +336,7 @@ namespace InkboundAccess.Screens
             if (_visual != visual) RemovePanel();
             _screen = __instance; _visual = visual; _messaging = comps.messaging;
             _playerAccount = comps.playerAccount;
+            ScreenLifecycle.Schedule(Tick);
             GameText.Localization = comps.localizationRo;
         });
 

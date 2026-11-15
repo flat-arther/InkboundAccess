@@ -70,6 +70,7 @@ namespace InkboundAccess.Screens
                 Guard(() => Leave(visual, state));
             });
             Sync(visual, state);
+            ScreenLifecycle.Track(visual, state.Root);
             UIManager.Instance.Add(state.Root);
         }
 
@@ -106,7 +107,7 @@ namespace InkboundAccess.Screens
                 state.Root.Remove(state.Choices[handle], destroy: true);
                 state.Choices.Remove(handle);
             }
-            foreach (var widget in state.Root.Walk()) widget.Refresh();
+            state.Root.Refresh();
             if (focus != null) manager.RestoreFocus(state.Root, focus, announce: false);
             state.Dirty = false;
         }

@@ -81,9 +81,234 @@ public static class RefreshChecks
         Check(unmounts == 0, "Refresh unmounted the screen root");
         CheckPartyInviteIds(manager);
         CheckKeyDown(manager);
+        CheckDialogDefaults();
+        CheckDialogReopening();
+        CheckLivePredicates();
+        CheckScheduledUpdates();
         CheckContinuousRefreshSpeech();
+        CheckNavigationAndModalReturn();
         CheckTutorialRows();
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckNavigationAndModalReturn()
+    {
+        var manager = new UIManager();
+        var root = new Panel("return-owner");
+        var tree = root.Add(new Tree("return-tree") { SimplifyNavigation = true });
+        var parent = tree.Add(new TreeItem("return-parent"));
+        var child = parent.Add(new TreeItem("return-child"));
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
+        manager.Add(root, announce: false, focusTarget: child);
+        int transitions = 0;
+        manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
+        var left = new InputEvent();
+        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(left, new object[] { Key.LeftArrow });
+        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(left, new object[] { InputPhase.Press });
+        manager.Dispatch(left);
+        Check(manager.FocusedWidget == parent && !parent.Expanded,
+            "Simplified Left must collapse and focus the parent");
+        Check(announcement.GetValue(manager) != null,
+            "Simplified Left must announce the manager's repaired parent focus");
+        Check(transitions == 1, "Simplified Left must produce one focus transition");
+        announcement.SetValue(manager, null);
+        manager.SetFocus(parent);
+        Check(transitions == 1 && announcement.GetValue(manager) == null,
+            "Setting the current focus again must be a no-op, not a speech workaround");
+        manager.Refocus();
+        Check(announcement.GetValue(manager) != null, "An intentional reread must use Refocus");
+        announcement.SetValue(manager, null);
+        for (int opening = 0; opening < 2; opening++)
+        {
+            var modal = new Panel("return-modal") { Layer = 100 };
+            modal.Add(new StaticText("return-modal:text"));
+            manager.Add(modal, announce: false);
+            int before = transitions;
+            manager.Remove(modal.Id, destroy: true);
+            Check(manager.FocusedWidget == parent && announcement.GetValue(manager) != null,
+                "Queue removal alone must announce remembered focus on every cycle");
+            Check(transitions == before + 1, "Modal closure must produce one focus transition");
+            announcement.SetValue(manager, null);
+            var capture = manager.CaptureFocus(root);
+            manager.RestoreFocus(root, capture, announce: false);
+            Check(announcement.GetValue(manager) == null,
+                "Equivalent background restoration must stay silent");
+        }
+        manager.SetFocus(child, announce: false, exact: true);
+        transitions = 0;
+        parent.Collapse(silent: true);
+        Check(manager.FocusedWidget == parent && transitions == 1 && announcement.GetValue(manager) == null,
+            "Silent subtree updates must let the manager repair focus without speech");
+        manager.SetFocus(child, announce: false, exact: true);
+        transitions = 0;
+        parent.Collapse();
+        Check(manager.FocusedWidget == parent && transitions == 1 && announcement.GetValue(manager) != null,
+            "Direct ancestor collapse must repair and announce focus once");
+        announcement.SetValue(manager, null);
+        var lower = new Panel("return-lower") { Layer = 100 };
+        lower.Add(new StaticText("return-lower:text"));
+        manager.Add(lower, announce: false);
+        var upper = new Panel("return-upper") { Layer = 200 };
+        var upperText = upper.Add(new StaticText("return-upper:text"));
+        manager.Add(upper, announce: false);
+        transitions = 0;
+        manager.Remove(lower.Id, destroy: true);
+        Check(manager.FocusedWidget == upperText && transitions == 0 && announcement.GetValue(manager) == null,
+            "Removing a covered root must not restore or announce another root");
+        manager.Remove(upper.Id, destroy: true);
+        Check(manager.FocusedWidget == parent && transitions == 1 && announcement.GetValue(manager) != null,
+            "Closing the remaining top root must restore the remembered path once");
+        manager.Destroy();
+    }
+
+    private static void CheckDialogReopening()
+    {
+        var manager = new UIManager();
+        bool visible = false;
+        var underlying = new Panel("underlying");
+        underlying.Hidden = new Dynamic<bool>(() => visible);
+        var background = underlying.Add(new StaticText("background"));
+        manager.Add(underlying, announce: false);
+        var text = new StaticText("reopen:text");
+        var dialog = Dialog.Make("reopen", "", new[] { text }, new[] { new Button("reopen:accept") });
+        dialog.Layer = 100;
+        dialog.Hidden = new Dynamic<bool>(() => !visible);
+        manager.Add(dialog, announce: false);
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
+        for (int opening = 0; opening < 2; opening++)
+        {
+            visible = true;
+            manager.Batch(() => background.Refresh(), announce: false);
+            Check(manager.FocusedWidget == background && announcement.GetValue(manager) == null,
+                "An unrelated background refresh must not discover a newly visible dialog or move focus");
+            manager.RootStateChanged(dialog);
+            Check(manager.FocusedWidget == text && announcement.GetValue(manager) != null,
+                "Every native dialog opening must move focus and queue its announcement");
+            manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+            background.Refresh();
+            Check(announcement.GetValue(manager) == null, "Ordinary refresh must not repeat opening speech");
+            visible = false;
+            manager.RootStateChanged(dialog);
+            Check(manager.ActiveRoot == underlying, "Dialog hiding must return to the underlying root");
+            manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+        }
+        var cover = new Panel("cover-reopening") { Layer = 200 };
+        var coverText = cover.Add(new StaticText("cover-reopening:text"));
+        manager.Add(cover, announce: false);
+        visible = true;
+        manager.RootStateChanged(dialog);
+        Check(manager.FocusedWidget == coverText && announcement.GetValue(manager) == null,
+            "A dialog reopening under another modal must not steal focus or announce");
+        manager.Destroy();
+    }
+
+    private static void CheckLivePredicates()
+    {
+        var manager = new UIManager();
+        var root = new Panel("live-predicates");
+        bool hidden = false, enabled = true;
+        int activations = 0;
+        var first = root.Add(new Button("live:first", () => activations++)
+        { Hidden = new Dynamic<bool>(() => hidden), Enabled = new Dynamic<bool>(() => enabled) });
+        var second = root.Add(new Button("live:second"));
+        manager.Add(root, announce: false, focusTarget: first);
+        enabled = false;
+        Check(!first.Activate() && manager.FocusedWidget == first, "Disabled predicates are live at activation without refresh");
+        enabled = true;
+        hidden = true;
+        Check(!manager.SetFocus(first) && !first.Activate(), "Hidden predicates are live at focus and activation without refresh");
+        var input = new InputEvent();
+        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.DownArrow });
+        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { InputPhase.Press });
+        manager.Dispatch(input);
+        Check(manager.FocusedWidget == second && activations == 0, "Input repairs a hidden focus from live predicates");
+        hidden = false;
+        manager.SetFocus(first, announce: false);
+        int hiddenReads = 0, enabledReads = 0;
+        var unrelated = root.Add(new Button("live:unrelated")
+        {
+            Hidden = new Dynamic<bool>(() => { hiddenReads++; return false; }),
+            Enabled = new Dynamic<bool>(() => { enabledReads++; return true; }),
+        });
+        hiddenReads = enabledReads = 0;
+        unrelated.Label = "Updated content";
+        unrelated.Refresh();
+        Check(hiddenReads == 0 && enabledReads == 0,
+            "Content updates must not evaluate or snapshot an unfocused widget's predicates");
+        var queued = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
+        manager.Refocus(root);
+        var announcement = queued.GetValue(manager);
+        manager.SetFocus(first, announce: false);
+        Check(ReferenceEquals(announcement, queued.GetValue(manager)), "Equivalent silent focus must preserve pending speech");
+        manager.Destroy();
+    }
+
+    private static void CheckScheduledUpdates()
+    {
+        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle");
+        var schedule = lifecycle.GetMethod("Schedule", BindingFlags.Static | BindingFlags.NonPublic);
+        var tick = lifecycle.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic);
+        var shutdown = lifecycle.GetMethod("Shutdown", BindingFlags.Static | BindingFlags.NonPublic);
+        shutdown.Invoke(null, null);
+        int changes = 0;
+        Action changed = () => changes++;
+        schedule.Invoke(null, new object[] { changed });
+        schedule.Invoke(null, new object[] { changed });
+        tick.Invoke(null, null);
+        Check(changes == 1, "Native updates in the same frame must coalesce");
+        tick.Invoke(null, null);
+        Check(changes == 1, "No native event means no content refresh on later ticks");
+        schedule.Invoke(null, new object[] { changed });
+        shutdown.Invoke(null, null);
+        tick.Invoke(null, null);
+        Check(changes == 1, "Shutdown must retire queued screen updates");
+    }
+
+    private static void CheckDialogDefaults()
+    {
+        var manager = new UIManager();
+        int accepted = 0, cancelled = 0;
+        var text = new StaticText("default:text");
+        var accept = new Button("default:accept", () => accepted++);
+        var cancel = new Button("default:cancel", () => cancelled++);
+        var dialog = Dialog.Make("default", "", new[] { text }, new[] { accept, cancel });
+        dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); cancelled++; } });
+        manager.Add(dialog, announce: false, focusTarget: text);
+        void Tap(Key key)
+        {
+            foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
+            {
+                var input = new InputEvent();
+                typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+                typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+                manager.Dispatch(input);
+            }
+            manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+        }
+        Tap(Key.Enter);
+        Check(accepted == 1 && cancelled == 0 && manager.FocusedWidget == text,
+            "Enter on text must bubble to the affirmative dialog default without moving focus");
+        Tap(Key.Escape);
+        Check(accepted == 1 && cancelled == 1, "Escape must remain independent of the affirmative default");
+        accept.Enabled = false;
+        Tap(Key.Enter);
+        Check(accepted == 1 && cancelled == 1, "Disabled affirmative action must not fall back to Cancel");
+        accept.Enabled = true;
+        accept.Hidden = true;
+        Tap(Key.Enter);
+        Check(accepted == 1 && cancelled == 1, "Hidden default action must not activate");
+        accept.Hidden = false;
+        dialog.SetButtons(new[] { cancel, accept }, 1);
+        Tap(Key.Enter);
+        Check(accepted == 2 && cancelled == 1, "An explicitly selected default must override button order");
+        manager.SetFocus(cancel, announce: false);
+        Tap(Key.Enter);
+        Check(accepted == 2 && cancelled == 2, "A focused button must handle Enter before the dialog default");
+        manager.Destroy();
+        var info = Dialog.Make("info", "", new[] { new StaticText("info:text") }, Array.Empty<Button>());
+        Check(info.ButtonRow == null && info.DefaultAction == null && info.Children.Count == 1,
+            "An Escape-only screen must not create an empty action row or a default button");
+        info.Destroy();
     }
 
     private static void CheckTutorialRows()

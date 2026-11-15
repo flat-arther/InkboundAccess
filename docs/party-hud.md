@@ -73,8 +73,8 @@ Vanished members and removed augments/sets are removed, with focus restored by w
 
 The member actions menu mounts a List widget as its root, with action buttons as direct children.
 It uses Up/Down navigation without an enclosing panel or Tab/Shift+Tab navigation.
-The member actions list mirrors the native menu: Kick (subject to current party leadership),
-Report and Close. Native Block/Unblock is available only for openings from chat. Targets are
+The member actions list mirrors the native menu: Kick (subject to current party leadership)
+and Report; Escape closes the list. Native Block/Unblock is available only for openings from chat. Targets are
 rechecked before activation; a departed party member closes the actions menu. Opening a menu
 does not submit any social action.
 
@@ -82,7 +82,7 @@ Invite players opens the native invitation/matchmaking screen through its panel 
 The accessible window has a Parties/Friends tab strip. Both pages are prepared before
 mounting, and the initial announcement lands on the native selected tab (normally Parties).
 Parties contains the native restriction message when applicable, Run types and Party sizes
-checkbox lists, Search, then Close. Friends contains one friend list, Refresh, then Close.
+checkbox lists and Search. Friends contains one friend list and Refresh. Escape closes either page.
 Loading and empty states appear inside the friend list. Native labels and eligibility remain
 authoritative; unavailable friends remain readable with an Enabled predicate preventing activation.
 Friend rows include online state and, when available, whether they are playing Inkbound in

@@ -32,8 +32,6 @@ namespace InkboundAccess.Screens
         private static float? _guardianObjectiveAt;
         private static Dialog _dialog;
         private static bool _covered;
-        private static Widget _owner;
-        private static UIManager.FocusCapture _focus;
         private static EntityHandle _npc = EntityHandle.InvalidEntity;
         private static string _npcName;
         private static int _enemy = -1;
@@ -379,14 +377,14 @@ namespace InkboundAccess.Screens
             if ((_lesson.Step == Lesson.FindNpc || _lesson.Step == Lesson.ApproachNpc)
                 && !_npc.IsValid) return;
             var manager = UIManager.Instance;
-            _owner = manager.ActiveRoot; _focus = manager.CaptureFocus(_owner);
+            var owner = manager.ActiveRoot;
             var rows = TutorialDialogContent.Create("modtutorial", Body());
             _dialog = Dialog.Make("modtutorial", new Dynamic<string>(() => _lesson.Step == Lesson.Walk
                 ? GameViewScreen.View.Label.Get() : _lesson.Step == Lesson.Equipment
                 ? GameViewScreen.Root.Find(w => w.Id == "equipment")?.Label.Get()
                 : Loc.T("tutorial.heading." + _lesson.Step)), rows,
                 new[] { new Button("modtutorial:continue", Acknowledge) { Label = new Dynamic<string>(() => Loc.T("tutorial.continue")) } });
-            _dialog.Layer = Math.Max(80, _owner.GetLayer() + 1);
+            _dialog.Layer = Math.Max(80, owner.GetLayer() + 1);
             _dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
             _covered = false;
             manager.Add(_dialog, focusTarget: rows[0]);
@@ -408,12 +406,7 @@ namespace InkboundAccess.Screens
             if (_dialog == null) return;
             var dialog = _dialog; _dialog = null;
             _covered = false;
-            var manager = UIManager.Instance;
-            bool restore = manager?.ActiveRoot == dialog;
             dialog.RemoveFromParent(destroy: true);
-            if (restore && _owner?.Manager == manager && manager?.ActiveRoot == _owner)
-                manager.RestoreFocus(_owner, _focus, announce: false);
-            _owner = null; _focus = null;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.NpcDialogueScreen), "HandleEventOpenNpcDialogueScreen")]

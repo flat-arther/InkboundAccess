@@ -37,14 +37,13 @@ they otherwise produce misleading rows such as `-` or `0` without context.
 
 | Control | Action |
 | --- | --- |
-| Tab / Shift+Tab | Move between visible dropdowns, Details and Close |
+| Tab / Shift+Tab | Move between visible dropdowns and Details |
 | Enter / Space on dropdown | Open its options |
 | Up/Down in options or Details | Browse rows |
 | Enter on an option | Select an eligible rank or challenge |
-| Enter / Space on Close | Close through the native button |
 | Escape | Close an open dropdown first; otherwise close the panel |
 
-Selection and Close use initial key-down without repeats; navigation retains repeats.
+Selection and Escape use initial key-down without repeats; navigation retains repeats.
 Native party leadership, hub eligibility, transaction locks and challenge unlocks
 are rechecked before selection. Browsing either dropdown leaves the applied party
 configuration unchanged; selecting a normal rank clears an applied challenge, while

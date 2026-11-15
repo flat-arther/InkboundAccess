@@ -33,6 +33,7 @@ namespace InkboundAccess.UI
         Reorder,
         Children,
         State,
+        RootState,
     }
 
     public readonly struct Change

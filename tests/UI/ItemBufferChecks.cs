@@ -209,14 +209,14 @@ public static class ItemBufferChecks
         var source = assembly.GetType("InkboundAccess.Buffers.ItemBufferSources");
         var subjectType = source.GetNestedType("Subject", BindingFlags.NonPublic);
         var lines = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", "Art description: " + Loc.T("artwork.binding.c1MVGCPC"), 2, 3, 5 });
+            new object[] { "Physical binding", 2, 3, 5 });
         Check(lines.Count == 3, "Binding metadata must have three entries");
-        Check(lines[0].StartsWith("Physical binding\nArt description: "), "Type/art first");
+        Check(lines[0] == "Physical binding", "Binding metadata begins with type alone");
         Check(lines[1].Contains("2") && lines[2] == "3 remaining\n5 turn cooldown", "Will/cooldown order");
         var readyHeader = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", "Art description: Artwork", 2, 0, 5 });
+            new object[] { "Physical binding", 2, 0, 5 });
         var tooltipHeader = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", null, 2, 0, 5 });
+            new object[] { "Physical binding", 2, 0, 5 });
         Check(readyHeader[2] == "5 turn cooldown" && tooltipHeader[2] == readyHeader[2],
             "Ready bindings must omit zero remaining in both layouts");
         Check(tooltipHeader[0] == "Physical binding" && !tooltipHeader.Any(line => line.Contains("Art description")),

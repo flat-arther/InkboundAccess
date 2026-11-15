@@ -16,11 +16,21 @@
   selection, reroll or closure so they cannot affect a closed or replacement UI; preserve required
   native completion bookkeeping exactly once. Keep visual animations where they can run independently.
 - Refresh mounted UIs in place: retain the root and unaffected widgets, update only changed text,
-  state or subtrees, and restore focus with `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`).
+  state or subtrees. Use `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`) when replacing
+  controls within a mounted UI, not for ordinary screen closure or unchanged controls.
   Use stable focus keys, restore equivalent controls silently, and never steal focus from another
   root. Do not unmount/remount a UI to refresh it; remove roots only for actual closure, destruction
   or replacement of the native visual. Reference the focus restoration in
   `D:\games\Accessibility-mod-template\Accessibility-Mod-Template\src\UI\uiManager\CAIUIScreenManager.lua`.
+- The UI manager owns queue transitions and remembered focus paths. When a root closes or hides,
+  let the manager select the next root, descend its remembered path and announce once. Do not
+  capture an underlying screen's focus on opening or silently refocus it on closing. Tree collapse
+  likewise changes visibility and lets the manager repair focus once; do not silently move focus
+  and then focus the same control again for speech. Use `Refocus` only for an intentional reread.
+- Drive UI content refresh and root lifecycle notifications from authoritative game state changes
+  and native refresh events. Hidden and Enabled are live predicates read by focus/navigation and
+  activation/input, not cached availability snapshots. Do not poll predicates or rebuild screens
+  per frame to discover changes; retain real loading, modal and transaction locks.
 - Prime the intended tab and build its page before mounting a UI. For direct links, prepare
   the target's ancestors and pass its focus key or widget to `UIManager.Add`; the first
   focus announcement must land on the requested control, without an intermediate tab stop.

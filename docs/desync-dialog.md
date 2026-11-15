@@ -1,9 +1,9 @@
 # Desync dialog
 
 The accessible dialog contains one native waiting/error text row followed by the
-action buttons. Empty native text is omitted. Cancel, Continue, Quit and Close
+action buttons. Empty native text is omitted. Cancel, Continue and Quit
 follow native visibility and availability; the current game hides Continue in
-all its modes. Close represents the native X button. Cancel stops waiting for a
+all its modes. Escape handles closure. Cancel stops waiting for a
 report and exposes the native Quit action; it does not dismiss the dialog.
 
 - Up/Down or Tab/Shift+Tab move between the text and action buttons.

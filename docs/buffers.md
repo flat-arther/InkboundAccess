@@ -75,7 +75,7 @@ Gameplay adds these sources after Interface, in this cycle order:
    Movement committed by a binding reduces the current radius, without shrinking the maximum. God mode
    reads unlimited. Outside combat movement is unrestricted, so the combat meter is omitted.
 2. Review cursor: the scanner-selected object, re-resolved by stable ID against current visible
-   scanner state. The title identifies the object; entries contain description, health/shield
+   scanner state. The first entry is the object's name, followed by description, health/shield
    and visible effects/mechanics where applicable. **No distance, direction, list position or
    interaction state is added.** Ordinary scanner navigation retains its existing readouts.
 3. Navigation cursor: the object under the navigation cursor, with the same object information

@@ -71,7 +71,13 @@ namespace InkboundAccess.Screens
             Action = e => { e.Prevent(); close.Activate(e); },
         });
 
-        /// <summary>A new opening starts at the active tab, not at the previous opening's Close button.</summary>
+        internal static void BindClose(Widget panel, Action close) => panel.Bind(new InputBinding
+        {
+            Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+            Action = e => { e.Prevent(); close(); },
+        });
+
+        /// <summary>A new opening starts at the active tab.</summary>
         internal static void ResetFocus(Panel panel, TabControl tabs)
         {
             foreach (var widget in panel.Walk())

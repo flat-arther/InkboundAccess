@@ -27,7 +27,7 @@ O is a remappable game action in InputBindings.json. It acts only on the initial
 held repeats. Shared dispatch handles initial-press silencing; readouts do not request interruption.
 The action and Party tooltips query native tracked IDs and collect current quest information
 on every read. Widgets retain stable quest/reward identities, not progress snapshots. Structural
-refresh uses Party's existing ticker and restores focus by widget identity.
+refresh follows native Party data updates and restores focus by widget identity.
 
 Enter opens the native Logbook direct link; it does not toggle tracking, accept/turn in a quest
 or claim a reward. Those actions remain in their existing native screens and conversations.

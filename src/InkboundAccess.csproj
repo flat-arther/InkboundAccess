@@ -27,6 +27,7 @@
     <Reference Include="Unity.InputSystem" HintPath="$(GameManaged)\Unity.InputSystem.dll" Private="false" />
     <Reference Include="Unity.Mathematics" HintPath="$(GameManaged)\Unity.Mathematics.dll" Private="false" />
     <Reference Include="Unity.Localization" HintPath="$(GameManaged)\Unity.Localization.dll" Private="false" />
+    <Reference Include="Unity.ResourceManager" HintPath="$(GameManaged)\Unity.ResourceManager.dll" Private="false" />
     <Reference Include="FMODUnity" HintPath="$(GameManaged)\FMODUnity.dll" Private="false" />
     <Reference Include="Cinemachine" HintPath="$(GameManaged)\Cinemachine.dll" Private="false" />
   </ItemGroup>

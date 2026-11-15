@@ -31,7 +31,7 @@ namespace InkboundAccess.Screens
         private static TreeItem _bindings, _vestiges, _consumables;
         private static AbilityHandScreenVisual _bindingHand;
         private static InventoryHandScreenVisual _inventoryHand;
-        private static float _nextRefresh;
+
         private static int _player = -1;
         private static int? _moveTo;
         private static EntityHandle _movingItem;
@@ -198,10 +198,9 @@ namespace InkboundAccess.Screens
             return row;
         }
 
-        internal static void Tick() => Guard(() =>
+        internal static void Refresh() => Guard(() =>
         {
-            if (_tree == null || !Available || Time.unscaledTime < _nextRefresh) return;
-            _nextRefresh = Time.unscaledTime + .2f;
+            if (_tree == null || !Available) return;
             if (_player != Player.Handle) { Reset(); _player = Player.Handle; }
             var manager = UIManager.Instance;
             var focus = manager.CaptureFocus(_tree);
@@ -224,6 +223,11 @@ namespace InkboundAccess.Screens
                 else if (Time.unscaledTime > _moveDeadline) _moveTo = null;
             }
         });
+
+        internal static void Tick()
+        {
+            if (_moveTo.HasValue && Time.unscaledTime > _moveDeadline) _moveTo = null;
+        }
 
         private static void ReadBinding(int slot)
         {
@@ -350,7 +354,7 @@ namespace InkboundAccess.Screens
 
         internal static void Reset()
         {
-            Identities.Clear(); _player = -1; _moveTo = null; _nextRefresh = 0;
+            Identities.Clear(); _player = -1; _moveTo = null;
             if (_bindings == null) return;
             foreach (var category in new[] { _bindings, _vestiges, _consumables })
             {
@@ -365,9 +369,9 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(AbilityHandScreen), "OnRegisterVisual")]
-        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; _nextRefresh = 0; });
+        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(InventoryHandScreen), "OnRegisterVisual")]
-        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; _nextRefresh = 0; });
+        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
     }
 }

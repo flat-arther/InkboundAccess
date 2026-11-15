@@ -39,11 +39,10 @@ namespace InkboundAccess.Screens
         private static int _quotedCost;
         private static bool _mounted, _ownsPreview, _previewOpening, _buying, _purchaseSeenBusy, _dirty;
         private static bool _closing;
-        private static float _nextRefresh;
+
         private static Dictionary<string, Target> Targets = new Dictionary<string, Target>();
         private static readonly HashSet<CosmeticSlotType> Types = new HashSet<CosmeticSlotType>();
         private static readonly HashSet<CosmeticSlotType> KnownTypes = new HashSet<CosmeticSlotType>();
-        private static readonly Dictionary<Widget, (bool, bool, string)> States = new Dictionary<Widget, (bool, bool, string)>();
         internal static bool BlocksWorldInput => _shell != null && _shell.IsVisible();
         private static bool Visible => BlocksWorldInput && _store != null && _store.IsVisible();
         private static bool PreviewReady => _ownsPreview && _buy != null && _buy.IsVisible() && _buy.IsInteractable() && !_buy.isLocked;
@@ -82,7 +81,7 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             _root = new Panel("store") { Layer = 65, TrapInput = true, Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_LevelPassStoreTitle")),
-                Hidden = new Dynamic<bool>(() => !Visible), Enabled = new Dynamic<bool>(() => Ready) };
+                Hidden = new Dynamic<bool>(() => !BlocksWorldInput), Enabled = new Dynamic<bool>(() => Ready) };
             _tree = _root.Add(new Tree("store:tree") { Label = new Dynamic<string>(() => HasBalance
                 ? Loc.T("store.tree_balance", new { amount = Balance.ToString("N0"), currency = CurrencyName(Balance) }) : Loc.T("store.tree_loading")) });
             _filters = _root.Add(new ListWidget("store:filters") { Label = new Dynamic<string>(() => Loc.T("store.filters")) });
@@ -98,7 +97,7 @@ namespace InkboundAccess.Screens
                         if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == native.IsChecked) return;
                         // Use the native checkbox handler while our visual preview owns the native top layer.
                         native.Button.PlaySelectAudio(); native.Toggle();
-                        _store.OnFilterUpdated?.Invoke(_store.hideFullyOwnedCosmeticPagesCheckbox.IsChecked); _dirty = true;
+                        _store.OnFilterUpdated?.Invoke(_store.hideFullyOwnedCosmeticPagesCheckbox.IsChecked); DataChanged();
                     }),
                 });
             }
@@ -107,10 +106,9 @@ namespace InkboundAccess.Screens
                 ValueSetter = value => Guard(() =>
                 {
                     if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == hide.IsChecked) return;
-                    hide.Button.PlaySelectAudio(); hide.Toggle(); _store.OnFilterUpdated?.Invoke(hide.IsChecked); _dirty = true;
+                    hide.Button.PlaySelectAudio(); hide.Toggle(); _store.OnFilterUpdated?.Invoke(hide.IsChecked); DataChanged();
                 }) });
-            var close = _root.Add(new Button("store:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
-            SettingsControls.BindClose(_root, close);
+            SettingsControls.BindClose(_root, () => Guard(Close));
             _root.BindGameAction("OpenStore", e => { e.Prevent(); Guard(Close); }, "cosmetics.close");
         }
         private static void Close()
@@ -160,7 +158,7 @@ namespace InkboundAccess.Screens
                 if (_filters.Children.Any(w => w.Id == id)) continue;
                 var filter = type;
                 _filters.Add(new Checkbox(id) { Label = new Dynamic<string>(() => TypeName(filter)), ValueGetter = () => Types.Contains(filter),
-                    ValueSetter = enabled => { if (enabled) Types.Add(filter); else Types.Remove(filter); _dirty = true; } }, _filters.Children.Count - 1);
+                    ValueSetter = enabled => { if (enabled) Types.Add(filter); else Types.Remove(filter); DataChanged(); } }, _filters.Children.Count - 1);
             }
             var nextTargets = new Dictionary<string, Target>();
             var visibleSets = new List<(Data.CosmeticSetData Set, List<Target> Items)>();
@@ -291,48 +289,39 @@ namespace InkboundAccess.Screens
         }
         internal static void Tick() => Guard(() =>
         {
-            if (_shell == null || _store == null) { RemoveStore(); return; }
+            if (_shell == null) { RemoveStore(); return; }
+            if (_store == null) return;
             if (_root == null && Ready)
             {
                 ScreenOpening.Mark(ScreenName.LevelPassStore, "native catalogue ready");
-                Build(); _dirty = true;
+                Build(); DataChanged();
             }
             if (_root == null) return;
             if (_buying)
             {
                 if (_buy != null && _buy.isLocked) _purchaseSeenBusy = true;
-                if (_buy == null || !_buy.IsVisible() || (_purchaseSeenBusy && !_buy.isLocked)) { _buying = false; _dirty = true; }
+                if (_buy == null || !_buy.IsVisible() || (_purchaseSeenBusy && !_buy.isLocked)) { _buying = false; DataChanged(); }
             }
-            if (_dirty || Time.unscaledTime >= _nextRefresh)
+            if (_dirty)
             {
-                _nextRefresh = Time.unscaledTime + .25f;
-                (_root.Manager ?? UIManager.Instance).Batch(() => { Reconcile(); Refresh(_root); }, announce: false);
+                (_root.Manager ?? UIManager.Instance).Batch(() => { Reconcile(); }, announce: false);
             }
             if (!_mounted && Ready)
             {
-                _mounted = true; UIManager.Instance.Add(_root, focusTarget: _tree.GetDefaultChild());
+                _mounted = true; ScreenLifecycle.Track(_shell, _root); ScreenLifecycle.Track(_store, _root); UIManager.Instance.Add(_root, focusTarget: _tree.GetDefaultChild());
                 ScreenOpening.Mark(ScreenName.LevelPassStore, "accessible focus");
             }
             UpdatePreview();
-            if (_confirmation != null) _confirmation.Manager.Batch(() => Refresh(_confirmation), announce: false);
         });
-        private static void Refresh(Widget root)
-        {
-            foreach (var widget in root.Walk())
-            {
-                var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel());
-                if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                States[widget] = state; widget.Refresh();
-            }
-            foreach (var widget in States.Keys.Where(w => w.Destroyed).ToArray()) States.Remove(widget);
-        }
+        internal static void DataChanged() { _dirty = true; ScreenLifecycle.Schedule(Tick); }
+
         private static void RemoveStore()
         {
             CancelConfirmation();
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _tree = null; _filters = null; _previewId = null;
             _closing = false;
-            _mounted = _ownsPreview = _previewOpening = _buying = _purchaseSeenBusy = false; Targets.Clear(); States.Clear();
+            _mounted = _ownsPreview = _previewOpening = _buying = _purchaseSeenBusy = false; Targets.Clear();
         }
         internal static void Shutdown() { RemoveStore(); _shell = null; _store = null; _buy = null; _assets = null; _network = null; _inventory = null; _currency = null; }
         [HarmonyPostfix, HarmonyPatch(typeof(LevelPassStoreScreen), "OnRegisterVisual")]
@@ -348,12 +337,14 @@ namespace InkboundAccess.Screens
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreen), "OnRegisterVisual")]
         private static void RegisterBuy(StoreBuyItemScreenVisual visual) => Guard(() => _buy = visual);
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreenVisual), nameof(StoreBuyItemScreenVisual.Set))]
-        private static void SetPreview(StoreBuyItemScreenVisual __instance) => Guard(() => { if (__instance == _buy) _dirty = true; });
+        private static void SetPreview(StoreBuyItemScreenVisual __instance) => Guard(() => { if (__instance == _buy) DataChanged(); });
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>
         {
-            if (ReferenceEquals(__instance, _shell)) { RemoveStore(); _shell = null; }
-            if (ReferenceEquals(__instance, _store)) { RemoveStore(); _store = null; }
+            // The catalogue hides before its shell closes. Retain the disabled modal until
+            // the shell releases world input, and clear that owner before restoring focus.
+            if (ReferenceEquals(__instance, _shell)) { _shell = null; RemoveStore(); }
+            if (ReferenceEquals(__instance, _store)) { _store = null; if (_shell == null) RemoveStore(); }
             if (ReferenceEquals(__instance, _buy)) { CancelConfirmation(); _buy = null; }
         });
     }

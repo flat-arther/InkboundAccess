@@ -26,8 +26,6 @@ stat values remain in their existing Player Stats rows.
 | Right / Left | Expand/enter a category or return/collapse |
 | Home / End | First/last row at the current tree level |
 | Ctrl+Home / Ctrl+End | First/last visible tree row |
-| Tab / Shift+Tab | Move between the tree and Close |
-| Enter / Space on Close | Close through the native button |
 | Escape | Close through the native button |
 
 Stat leaves are read-only. Focus invokes native stat hover/unhover callbacks and

@@ -18,6 +18,12 @@ namespace InkboundAccess.Screens
             {
                 if (button != null && button.CanBeActivated()) button.PlayHoverAudio();
             });
+            if (button != null)
+            {
+                System.Action changed = () => ScreenLifecycle.Refresh(widget);
+                button.StateChangedSignal.AddListener(changed);
+                widget.Own(() => button.StateChangedSignal.RemoveListener(changed));
+            }
             return widget;
         }
 

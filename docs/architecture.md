@@ -35,6 +35,7 @@
     and floor edges without treating units and pickups as cursor obstacles.
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
     `Message` for deferred/composed strings.
+    Unity initialization and selected-locale notifications reload the mod tables without a frame poll.
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits
     `InputEvent`s and handles repeats. Game actions (`RegisterGameAction`) are remappable through
     `BepInEx/config/InkboundAccess/InputBindings.json`.
@@ -42,6 +43,9 @@
     input dispatch along it and focus announcements; `Widget` and `Widgets/` (lists, panels, dialogs, menus,
     dropdowns, trees, tabs, grids, tables, sliders).
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
+    `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game
+    thread. `Screens/ScreenUpdates` connects native data refresh endpoints to affected adapters.
+    Predicates remain live; unrelated content updates do not reconcile global root ownership.
     `UIPreferences` provides per-role announcement gates and Civ-style navigation preferences;
     `TypeaheadSearch` ports Civ's matching, ranking and candidate providers; `TypeToFind` owns
     persistent queries and their focus/action lifecycle for lists, trees, grids and tables.
@@ -75,7 +79,7 @@
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
-    a separate Tab sequence of glossary/reset/close actions. It also supplies gameplay chord capture.
+    a separate Tab sequence of glossary/reset actions. It also supplies gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
     rewards requiring confirmation using shared dialogs; see [Notifications](notifications.md).
     `EquipmentHud` adds the binding/consumable/vestige/trinket tree alongside the gameplay View and owns
@@ -97,7 +101,7 @@
     sharing the draft tree's set breakdown. See [item replacement](item-swap.md).
     `EndRunScreen` presents collapsed run-results branches and native action buttons, with
     auxiliary party and explicit-card views. See [run results](run-results.md).
-    `RunStartScreen` presents the native run introduction as a dialog of text rows and Close,
+    `RunStartScreen` presents the native run introduction as a dialog of text rows closed with Escape,
     with once-only intro bookkeeping. See [run-start summary](run-start.md).
     `RunConfigScreen` adapts Inkwell Dive Rank with leader-only Rank/Challenge dropdowns
     and one shared live read-only Details list. See [run configuration](run-config.md).

@@ -34,6 +34,10 @@ public static class RunConfigChecks
         Check(details.Children.Count == 1 && details.Children[0] is StaticText
             && details.Children[0].Id == details.Id + ":loading", "Missing single loading text row");
         Check(oldRow.Destroyed, "Stale details survived loading");
+        details.ClearChildren();
+        Call("BeginLoading", 0, "casual");
+        Check(details.Children.Count == 1 && details.Children[0].Id == details.Id + ":loading",
+            "Loading must populate empty details without depending on a previous row");
         Check((bool)Field("_pending").GetValue(null), "Submission is not pending");
         Call("FinishLoading");
         Check(!(bool)Field("_pending").GetValue(null) && (bool)Field("_dirty").GetValue(null),

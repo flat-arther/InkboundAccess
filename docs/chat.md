@@ -12,7 +12,7 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | Backslash (`\`) in gameplay, Equipment or Party | Open chat using the current send channel (`OpenChat`) |
 | Shift+Backslash | Open chat set to Party before the first focus announcement (`OpenPartyChat`) |
 | Enter in Message | Commit/send through the native handler; clear the field and keep editing |
-| Tab / Shift+Tab | Move between Message, Channel, History, Message output and Close |
+| Tab / Shift+Tab | Move between Message, Channel, History and Message output |
 | Enter / Space on Channel | Open the Local/Party dropdown; arrows browse, Enter selects, Escape cancels |
 | Up / Down in History or Message output | Browse messages or category dropdowns |
 | Home / End, Page Up / Page Down in a list | Jump within the list |

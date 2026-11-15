@@ -8,6 +8,12 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess { public static class TextUtil { public static string StripRichText(string text) => text?.Trim(); } }
 namespace InkboundAccess.Localization { public static class LocalizationManager { public static bool Has(string table, string key) => true; } }
+// This fixture exercises journal aggregation without a mounted UI or game-thread dispatcher.
+namespace InkboundAccess.Screens
+{
+    internal static class ScreenLifecycle { internal static void Schedule(Action update) { } }
+    internal static class EventLogScreen { internal static void Tick() { } }
+}
 
 internal static class Program
 {

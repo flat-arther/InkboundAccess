@@ -31,7 +31,6 @@ namespace InkboundAccess.Screens
         private static string _parameterBackend;
         private static string[] _parameterVoices;
         private static Widget _owner;
-        private static UIManager.FocusCapture _returnFocus;
         private static int _speechRevision;
         private static string _preview;
         private static float _previewEnd;
@@ -64,7 +63,6 @@ namespace InkboundAccess.Screens
             if (_root?.Manager != null) return;
             var manager = UIManager.Instance;
             _owner = manager.ActiveRoot;
-            _returnFocus = manager.CaptureFocus(_owner);
             _root = new Panel("modsettings") { Label = L("title"), TrapInput = true,
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
             _tree = _root.Add(new Tree("modsettings:tree") { Label = L("title"), ConsumeNavigationAtBoundary = true });
@@ -81,10 +79,12 @@ namespace InkboundAccess.Screens
             BuildControls(Group(_tree, "controls"));
             _speech = Group(_tree, "speech");
             BuildSpeech();
+            Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
+            ScreenReader.SettingsChanged += speechChanged;
+            _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
             // Each button is a Tab stop. This row can grow without changing tree navigation.
             _root.Add(new Button("modsettings:glossary", OpenGlossary) { Label = L("glossary") });
             _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", "reset_confirm", Reset)) { Label = L("reset") });
-            _root.Add(new Button("modsettings:close", Close) { Label = L("close") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
             manager.Add(_root, focusTarget: _tree);
@@ -267,6 +267,13 @@ namespace InkboundAccess.Screens
             var manager = UIManager.Instance;
             if (_owner != null && _owner.Manager != manager) { Close(); return; }
             if (manager.ActiveRoot != _root && _glossary?.Manager == null) StopPreview();
+
+        }
+
+        internal static void RefreshSpeech()
+        {
+            if (_root?.Manager == null) return;
+            var manager = _root.Manager;
             if (_speechRevision != ScreenReader.SettingsRevision)
             {
                 manager.Batch(() =>
@@ -293,10 +300,9 @@ namespace InkboundAccess.Screens
                 if (_glossary?.Manager == manager) manager.Remove(_glossary.Id, destroy: true, announce: false);
                 if (_transient?.Manager == manager) manager.Remove(_transient.Id, destroy: true, announce: false);
                 _glossary = null; _transient = null;
-                manager.Remove(_root.Id, destroy: true, announce: false);
-                if (_owner?.Manager == manager && manager.GetTop() == _owner) manager.RestoreFocus(_owner, _returnFocus);
+                manager.Remove(_root.Id, destroy: true);
             });
-            _root = null; _tree = null; _speech = null; _output = null; _owner = null; _returnFocus = null;
+            _root = null; _tree = null; _speech = null; _output = null; _owner = null;
             Exposed.Clear();
         }
 
@@ -324,16 +330,14 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             var owner = manager.ActiveRoot;
-            var focus = manager.CaptureFocus(owner);
             Dialog dialog = null;
             void Dismiss()
             {
-                manager.Batch(() => { manager.Remove(dialog.Id, destroy: true, announce: false); _transient = null;
-                    if (owner?.Manager == manager && manager.GetTop() == owner) manager.RestoreFocus(owner, focus); });
+                manager.Batch(() => { manager.Remove(dialog.Id, destroy: true); _transient = null; });
             }
             action.Listen(action.OnActivation, e => { if (e.When == EventWhen.After) Dismiss(); });
             dialog = Dialog.Make("modsettings:dialog", L(title), new[] { new StaticText("modsettings:dialog:explanation") { Label = L(prompt) } },
-                new[] { new Button("modsettings:dialog:cancel", Dismiss) { Label = L("cancel") }, action });
+                new[] { action, new Button("modsettings:dialog:cancel", Dismiss) { Label = L("cancel") } });
             dialog.Layer = owner.GetLayer() + 1;
             _transient = dialog;
             dialog.Listen(dialog.OnCancel, e => { if (e.When == EventWhen.After) Dismiss(); });
@@ -358,7 +362,6 @@ namespace InkboundAccess.Screens
         {
             if (_glossary?.Manager != null) return;
             var manager = UIManager.Instance;
-            var focus = manager.CaptureFocus(_root);
             _glossary = new Panel("modsettings:glossary:panel") { Label = L("glossary"), Layer = _root.GetLayer() + 1, TrapInput = true };
             var sounds = _glossary.Add(new ListWidget("modsettings:glossary:list") { Label = L("glossary"), ConsumeNavigationAtBoundary = true });
             foreach (var sound in AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First()))
@@ -370,10 +373,8 @@ namespace InkboundAccess.Screens
             void Dismiss()
             {
                 StopPreview();
-                manager.Batch(() => { manager.Remove(_glossary.Id, destroy: true, announce: false); _glossary = null;
-                    if (_root?.Manager == manager && manager.GetTop() == _root) manager.RestoreFocus(_root, focus); });
+                manager.Batch(() => { manager.Remove(_glossary.Id, destroy: true); _glossary = null; });
             }
-            _glossary.Add(new Button("modsettings:glossary:close", Dismiss) { Label = L("close") });
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Dismiss(); } });
             manager.Add(_glossary, focusTarget: sounds);
@@ -387,12 +388,20 @@ namespace InkboundAccess.Screens
                 // Assemble the small binding subtree before adding it to the full settings tree.
                 // Each Add validates occupied IDs; adding its leaves after attachment repeatedly
                 // scanned every unrelated setting and previously built binding.
-                var group = new TreeItem("modsettings:binding:" + action.Id) { Label = new Dynamic<string>(() => Loc.T(action.Description)) };
+                var group = new TreeItem("modsettings:binding:" + action.Id)
+                {
+                    Label = new Dynamic<string>(() => Loc.T("modsettings.action_bindings", new
+                    {
+                        action = Loc.T(action.Description),
+                        primary = ChordText(ModInput.GetActionBinding(action.Id, 0)),
+                        secondary = ChordText(ModInput.GetActionBinding(action.Id, 1)),
+                    })),
+                };
                 for (int i = 0; i < 2; i++)
                 {
                     int slot = i;
                     var binding = group.Add(new TreeItem(group.Id + ":slot:" + slot) {
-                        Label = new Dynamic<string>(() => Loc.T("modsettings.binding_slot", new { number = slot + 1 })),
+                        Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
                         State = new Dynamic<string>(() => ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
                     binding.Add(new Button(binding.Id + ":unbind", () => SaveBinding(action.Id, null, slot: slot)) { Label = L("unbind") });
@@ -440,14 +449,12 @@ namespace InkboundAccess.Screens
         private static void CaptureBinding(InputBinding action, int slot)
         {
             var manager = UIManager.Instance;
-            var focus = manager.CaptureFocus(_root);
             var panel = new Panel("modsettings:capture") { Label = L("capture"), Layer = _root.GetLayer() + 1, TrapInput = true };
             _transient = panel;
             var capture = panel.Add(new Capture { Label = L("capture_help") });
             void Dismiss()
             {
-                manager.Batch(() => { manager.Remove(panel.Id, destroy: true, announce: false); _transient = null;
-                    if (_root?.Manager == manager && manager.GetTop() == _root) manager.RestoreFocus(_root, focus); });
+                manager.Batch(() => { manager.Remove(panel.Id, destroy: true); _transient = null; });
             }
             capture.Captured = e =>
             {

@@ -14,7 +14,7 @@ remain in chronological history. No tutorial-specific shortcut is added.
 See [Tutorials](tutorials.md).
 
 F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
-Audio glossary, Reset settings and Close buttons reached with Tab/Shift+Tab. Escape clears
+Audio glossary and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
 an active search before cancelling the current dropdown or closing the panel. Closing restores
 the previous focus. Holding F12 does not
 reopen or duplicate the panel. The Controls branch supports immediate rebinding, unbinding and
@@ -56,12 +56,12 @@ Game View's Tab order is gameplay, Equipment, Party, then the [Menu list](hud-me
 includes Chat, Events and an always-present End turn button/status as its last row.
 
 F4 opens the [cosmetic store](store.md) (`OpenStore`); its configured chord or Escape closes it.
-The panel has a catalogue tree, type/aspect/ownership filters and Close. Focus previews visually;
+The panel has a catalogue tree and type/aspect/ownership filters. Focus previews visually;
 Enter on an available item opens purchase confirmation. Object sonar is configured through F12.
 
 F2 opens [Player Stats](player-stats.md) from gameplay or equipment focus
 (`OpenPlayerStats`). The configured chord or Escape closes it. Up/Down browse its
-stat tree, Right/Left expand or collapse categories, and Tab moves to Close.
+stat tree and Right/Left expand or collapse categories.
 
 Focused bindings, ascensions, augments, vestiges, consumables and trinkets use
 [custom item buffers](item-buffers.md) through the existing Alt review controls.
@@ -109,12 +109,15 @@ legacy slot. Key names are Input System `Key` values.
 
 The two-slot format is `{"GameActions":{"ActionId":{"Binding1":{"Key":"F1"},"Binding2":{"Key":"F2"}}}}`.
 Either slot can be `false` to unbind it; omitting a slot keeps its default. Legacy single-chord entries
-remain Binding 1. F12 edits apply immediately, including shortcuts copied to other UI scopes;
+remain the primary binding. Mod Settings calls the slots Primary binding and Secondary binding
+and includes both current chords in each action's label. Symbol keys use localized words such as
+Backslash and Left bracket in shortcut readouts; numpad keys retain their Numpad prefix.
+F12 edits apply immediately, including shortcuts copied to other UI scopes;
 manual file edits still require reload/restart. Reset controls removes only known action overrides,
 preserving unknown actions and unrelated JSON properties.
 
 In Game View, WASD keeps compass movement while aiming. Arrows explore with the cursor both inside
-and outside combat. Home or `/` (Binding 1 / Binding 2 of `ScannerMoveToTarget`) places it on the
+and outside combat. Home or `/` (primary / secondary binding of `ScannerMoveToTarget`) places it on the
 scanner selection; while aiming at a unit, it attaches aim until arrows release it for ground aiming.
 Backspace travels toward the cursor without interaction; C returns it to the character and resumes following.
 The scanner's Valid targets category is available through Ctrl+Page Up/Down while aiming, with
@@ -155,7 +158,7 @@ Scanner category cycling (Ctrl+Page Up/Down) includes Quest interactions after E
 Scanner and cursor object readouts announce the current native quest/dialogue marker after the
 object label. Existing Page keys, R, Home or /, Shift+X and K retain their usual review/placement roles.
 
-In [Trinkets](trinkets.md), Tab/Shift+Tab move between the main tree, Favorites and Close.
+In [Trinkets](trinkets.md), Tab/Shift+Tab move between the main tree and Favorites.
 Up/Down browse; Right/Left expand/collapse tree categories and navigate parents.
 Home/End move within a tree level, Ctrl+Home/End to the first/last visible tree row;
 Favorites uses Home/End for its endpoints. Shared Page Up/Down navigation remains available.

@@ -19,7 +19,6 @@ namespace InkboundAccess.Screens
         public const float Layer = 100;
 
         private static readonly Dictionary<SimpleDialogScreenVisual, Dialog> Open = new Dictionary<SimpleDialogScreenVisual, Dialog>();
-        private static readonly Dictionary<SimpleDialogScreenVisual, bool> Visible = new Dictionary<SimpleDialogScreenVisual, bool>();
         private static int _nextId;
 
         private static void Show(SimpleDialogScreenVisual visual)
@@ -32,11 +31,9 @@ namespace InkboundAccess.Screens
                 manager.Batch(() =>
                 {
                     var native = new[] { visual.button1, visual.button2, visual.button3 };
-                    int index = (int)visual.escapeHotkeyAction;
-                    existing.SetDefaultActionWidget(index >= 0 && index < native.Length && native[index].gameObject.activeSelf
-                        ? existing.Find(w => w.Id == existing.Id + ":button:" + index)
-                        : existing.GetActionButtons().Find(w => !w.IsHidden()));
-                    foreach (var widget in existing.Walk()) widget.Refresh();
+                    int index = Array.FindIndex(native, button => button != null && button.gameObject.activeSelf);
+                    existing.SetDefaultActionWidget(index < 0 ? null : existing.Find(w => w.Id == existing.Id + ":button:" + index));
+                    existing.Refresh();
                     if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
                 });
                 return;
@@ -45,8 +42,6 @@ namespace InkboundAccess.Screens
             int id = ++_nextId;
             var buttons = new List<Button>();
             var game = new[] { visual.button1, visual.button2, visual.button3 };
-            var escape = (int)visual.escapeHotkeyAction;
-            int defaultButton = -1;
             for (int i = 0; i < game.Length; i++)
             {
                 var gameButton = game[i];
@@ -55,10 +50,9 @@ namespace InkboundAccess.Screens
                 {
                     Label = new Dynamic<string>(() => GameText.Label(gameButton)),
                 }.Mirror(gameButton);
-                if (index == escape && gameButton.gameObject.activeSelf) defaultButton = buttons.Count;
                 buttons.Add(button);
             }
-            if (defaultButton < 0) defaultButton = buttons.FindIndex(w => !w.IsLocallyHidden());
+            int defaultButton = Array.FindIndex(game, button => button != null && button.gameObject.activeSelf);
 
             var content = new List<Widget>
             {
@@ -69,8 +63,7 @@ namespace InkboundAccess.Screens
                     Hidden = new Dynamic<bool>(() => visual == null || !visual.timerLocStringEvent.gameObject.activeSelf),
                 },
             };
-            // Enter fires the button the game focuses first: the Escape button, so a destructive button 1
-            // (Abandon, Delete) never becomes the default.
+            // The first visible action is the affirmative/default action. Escape has its own mapping.
             var dialog = Dialog.Make($"dialog:{id}", "", content, buttons, buttons.Count > 0 ? Math.Max(0, defaultButton) : (int?)null);
             dialog.Layer = Layer;
             dialog.Hidden = new Dynamic<bool>(() => !Usable(visual));
@@ -81,7 +74,8 @@ namespace InkboundAccess.Screens
                 Escape(visual, (int)visual.escapeHotkeyAction);
             });
             Open[visual] = dialog;
-            Visible[visual] = Usable(visual);
+
+            ScreenLifecycle.Track(visual, dialog);
             manager.Add(dialog);
         }
 
@@ -113,7 +107,7 @@ namespace InkboundAccess.Screens
         {
             if (!Open.TryGetValue(visual, out var dialog)) return;
             Open.Remove(visual);
-            Visible.Remove(visual);
+
             if (!dialog.Destroyed) dialog.RemoveFromParent(destroy: true);
         }
 
@@ -122,6 +116,7 @@ namespace InkboundAccess.Screens
             try { action(); }
             catch (Exception e) { Plugin.Log.LogError($"[SimpleDialogScreen] {name}: {e}"); }
         }
+
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(SimpleDialogScreenVisual), nameof(SimpleDialogScreenVisual.Set))]
@@ -140,16 +135,5 @@ namespace InkboundAccess.Screens
         [HarmonyPatch(typeof(SimpleDialogScreenVisual), nameof(SimpleDialogScreenVisual.OnDestroyInternal))]
         private static void DestroyPostfix(SimpleDialogScreenVisual __instance) => Guard("Destroy", () => Close(__instance));
 
-        /// <summary>The visual is created hidden and shown when the screen opens, and can be blocked by another screen; refresh focus when that flips.</summary>
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(SimpleDialogScreenVisual), "Update")]
-        private static void UpdatePostfix(SimpleDialogScreenVisual __instance) => Guard("Update", () =>
-        {
-            if (!Open.TryGetValue(__instance, out var dialog)) return;
-            bool visible = Usable(__instance);
-            if (Visible[__instance] == visible) return;
-            Visible[__instance] = visible;
-            dialog.Refresh();
-        });
     }
 }

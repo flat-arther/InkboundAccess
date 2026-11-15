@@ -213,7 +213,7 @@ public static class ChatChecks
         root.OnUnmounted.Subscribe(e => unmounts++);
         try
         {
-            Check(root.Children.Select(c => c.Id).SequenceEqual(new[] { "chat:message", "chat:channel", "chat:history", "chat:filters", "chat:close" }), "Panel order");
+            Check(root.Children.Select(c => c.Id).SequenceEqual(new[] { "chat:message", "chat:channel", "chat:history", "chat:filters" }), "Panel order without a redundant Close button");
             Check(input.AlwaysEdit && input.EnterToCommit && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
             Check(channel.Options.Count == 2 && channel.Options[0].Value.Equals(WebSocketMessage.ChatMode.Local)
                 && channel.Options[1].Value.Equals(WebSocketMessage.ChatMode.Party), "Send-channel choices");

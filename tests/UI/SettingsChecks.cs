@@ -136,9 +136,22 @@ public static class SettingsChecks
             background.Value = true;
 
             typeof(ModInput).GetProperty("GameBindingsFile").GetSetMethod(true).Invoke(null, new object[] { prefix + ".json" });
-            ModInput.RegisterGameAction(new InputBinding { Id = "ScannerMoveToTarget", Key = Key.Home, AlternateKey = Key.Slash, Action = e => { } });
+            ModInput.RegisterGameAction(new InputBinding { Id = "ScannerMoveToTarget", Description = "scanner.action.ScannerMoveToTarget",
+                Key = Key.Home, AlternateKey = Key.Slash, Action = e => { } });
             ModInput.LoadGameBindings();
             Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Default scanner chords");
+            var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+            var controls = new Panel("fixture:controls");
+            Call(settings, "BuildControls", controls);
+            var actionRow = controls.Children.First(w => w.Id == "modsettings:binding:ScannerMoveToTarget");
+            Check(actionRow.GetLabel() == "Place cursor on scanner target:\nPrimary binding: Home\nSecondary binding: Slash",
+                "Action labels include both current bindings");
+            Check(actionRow.Children[0].GetLabel() == "Primary binding" && actionRow.Children[1].GetLabel() == "Secondary binding",
+                "Slot rows use primary and secondary names");
+            Check(UIManager.KeyName(Key.Backslash) == "Backslash" && UIManager.KeyName(Key.LeftBracket) == "Left bracket"
+                && UIManager.KeyName(Key.RightBracket) == "Right bracket", "Symbol keys use localized words");
+            Check((string)Call(settings, "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
+                "Modified numpad chords retain the keypad distinction");
             File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":false,\"ScannerJumpToTarget\":{\"Key\":\"F7\"}}}");
             ModInput.LoadGameBindings();
             Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F7, "Legacy scanner remaps preserved");
@@ -157,8 +170,11 @@ public static class SettingsChecks
             SendKey(manager, Key.F9); Check(activated == 3, "New secondary applies to mounted scope");
             Save("ScannerMoveToTarget", Key.None, 1);
             Check(Binding("ScannerMoveToTarget", 1) == null && Binding("ScannerMoveToTarget", 0).Key == Key.F10, "Unbind only selected slot");
+            Check(actionRow.GetLabel().Contains("Primary binding: F10\nSecondary binding: Unbound"),
+                "Existing action labels follow changed and cleared bindings");
             Call(typeof(ModInput), "ResetBindings");
             Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Reset both defaults");
+            Check(actionRow.GetLabel().Contains("Primary binding: Home\nSecondary binding: Slash"), "Existing action labels follow reset");
             var stored = (Dictionary<string, object>)Json.Parse(File.ReadAllText(prefix + ".json"));
             Check((string)stored["metadata"] == "keep" && ((Dictionary<string, object>)stored["GameActions"]).ContainsKey("UnknownAction"), "Reset preserves unknown data");
             File.WriteAllText(prefix + ".json", "invalid");

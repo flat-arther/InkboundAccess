@@ -18,8 +18,6 @@ namespace InkboundAccess.Screens
         private static Dropdown _mode;
         private static SettingsControls.Choice _regions;
         private static bool _offline;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled, string Label, string Value)> States =
-            new Dictionary<Widget, (bool, bool, string, string)>();
 
         private static void Build(OfflineModalScreenVisual visual, bool offline)
         {
@@ -70,6 +68,7 @@ namespace InkboundAccess.Screens
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Close(); },
             });
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root);
         }
 
@@ -80,7 +79,7 @@ namespace InkboundAccess.Screens
 
         private static void Close() => Click(_visual?.xButton);
 
-        private static void Sync()
+        internal static void Sync()
         {
             var manager = UIManager.Instance;
             if (_visual == null || _root == null || _root.Destroyed || manager == null) return;
@@ -88,13 +87,6 @@ namespace InkboundAccess.Screens
             {
                 if (!_mode.IsOpen) _mode.SetValue(_offline, silent: true);
                 _regions.Sync();
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel(), widget.GetValue());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
                 // Like Settings, state-only updates leave focus to the widgets. Restoring a
                 // captured dropdown here silently enters options on Open, or reopens on Close.
             });
@@ -107,7 +99,7 @@ namespace InkboundAccess.Screens
             _mode = null;
             _regions = null;
             _visual = null;
-            States.Clear();
+
         }
 
         [HarmonyPostfix]
@@ -116,10 +108,10 @@ namespace InkboundAccess.Screens
             SettingsControls.Guard("Mode register", () => Build(visual, comps.offline.IsOfflineMode()));
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(ShinyShoe.OfflineModalScreen), nameof(ShinyShoe.OfflineModalScreen.UpdateInternalWithVisual))]
-        private static void UpdatePostfix(OfflineModalScreenVisual visual, ShinyShoe.OfflineModalScreen.Components comps) => SettingsControls.Guard("Mode update", () =>
+        [HarmonyPatch(typeof(ShinyShoe.OfflineModalScreen), nameof(ShinyShoe.OfflineModalScreen.OpenInternal))]
+        private static void Opened(ShinyShoe.OfflineModalScreen __instance, ShinyShoe.OfflineModalScreen.Components comps) => SettingsControls.Guard("Mode update", () =>
         {
-            if (visual == _visual)
+            if (__instance.GetVisualSpecific() == _visual)
             {
                 _offline = comps.offline.IsOfflineMode();
                 Sync();

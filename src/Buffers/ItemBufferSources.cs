@@ -190,7 +190,11 @@ namespace InkboundAccess.Buffers
                 var setLines = new List<string>(); var keywords = new List<ItemKeywords.Entry>();
                 using (UnitEntityLocalizationContext.GetFromPool(subject.Owner, subject.Owner, DamagePreviewType.HelperData,
                     subject.Assets, subject.World, out var context))
-                { AddSet(setLines, keywords, subject.Set, subject, context, includeName: !tooltip); AddKeywords(setLines, keywords, context, tooltip); }
+                {
+                    if (!tooltip) setLines.Add(label);
+                    AddSet(setLines, keywords, subject.Set, subject, context, includeName: false);
+                    AddKeywords(setLines, keywords, context, tooltip);
+                }
                 lines = setLines;
             }
             else yield break;
@@ -228,7 +232,8 @@ namespace InkboundAccess.Buffers
             int remaining = live ? abilities.GetAbilityCooldownTurnCount(subject.Owner, subject.Handle) : 0;
             var tag = data.GetActionTags().FirstOrDefault(t => t != null && !string.IsNullOrWhiteSpace(t.AssetAddressIcon));
             string type = tag == null ? Loc.T("items.binding") : Loc.T("format.binding_type", new { type = GameText.Key(tag.NameKey) });
-            var lines = BindingHeader(type, tooltip ? null : Art("binding", data.Guid, subject.Alternate), will, remaining, data.CooldownTurnCount);
+            var lines = BindingHeader(type, will, remaining, data.CooldownTurnCount);
+            if (!tooltip) lines.Insert(0, GameText.Key(data.NameKey));
             if (live && abilities.TryGetAbilityInUseWillCrit(subject.Owner, subject.Handle, out var charged) && charged)
                 lines.Add(Loc.T("binding.critical_ready"));
             using (AbilityDataLocalizationContext.GetFromPool(data, live ? subject.Handle : Handle<AbilityInUse>.Invalid,
@@ -242,12 +247,12 @@ namespace InkboundAccess.Buffers
                 AddKeywords(lines, tooltip ? ItemKeywords.TooltipGraph(descriptionKey, Helpers(subject), subject.Assets)
                     : ItemKeywords.Expand(descriptionKey, Helpers(subject), subject.Assets), context, tooltip);
             }
+            if (!tooltip) lines.Add(Art("binding", data.Guid, subject.Alternate));
             return lines;
         }
 
-        internal static List<string> BindingHeader(string type, string art, int will, int remaining, int turns) =>
-            new List<string> { Message.Join("\n", Message.Raw(type), Message.Raw(art)).Resolve(),
-                GameText.WillCost(will), Cooldown(remaining, turns) };
+        internal static List<string> BindingHeader(string type, int will, int remaining, int turns) =>
+            new List<string> { type, GameText.WillCost(will), Cooldown(remaining, turns) };
 
         internal static string Cooldown(int remaining, int turns) => remaining > 0
             ? Loc.T("items.cooldown", new { remaining, turns }) : Loc.T("items.cooldown_total", new { turns });
@@ -262,9 +267,11 @@ namespace InkboundAccess.Buffers
         {
             var data = subject.Equipment;
             var lines = new List<string>();
-            if (!tooltip) lines.Add(Message.Join("\n", Message.Raw(RarityName(subject.Rarity ?? data.Rarity)),
-                Message.Raw(Art(data.EquipmentType == EquipmentType.Usable || data.EquipmentType == EquipmentType.WorldItem
-                    ? "consumable" : "vestige", data.Guid))).Resolve());
+            if (!tooltip)
+            {
+                lines.Add(GameText.Key(data.NameKey));
+                lines.Add(RarityName(subject.Rarity ?? data.Rarity));
+            }
             ILocalizationParameterContext context;
             IDisposable pool;
             if (subject.Item.IsValid)
@@ -293,6 +300,8 @@ namespace InkboundAccess.Buffers
                     AddSet(lines, keywords, set, subject, context, tooltip);
                 AddKeywords(lines, keywords, context, tooltip);
             }
+            if (!tooltip) lines.Add(Art(data.EquipmentType == EquipmentType.Usable || data.EquipmentType == EquipmentType.WorldItem
+                ? "consumable" : "vestige", data.Guid));
             return lines;
         }
 
@@ -310,15 +319,19 @@ namespace InkboundAccess.Buffers
         {
             var effect = subject.Effect;
             var lines = new List<string>();
-            if (!tooltip) lines.Add(Message.Join("\n", Message.Raw(subject.Rarity.HasValue ? RarityName(subject.Rarity.Value) : ""),
-                Message.Raw(Loc.T("items.art", new { text = AugmentArtwork.Describe(
-                    subject.ArtworkAddress ?? effect.AssetAddressIconLarge, subject.ArtworkSprite) }))).Resolve());
+            if (!tooltip)
+            {
+                lines.Add(GameText.Key(effect.NameKey));
+                if (subject.Rarity.HasValue) lines.Add(RarityName(subject.Rarity.Value));
+            }
             using (StatusEffectDataLocalizationContext.GetFromPool(effect, subject.Owner, subject.Owner, subject.World, subject.Assets, out var context))
             {
                 lines.Add(GameText.Format(effect.DescriptionKey, context));
                 AddKeywords(lines, tooltip ? ItemKeywords.TooltipGraph(effect.DescriptionKey, effect.GetAdditionalHelperDatas(), subject.Assets)
                     : ItemKeywords.Expand(effect.DescriptionKey, effect.GetAdditionalHelperDatas(), subject.Assets), context, tooltip);
             }
+            if (!tooltip) lines.Add(Loc.T("items.art", new { text = AugmentArtwork.Describe(
+                subject.ArtworkAddress ?? effect.AssetAddressIconLarge, subject.ArtworkSprite) }));
             return lines;
         }
 
@@ -326,7 +339,7 @@ namespace InkboundAccess.Buffers
         {
             var data = subject.Trinket;
             var lines = new List<string>();
-            if (!tooltip) lines.Add(Art("trinket", data.Guid));
+            if (!tooltip) lines.Add(GameText.Key(data.NameKey));
             using (TrinketDataLocalizationContext.GetFromPool(subject.Owner, data, DamagePreviewType.TrinketData,
                 subject.World, subject.Assets, out var context))
             {
@@ -339,6 +352,7 @@ namespace InkboundAccess.Buffers
                 foreach (var entry in keywords.Where(k => k.Binding != null)) related.Add(entry.Binding);
                 AddKeywords(lines, keywords.Where(k => k.Set == null && k.Binding == null).Concat(setKeywords), context, tooltip);
             }
+            if (!tooltip) lines.Add(Art("trinket", data.Guid));
             return lines;
         }
 

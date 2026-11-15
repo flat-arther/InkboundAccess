@@ -9,7 +9,8 @@ item. There is no artwork shortcut: F2 retains its Player Stats behavior.
 The [trinket artwork catalog](trinket-artwork.md) covers all 21 native trinkets.
 
 Focus silently prefers the item's first buffer. Its title is the item's native
-name. Detail children inherit the nearest registered item context; augments have
+name, which is also the first entry. Artwork is a separate final entry. Detail
+children inherit the nearest registered item context; augments have
 their own context. Buffers are rebuilt on each review gesture using current data.
 The ordinary Interface source remains available for other controls and empty slots.
 Live refreshes of the focused item preserve the selected buffer and entry,
@@ -24,16 +25,17 @@ per-binding charge flag. Static collection/draft descriptions do not invent a ch
 
 Bindings and ascensions:
 
-1. Native binding type, such as `Physical Binding`, with no `Binding type:` prefix
-   and with `Art description: ...` attached to that same buffer entry.
-2. Will cost, adjusted for a live equipped binding.
-3. Remaining cooldown and total cooldown, such as `3 remaining, 5 turn cooldown`.
+1. Native binding name.
+2. Native binding type, such as `Physical Binding`, with no `Binding type:` prefix.
+3. Will cost, adjusted for a live equipped binding.
+4. Remaining cooldown and total cooldown, such as `3 remaining, 5 turn cooldown`.
    The remaining part is omitted at zero, so a ready binding or static preview
    reads `5 turn cooldown`. The total cooldown entry is retained, including zero.
-4. The effect description.
-5. Status-effect explanations first, including nested status references.
-6. Basic keyword and stat definitions together at the bottom, in encounter order.
+5. The effect description.
+6. Status-effect explanations first, including nested status references.
+7. Basic keyword and stat definitions together, in encounter order.
    Character totals are not added to these entries.
+8. Artwork description.
 
 Vestiges and consumables:
 
@@ -41,24 +43,27 @@ The [vestige artwork catalog](vestige-artwork.md) covers all 248 native Logbook
 vestiges. The [consumable artwork audit](consumable-artwork.md) adds descriptions
 for all 17 Logbook consumables and four illustrated definitions outside that list.
 
-1. Rarity with the artwork description attached.
-2. Description, including the combined primary/dynamic bonuses displayed by the
+1. Native item name.
+2. Rarity.
+3. Description, including the combined primary/dynamic bonuses displayed by the
    native hover. Stat-only items still have this entry, such as
    `+20 Physical Damage` and `+1 Shielding` for Marbled Cuffs.
-3. Each distinct associated set as one entry: set name, current count and every
+4. Each distinct associated set as one entry: set name, current count and every
    tier's native description. Each reached threshold is marked Earned. Counts
    come from the relevant owner's native set stats; membership is deduplicated.
-4. Status-effect explanations, including those referenced by set tiers.
-5. Basic keyword and stat explanations together, in encounter order, without
+5. Status-effect explanations, including those referenced by set tiers.
+6. Basic keyword and stat explanations together, in encounter order, without
    repeating bonuses already read in the description.
+7. Artwork description.
 
-Augments have rarity where supplied, artwork, description and recursive keyword
-entries. A standalone set row has its complete breakdown and keyword entries in
-its own buffer. Set children within an item inherit that item's buffer.
+Augments have name, rarity where supplied, description, recursive keyword entries
+and finally artwork. A standalone set row has its name first, then its complete
+breakdown and keyword entries in its own buffer. Set children within an item
+inherit that item's buffer.
 The [augment artwork audit](augment-artwork.md) covers all 380 definitions and
 their binding-image reuse. Cards follow the pending/assigned sprite, while build
 and Logbook children use their parent binding's preview illustration.
-All supplemental sections place status effects first and the basic glossary last,
+All supplemental keyword sections place status effects before the basic glossary,
 preserving encounter order within each of those two groups. Cooldown, Critical
 Charge, movement and stat definitions share the basic group; stats are not moved
 behind other basic definitions. Classification uses the native status/helper
@@ -83,11 +88,12 @@ remain keyword entries rather than being hidden as tier text.
 
 Trinkets:
 
-1. Artwork description.
+1. Native trinket name.
 2. Description.
 3. Any associated/referenced sets, with their breakdown in this trinket buffer.
 4. Status-effect explanations.
 5. Basic keyword/stat definitions in encounter order, without added character totals.
+6. Artwork description.
 
 Each referenced binding adds a separate subsequent buffer with the binding layout
 above. Binding descriptions and their nested keywords are kept in that binding's

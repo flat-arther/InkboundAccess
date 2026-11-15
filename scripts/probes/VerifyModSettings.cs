@@ -115,7 +115,7 @@ public static class InkboundQuery
             Check(Math.Abs(config[new ConfigDefinition("Mod audio", "MasterVolume")].BoxedValue is float n ? n * 100 - master.GetRawValue() : 999) < .01, "Slider persists same setting");
             Tap(Key.Tab); Check(M.FocusedWidget.Id == "modsettings:glossary", "Tab leaves tree for glossary");
             Tap(Key.Tab); Check(M.FocusedWidget.Id == "modsettings:reset", "Tab to Reset");
-            Tap(Key.Tab); Check(M.FocusedWidget.Id == "modsettings:close", "Tab to Close");
+            Check(M.Get("modsettings:close") == null, "No redundant Close control");
             Click("modsettings:reset");
             Check(M.ActiveRoot.Id == "modsettings:dialog", "Reset requires confirmation");
             Check(M.ActiveRoot.GetLabel() == "Reset mod settings" && M.Get("modsettings:dialog:explanation").GetLabel().Contains("Controls category"), "Reset title and explanation are separate");

@@ -129,8 +129,8 @@ namespace InkboundAccess.Buffers
             GameText.Localization = WorldModel.Application.GetLocalizationRo();
             var world = World;
             var handle = new EntityHandle(item.Id);
-            var lines = new List<string>();
-            // Titles already identify the subject. Deliberately omit scanner position and interaction state.
+            var lines = new List<string> { item.Name };
+            // Deliberately omit scanner position and interaction state.
             var units = world.GetUnitCombatDBRo();
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);

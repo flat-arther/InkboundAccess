@@ -112,6 +112,7 @@ namespace InkboundAccess.Screens
                 When = e => _rerollPending || Ready && visual.leaveButton.CanBeActivated(),
                 Action = e => { e.Prevent(); if (!_rerollPending) Guard(() => Activate(visual.leaveButton)); },
             });
+            ScreenLifecycle.Track(_visual, root);
             try { manager.Add(root); }
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }
             _root = root;

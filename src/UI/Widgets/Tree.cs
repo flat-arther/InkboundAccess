@@ -86,12 +86,12 @@ namespace InkboundAccess.UI.Widgets
                 ChildrenProvider = null;
             }
             if (Expanded == value || (value && IsLeaf())) return false;
+            bool movesFocus = !value && HasFocus && !IsFocused;
             void Update()
             {
                 Expanded = value;
                 if (!value)
                 {
-                    if (Manager != null && HasFocus && !IsFocused) Manager.SetFocus(this, announce: false, exact: true);
                     ClearDescent();
                     foreach (var node in Walk().Skip(1))
                         if (node is IExpandable expandable)
@@ -103,11 +103,11 @@ namespace InkboundAccess.UI.Widgets
                 if (!silent)
                 {
                     Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
-                    if (announce) Announce(SpeechElement.Value);
+                    if (announce && !movesFocus) Announce(SpeechElement.Value);
                 }
                 Manager?.Changed(ChangeKind.State, this);
             }
-            if (Manager != null) Manager.Batch(Update);
+            if (Manager != null) Manager.Batch(Update, announce: !silent && announce);
             else Update();
             return true;
         }
@@ -234,7 +234,7 @@ namespace InkboundAccess.UI.Widgets
             for (var parent = node.Parent; parent != null && parent != this; parent = parent.Parent)
             {
                 if (!(parent is TreeItem parentItem)) continue;
-                if (SimplifyNavigation) parentItem.Collapse(false, true);
+                if (SimplifyNavigation) return parentItem.Collapse();
                 return FocusRow(parentItem);
             }
             return false;

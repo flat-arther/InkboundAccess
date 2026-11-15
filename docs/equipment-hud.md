@@ -51,7 +51,8 @@ reflects a swap, focus follows the moved item to its destination slot. Drop uses
 `OnItemGamepadDropped`; the game remains authoritative about combat and item drop restrictions.
 Use follows the native selection handler, including combat-only consumable checks.
 
-Rows refresh from current game state on Unity's thread. Unchanged occupants retain their widgets,
+Native hand data/swap updates refresh rows on Unity's thread. There is no periodic rebuild timer.
+Unchanged occupants retain their widgets,
 expansion and focus; changed occupants replace rows and invalidate deferred activation. Actions
 re-resolve native entity/inventory/binding handles and check native readiness, swap mode, and the
 active root. World shortcuts apply while gameplay View has focus, not while browsing the tree.

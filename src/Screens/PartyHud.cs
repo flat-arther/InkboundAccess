@@ -25,7 +25,7 @@ namespace InkboundAccess.Screens
         private const string InviteActionKey = "invite-action";
         private static Tree _tree;
         private static PartyScreenVisual _visual;
-        private static float _nextRefresh;
+
         private static bool Available => WorldModel.Available && GameViewScreen.Root?.Manager != null;
         private static EntityHandle Player => WorldModel.Application.GetNetworkRo().LocalEntityHandleInWorld;
         private static WorldState.IReadonly World => LivePartyBuild.World;
@@ -113,12 +113,11 @@ namespace InkboundAccess.Screens
             .Select(ui => cancel ? ui.cancelSearchButton : ui.plusButton)
             .FirstOrDefault(button => button != null && button.gameObject.activeInHierarchy);
 
-        internal static void Tick()
+        internal static void Refresh()
         {
             try
             {
-                if (_tree == null || !Available || UnityEngine.Time.unscaledTime < _nextRefresh) return;
-                _nextRefresh = UnityEngine.Time.unscaledTime + .2f;
+                if (_tree == null || !Available) return;
                 var manager = UIManager.Instance;
                 var focus = manager.CaptureFocus(_tree);
                 manager.Batch(() =>
@@ -203,8 +202,8 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PartyScreen), "OnRegisterVisual")]
-        private static void Register(PartyScreenVisual visual) { _visual = visual; _nextRefresh = 0; }
+        private static void Register(PartyScreenVisual visual) { _visual = visual; ScreenLifecycle.Schedule(Refresh); }
 
-        internal static void Reset() { _tree?.ClearChildren(); _nextRefresh = 0; }
+        internal static void Reset() { _tree?.ClearChildren();  }
     }
 }

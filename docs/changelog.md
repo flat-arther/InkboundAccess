@@ -8,6 +8,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed item review buffers to start with the item's name and end with its artwork description.
+- Changed symbol hotkeys to spoken names such as Backslash and Left bracket. Mod Settings lists each action's primary and secondary bindings together and uses those names throughout.
+- Removed redundant Close buttons from screens; Escape follows the screen's closure rules.
+- Moved the aspect tutorial restriction into the tree label and matched starter binding readouts to the equipment tree.
 - Changed scanner distances and directions to use the character by default; Navigation > Use cursor for scanner distance switches distances, sorting and zone coverage to the cursor.
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
 - Changed the cursor to return to the character and resume following when combat begins or ends.
@@ -17,6 +21,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.
+- Fixed Enter on dialog text to activate the affirmative default, including the remaining-Will warning, and restored speech when that warning reopens.
+- Fixed silent parent navigation in simplified trees and silent focus return when panels close. Fixed Emotes reopening and the Cosmetic Vault announcing disabled Game View on exit.
 - Fixed arrow-based inspection cursor movement crossing navigation walls and floor edges, and reset the cursor when a map reloads. Scanner placement and unit tracking still reach targets directly.
 - Fixed automatic travel to characters whose nearby interaction positions extend beyond the walkable surface, including Nib & Bin.
 - Fixed Blight Pools and lava puddles using native radius targeting missing from hazard audio, ground-effect inspection and tutorial detection.

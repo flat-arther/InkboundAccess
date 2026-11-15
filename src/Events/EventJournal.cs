@@ -73,7 +73,11 @@ namespace InkboundAccess.Events
                 Entries.Add(entry); result.Add(entry);
             }
             if (Entries.Count > Capacity) Entries.RemoveRange(0, Entries.Count - Capacity);
-            if (result.Count > 0) Revision++;
+            if (result.Count > 0)
+            {
+                Revision++;
+                Screens.ScreenLifecycle.Schedule(Screens.EventLogScreen.Tick);
+            }
             return result;
         }
 

@@ -9,7 +9,7 @@ activation or close key does not repeat the action; navigation retains held-key 
 F1 opens the native Logbook from gameplay, including equipment focus. It uses the native HUD
 button, preserving unlock/tutorial restrictions. The game action is `OpenLogbook` and honors
 `InputBindings.json` at startup. F1 or Escape closes the Logbook through its native close handler;
-the Close entry is also available after the tabs. In the post-run flow, closing returns to the hub.
+In the post-run flow, closing returns to the hub.
 
 Left/Right on the tab strip selects a tab. Tab enters its content; Shift+Tab returns to the strip.
 Ctrl+Tab / Ctrl+Shift+Tab switch tabs from within a page. Quests, Season and Victory Board announce
@@ -131,7 +131,8 @@ the mount target, because ordinary logbook entry intentionally focuses the tab s
 The adapter lives in `src/Screens/Logbook*.cs`. Harmony hooks attach after native registration and
 mark affected pages dirty on native updates. Native callbacks perform tracking, reward claims, closing
 and remote requests; independent read services are captured instead of pooled screen Components.
-Per-frame synchronization and shutdown run through `Core/Ticker.cs`.
+Native wrapper/tab/result changes schedule synchronization through the game-thread dispatcher;
+shutdown still runs through `Core/Ticker.cs`. Widget predicates are read live without state scans.
 
 Collection rows calculate and cache their tooltip on first read, independently of expansion.
 Sets, lore and binding ascension/augment children load when expanded. All matching item

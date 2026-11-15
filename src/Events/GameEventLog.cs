@@ -66,7 +66,7 @@ namespace InkboundAccess.Events
                 config.Remove(new ConfigDefinition("Events log", "AutomaticSpeech"));
                 foreach (var entry in OutputSettings) config.Remove(new ConfigDefinition("Events log", entry.Definition.Key));
                 migrated.Value = true;
-                foreach (var entry in OutputSettings) entry.SettingChanged += (s, e) => SettingsRevision++;
+                foreach (var entry in OutputSettings) entry.SettingChanged += (s, e) => { SettingsRevision++; Screens.ScreenLifecycle.Schedule(Screens.EventLogScreen.Tick); };
                 SettingsRevision++;
             }
             finally { config.SaveOnConfigSet = save; config.Save(); }

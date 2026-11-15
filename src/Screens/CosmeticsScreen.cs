@@ -22,8 +22,7 @@ namespace InkboundAccess.Screens
         private static TreeItem _appearance, _emotes;
         private static readonly Dictionary<CosmeticSlotType, Dropdown> Slots = new Dictionary<CosmeticSlotType, Dropdown>();
         private static bool _mounted, _pending, _requestOpen, _linkEmotes;
-        private static int _lastHash;
-        private static bool _lastReady, _lastVisible;
+
         internal static bool BlocksWorldInput => _screen != null && _screen.IsOpen() && _visual != null && _visual.IsVisible();
         private static bool Ready => BlocksWorldInput && _visual.IsInteractable() && !_visual.isLocked && !_pending;
         private static bool CanAct => Ready && UIManager.Instance?.ActiveRoot == _root;
@@ -33,7 +32,7 @@ namespace InkboundAccess.Screens
             catch (Exception error) { Plugin.Log.LogError($"[CosmeticsScreen] {error}"); }
         }
 
-        internal static void RequestEmotes() { _requestOpen = _linkEmotes = true; }
+        internal static void RequestEmotes() { _requestOpen = _linkEmotes = true; ScreenLifecycle.Schedule(Tick); }
         private static string SlotName(CosmeticSlotType slot) => TextUtil.StripRichText(
             _visual.cosmeticSlotTypeVisualData.GetCosmeticSlotTypeLocString(slot, useFullEmoteName: true).GetLocalizedString());
         private static string Current(CosmeticSlotType slot) => _visual.cosmeticWrappers.FirstOrDefault(w => w.CosmeticSlot == slot)?.CosmeticData.Guid ?? "none";
@@ -83,12 +82,11 @@ namespace InkboundAccess.Screens
                 if (CanAct && GameButtons.Click(_visual.confirmButton)) _pending = true;
             })) { Label = new Dynamic<string>(() => { string label = GameText.Label(_visual.confirmButton); return label.Length > 0 ? label : GameText.DialogOption("Confirm"); }),
                 Enabled = new Dynamic<bool>(() => Ready && _visual.confirmButton.CanBeActivated()) });
-            var close = _root.Add(new Button("cosmetics:close", () => Guard(() =>
+            SettingsControls.BindClose(_root, () => Guard(() =>
             {
                 // Native x-button computes dirty state and supplies Save/Discard/Cancel.
                 if (CanAct) GameButtons.Click(_visual.xButton);
-            })) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
-            SettingsControls.BindClose(_root, close);
+            }));
         }
 
         private static void ReconcileSlots()
@@ -181,7 +179,6 @@ namespace InkboundAccess.Screens
                     pair.Value.Refresh();
                 }
             }
-            _lastHash = _visual.GetCurrentCosmeticHash();
         }
 
         internal static void Tick() => Guard(() =>
@@ -192,6 +189,7 @@ namespace InkboundAccess.Screens
                 else if (HudMenu.OpenCosmetics()) _requestOpen = false;
             }
             if (_root == null) return;
+            if (_mounted) SyncSelections();
             if (_visual == null || _screen == null || !_screen.IsOpen()) { Remove(); return; }
             if (!_mounted && Ready)
             {
@@ -199,19 +197,11 @@ namespace InkboundAccess.Screens
                 category.Expand(silent: true, skipAnnouncement: true);
                 var target = category.Children.FirstOrDefault() ?? category;
                 _mounted = true; _linkEmotes = false;
+                ScreenLifecycle.Track(_visual, _root);
                 UIManager.Instance.Add(_root, focusTarget: target);
                 ScreenOpening.Mark(ScreenName.Cosmetics, "accessible focus");
             }
-            if (_mounted)
-            {
-                _root.Manager.Batch(() =>
-                {
-                    if (_lastHash != _visual.GetCurrentCosmeticHash()) SyncSelections();
-                    bool visible = BlocksWorldInput;
-                    if (_lastReady != Ready || _lastVisible != visible)
-                    { _lastReady = Ready; _lastVisible = visible; _root.Refresh(); }
-                }, announce: false);
-            }
+
         });
 
         private static void Remove()

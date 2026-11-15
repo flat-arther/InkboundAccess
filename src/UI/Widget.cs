@@ -50,14 +50,12 @@ namespace InkboundAccess.UI
         private Dynamic<float> _layer;
         private string _role, _focusKey;
         private bool _focusable = true, _transparent, _stickyTop;
-        private bool _observed, _observedHidden, _observedEnabled;
 
         private EventSource<FocusEvent> _focus;
         private EventSource<ActionEvent> _activation;
         private EventSource<ValueChangeEvent> _valueChange;
         private EventSource<ChildEvent> _childAdded, _childRemoved, _childReordered;
         private EventSource<PropertyChangedEvent> _propertyChanged;
-        private EventSource<FlagEvent> _visibilityChanged, _enabledChanged;
         private EventSource<WidgetEvent> _mounted, _unmounted, _destroying, _destroyed;
 
         public Widget(string id = null)
@@ -92,8 +90,6 @@ namespace InkboundAccess.UI
         public EventSource<ChildEvent> OnChildRemoved => Source(ref _childRemoved, "ChildRemoved");
         public EventSource<ChildEvent> OnChildReordered => Source(ref _childReordered, "ChildReordered");
         public EventSource<PropertyChangedEvent> OnPropertyChanged => Source(ref _propertyChanged, "PropertyChanged");
-        public EventSource<FlagEvent> OnVisibilityChanged => Source(ref _visibilityChanged, "VisibilityChanged");
-        public EventSource<FlagEvent> OnEnabledChanged => Source(ref _enabledChanged, "EnabledChanged");
         public EventSource<WidgetEvent> OnMounted => Source(ref _mounted, "Mounted");
         public EventSource<WidgetEvent> OnUnmounted => Source(ref _unmounted, "Unmounted");
         public EventSource<WidgetEvent> OnDestroying => Source(ref _destroying, "Destroying");
@@ -156,6 +152,8 @@ namespace InkboundAccess.UI
             field = value;
             Emit(_propertyChanged, new PropertyChangedEvent { Property = name });
             Refresh();
+            if (Parent == null && (name == nameof(Hidden) || name == nameof(Focusable)
+                || name == nameof(Layer) || name == nameof(StickyTop))) Manager?.RootStateChanged(this);
             if (announce && HasFocus) Announce();
         }
 
@@ -453,25 +451,8 @@ namespace InkboundAccess.UI
             return layer;
         }
 
-        /// <summary>Re-reads hidden/enabled state, emitting change events, and notifies the manager.</summary>
-        public void Refresh()
-        {
-            bool hidden = IsHidden(), enabled = IsEnabled();
-            if (_observed)
-            {
-                if (_observedHidden != hidden) Emit(_visibilityChanged, new FlagEvent { Value = hidden });
-                if (_observedEnabled != enabled) Emit(_enabledChanged, new FlagEvent { Value = enabled });
-            }
-            ObserveState();
-            Manager?.Changed(ChangeKind.State, this);
-        }
-
-        internal void ObserveState()
-        {
-            _observed = true;
-            _observedHidden = IsHidden();
-            _observedEnabled = IsEnabled();
-        }
+        /// <summary>Notifies a content change. Predicates are evaluated by focus/input, never cached here.</summary>
+        public void Refresh() => Manager?.Changed(ChangeKind.State, this);
 
         // Speech.
 

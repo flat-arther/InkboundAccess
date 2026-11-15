@@ -34,7 +34,6 @@ namespace InkboundAccess.Screens
         private static ReadContext _comps;
         private static ClassSelectScreenVisual _visual;
         private static Panel _root;
-        private static bool _usable;
         private static string _activeGuid;
         private static string _previewGuid;
         private static bool _dirty;
@@ -61,7 +60,11 @@ namespace InkboundAccess.Screens
 
             var entries = screen.classButtonEntries;
             _activeGuid = visual.xButton.gameObject.activeSelf ? entries.FirstOrDefault(e => e.IsSelected)?.characterClassData.Guid : null;
-            var classes = new Tree("classselect:classes") { Label = new Dynamic<string>(() => Loc.T("class_select.classes")) };
+            var classes = new Tree("classselect:classes")
+            {
+                Label = new Dynamic<string>(() => Message.Join("\n",
+                    Message.Raw(Loc.T("class_select.classes")), Message.Raw(Tutorial())).Resolve()),
+            };
             for (int i = 0; i < entries.Count && i < visual.classButtons.Count; i++)
             {
                 var entry = entries[i];
@@ -96,11 +99,9 @@ namespace InkboundAccess.Screens
                     var ability = data.StarterAbilities[j];
                     if (ability == null) continue;
                     int index = j;
-                    var type = ability.GetActionTags().FirstOrDefault(tag => tag != null && !string.IsNullOrWhiteSpace(tag.AssetAddressIcon));
                     BindingArtwork.Bind(item.Add(new TreeItem("classselect:ability:" + guid + ":" + j)
                     {
-                        Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(ability.NameKey)),
-                            Message.Raw(type == null ? "" : Loc.T("class_select.binding_type", new { type = GameText.Key(type.NameKey) }))).Resolve()),
+                        Label = new Dynamic<string>(() => GameText.Key(ability.NameKey)),
                         Description = new Dynamic<string>(() => DetailsFor(entry)?.Abilities.ElementAtOrDefault(index) ?? ""),
                     }), () => ability);
                 }
@@ -114,21 +115,12 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !Usable(visual)),
                 Layer = PanelLayer,
             };
-            _root.Add(new StaticText("classselect:tutorial")
-            {
-                Label = new Dynamic<string>(Tutorial),
-                Hidden = new Dynamic<bool>(() => Tutorial() == ""),
-            });
             _root.Add(classes);
             _root.Add(new Button("classselect:logbook", () => Run(() => GameButtons.Click(visual.unlockShowInLogbookButton)))
             {
                 Label = new Dynamic<string>(() => { string label = GameText.Label(visual.unlockShowInLogbookButton);
                     return label.Length > 0 ? label : GameText.UI("UI_ClassSelectScreen_ShowInLogbook"); }),
             }.Mirror(visual.unlockShowInLogbookButton));
-            _root.Add(new Button("classselect:close", () => Run(() => GameButtons.Click(visual.xButton)))
-            {
-                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
-            }.Mirror(visual.xButton));
             // Escape closes only when the game offers the X button, i.e. the player already has a class.
             _root.Bind(new InputBinding
             {
@@ -140,7 +132,7 @@ namespace InkboundAccess.Screens
                     Run(() => GameButtons.Click(visual.xButton));
                 },
             });
-            _usable = Usable(visual);
+            ScreenLifecycle.Track(visual, _root);
             manager.Add(_root);
         }
 
@@ -196,11 +188,9 @@ namespace InkboundAccess.Screens
 
         private static bool Usable(ClassSelectScreenVisual visual) => visual != null && visual.IsVisible() && visual.IsInteractable();
 
-        private static void Sync()
+        internal static void Sync()
         {
-            bool usable = Usable(_visual);
-            if (usable == _usable && !_dirty) return;
-            _usable = usable;
+            if (!_dirty) return;
             if (_dirty && Resolve(_previewGuid)?.IsSelected != true) return;
             _dirty = false;
             _root?.Refresh();
@@ -223,6 +213,8 @@ namespace InkboundAccess.Screens
         }
 
         private static readonly Dictionary<CharacterClassData, ClassDetails> Details = new Dictionary<CharacterClassData, ClassDetails>();
+
+        internal static void LanguageChanged() => Details.Clear();
 
         private static ClassDetails DetailsFor(ClassSelectButtonEntry entry)
         {
@@ -346,8 +338,8 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(ClassSelectScreenVisual), "Update")]
-        private static void UpdatePostfix(ClassSelectScreenVisual __instance) => Guard("Update", () =>
+        [HarmonyPatch(typeof(ClassSelectScreenVisual), nameof(ClassSelectScreenVisual.Redraw))]
+        private static void Redrawn(ClassSelectScreenVisual __instance) => Guard("Redraw", () =>
         {
             if (__instance == _visual) Sync();
         });

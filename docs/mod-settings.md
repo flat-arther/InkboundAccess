@@ -9,7 +9,7 @@ it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
 restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
 
-The panel contains one treeview followed by three buttons: Audio glossary, Reset settings and Close.
+The panel contains one treeview followed by two buttons: Audio glossary and Reset settings.
 Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
 tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
 Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
@@ -56,7 +56,8 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   Tab entry, tree behavior and Interface review-section length appear alongside them without
   further Announcements or Navigation subcategories. Search is
   always manually cleared and uses arrows for results; it has no settings. See [UI settings](ui-settings.md).
-- Controls: each gameplay action expands to Binding 1 and Binding 2, each with its current chord
+- Controls: each gameplay action appends its current primary and secondary bindings to its label.
+  It expands to Primary binding and Secondary binding, each with its current chord
   and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
   chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
@@ -84,7 +85,7 @@ from current enumeration rather than persisted. Unsupported controls are omitted
 ## Panel actions and persistence
 
 Audio glossary opens a separate list of catalogued mod sounds with their localized explanations.
-Enter/Space plays a short centered preview; Escape or Close returns to the glossary button.
+Enter/Space plays a short centered preview; Escape returns to the glossary button.
 Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
 Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
 on closure or application focus loss. They do not change live cue volumes or sonar emitters.
@@ -92,7 +93,7 @@ on closure or application focus loss. They do not change live cue volumes or son
 Category rows have short descriptions of the settings they contain. Object sonar remains a
 subtree under Audio cues, while UI settings remain flat apart from Roles.
 
-Reset settings opens a confirmation with explanation text and Cancel as the default action. It restores exposed preferences
+Reset settings opens a confirmation with explanation text and Reset to defaults as the default action. It restores exposed preferences
 and speech preferences, preserving keyboard bindings, diagnostics and unrelated configuration.
 The dialog title is Reset mod settings, with a separate explanation that controls are kept and
 can be reset from Controls. The final Controls row, Reset to defaults, confirms before restoring
