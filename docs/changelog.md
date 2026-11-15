@@ -21,6 +21,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed shared widget navigation to follow the Civ accessibility model: Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
+- Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.
 - Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.
 - Fixed Enter on dialog text to activate the affirmative default, including the remaining-Will warning, and restored speech when that warning reopens.
 - Fixed silent parent navigation in simplified trees and silent focus return when panels close. Fixed Emotes reopening and the Cosmetic Vault announcing disabled Game View on exit.

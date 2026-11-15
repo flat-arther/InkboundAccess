@@ -49,6 +49,8 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
                 Multiline = false, AlwaysEdit = true, EnterToCommit = false,
+                MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
+                    ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
             };
             _code.SetFocusSound(() => Guard(() =>
             {

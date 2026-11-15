@@ -53,6 +53,8 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), Multiline = false,
                 AlwaysEdit = true,
                 EnterToCommit = false,
+                MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
+                    ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
                 Description = new Dynamic<string>(() => Loc.T("appearance.name_help", new { action = GameText.Label(visual.confirmButton) })),
             };
             _name.SetFocusSound(() => Guard(() => { if (Usable) visual.inputFieldContainer.Button.PlayHoverAudio(); }));

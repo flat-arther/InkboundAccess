@@ -1,5 +1,12 @@
 # Keyboard input and remapping
 
+Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
+normal typing, selection, clipboard and cursor commands. Up/Down stay editing commands while
+the field is active; use Tab/Shift+Tab to leave it. A newline-only insertion preserves the selection.
+Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors all
+read their character limits from their corresponding native input field; zero means unlimited.
+The same limit applies to typing and paste, including selection replacement.
+
 During the first combat's short movement lesson, the current Read movement binding
 (default R) advances to anchor return. The current Return to anchor binding (default
 Alt+R), followed by confirmed native anchor position, releases the temporary gate on

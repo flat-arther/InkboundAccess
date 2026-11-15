@@ -17,6 +17,18 @@ meaningful; preferences provide additional filtering. Review buffers retain the 
 
 ## Navigation
 
+Shared navigation follows the Civ widget model. Tab/Shift+Tab move between panel controls;
+lists, trees, grids and tables remain single Tab stops with their own arrow navigation.
+Horizontal lists use Left/Right and let Up/Down reach their parent. Lists restore their remembered
+selection on re-entry; panels and tab pages enter at the first/last control in the travel direction.
+Tab strips use Left/Right, Tab enters the page, and Shift+Tab at the page start returns to its tab.
+
+Dialogs traverse content followed by every visible action button with Tab/Shift+Tab or Up/Down.
+Hidden buttons are skipped; disabled buttons remain readable. The action row does not wrap:
+crossing its edge continues through the dialog. Left/Right move within the row, while Home/End
+reach the first content control/last action. Transparent layout rows enter at the corresponding
+first/last button and keep their shared announcement defaults.
+
 - Focus tabs on first entry: off by default. A newly opened tabbed UI starts in its prepared page.
   Enabling it starts on the tab strip. Direct links still land on their requested control.
 - Home and End stay at current tree level: on by default. Turning it off spans the visible tree.

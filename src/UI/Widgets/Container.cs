@@ -14,7 +14,7 @@ namespace InkboundAccess.UI.Widgets
         private EventSource<NavigationEvent> _navigationWrap;
         private int _pageSize = 10;
 
-        public Container(string id = null, bool navigation = true) : base(id)
+        public Container(string id = null, bool navigation = false) : base(id)
         {
             if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
             Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace",
@@ -143,9 +143,28 @@ namespace InkboundAccess.UI.Widgets
             });
         }
 
+        internal void BindTabNavigation()
+        {
+            Bind(new InputBinding
+            {
+                Id = "NextControl", Key = Key.Tab, Description = "action.next_item",
+                Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+            Bind(new InputBinding
+            {
+                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_item",
+                Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
+            });
+        }
+
         public void BindListNavigation()
         {
             BindNavigation(Key.UpArrow, Key.DownArrow);
+            BindEdgeNavigation();
+        }
+
+        protected void BindEdgeNavigation()
+        {
             Bind(new InputBinding { Id = "First", Key = Key.Home, Description = "action.first_item", Action = e => { if (NavigateToFirst()) e.Prevent(); } });
             Bind(new InputBinding { Id = "Last", Key = Key.End, Description = "action.last_item", Action = e => { if (NavigateToLast()) e.Prevent(); } });
             Bind(new InputBinding { Id = "PagePrevious", Key = Key.PageUp, Description = "action.previous_page", Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
@@ -168,11 +187,16 @@ namespace InkboundAccess.UI.Widgets
     /// <summary>List navigated with Left/Right.</summary>
     public class HorizontalList : ListWidget
     {
-        public HorizontalList(string id = null, bool navigation = true) : base(id, navigation)
+        public HorizontalList(string id = null, bool navigation = true) : base(id, navigation: false)
         {
+            TypeToFindEnabled = false;
             Role = "horizontal_list";
             PositionChildren = false;
-            if (navigation) BindNavigation(Key.LeftArrow, Key.RightArrow);
+            if (navigation)
+            {
+                BindNavigation(Key.LeftArrow, Key.RightArrow);
+                BindEdgeNavigation();
+            }
         }
     }
 
@@ -182,17 +206,7 @@ namespace InkboundAccess.UI.Widgets
         public Panel(string id = null, bool navigation = true) : base(id, navigation: false)
         {
             Role = "panel";
-            if (!navigation) return;
-            Bind(new InputBinding
-            {
-                Id = "NextControl", Key = Key.Tab, Description = "action.next_item",
-                Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
-            });
-            Bind(new InputBinding
-            {
-                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_item",
-                Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
-            });
+            if (navigation) BindTabNavigation();
         }
 
         public override Widget GetEntryChild(int direction)

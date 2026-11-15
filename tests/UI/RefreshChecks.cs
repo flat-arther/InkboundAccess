@@ -88,7 +88,214 @@ public static class RefreshChecks
         CheckContinuousRefreshSpeech();
         CheckNavigationAndModalReturn();
         CheckTutorialRows();
+        WithTestLog(CheckCivNavigation);
+        WithTestLog(CheckSingleLineEditing);
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void WithTestLog(Action action)
+    {
+        var field = typeof(UIManager).Assembly.GetType("InkboundAccess.Plugin")
+            .GetField("Log", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        using (var log = new BepInEx.Logging.ManualLogSource("NavigationChecks"))
+        {
+            field.SetValue(null, log);
+            try { action(); }
+            finally { field.SetValue(null, previous); }
+        }
+    }
+    private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false)
+    {
+        var input = new InputEvent();
+        foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)InputPhase.Press),
+            ("Shift", (object)shift), ("Ctrl", (object)ctrl) })
+            typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
+        manager.Dispatch(input);
+    }
+
+    private static void CheckCivNavigation()
+    {
+        var manager = new UIManager();
+        var body = new StaticText("nav:body");
+        var first = new Button("nav:first");
+        var hidden = new Button("nav:hidden") { Hidden = true };
+        var disabled = new Button("nav:disabled") { Enabled = false };
+        var last = new Button("nav:last");
+        var dialog = Dialog.Make("nav", "", new[] { body }, new[] { first, hidden, disabled, last });
+        manager.Add(dialog, announce: false);
+        foreach (var target in new Widget[] { first, disabled, last, body })
+        {
+            Send(manager, Key.Tab);
+            Check(manager.FocusedWidget == target, "Dialog Tab skipped a visible action or failed to wrap");
+        }
+        foreach (var target in new Widget[] { last, disabled, first, body })
+        {
+            Send(manager, Key.Tab, shift: true);
+            Check(manager.FocusedWidget == target, "Dialog Shift+Tab skipped an action or entered the wrong edge");
+        }
+        Send(manager, Key.End);
+        Check(manager.FocusedWidget == last, "Dialog End must reach the last action");
+        Send(manager, Key.Home);
+        Check(manager.FocusedWidget == body, "Button-row Home must reach the first content row");
+        foreach (var target in new Widget[] { first, disabled, last, body })
+        {
+            Send(manager, Key.DownArrow);
+            Check(manager.FocusedWidget == target, "Dialog Down must traverse buttons then bubble at the edge");
+        }
+        manager.Destroy();
+
+        manager = new UIManager();
+        var root = new Panel("nav:root");
+        var list = root.Add(new ListWidget("nav:list"));
+        var row = list.Add(new HorizontalList("nav:row") { WrapAround = false });
+        first = row.Add(new Button("nav:row:first"));
+        last = row.Add(new Button("nav:row:last"));
+        var next = list.Add(new Button("nav:next"));
+        var after = root.Add(new Button("nav:after"));
+        manager.Add(root, announce: false);
+        Send(manager, Key.RightArrow);
+        Check(manager.FocusedWidget == last, "Horizontal Right must move inside the row");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == next, "Horizontal Up/Down must bubble to the parent list");
+        Send(manager, Key.UpArrow);
+        Check(manager.FocusedWidget == last, "Re-entering a normal list must restore remembered focus");
+        Send(manager, Key.Tab);
+        Check(manager.FocusedWidget == after, "Tab must leave an arrow-navigated list as one control");
+        Send(manager, Key.Tab, shift: true);
+        Check(manager.FocusedWidget == last, "Shift+Tab must restore list focus");
+
+        var tabs = root.Add(new TabControl("nav:tabs"));
+        var page = tabs.AddPage("One");
+        var pageFirst = page.Add(new Button("nav:page:first"));
+        var pageLast = page.Add(new Button("nav:page:last"));
+        tabs.AddPage("Two").Add(new Button("nav:page:two"));
+        manager.SetFocus(tabs, announce: false, direction: 1);
+        Send(manager, Key.Tab);
+        Check(manager.FocusedWidget == pageFirst, "Tab strip must enter the first page control");
+        Send(manager, Key.Tab);
+        Check(manager.FocusedWidget == pageLast, "Tab must traverse the page");
+        Send(manager, Key.Tab, shift: true);
+        Send(manager, Key.Tab, shift: true);
+        Check(tabs.TabStrip.HasFocus, "Shift+Tab at page start must return to the strip");
+        Send(manager, Key.RightArrow);
+        Check(tabs.ActiveIndex == 1, "Right in tab strip must switch pages");
+        Send(manager, Key.Tab, ctrl: true);
+        Check(tabs.ActiveIndex == 0, "Ctrl+Tab must cycle pages");
+
+        var menu = root.Add(new SubMenu("nav:menu"));
+        var menuFirst = menu.Add(new Button("nav:menu:first"));
+        var menuLast = menu.Add(new Button("nav:menu:last"));
+        manager.SetFocus(menu, announce: false);
+        Send(manager, Key.RightArrow);
+        Check(menu.Expanded && manager.FocusedWidget == menuFirst, "Right must enter a collapsed submenu");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == menuLast, "Submenu Down must navigate its children");
+        Send(manager, Key.RightArrow);
+        Check(manager.FocusedWidget == menuLast, "Bubbled Right must not re-enter an open submenu");
+        Send(manager, Key.LeftArrow);
+        Check(!menu.Expanded && manager.FocusedWidget == menu, "Left must collapse back to the submenu");
+        manager.SetFocus(menuLast, announce: false);
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
+        announcement.SetValue(manager, null);
+        menu.Collapse(silent: true);
+        Check(manager.FocusedWidget == menu && announcement.GetValue(manager) == null,
+            "Silent submenu collapse must let the manager repair focus without speech");
+
+        var tree = root.Add(new Tree("nav:tree"));
+        var branch = tree.Add(new TreeItem("nav:branch"));
+        var leaf = branch.Add(new TreeItem("nav:leaf"));
+        manager.SetFocus(branch, announce: false);
+        Send(manager, Key.RightArrow);
+        Check(branch.Expanded && manager.FocusedWidget == branch, "Tree Right must expand before descending");
+        Send(manager, Key.RightArrow);
+        Check(manager.FocusedWidget == leaf, "Tree Right must descend into an expanded branch");
+        Send(manager, Key.LeftArrow);
+        Check(manager.FocusedWidget == branch && branch.Expanded, "Tree Left must return before collapsing");
+        Send(manager, Key.LeftArrow);
+        Check(!branch.Expanded, "Tree Left on an expanded branch must collapse it");
+
+        var grid = root.Add(new Grid("nav:grid"));
+        grid.AddRow(new Button("nav:g00"), new Button("nav:g01"));
+        grid.AddRow(new Button("nav:g10"), new Button("nav:g11"));
+        manager.SetFocus(grid, announce: false);
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == grid.GetCell(1, 0), "Grid Down must stay in the current column");
+        Send(manager, Key.RightArrow);
+        Check(manager.FocusedWidget == grid.GetCell(1, 1), "Grid Right must preserve the row");
+        Send(manager, Key.Home);
+        Check(manager.FocusedWidget == grid.GetCell(0, 1), "Grid Home must reach the current tier start");
+        Send(manager, Key.Home, ctrl: true);
+        Check(manager.FocusedWidget == grid.GetCell(0, 0), "Grid Ctrl+Home must reach the grid start");
+
+        var table = root.Add(new DataTable("nav:table"));
+        table.SetColumns(new[] { new DataTableColumn { Key = "a", Header = "A", GetCell = o => o.ToString() },
+            new DataTableColumn { Key = "b", Header = "B", GetCell = o => o.ToString() } });
+        table.RowsProvider = () => new object[] { "one", "two" };
+        table.RowKeyGetter = o => o;
+        table.RowLabelGetter = o => o.ToString();
+        table.Rebuild();
+        manager.SetFocus(table.GetCell(1, 0), announce: false);
+        Send(manager, Key.RightArrow);
+        Check(manager.FocusedWidget == table.GetCell(1, 1), "Table Right must move along a row");
+        Send(manager, Key.End);
+        Check(manager.FocusedWidget == table.GetCell(2, 1), "Table End must reach the last data row in this column");
+        Send(manager, Key.Home, shift: true);
+        Check(manager.FocusedWidget == table.GetCell(2, 0), "Table Shift+Home must reach the row start");
+        Send(manager, Key.Home, ctrl: true);
+        Check(manager.FocusedWidget == table.GetCell(0, 0), "Table Ctrl+Home must reach the header corner");
+
+        var dropdown = root.Add(new Dropdown("nav:dropdown", new[] {
+            new DropdownOption { Id = "one", Label = "One" }, new DropdownOption { Id = "two", Label = "Two" } }));
+        manager.SetFocus(dropdown, announce: false);
+        Send(manager, Key.Enter);
+        manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+        Check(dropdown.IsOpen && dropdown.List.HasFocus, "Enter must open the dropdown options");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == dropdown.List.Children[1], "Dropdown Down must move between options");
+        Send(manager, Key.Escape);
+        manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+        Check(!dropdown.IsOpen && manager.FocusedWidget == dropdown, "Escape must return from the options to the dropdown");
+
+        var slider = root.Add(new Slider("nav:slider") { Min = 0, Max = 100 });
+        manager.SetFocus(slider, announce: false);
+        Send(manager, Key.RightArrow);
+        Check(slider.GetRawValue() == 1, "Slider Right must increment one step");
+        Send(manager, Key.PageUp);
+        Check(slider.GetRawValue() == 11, "Slider PageUp must increment a page");
+        Send(manager, Key.End);
+        Check(slider.GetRawValue() == 100, "Slider End must reach the maximum");
+        var checkbox = root.Add(new Checkbox("nav:checkbox"));
+        manager.SetFocus(checkbox, announce: false);
+        Send(manager, Key.Space);
+        Check(checkbox.IsChecked, "Space must toggle a checkbox");
+        manager.Destroy();
+    }
+
+    private static void CheckSingleLineEditing()
+    {
+        var manager = new UIManager();
+        var root = new ListWidget("edit:root");
+        var edit = root.Add(new EditBox("edit:single") { Multiline = false, AlwaysEdit = true, MaxCharacters = 5 });
+        root.Add(new Button("edit:next"));
+        manager.Add(root, announce: false);
+        Check(edit.InsertText("a\r\nb\rc\nd") && edit.Buffer == "abcd", "Single-line paste must remove all newline forms");
+        Check(edit.InsertText("efgh") && edit.Buffer == "abcde", "Paste must stop at the native character limit");
+        Send(manager, Key.A, ctrl: true);
+        Check(!edit.InsertText("\r\n") && edit.GetSelectedText() == "abcde", "Rejected newline must preserve selection");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == edit && edit.GetSelectedText() == "", "Single-line Down must remain an editing command");
+        Send(manager, Key.A, ctrl: true);
+        Check(edit.InsertText("xy") && edit.Buffer == "xy", "Replacement must calculate remaining capacity after selection");
+        edit.SetText("1234");
+        Check(!edit.InsertText("\U0001F600") && edit.Buffer == "1234", "A length limit must never split a surrogate pair");
+        Check(edit.InsertText("z") && edit.Buffer == "1234z", "A one-character insertion must fill remaining capacity");
+        Check(!edit.InsertText("q") && edit.Buffer == "1234z", "Typing at the limit must preserve text");
+        edit.MaxCharacters = null;
+        Check(edit.InsertText("longer") && edit.Buffer == "1234zlonger", "Native zero/unlimited must not impose a mod cap");
+        edit.Multiline = true;
+        Check(edit.InsertText("\r\nx") && edit.Buffer.EndsWith("\nx"), "Multiline input must retain normalized newlines");
+        manager.Destroy();
     }
 
     private static void CheckNavigationAndModalReturn()

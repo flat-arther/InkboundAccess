@@ -33,7 +33,8 @@ dialog with an always-editing Code field and Redeem. Type or paste into Code; En
 from the field. Tab/Shift+Tab move between the field and action row; arrows navigate the row and
 Enter/Space activate its buttons. Escape closes the screen even while editing. Submission sends
 the current buffer through the native field normalization (uppercase, permitted characters and
-17-character limit) and native Redeem button handler. An empty normalized code follows the
+17-character limit) and native Redeem button handler. Typing and paste enforce the native field's
+length limit immediately; the single-line field strips pasted line breaks. An empty normalized code follows the
 game's close behavior. Errors remain native simple dialogs; loading, rewards and requests stay
 owned by the game. Closing redemption also closes Pause, matching the native event sequence.
 

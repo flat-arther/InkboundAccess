@@ -255,7 +255,12 @@ namespace InkboundAccess.Screens
                 FocusSound(slider, () => native);
                 parent.Add(slider);
             }
-            var hex = new EditBox("appearance:" + id + ":hex") { Label = Label("hex"), Multiline = false, Description = Label("hex_help") };
+            int limit = area.HexInputField.inputField.InputField.characterLimit;
+            var hex = new EditBox("appearance:" + id + ":hex")
+            {
+                Label = Label("hex"), Multiline = false, Description = Label("hex_help"),
+                MaxCharacters = limit > 0 ? (int?)limit : null,
+            };
             hex.CommitValidator = text => AppearanceColors.TryHex(text, out _) ? null : Loc.T("appearance.hex_invalid");
             FocusSound(hex, () => area.HexInputField.Button);
             hex.OnInput.Subscribe(e =>

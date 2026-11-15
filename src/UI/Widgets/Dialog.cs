@@ -22,6 +22,8 @@ namespace InkboundAccess.UI.Widgets
             TrapInput = true;
             WrapAround = true;
             BindListNavigation();
+            Unbind("PagePrevious");
+            Unbind("PageNext");
             Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
@@ -90,7 +92,8 @@ namespace InkboundAccess.UI.Widgets
                     return;
                 }
                 if (buttons.Count == 0) { DefaultAction = null; return; }
-                var row = new HorizontalList(Id + ":buttons") { Transparent = true, PositionChildren = false, WrapAround = false };
+                var row = new HorizontalList(Id + ":buttons", navigation: false) { Transparent = true, PositionChildren = false, WrapAround = false };
+                row.BindTabNavigation();
                 row.BindNavigation(Key.UpArrow, Key.DownArrow);
                 row.Bind(new InputBinding
                 {
