@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed scanner distances and directions to use the character by default; Navigation > Use cursor for scanner distance switches distances, sorting and zone coverage to the cursor.
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
 - Changed the cursor to return to the character and resume following when combat begins or ends.
 - Changed Follow cursor while aiming to off by default; saved preferences still apply.

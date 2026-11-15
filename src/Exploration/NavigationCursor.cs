@@ -42,6 +42,7 @@ namespace InkboundAccess.Exploration
         private static ConfigEntry<bool> _aimRelativeWalking;
         private static ConfigEntry<bool> _followCursorWhileAiming;
         private static ConfigEntry<bool> _useCastingOriginForCursorDistance;
+        private static ConfigEntry<bool> _useCursorOriginForScannerDistance;
         private static bool _followCursor;
         private static bool? _aimFollowOverride;
         private static readonly CursorAnchor Anchor = new CursorAnchor();
@@ -89,6 +90,7 @@ namespace InkboundAccess.Exploration
 
         internal static Vector3 ScannerOrigin()
         {
+            if (!_useCursorOriginForScannerDistance.Value) return PlayerPosition.FixVec2ToVector3();
             Ensure();
             return Position.FixVec2ToVector3();
         }
@@ -103,6 +105,8 @@ namespace InkboundAccess.Exploration
                 "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
             _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
+            _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", false,
+                "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
                 Role = "silent", Label = new Dynamic<string>(() => _announcement ?? Loc.T("nav.ready")),

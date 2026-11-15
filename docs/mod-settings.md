@@ -39,7 +39,9 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts
   measure from the current casting point (including the Shardglobe) while aiming; disabling it
-  measures from the character. Scanner distances always measure from the cursor.
+  measures from the character. Use cursor for scanner distance is off by default: scanner distances,
+  directions, nearest-first ordering, "here" checks and zone boundary destinations use the character.
+  Enabling it uses the navigation cursor instead, independently of the cursor-distance setting.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
   Log only keeps it for manual review; Log and speech also reads new matching events. Category

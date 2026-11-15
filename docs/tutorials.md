@@ -28,7 +28,8 @@ There are no added or rebound controls.
    Ctrl+Page keys change category and Shift+Page keys change subcategory; empty
    groups are skipped. Page keys scan the current group; N/Shift+N scan characters
    directly and set that group. Arrow keys move the inspection cursor;
-   C returns it to the character. Scanner distances use the cursor position.
+   C returns it to the character. Scanner distances use the character by default;
+   Navigation settings can switch them to the cursor.
    Find Nib and Bin; reaching them directly also counts.
 3. **Reaching your destination**: distinguish cursor placement from walking. Home
    places the cursor only when choosing automatic travel with Backspace. Manual
@@ -189,11 +190,11 @@ rewards even if its optional orb explanation has not appeared or been acknowledg
   in reverse. They also set the ordinary scanner's group. These are existing
   controls, not separate selection/activation steps.
 - Outside aiming, K measures the cursor from the character; scanner object
-  distances are measured from the cursor. While aiming, K uses the configured
+  distances use the configured scanner origin (the character by default). While aiming, K uses the configured
   casting/character origin, including native totem origins where applicable.
   K repeats that readout. Detailed object inspection is through review buffers.
-  End repeats the scanner target's current distance/direction from the cursor;
-  keep the cursor following the character with C when using it for manual walking.
+  End repeats the scanner target's current distance/direction from the configured
+  scanner origin.
 - `CursorAnchor`, `NavigationCursor.ScannerTarget` and `FollowPlayer` distinguish
   unit-attached aim from a ground point. Arrow input selects ground aiming;
   `PolarCursorMotion.Constrain` preserves that world point while walking.

@@ -44,7 +44,8 @@ Totem bindings identify their casting origin. Mutation replacements use the acti
 K and automatic cursor distance/direction readouts use the current casting point by default,
 including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
 measurements to the character when turned off. Polar controls and native cast validation still
-use the actual casting point. Scanner distances and directions always measure from the cursor.
+use the actual casting point. Scanner distances and directions use the character by default;
+Navigation > Use cursor for scanner distance switches them to the cursor.
 
 Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
