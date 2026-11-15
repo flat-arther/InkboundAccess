@@ -224,6 +224,12 @@ public static class RefreshChecks
         Check(manager.FocusedWidget == second && activations == 0, "Input repairs a hidden focus from live predicates");
         hidden = false;
         manager.SetFocus(first, announce: false);
+        hidden = true;
+        root.Refresh();
+        Check(manager.FocusedWidget == second,
+            "A native mode/content refresh must repair a newly hidden action without capture/restore");
+        hidden = false;
+        manager.SetFocus(first, announce: false);
         int hiddenReads = 0, enabledReads = 0;
         var unrelated = root.Add(new Button("live:unrelated")
         {

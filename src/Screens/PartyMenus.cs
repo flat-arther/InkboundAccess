@@ -53,13 +53,7 @@ namespace InkboundAccess.Screens
             {
                 _actionsPending = false;
                 _partyTarget = inParty ? setPlayerId : null;
-                var manager = UIManager.Instance;
-                var focus = manager.CaptureFocus(_actionsRoot);
-                manager.Batch(() =>
-                {
-                    _actionsRoot.Refresh();
-                    if (focus != null) manager.RestoreFocus(_actionsRoot, focus, announce: false);
-                });
+                _actionsRoot.Refresh();
                 return;
             }
             _actionsRoot?.RemoveFromParent(destroy: true);

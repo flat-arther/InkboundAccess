@@ -27,14 +27,12 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             if (Open.TryGetValue(visual, out var existing))
             {
-                var focus = manager.CaptureFocus(existing);
                 manager.Batch(() =>
                 {
                     var native = new[] { visual.button1, visual.button2, visual.button3 };
                     int index = Array.FindIndex(native, button => button != null && button.gameObject.activeSelf);
                     existing.SetDefaultActionWidget(index < 0 ? null : existing.Find(w => w.Id == existing.Id + ":button:" + index));
                     existing.Refresh();
-                    if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
                 });
                 return;
             }

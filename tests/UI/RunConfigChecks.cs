@@ -42,6 +42,10 @@ public static class RunConfigChecks
         Call("FinishLoading");
         Check(!(bool)Field("_pending").GetValue(null) && (bool)Field("_dirty").GetValue(null),
             "Completion did not request authoritative repopulation");
+        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
+        var updates = (System.Collections.Generic.HashSet<Action>)lifecycle.GetField("Updates", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        Check(System.Linq.Enumerable.Any(updates, action => action.Method.DeclaringType == Adapter && action.Method.Name == "Tick"),
+            "Completion without a native visual refresh must schedule the accessible update");
         var modal = new Panel("cover") { Layer = 100 };
         var modalButton = modal.Add(new Button("cover:button"));
         manager.Add(modal, announce: false);

@@ -119,6 +119,7 @@ namespace InkboundAccess.Screens
         {
             _pending = _requestHandled = _refreshCompleted = false;
             _dirty = true;
+            ScreenLifecycle.Schedule(Tick);
         }
 
         private static void Close() => Guard(() =>

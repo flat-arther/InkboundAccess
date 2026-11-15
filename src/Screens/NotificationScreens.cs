@@ -178,10 +178,7 @@ namespace InkboundAccess.Screens
         {
             if (state.Root != null)
             {
-                var manager = UIManager.Instance;
-                var focus = manager.CaptureFocus(state.Root);
                 state.Root.Refresh();
-                if (focus != null) manager.RestoreFocus(state.Root, focus, announce: false);
                 return;
             }
             string id = "reward:" + ++_nextId;

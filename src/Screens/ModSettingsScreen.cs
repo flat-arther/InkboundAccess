@@ -267,7 +267,6 @@ namespace InkboundAccess.Screens
             var manager = UIManager.Instance;
             if (_owner != null && _owner.Manager != manager) { Close(); return; }
             if (manager.ActiveRoot != _root && _glossary?.Manager == null) StopPreview();
-
         }
 
         internal static void RefreshSpeech()

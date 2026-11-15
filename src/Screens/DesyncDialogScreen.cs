@@ -97,11 +97,10 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null || manager == null) return;
-            var focus = manager.CaptureFocus(_root);
             manager.Batch(() =>
             {
                 _root.SetDefaultActionWidget(_root.GetActionButtons().Find(w => !w.IsHidden() && w.IsEnabled()));
-                if (focus != null) manager.RestoreFocus(_root, focus, announce: false);
+                _root.Refresh();
             });
         }
 

@@ -22,12 +22,7 @@ namespace InkboundAccess.Screens
             if (!visual.IsDisplayActive() || !visual.IsBlockingInput()) { Close(visual); return; }
             if (Open.TryGetValue(visual, out var existing))
             {
-                var focus = manager.CaptureFocus(existing);
-                manager.Batch(() =>
-                {
-                    existing.Refresh();
-                    if (focus != null) manager.RestoreFocus(existing, focus, announce: false);
-                });
+                existing.Refresh();
                 return;
             }
 

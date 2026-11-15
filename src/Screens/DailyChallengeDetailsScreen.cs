@@ -195,6 +195,7 @@ namespace InkboundAccess.Screens
             if (_visual != visual || _closing || (!_pending && _playerCount != 0)) return;
             _playerCount = playerCount; _pending = false;
             Rows.Clear(); Rows.Add(("unavailable", Loc.T("daily_challenge.unavailable"))); _dirty = true;
+            ScreenLifecycle.Schedule(Tick);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DailyChallengeDetailsScreen), "OnRegisterVisual")]
