@@ -95,7 +95,7 @@ for future screen work.
 | Main menu, resume/name dialogs, offline mode, name change | Native registration creates the UI; sync changes state/text on existing controls. Dialog dismissal removes the corresponding root. |
 | Settings, appearance/colors, aspect selection, pause, code redemption, player stats | Retain roots and controls; native values and visibility refresh in place. Native visual replacement/destruction owns teardown. |
 | Game View, equipment HUD, Party HUD, teammate builds, tracked quests | Retain gameplay roots; reconcile changed rows with captured/restored focus. Party member reordering moves existing rows directly. A world/session reset clears obsolete content. |
-| NPC conversations | Retain the conversation list and quest dialog across line/mode changes; update text and the intended readout focus. |
+| NPC conversations | Retain one vertical list across line/mode changes; quest pages focus the quest name, voiced ordinary lines focus Advance, and unvoiced lines focus text. Same-page refreshes preserve focus. |
 | Shared dialogs and tutorials | Repeated native Set calls refresh existing controls. Shared dialogs retain all three native action slots and update their visibility and default action. |
 | Reward notifications | Timed rewards and passive banners have no accessible root; they go to Events. Retain confirmation dialogs while their presentation is active; refresh text and visibility. Native presentation completion closes them. |
 | Upgrade drafts | Retain panel/action controls across choice updates and rerolls. Refresh the choices subtree, preserving logical focus and expansion. A change between list and tree replaces only that container. Temporary invisibility disables actions without removing the panel. |
@@ -120,7 +120,7 @@ use the shared lifecycle notifications; mod-owned roots open and close through e
 | Pause, code redemption, display-name editor, Player Stats, login queue, run-start summary | Lifecycle events replace availability scans. Text and values are read live. Desync additionally follows native `SetMode` for its default action. |
 | Equipment and Party HUD, teammate builds and tracked quests | Native hand `UpdateAbilities`/`SetItem`/swap updates, Party `SetPartyMemberData` and GameFsm world changes. Native button state signals update mirrored controls. No 0.2-second rebuild timer remains. |
 | Chat and feedback | Native chat mode/message/availability changes, chat output-setting events, feedback lifecycle and editor events. |
-| Conversations, shared dialogs and native tutorials | Native `Set` and lifecycle callbacks; Enter still belongs to the dialog's designated default action. |
+| Conversations, shared dialogs and native tutorials | Native `Set` and lifecycle callbacks; conversation-list Enter activates the current stage's button, while shared dialogs retain their designated default action. |
 | Notifications | Existing native coroutine/presentation hooks schedule confirmation data changes and close on native completion. |
 | Drafts and binding/item replacement | Native Set/lock/container/purchase changes and existing local opening/closure events. Draft submission retains its real deferred transaction bookkeeping. |
 | Logbook | Native page-wrapper, tab and leaderboard result/error updates; existing dirty-page callbacks schedule affected content. |

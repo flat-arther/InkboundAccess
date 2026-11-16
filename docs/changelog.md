@@ -12,6 +12,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
 - Changed item review buffers to start with the item's name and end with its artwork description.
 - Changed symbol hotkeys to spoken names such as Backslash and Left bracket. Mod Settings lists each action's primary and secondary bindings together and uses those names throughout.
 - Removed redundant Close buttons from screens; Escape follows the screen's closure rules.
@@ -25,6 +26,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
 - Fixed shared widget navigation to follow the Civ accessibility model: Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
 - Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.

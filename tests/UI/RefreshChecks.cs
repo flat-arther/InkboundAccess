@@ -90,7 +90,89 @@ public static class RefreshChecks
         CheckTutorialRows();
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
+        WithTestLog(CheckConversationEnter);
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckConversationEnter()
+    {
+        // Only managed fields are used on these shells. No Unity objects are created and
+        // activation is intercepted before any native callback can run.
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var adapter = typeof(InkboundAccess.Screens.NpcDialogueScreen);
+        var stateType = adapter.GetNestedType("Conversation", BindingFlags.NonPublic);
+        var state = Activator.CreateInstance(stateType, true);
+        var visual = (ShinyShoe.NpcDialogueScreenVisual)System.Runtime.Serialization.FormatterServices
+            .GetUninitializedObject(typeof(ShinyShoe.NpcDialogueScreenVisual));
+        var rewards = (ShinyShoe.NpcDialogueRewardsUI)System.Runtime.Serialization.FormatterServices
+            .GetUninitializedObject(typeof(ShinyShoe.NpcDialogueRewardsUI));
+        typeof(ShinyShoe.NpcDialogueRewardsUI).GetField("rewardItems", fields)
+            .SetValue(rewards, new System.Collections.Generic.List<ShinyShoe.InventoryItemUI>());
+        typeof(ShinyShoe.NpcDialogueScreenVisual).GetField("questRewards", fields).SetValue(visual, rewards);
+        adapter.GetMethod("Build", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { visual, state });
+        var list = (ListWidget)stateType.GetField("List").GetValue(state);
+        list.Hidden = false;
+        var line = (StaticText)stateType.GetField("Line").GetValue(state);
+        var title = (StaticText)stateType.GetField("Title").GetValue(state);
+        foreach (var child in list.Children)
+        {
+            child.Hidden = false;
+            child.Enabled = true;
+            child.Label = child.Id;
+        }
+        title.Description = "Logbook description";
+        Check(title.GetLabel() == title.Id + "\nLogbook description", "Quest name did not include description in the same row");
+        int presses = 0;
+        Button pressed = null;
+        foreach (var name in new[] { "Advance", "Accept", "TurnIn" })
+        {
+            var button = (Button)stateType.GetField(name).GetValue(state);
+            button.OnActivation.Subscribe(e =>
+            {
+                if (e.When != EventWhen.Before) return;
+                presses++;
+                pressed = button;
+                e.Prevent();
+            });
+        }
+        var manager = new UIManager();
+        manager.PrepareFocus(list, title.EffectiveFocusKey);
+        manager.Add(list, announce: false, focusTarget: title);
+        Check(manager.FocusedWidget == title, "Conversation did not initially focus the requested quest-name row");
+        void Send(InputPhase phase, bool repeat = false)
+        {
+            var input = new InputEvent();
+            foreach (var pair in new[] { ("Key", (object)Key.Enter), ("Phase", (object)phase), ("IsRepeat", (object)repeat) })
+                typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
+            manager.Dispatch(input);
+        }
+        foreach (var mode in new[] { ShinyShoe.NpcDialogueType.NpcText, ShinyShoe.NpcDialogueType.NarratorText,
+            ShinyShoe.NpcDialogueType.NpcQuestStart, ShinyShoe.NpcDialogueType.NarratorQuestStart,
+            ShinyShoe.NpcDialogueType.NpcQuestEnd, ShinyShoe.NpcDialogueType.NarratorQuestEnd })
+        {
+            typeof(ShinyShoe.NpcDialogueScreenVisual).GetField("<DialogueType>k__BackingField", fields).SetValue(visual, mode);
+            var expected = (Button)stateType.GetField(ShinyShoe.NpcDialogueTypeHelper.IsDialogue(mode) ? "Advance"
+                : ShinyShoe.NpcDialogueTypeHelper.IsQuestComplete(mode) ? "TurnIn" : "Accept").GetValue(state);
+            foreach (var row in list.Children)
+            {
+                // Native visibility leaves just the applicable button; inspect every content row and that button.
+                if (row is Button && row != expected) continue;
+                manager.SetFocus(row, announce: false);
+                int before = presses;
+                Send(InputPhase.Press);
+                Check(presses == before + 1 && pressed == expected, "Enter did not activate exactly one correct action from " + row.Id + " in " + mode);
+                Send(InputPhase.Press, true);
+                Send(InputPhase.Release);
+                Check(presses == before + 1, "Held/released Enter repeated a conversation action");
+            }
+        }
+        typeof(ShinyShoe.NpcDialogueScreenVisual).GetField("isDazzle", fields).SetValue(visual, true);
+        manager.SetFocus(line, announce: false);
+        int waiting = presses;
+        Send(InputPhase.Press);
+        Send(InputPhase.Release);
+        Check(presses == waiting, "Waiting conversation activated a quest action");
+        manager.Remove(list.Id, destroy: true, announce: false);
     }
 
     private static void WithTestLog(Action action)

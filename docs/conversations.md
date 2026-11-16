@@ -6,8 +6,25 @@ existing Alt review controls. Artwork is included there; F2 retains its stats ac
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
-Conversations use a list containing the current line and Advance. Lines include the speaker's name.
-Voiced lines focus Advance; unvoiced lines focus the text for reading. Enter continues from either row.
-Quest pages use a dialog, put the quest name in its title, and expose the body
-and reward previews as static text rows. Use Up/Down to review them; Enter accepts or turns in the quest.
+Conversations always use one vertical list: the current speaker and line, followed on quest pages
+by the quest name, Rewards heading and individual reward previews, then the applicable action button.
+The current quest body is the line at the top; it is not repeated as another description row.
+Quest offers show Accept, completion pages show Turn In, and ordinary dialogue shows Advance.
+Decorative line breaks within action captions are read as spaces, so Turn In has no inserted comma.
+
+Use Up/Down to review every row, including the action. Enter bubbles from any text or reward row
+to the list's binding and presses the current action button. A focused button handles Enter/Space
+itself; one initial press activates once, and holding Enter does not advance additional pages.
+Waiting and native transaction/modal locks prevent activation; voice playback does not.
 Escape does not dismiss a conversation.
+
+Voiced ordinary lines focus Advance; unvoiced lines focus the text for reading. Quest pages focus
+the quest name, leaving the speaker/line immediately above it for review without reading over the
+actor. The quest-name row also reads the native Logbook quest-set description, falling back to
+the individual quest's Logbook description when the set has none. Name and description remain
+one reviewable row, separated by a newline. The intended row is prepared before the list mounts.
+New pages select their intended row; refreshing the same page retains focus. A new unvoiced line is announced even if its text row
+already has focus, while an already-focused Advance stays silent for voiced lines.
+Updates underneath another modal prepare the new page's remembered focus without taking focus.
+The same root and rows remain mounted across dialogue/quest transitions; closure lets the UI
+manager restore the underlying screen's remembered focus and announce once.
