@@ -213,7 +213,7 @@ public static class SettingsChecks
         Call(system, "Initialize", config);
         ConfigEntryBase Entry(string key) => config[new ConfigDefinition("Hazard audio", key)];
         Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Hazard outside defaults to sizzles");
-        Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Hazard inside defaults to reachable-exit pulses");
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Nearest", "Hazard inside defaults to nearest clear point");
         Check((bool)Entry("InsideBed").BoxedValue && (float)Entry("BedVolume").BoxedValue == 1f, "Inside bed defaults to enabled with a full-volume ceiling");
         Check((float)Entry("ExitPulsePeriod").BoxedValue == .2f && (float)Entry("ExitRoundGap").BoxedValue == .35f, "Exit cadence defaults match Grimdark");
         var tree = root.Add(new Tree("hazard-settings-checks"));
@@ -222,12 +222,14 @@ public static class SettingsChecks
         Check(tree.Children.Count == config.Count(p => p.Key.Section == "Hazard audio"), "Every hazard preference is exposed");
         Widget Widget(string key) => tree.Children.Single(w => w.Id == "modsettings:value:Hazard audio:" + key);
         var inside = (Dropdown)Widget("InsideMode"); var outside = (Dropdown)Widget("OutsideMode");
-        Check(inside.Options.Count == 2 && inside.Options.All(o => o.Id != "Tones") && outside.Options.Count == 3,
-            "Inside exposes pulse and off; outside retains tones");
-        Check(inside.GetValue() == "Directional pulse" && outside.GetValue() == "Four tones", "Localized mode values");
+        Check(inside.Options.Count == 3 && inside.Options.All(o => o.Id != "Tones") && outside.Options.Count == 3
+            && outside.Options.All(o => o.Id != "Nearest"), "Inside exposes nearest, sweep and off; outside retains its modes");
+        Check(inside.GetValue() == "Nearest clear point" && outside.GetValue() == "Four tones", "Localized mode values");
+        inside.SetValue(inside.Options.Single(o => o.Id == "Pulse").Value);
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Four-area sweep remains selectable");
         var tones = outside.Options.Single(o => o.Id == "Tones").Value;
         Entry("InsideMode").BoxedValue = tones;
-        Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Legacy inside tones clamp to directional pulses");
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Nearest", "Legacy inside tones clamp to nearest clear point");
         Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Inside changes preserve outside choice");
         var disabled = inside.Options.Single(o => o.Id == "Disabled").Value;
         inside.SetValue(disabled);

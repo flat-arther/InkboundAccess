@@ -122,13 +122,15 @@ namespace InkboundAccess.Screens
                 parent.Add(EventOutputControls.Create(Id(entry), output, label));
             else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
             {
+                string ModeLabel(HazardAudioMode mode) => Loc.T(key == "InsideMode" && mode == HazardAudioMode.Pulse
+                    ? "hazard_audio.mode.Sweep" : "hazard_audio.mode." + mode);
                 var options = Enum.GetValues(typeof(HazardAudioMode)).Cast<HazardAudioMode>()
                     .Where(mode => entry.Description.AcceptableValues?.IsValid(mode) != false)
                     .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
-                        Label = new Dynamic<string>(() => Loc.T("hazard_audio.mode." + mode)) });
+                        Label = new Dynamic<string>(() => ModeLabel(mode)) });
                 var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
                     Description = L("help." + key),
-                    Value = new Dynamic<string>(() => Loc.T("hazard_audio.mode." + hazardMode.Value)),
+                    Value = new Dynamic<string>(() => ModeLabel(hazardMode.Value)),
                     ValueSetter = value => hazardMode.Value = (HazardAudioMode)value });
                 dropdown.SetValue(hazardMode.Value, silent: true);
                 dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(hazardMode.Value, silent: true); });

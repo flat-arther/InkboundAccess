@@ -21,9 +21,10 @@ include those zones. Friendly auras and pending spawn markers are informational,
 
 F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
 guidance dropdowns. Outside offers Directional pulse, Four tones and Off; inside offers
-Directional pulse and Off. Saved inside Four tones selections fall back to Directional pulse.
-Defaults follow Grimdark:
-outside sizzles, inside exit pulses and an enabled low, wide inside-danger bed. Choosing Off for
+Nearest clear point, Four-area sweep and Off. Nearest clear point is the fresh default.
+Saved Pulse selections retain Four-area sweep; legacy inside Four tones selections fall back to Nearest clear point.
+Defaults use:
+outside sizzles, inside nearest-point pulses and an enabled low, wide inside-danger bed. Choosing Off for
 guidance leaves the independently controlled bed and entry/leave cues available. Overall hazard,
 directional guidance and inside-bed volumes are separate. Settings apply immediately and persist;
 existing saved range and volume preferences take precedence over new defaults.
@@ -35,9 +36,9 @@ the pointer with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
 Shift+C switches that choice; aiming automatically follows the cursor by default,
-as configured under Navigation > Follow cursor while aiming. In cursor mode, an exit route begins at the hypothetical cursor location, but
+as configured under Navigation > Follow cursor while aiming. In cursor mode, the exit survey begins at the hypothetical cursor location, but
 destinations must still fit the character's current movement region and arena. An out-of-budget
-or off-mesh cursor does not receive reachable-exit pulses.
+or off-mesh cursor does not receive clear-ground pulses.
 
 ## Outside danger
 
@@ -56,7 +57,17 @@ beyond the configured detection range.
 
 ## Inside danger
 
-Directional pulse surveys the walkable region within 15 meters on a fixed one-meter grid,
+Nearest clear point repeats toward one closest clear point within 15 meters, respecting on-mesh
+point eligibility, the arena and movement radius. It uses analytic hazard boundary crossings
+along 128 bearings, includes each shape's nearest boundary bearing, then refines the best angle.
+This approximates the nearest eligible point without snapping to the one-meter world grid.
+The destination lies just beyond the danger boundary (up to 2 cm, less for narrow clear gaps).
+It updates every 250 ms, or before a due pulse after listener movement, and rechecks the
+selected point before playback. The default repeat interval is 0.2 seconds; there is no round gap.
+The nearest destination may switch when another point becomes closer; it has no sweep ordering
+or entry hysteresis. Both modes indicate clear ground, not a guarantee of no incoming damage.
+
+Four-area sweep surveys on-mesh samples within 15 meters on a fixed one-meter grid,
 searching through danger to clear ground and grouping connected clear samples into areas.
 Up to four areas are sounded per round, with a longer pause after the last pulse. Each area's
 entry favors the shorter crossing through danger. Shared cells preserve area identity; the old
@@ -65,12 +76,12 @@ only when more than two meters nearer. This limits bearing and ordering changes 
 
 The short triangle pointer has a 440 Hz base with compass pitch spanning 220 Hz south to 880 Hz
 north. East/west controls pan independently of distance. Playback resampling changes its
-90 ms base duration with pitch. The cue points along the first visible portion of the route,
-so a destination around a wall initially points toward its corner. Routes use the native navmesh,
-collision body radius, collision filters, arena fence and maximum movement radius around the
-turn's movement anchor. Movement locks suppress exit pointers. Trigger volumes do not block routes.
-The route is checked again before each pulse. No destination means no pointer; the bed can still
-indicate danger. No movement or resources are committed by these read-only queries.
+90 ms base duration with pitch. The cue points straight toward the clear-ground entry, including when obstacles lie between
+it and the listener. Inside pointers do not check collision bodies, trace links or follow route
+corners. Samples still use the native navmesh, arena fence and maximum movement radius around
+the turn's movement anchor. Movement locks suppress exit pointers. The destination is checked
+again before each pulse. No destination means no pointer; the bed can still indicate danger.
+No movement or resources are committed by these read-only queries.
 
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
 with a default relative volume of 100 percent. It remains available when inside guidance is Off.
@@ -109,7 +120,7 @@ The second-combat Area attacks dialog introduces these sounds in separate readab
 rows. It describes the configured outside and inside guidance modes, the enabled
 or disabled continuous inside sound, and the whole-feature disabled state. It also
 explains entry/leave cues for combined coverage, character/cursor following and the
-lack of an exit pulse when no reachable clear area is found. Existing Shift+C and
+lack of an exit pulse when no clear area is found within range. Existing Shift+C and
 Ctrl+F2 controls and the F12 Audio glossary are included. No sound is automatically
 previewed over the explanation, and there is no required audio exercise.
 ## Saved configuration
@@ -121,14 +132,14 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | Enabled | true | Whole feature, including transitions and bed |
 | GroundHazards | true | Include ground gunk/blight |
 | OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
-| InsideMode | Pulse | Disabled or Pulse inside danger; saved Tones values become Pulse |
+| InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |
 | Range | 10 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
 | GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
 | BedVolume | 1 | Steady relative inside-bed level (0–1); damage changes pitch |
-| ExitPulsePeriod | 0.2 | Seconds between pointers within a round |
-| ExitRoundGap | 0.35 | Additional seconds after the final pointer |
+| ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
+| ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
 | NearPeriod | 0.3 | Outside pulse interval near the danger boundary |
 | FarPeriod | 1.2 | Outside pulse interval at maximum range |
 
@@ -151,10 +162,11 @@ tick, avoiding per-cell creation/destruction without retaining queries across fr
 shape sweep helpers directly. This avoids the native AABB sweep's rejection of exactly horizontal
 or vertical rays without modifying game collision code or moving bodies.
 
-The bounded one-meter exit survey can miss small clear pockets or narrow navigable connections,
+The Four-area sweep mode's bounded one-meter exit survey can miss small clear pockets or narrow navigable connections,
 and distances rank sampled crossing routes rather than exact optimal paths. Clear samples never
 connect across an analytically detected intervening hazard. Exit guidance checks current positions
-and locks; it cannot guarantee against moving enemies, future growth or changing blockers.
+and locks but does not establish a collision-free route. Obstacles, moving enemies and future growth
+can still affect movement.
 Target-limited charges still resolve blockers at current world positions, rather than simulating
 every possible player location. Fixed-point rounding can differ slightly at exact boundaries.
 
@@ -165,8 +177,9 @@ See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage
 ## Verification
 
 `dotnet run --no-restore --project tests/Hazards/HazardChecks.csproj` covers analytic unions,
-player footprints, approach boundaries, connected clear areas, overlapping sources, blocked/bent
-routes, movement restrictions, entry/order stability and thin separating hazards.
+player footprints, approach boundaries, connected clear areas, overlapping sources, bent walkable
+regions, movement restrictions, entry/order stability and thin separating hazards. Nearest-point
+checks cover a fractional southern exit, narrow clear gaps, overlaps, ring holes and point eligibility.
 `tests/Hazards/test-navigation.ps1` exercises the installed production navigation adapter against
 real native collision bodies and a controlled navigation surface without launching Unity.
 `scripts/test-mod-settings.ps1` checks mode defaults, independent controls, localized values,

@@ -25,7 +25,9 @@
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
     `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
-    `HazardExitSearch` keeps copied clear-area identities; `HazardNavigation` scopes native navmesh
+    `HazardField.TryClosestClear` finds the default single exit using analytic ray crossings and bearing refinement.
+    `HazardExitSearch` keeps copied clear-area identities for the optional sweep and points directly at their entries, without
+    obstacle checks; `HazardNavigation` scopes native navmesh
     queries and collision checks to one tick, including current arena and movement limits.
     `ScannerMovement` follows validated routes using native movement input; `TravelNavigation`
     scopes cross-mesh surface queries and object/zone approaches. `TravelSearch` retains only

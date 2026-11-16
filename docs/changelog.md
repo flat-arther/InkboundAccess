@@ -8,11 +8,12 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
 - Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
 
 ### Changed
 
-- Changed inside-danger guidance to Directional pulse or Off, removing the four-tone mode and its glossary sounds. Saved inside four-tone selections use pulses.
+- Changed inside-danger pulses to point directly toward clear ground without obstacle or route checks. Removed inside four-tone guidance; saved four-tone selections use Nearest clear point, while saved pulse selections retain Four-area sweep.
 - Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
 - Changed item review buffers to start with the item's name and end with its artwork description.

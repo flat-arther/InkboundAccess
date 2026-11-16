@@ -138,6 +138,50 @@ namespace InkboundAccess.Exploration
             return range;
         }
 
+        // Survey bearings rather than world-grid vertices so a nearby exit keeps its true
+        // bearing. Analytic cuts preserve narrow clear intervals and overlapping footprints.
+        internal bool TryClosestClear(Point origin, double range, Func<Point, bool> allowed, out Point nearest)
+        {
+            var best = default(Point);
+            double distance = double.PositiveInfinity, angle = 0;
+            if (!Contains(origin) || !allowed(origin)) { nearest = best; return false; }
+            void Consider(double bearing)
+            {
+                var direction = new Point(Math.Cos(bearing), Math.Sin(bearing));
+                double limit = range;
+                _cuts.Clear(); _cuts.Add(0); _cuts.Add(limit);
+                foreach (var shape in Shapes) shape.Cuts(origin, direction, limit, _cuts);
+                _cuts.Sort();
+                for (int i = 0; i + 1 < _cuts.Count; i++)
+                {
+                    double start = _cuts[i], end = _cuts[i + 1];
+                    if (end - start <= 1e-7 || Contains(origin + direction * ((start + end) / 2))) continue;
+                    // Step beyond the inclusive boundary, without skipping a narrow safe gap.
+                    double d = start + Math.Min(.02, (end - start) / 2);
+                    var candidate = origin + direction * d;
+                    if (d >= distance || Contains(candidate) || !allowed(candidate)) continue;
+                    best = candidate; distance = d; angle = bearing;
+                    break;
+                }
+            }
+            foreach (var shape in Shapes)
+            {
+                var delta = shape.Nearest(origin) - origin;
+                if (ZoneBoundary.Length(delta) > 1e-8) Consider(Math.Atan2(delta.Z, delta.X));
+            }
+            const int bearings = 128;
+            double step = 2 * Math.PI / bearings;
+            for (int i = 0; i < bearings; i++) Consider(i * step);
+            for (int i = 0; i < 8 && !double.IsPositiveInfinity(distance); i++)
+            {
+                step /= 2;
+                double center = angle;
+                Consider(center - step); Consider(center + step);
+            }
+            nearest = best;
+            return !double.IsPositiveInfinity(distance);
+        }
+
         // Called only on clear ground: the nearest constituent edge is also the nearest union edge.
         internal bool TryNearest(Point p, out Point nearest, out double distance)
         {
