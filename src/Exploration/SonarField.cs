@@ -1,28 +1,29 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace InkboundAccess.Exploration
 {
-    // Engine-free pulse scheduler: stable entity phases, actual same-cue spacing, no catch-up bursts.
+    // Grimdark's per-entity phase grids, logarithmic cadence and bounded same-category staggering.
     internal sealed class SonarField
     {
-        internal struct Candidate { internal int Id; internal string Cue; internal double Distance, Range; }
+        internal struct Candidate
+        {
+            internal int Id;
+            internal string Cue, Group;
+            internal double Distance, Range;
+            internal string Kind => Group ?? Cue;
+        }
         private sealed class Slot { internal double Due, Seen; internal Candidate Item; }
-        internal double NearPeriod = .5, FarPeriod = 1.6, NearDistance = 1, FarDistance = 25;
-        internal double Grace = 1.5, Gap = .06;
-        private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
-        private readonly Dictionary<string, double> _lastCue = new Dictionary<string, double>();
-        private readonly List<Slot> _due = new List<Slot>();
-        private readonly List<int> _remove = new List<int>();
+        internal double NearPeriod = .5, FarPeriod = 1.6;
+        internal double Grace = 1.5, Gap = .04;
+        private Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
         private readonly List<int> _fired = new List<int>();
 
-        internal double PeriodFor(double distance) => PeriodFor(distance, FarDistance);
-
-        internal double PeriodFor(double distance, double range)
+        internal double PeriodFor(double distance)
         {
-            double lo = Math.Max(.01, NearDistance), hi = Math.Max(lo + .01, range);
-            double u = Math.Log(Math.Max(lo, Math.Min(hi, distance)) / lo) / Math.Log(hi / lo);
-            return Math.Max(.05, NearPeriod) + u * (Math.Max(NearPeriod, FarPeriod) - Math.Max(.05, NearPeriod));
+            double d = Math.Max(2, Math.Min(25, distance));
+            double u = Math.Log(d / 2) / Math.Log(25d / 2);
+            return Math.Max(.01, NearPeriod + u * (Math.Max(NearPeriod, FarPeriod) - NearPeriod));
         }
 
         private static double Phase(int id)
@@ -34,41 +35,59 @@ namespace InkboundAccess.Exploration
             }
         }
 
+        private double PushClear(double due, Candidate item, Dictionary<int, Slot> keep)
+        {
+            if (Gap <= 0) return due;
+            for (int pass = 0; pass < 16; pass++)
+            {
+                bool moved = false;
+                foreach (var entry in keep)
+                    if (entry.Key != item.Id && entry.Value.Item.Kind == item.Kind && Math.Abs(entry.Value.Due - due) < Gap)
+                    { due = entry.Value.Due + Gap; moved = true; }
+                foreach (var entry in _slots)
+                    if (entry.Key != item.Id && !keep.ContainsKey(entry.Key) && entry.Value.Item.Kind == item.Kind
+                        && Math.Abs(entry.Value.Due - due) < Gap)
+                    { due = entry.Value.Due + Gap; moved = true; }
+                if (!moved) break;
+            }
+            return due;
+        }
+
         internal List<int> Update(List<Candidate> items, double now)
         {
-            _fired.Clear(); _due.Clear(); _remove.Clear();
+            _fired.Clear();
+            var keep = new Dictionary<int, Slot>();
             foreach (var item in items)
             {
-                if (!_slots.TryGetValue(item.Id, out var slot) || slot.Item.Cue != item.Cue)
+                double period = PeriodFor(item.Distance);
+                double due;
+                if (!_slots.TryGetValue(item.Id, out var slot))
+                    due = PushClear(now + Phase(item.Id) * period, item, keep);
+                else
                 {
-                    _slots[item.Id] = new Slot { Item = item, Seen = now, Due = now + Phase(item.Id) * PeriodFor(item.Distance, item.Range > 0 ? item.Range : FarDistance) };
-                    continue;
+                    due = slot.Due;
+                    if (now >= due)
+                    {
+                        _fired.Add(item.Id);
+                        due += (Math.Floor((now - due) / period) + 1) * period;
+                        due = PushClear(due, item, keep);
+                    }
                 }
-                slot.Item = item; slot.Seen = now;
-                if (slot.Due <= now) _due.Add(slot);
+                keep[item.Id] = new Slot { Item = item, Seen = now, Due = due };
             }
-            _due.Sort((a, b) => { int order = a.Due.CompareTo(b.Due); return order != 0 ? order : a.Item.Id.CompareTo(b.Item.Id); });
-            foreach (var slot in _due)
-            {
-                if (_lastCue.TryGetValue(slot.Item.Cue, out double last) && now - last < Gap)
-                    continue; // Keep its original due time: oldest first prevents starvation in a dense pack.
-                _fired.Add(slot.Item.Id); _lastCue[slot.Item.Cue] = now;
-                double period = PeriodFor(slot.Item.Distance, slot.Item.Range > 0 ? slot.Item.Range : FarDistance);
-                slot.Due += (Math.Floor((now - slot.Due) / period) + 1) * period;
-            }
-            foreach (var entry in _slots) if (now - entry.Value.Seen > Grace) _remove.Add(entry.Key);
-            foreach (int id in _remove) _slots.Remove(id);
+            foreach (var entry in _slots)
+                if (!keep.ContainsKey(entry.Key) && now - entry.Value.Seen <= Grace) keep.Add(entry.Key, entry.Value);
+            _slots = keep;
             return _fired;
         }
 
-        // Scanner review shares the entity voice and postpones the next automatic pulse.
-        internal void Played(int id, string cue, double distance, double range, double now)
+        internal void Played(int id, string cue, double distance, double range, double now, string group = null)
         {
-            _slots[id] = new Slot { Item = new Candidate { Id = id, Cue = cue, Distance = distance, Range = range },
-                Seen = now, Due = now + PeriodFor(distance, range) };
-            _lastCue[cue] = now;
+            var item = new Candidate { Id = id, Cue = cue, Group = group, Distance = distance, Range = range };
+            _slots[id] = new Slot { Item = item, Seen = now,
+                Due = PushClear(now + PeriodFor(distance), item, new Dictionary<int, Slot>()) };
         }
 
-        internal void Reset() { _slots.Clear(); _lastCue.Clear(); _due.Clear(); _fired.Clear(); }
+        internal void Reset() { _slots.Clear(); _fired.Clear(); }
     }
 }

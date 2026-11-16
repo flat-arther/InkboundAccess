@@ -13,6 +13,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed mod audio panning to keep loudness more consistent between the center and sides.
+- Changed object sonar to three pitch bands: lower south, normal within two meters north or south, and higher north. Each pulse keeps its starting pitch and finishes its tail even when another pulse begins.
+- Changed sonar pulse staggering to separate scheduled starts within each category. Enemies use the same timing and pitch rules as other objects; default intervals range from 0.5 seconds nearby to 1.6 seconds far away.
 - Changed inside-danger pulses to point directly toward clear ground without obstacle or route checks. Removed inside four-tone guidance; saved four-tone selections use Nearest clear point, while saved pulse selections retain Four-area sweep.
 - Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
@@ -31,7 +34,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
-- Fixed shared widget navigation to follow the Civ accessibility model: Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
+- Fixed widget navigation so Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
+- Fixed sonar timers restarting after brief playback interruptions; movement updates retain pending pulses.
 - Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.
 - Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.
 - Fixed Enter on dialog text to activate the affirmative default, including the remaining-Will warning, and restored speech when that warning reopens.

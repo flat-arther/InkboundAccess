@@ -40,7 +40,7 @@ Disabled applies to both scanner cues and repetition. Shared Disabled is a defau
 explicit category override can still sound. Scanner browsing and speech remain available even
 when sounds are disabled. Selection changes, category browsing, direct review and R use the
 same category sound, volume and detection range as repeating pulses. Reviewing an object uses
-its existing entity voice and delays its next pulse by a full interval to avoid a doubled cue.
+an available voice for that entity and delays its next pulse by its current distance-based interval.
 Disappearing targets stop sounding; another object is not silently substituted.
 
 Category volume and range initially show Default with the inherited value. Adjusting the
@@ -81,19 +81,31 @@ Hazards, telegraphs, ground gunk, blight, totems and combat areas use separate
 ## Position and timing
 
 The listener follows the character, or the navigation cursor when Shift+C selects cursor follow.
-East pans right, west left, north raises pitch and south lowers it. Camera rotation does not
-change the compass. Distance reduces volume and increases pulse interval logarithmically from
-one meter to the category's effective detection range; it does not also alter pitch. Range is
+East pans right and west left. Pitch has three fixed bands: south is four semitones lower,
+aligned is original pitch and north is four semitones higher. Aligned means within two meters
+north or south of the listener's east-west line. Pitch does not vary continuously with distance.
+Camera rotation does not change the compass. Distance reduces volume and controls the pulse interval
+using Grimdark's logarithmic curve with slower endpoints: 0.5 seconds at two meters or closer,
+about 0.9 at five meters, 1.2 at ten meters and 1.6 at twenty-five meters or farther. All categories share these timing
+endpoints, independently of their detection-range overrides. Range is
 measured to object centers, not route length, and applies to scanner cues as well as repetition.
+Enemies use the same timing, volume and compass-pitch rules as other categories; there is no
+enemy-specific proximity pitch boost or urgency rate. Ordinary category overrides remain available.
 
-Sources have stable entity IDs and independent voices, even when they share a sound. Positions
-and visibility refresh every 100 ms. Stable ID-derived initial phases and at least 60 ms between
-same-cue starts prevent a dense crowd from sounding simultaneously. The oldest overdue source
-runs first. Short visibility/radius gaps preserve phase for 1.5 seconds; stalls do not cause
-catch-up bursts. The effective far interval is at least the near interval.
+Sources have stable entity IDs. Positions and visibility refresh every 100 ms; each pulse snapshots
+its pitch, pan and distance gain when it starts. Movement affects subsequent pulses, without
+bending or restarting a playing note. Stable ID-derived initial phases stagger arrivals.
+Grimdark's scheduler pushes scheduled starts of the same category apart by 40 ms with a bounded
+16-pass search. Spacing is best-effort in dense crowds or after frame stalls. Different categories
+do not push one another, including when assigned the same cue. Sound tails may overlap, including
+successive pulses of one entity: completed voices are reused and extra voices cover actual overlap.
+Scanner review remains immediate and postpones that object's next automatic pulse without cutting
+off other tails. Short visibility/radius gaps preserve timing for 1.5 seconds; stalls produce at
+most one pulse per entity on return, rather than a burst of missed repetitions.
 
-Menus, focus loss, cinematics, world exit and changes of stage, player, listening mode or combat
-context release old voices and scheduling. Setting changes also release obsolete voices.
+Menus, focus loss, cinematics and changes of listening mode or combat context release old voices
+while preserving pending timers. Movement and position refreshes do not reseed timers. World exit,
+stage/player replacement and setting changes release voices and reset scheduling.
 Combat context uses the native combat-zone handle, independently of whose turn it is.
 
 ## Persistence and migration
@@ -102,9 +114,14 @@ Preferences live in `BepInEx/config/inkbound.access.cfg`. Shared values use `[Ob
 Category sections are named, for example, `[Object sonar in combat Enemies]` or
 `[Object sonar outside combat Travel]`. Category Mode defaults to `Inherit`; numeric overrides
 use `-1` for inheritance. Volume accepts 0-1 and range accepts 1-60 meters. Shared defaults are
-SelectedOnly, volume 0.6, range 25, near interval 0.5 and far interval 1.6 seconds.
+SelectedOnly, volume 0.6, range 25, `NearPulseInterval` 0.5 seconds and `FarPulseInterval`
+1.6 seconds. Near accepts 0.05-3 seconds and far accepts 0.05-5; the effective far interval is
+at least the near interval. Retired `NearPeriod`, `FarPeriod` and fixed `PulseInterval` controls
+are removed so their saved values do not override the Grimdark defaults. Explicit values for
+the new near/far controls are preserved, except that the preceding stock pair of 0.14/0.8 seconds
+upgrades once to the slower 0.5/1.6-second pair. Later deliberate timing changes are preserved.
 
-The one-time migration adopts exploration volume, range, pulse timing and selected-only mode
+The one-time migration adopts exploration volume, range and selected-only mode
 as shared defaults. Existing combat differences become category overrides; enemy volume is
 preserved separately in the combat Enemies category. Enabled categories map to their former
 selected-only/all-object behavior, while disabled categories/profiles and silent cues map to
@@ -117,7 +134,8 @@ defaults. Old bound sonar sections are retired after migration.
 
 Offline settings checks cover the tree structure, applicable contexts, mode inheritance,
 matching custom/global values, live defaults, Delete reset, context independence, saved values
-and legacy migration. Scheduler checks cover category-specific range/cadence and scanner-review
-pulse postponement, alongside stable phases, same-cue spacing, stalls, grace and crowded fields.
-The native audio suite separately covers independent positional voices. The revised settings
-have not yet had an in-game listening test.
+and legacy migration. Scheduler checks cover logarithmic cadence, pending-timer preservation
+during movement, category staggering, stalls, grace and crowded fields. Muted playback checks
+exercise independent overlapping tails, voice reuse and schedule preservation across suspension.
+The native audio suite checks the widened pitch bands, their boundaries and snapshot playback.
+In-game listening remains unverified.

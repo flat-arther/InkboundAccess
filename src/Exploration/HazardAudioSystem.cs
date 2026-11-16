@@ -156,7 +156,7 @@ namespace InkboundAccess.Exploration
                         float distance = Approach(point, Directions[direction], navigation);
                         float t = Mathf.Clamp01(distance / _range.Value);
                         gain = (1 - t) * (1 - t);
-                        gain *= _volume.Value * _guidanceVolume.Value * (direction < 2 ? .70710677f : 1);
+                        gain *= _volume.Value * _guidanceVolume.Value;
                     }
                     SetLoop(i, gain, Pans[i]);
                 }

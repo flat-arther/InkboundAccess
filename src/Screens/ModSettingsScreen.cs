@@ -151,7 +151,7 @@ namespace InkboundAccess.Screens
                     Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
                     ValueGetter = () => number.Value * scale,
                     ValueSetter = value => { number.Value = (float)(value / scale); ChangedNumber(number); },
-                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") ? "seconds" : "meters"),
+                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") || key.EndsWith("Interval") ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) }) });
             }
             else if (entry is ConfigEntry<int> integer)

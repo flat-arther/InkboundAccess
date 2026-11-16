@@ -17,11 +17,12 @@ namespace InkboundAccess.Exploration
         }
         private static readonly SonarField Field = new SonarField();
         private static readonly Dictionary<int, Source> Sources = new Dictionary<int, Source>();
-        private static readonly HashSet<int> Voices = new HashSet<int>();
-        private static readonly List<int> Removed = new List<int>();
+        private static readonly Dictionary<string, int> Voices = new Dictionary<string, int>();
+        private static readonly List<string> Removed = new List<string>();
         private static readonly List<SonarField.Candidate> Candidates = new List<SonarField.Candidate>();
         private static float _nextScan, _retryAt;
         private static string _context;
+        private static string _profile;
         internal static int CandidateCount => Candidates.Count;
         internal static int PingCount { get; private set; }
         private static bool Allowed => Plugin.Audio != null && NavigationCursor.Active
@@ -76,16 +77,16 @@ namespace InkboundAccess.Exploration
 
         private static void EnsureContext()
         {
-            string context = NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() + ":" + NavigationCursor.Player.Handle
-                + ":" + NavigationCursor.FollowCursor + ":" + NavigationCursor.InCombat;
+            string context = NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() + ":" + NavigationCursor.Player.Handle;
             if (_context != context) { Reset(); _context = context; }
+            string profile = NavigationCursor.FollowCursor + ":" + NavigationCursor.InCombat;
+            if (_profile != profile) { Suspend(); _profile = profile; }
         }
 
         private static void Timing()
         {
             Field.NearPeriod = SonarSettings.Near.Value;
-            Field.FarPeriod = Math.Max(SonarSettings.Near.Value, SonarSettings.Far.Value);
-            Field.FarDistance = SonarSettings.GlobalRange.Value;
+            Field.FarPeriod = SonarSettings.Far.Value;
         }
 
         internal static void Tick()
@@ -93,16 +94,13 @@ namespace InkboundAccess.Exploration
             if (Time.unscaledTime < _retryAt) return;
             try
             {
-                if (!Allowed) { Reset(); return; }
+                if (!WorldModel.Available || !NavigationCursor.InitializedForWorld) { Reset(); return; }
                 EnsureContext();
+                if (!Allowed) { Suspend(); return; }
                 if (Time.unscaledTime >= _nextScan) Refresh();
                 Timing();
                 foreach (int id in Field.Update(Candidates, Time.unscaledTime))
-                    if (Sources.TryGetValue(id, out var source))
-                    {
-                        if (Play("sonar:" + id, source)) PingCount++;
-                        Voices.Add(id);
-                    }
+                    if (Sources.TryGetValue(id, out var source)) Play(source);
             }
             catch (Exception e)
             {
@@ -125,16 +123,30 @@ namespace InkboundAccess.Exploration
                 double distance = item.DistanceTo(origin);
                 if (cue == null || distance > category.EffectiveRange || !AutomaticCategoryAllowed(item, inCombat)) continue;
                 Sources[item.Id] = new Source { Item = item, Cue = cue, Category = category };
-                Candidates.Add(new SonarField.Candidate { Id = item.Id, Cue = cue, Distance = distance, Range = category.EffectiveRange });
-                Plugin.Audio.UpdateVoicePosition("sonar:" + item.Id, item.Position);
+                Candidates.Add(new SonarField.Candidate { Id = item.Id, Cue = cue, Group = category.Name,
+                    Distance = distance, Range = category.EffectiveRange });
             }
             Removed.Clear();
-            foreach (int id in Voices) if (!Sources.ContainsKey(id)) Removed.Add(id);
-            foreach (int id in Removed) { Plugin.Audio.ReleaseVoice("sonar:" + id); Voices.Remove(id); }
+            foreach (var voice in Voices) if (!Sources.ContainsKey(voice.Value)) Removed.Add(voice.Key);
+            foreach (string voice in Removed) { Plugin.Audio.ReleaseVoice(voice); Voices.Remove(voice); }
         }
 
-        private static bool Play(string voice, Source source) => Plugin.Audio.PlayVoiceAt(voice, source.Cue, source.Item.Position,
-            source.Category.EffectiveVolume, new PlaybackOptions { MaxDistance = source.Category.EffectiveRange * 1.5f });
+        private static bool Play(Source source)
+        {
+            int id = source.Item.Id;
+            // Each pulse can finish its tail, including when this entity pulses again.
+            // Reuse completed voices; retain only the bounded overlap needed by this source.
+            string voice = "sonar:" + id;
+            int overlap = 0;
+            while (Plugin.Audio.IsVoicePlaying(voice)) voice = "sonar:" + id + ":" + ++overlap;
+            if (!Plugin.Audio.PlayVoiceAt(voice, source.Cue, source.Item.Position,
+                source.Category.EffectiveVolume, new PlaybackOptions {
+                    MaxDistance = source.Category.EffectiveRange * 1.5f, CompassPitchBands = true,
+                    SnapshotPosition = true })) return false;
+            Voices[voice] = id;
+            PingCount++;
+            return true;
+        }
 
         internal static void Review(ScanItem item)
         {
@@ -148,22 +160,27 @@ namespace InkboundAccess.Exploration
                 var center = NavigationCursor.AudioCenter;
                 double distance = item.DistanceTo(new Vector3(center.X.ToFloat(), 0, center.Y.ToFloat()));
                 if (cue == null || distance > category.EffectiveRange) return;
-                if (Play("sonar:" + item.Id, new Source { Item = item, Cue = cue, Category = category }))
+                if (Play(new Source { Item = item, Cue = cue, Category = category }))
                 {
-                    Voices.Add(item.Id);
                     Timing();
-                    Field.Played(item.Id, cue, distance, category.EffectiveRange, Time.unscaledTime);
+                    Field.Played(item.Id, cue, distance, category.EffectiveRange, Time.unscaledTime, category.Name);
                 }
             }
             catch (Exception e) { Plugin.Log.LogError($"[sonar:review] {e}"); }
         }
 
-        internal static void Reset()
+        private static void Suspend()
         {
             if (Plugin.Audio != null)
-                foreach (int id in Voices) Plugin.Audio.ReleaseVoice("sonar:" + id);
-            Voices.Clear(); Sources.Clear(); Candidates.Clear(); Field.Reset();
-            _context = null; _nextScan = 0;
+                foreach (string voice in Voices.Keys) Plugin.Audio.ReleaseVoice(voice);
+            Voices.Clear(); Sources.Clear(); Candidates.Clear();
+            _nextScan = 0;
+        }
+
+        internal static void Reset()
+        {
+            Suspend(); Field.Reset();
+            _context = null; _profile = null;
         }
     }
 }

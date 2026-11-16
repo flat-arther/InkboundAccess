@@ -12,7 +12,21 @@ typedef struct {
     ma_sound sound;
     ma_decoder decoder;
     void* data;
+    float volume;
+    float pan;
 } ia_sound;
+
+/* Use miniaudio's balance stage plus a common gain to produce Grimdark's
+   equal-power curve. Keep caller volume/pan independent of those mixer values. */
+static void ia_sound_apply_mix(ia_sound* s)
+{
+    float angle = (s->pan + 1.0f) * (MA_PI / 4.0f);
+    float left = s->pan == 1.0f ? 0.0f : cosf(angle);
+    float right = s->pan == -1.0f ? 0.0f : sinf(angle);
+    float peak = left > right ? left : right;
+    ma_sound_set_pan(&s->sound, right > left ? 1.0f - left / right : right / left - 1.0f);
+    ma_sound_set_volume(&s->sound, s->volume * peak);
+}
 
 API const char* ia_error(int result)
 {
@@ -64,6 +78,8 @@ API int ia_sound_load(ma_engine* engine, const void* data, size_t size, ia_sound
         free(sound);
         return result;
     }
+    sound->volume = 1.0f;
+    ia_sound_apply_mix(sound);
     *output = sound;
     return MA_SUCCESS;
 }
@@ -95,11 +111,12 @@ API int ia_sound_stop(ia_sound* sound)
 
 API void ia_sound_set_volume(ia_sound* s, float value)
 {
-    ma_sound_set_volume(&s->sound, value);
+    s->volume = value;
+    ia_sound_apply_mix(s);
 }
 API float ia_sound_get_volume(ia_sound* s)
 {
-    return ma_sound_get_volume(&s->sound);
+    return s->volume;
 }
 
 API void ia_sound_set_pitch(ia_sound* s, float value)
@@ -113,11 +130,12 @@ API float ia_sound_get_pitch(ia_sound* s)
 
 API void ia_sound_set_pan(ia_sound* s, float value)
 {
-    ma_sound_set_pan(&s->sound, value);
+    s->pan = ma_clamp(value, -1.0f, 1.0f);
+    ia_sound_apply_mix(s);
 }
 API float ia_sound_get_pan(ia_sound* s)
 {
-    return ma_sound_get_pan(&s->sound);
+    return s->pan;
 }
 
 API void ia_sound_set_min_distance(ia_sound* s, float value)

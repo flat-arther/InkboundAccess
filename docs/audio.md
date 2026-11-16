@@ -28,11 +28,25 @@ distance reduces volume. Defaults are 12 meters for full pan and a one octave pi
 `SetTagVolume`, `SetTagEnabled`, `StopTag`, `PauseTag` and `MasterVolume` control groups or the entire mixer.
 The manager runs on the game thread; call it from mod features there.
 
+All cues use Grimdark's equal-power pan curve: for pan `p` in `[-1, 1]`, left gain is
+`cos((p + 1) * pi / 4)` and right gain is `sin((p + 1) * pi / 4)`. Center therefore
+uses approximately 0.707 per ear; fully sideways uses 1 in that ear and 0 in the other.
+The bridge preserves source channels and implements this through miniaudio's balance stage
+plus a common volume gain. Caller volume and pan remain independent and round-trip unchanged.
+Wall and outside hazard tones use the same shared curve without extra north/south compensation.
+Position-to-pan rules remain as above; this curve does not limit maximum stereo separation.
+
 `PlayVoiceAt(voiceId, cueId, position, volume, options)` owns an independent emitter keyed by a
 stable caller ID. It reuses cached cue bytes and its own decoded sound, so same-cue sources can
 coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice` frees the sound
 and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
 voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
+`IsVoicePlaying` and `StopVoice` let features serialize independent emitters using actual playback
+completion. `PlaybackOptions.CompassPitchBands` selects fixed -4/0/+4 semitone south/aligned/north
+pitch instead of the continuous default, with a two-meter alignment tolerance on either side.
+`SnapshotPosition` retains the initial positional mix for the whole pulse; source/listener updates
+affect later plays. Object sonar uses both options and reuses a pool of independent voices per
+entity so repeated pulses can finish their tails. Hazard audio retains its separate pitch rules.
 The audio manager disposes remaining voices at shutdown. [Object sonar](sonar.md) uses these
 emitters and releases them on suspension, disappearance and world changes.
 

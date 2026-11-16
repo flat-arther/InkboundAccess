@@ -15,6 +15,8 @@ namespace InkboundAccess.Audio
         public float Pitch { get; set; } = 1;
         public Vector3? Listener { get; set; }
         public float? MaxDistance { get; set; }
+        public bool CompassPitchBands { get; set; }
+        public bool SnapshotPosition { get; set; }
 
         internal PlaybackOptions Copy() => (PlaybackOptions)MemberwiseClone();
     }
@@ -33,6 +35,8 @@ namespace InkboundAccess.Audio
             public Vector3? ListenerPosition;
             public float MaxDistance;
             public byte[] Source;
+            public bool CompassPitchBands;
+            public bool SnapshotPosition;
         }
 
         private sealed class Pending
@@ -128,6 +132,7 @@ namespace InkboundAccess.Audio
             if (!listener.HasValue) return false;
             var offset = record.Position.Value - listener.Value;
             var semitones = Mathf.Clamp(offset.z / PitchDistance, -1, 1) * PitchSemitones;
+            if (record.CompassPitchBands) semitones = offset.z < -2f ? -4 : offset.z > 2f ? 4 : 0;
             var distance = Mathf.Sqrt(offset.x * offset.x + offset.z * offset.z);
             record.DistanceGain = Mathf.Clamp01(1 - distance / record.MaxDistance);
             record.Sound.Pan = Mathf.Clamp(offset.x / PanDistance, -1, 1);
@@ -174,6 +179,8 @@ namespace InkboundAccess.Audio
             record.Sound.Stop();
             record.Sound.Looping = options?.Loop ?? false;
             record.Position = position;
+            record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
             if (!ApplyPosition(record))
@@ -206,6 +213,8 @@ namespace InkboundAccess.Audio
             record.Sound.Stop();
             record.Volume = volume;
             record.Position = position;
+            record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
             record.Sound.Looping = options?.Loop ?? false;
@@ -217,7 +226,21 @@ namespace InkboundAccess.Audio
         public void UpdateVoicePosition(string voiceId, Vector3 position)
         {
             ThrowIfDisposed();
-            if (_voices.TryGetValue(voiceId, out var record)) record.Position = position;
+            if (_voices.TryGetValue(voiceId, out var record) && !record.SnapshotPosition) record.Position = position;
+        }
+
+        public bool IsVoicePlaying(string voiceId)
+        {
+            ThrowIfDisposed();
+            return _voices.TryGetValue(voiceId, out var record) && record.Sound.IsPlaying;
+        }
+
+        public void StopVoice(string voiceId)
+        {
+            ThrowIfDisposed();
+            if (!_voices.TryGetValue(voiceId, out var record)) return;
+            record.Sound.Stop();
+            ClearPosition(record);
         }
 
         public void ReleaseVoice(string voiceId)
@@ -341,7 +364,7 @@ namespace InkboundAccess.Audio
             {
                 if (!record.Position.HasValue) continue;
                 if (!record.Sound.IsPlaying) ClearPosition(record);
-                else if (!ApplyPosition(record))
+                else if (!record.SnapshotPosition && !ApplyPosition(record))
                 {
                     record.Sound.Stop();
                     ClearPosition(record);

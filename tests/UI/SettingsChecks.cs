@@ -193,6 +193,7 @@ public static class SettingsChecks
             Check((int)Call(sonar, "CategoryOf", Zone("environment.rooms")) == -1, "Room zones remain silent");
             Check((int)Call(sonar, "CategoryOf", Zone("combat.areas")) == -1, "Combat zones remain outside object sonar");
             CheckSonar(config, manager, root, prefix);
+            CheckSonarPlayback(repository);
             Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
             Check((string)Call(sonar, "ResolveCue", "Travel", "SILENT") == "silent", "Silent selection remains silent");
             CheckEventSettings(config, prefix, root, manager);
@@ -246,6 +247,64 @@ public static class SettingsChecks
         tree.Destroy();
     }
 
+    static void CheckSonarPlayback(string repository)
+    {
+        var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
+        var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSettings");
+        var itemType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.ScanItem");
+        var sourceType = sonar.GetNestedType("Source", BindingFlags.NonPublic);
+        var audioField = typeof(Plugin).GetField("Audio", Static);
+        var previous = audioField.GetValue(null);
+        using (var audio = new InkboundAccess.Audio.AudioManager())
+        {
+            audio.MasterVolume = 0;
+            audio.Listener = () => new UnityEngine.Vector3(0, 0, 0);
+            Check(audio.Load(InkboundAccess.Audio.AudioSounds.All, Path.Combine(repository, "assets/audio"), out string error), error);
+            audioField.SetValue(null, audio);
+            object Source(int id, string category, string cue)
+            {
+                var item = Activator.CreateInstance(itemType, true);
+                itemType.GetField("Id").SetValue(item, id);
+                var source = Activator.CreateInstance(sourceType, true);
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                sourceType.GetField("Item", fields).SetValue(source, item);
+                sourceType.GetField("Cue", fields).SetValue(source, cue);
+                sourceType.GetField("Category", fields).SetValue(source, Call(settings, "Find", category, true));
+                return source;
+            }
+            void Hold(int id)
+            {
+                var voices = (IDictionary)typeof(InkboundAccess.Audio.AudioManager).GetField("_voices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(audio);
+                var record = voices["sonar:" + id];
+                ((InkboundAccess.Audio.AudioSound)record.GetType().GetField("Sound").GetValue(record)).Looping = true;
+            }
+            try
+            {
+                var first = Source(70001, "Rewards", "WallNorth");
+                var second = Source(70002, "Rewards", "WallSouth");
+                var other = Source(70003, "Healing", "WallEast");
+                var sameCue = Source(70004, "Travel", "WallNorth");
+                Check((bool)Call(sonar, "Play", first), "First group voice plays"); Hold(70001);
+                Check((bool)Call(sonar, "Play", second), "Same-category tails may overlap after scheduled starts"); Hold(70002);
+                Check((bool)Call(sonar, "Play", sameCue), "Shared cue does not impose a completion lock"); Hold(70004);
+                Check((bool)Call(sonar, "Play", other), "Different categories may overlap"); Hold(70003);
+                Check((bool)Call(sonar, "Play", first) && audio.IsVoicePlaying("sonar:70001:1"), "Same entity gets an independent overlapping pulse");
+                Check(audio.IsVoicePlaying("sonar:70001") && audio.IsVoicePlaying("sonar:70003"), "New pulse preserves previous tails");
+                audio.StopVoice("sonar:70002");
+                Check((bool)Call(sonar, "Play", second), "Completed entity voice is reused"); Hold(70002);
+                var field = sonar.GetField("Field", Static).GetValue(null);
+                var slots = field.GetType().GetField("_slots", BindingFlags.Instance | BindingFlags.NonPublic);
+                field.GetType().GetMethod("Played", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(field, new object[] { 70001, "WallNorth", 1d, 25d, 0d, "Rewards" });
+                Call(sonar, "Suspend");
+                Check(!audio.IsVoicePlaying("sonar:70001") && ((IDictionary)slots.GetValue(field)).Count == 1,
+                    "Temporary presentation gates silence playback while retaining the pulse schedule");
+                Call(sonar, "Reset");
+                Check(((IDictionary)slots.GetValue(field)).Count == 0, "Actual context reset clears the schedule");
+            }
+            finally { Call(sonar, "Reset"); audioField.SetValue(null, previous); }
+        }
+    }
+
     static void CheckSonar(ConfigFile config, UIManager manager, Panel root, string prefix)
     {
         var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSettings");
@@ -260,6 +319,11 @@ public static class SettingsChecks
         Call(screen, "BuildSonar", sonarTree);
         Check(sonarTree.Children.Count == 7 && sonarTree.Children[0] is Dropdown && sonarTree.Children[5] is TreeItem,
             "Shared sonar controls are direct children before the two contexts");
+        Check(Math.Abs((float)Entry("Object sonar", "NearPulseInterval").BoxedValue - .5f) < .001
+            && Math.Abs((float)Entry("Object sonar", "FarPulseInterval").BoxedValue - 1.6f) < .001
+            && !config.Any(p => p.Key.Section == "Object sonar" && p.Key.Key == "PulseInterval"),
+            "Slower shared near/far defaults replace the fixed interval");
+        Check(((Slider)sonarTree.Children[3]).GetValue().Contains("second"), "Near pulse interval uses seconds");
         var enemy = ((Container)sonarTree.Children[5]).Children[0] as Container;
         var modeChoice = (Dropdown)enemy.Children[0];
         Check(modeChoice.Options.Count == 4 && modeChoice.GetValue() == "Inherit (Selected only)", "Category mode exposes four choices with effective inheritance");
@@ -312,6 +376,7 @@ public static class SettingsChecks
             Call(settings, "Initialize", legacy);
             object Value(string section, string key) => legacy[new ConfigDefinition(section, key)].BoxedValue;
             Check(Value("Object sonar", "Mode").ToString() == "Always" && (float)Value("Object sonar", "Range") == 30, "Migration adopts exploration shared defaults");
+            Check(Math.Abs((float)Value("Object sonar", "NearPulseInterval") - .5f) < .001, "Legacy cadence retires in favor of slower defaults");
             Check(Value(combat, "Mode").ToString() == "SelectedOnly" && Math.Abs((float)Value(combat, "Volume") - .9f) < .001, "Migration preserves combat enemy mode and volume");
             Check(Value("Object sonar in combat Pickups", "Mode").ToString() == "Disabled", "Migration preserves disabled categories");
             Check(Value("Object sonar outside combat Travel", "Mode").ToString() == "Disabled", "Legacy silent cue becomes disabled");
@@ -319,6 +384,26 @@ public static class SettingsChecks
             Check(!legacy.Any(p => p.Key.Section.StartsWith("Sonar ") && p.Key.Section != "Sonar migration"), "Legacy split controls retired");
             var again = new ConfigFile(legacyFile, false); Call(settings, "Initialize", again);
             Check(again[new ConfigDefinition(combat, "Mode")].BoxedValue.ToString() == "SelectedOnly", "Migration is stable on restart");
+            File.WriteAllText(legacyFile, "[Object sonar]\nPulseInterval = 1.7\nNearPeriod = 0.2\nFarPeriod = 3\nNearPulseInterval = 0.3\nFarPulseInterval = 0.9\n");
+            var fixedTiming = new ConfigFile(legacyFile, false); Call(settings, "Initialize", fixedTiming);
+            Check(Math.Abs((float)fixedTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .3f) < .001
+                && Math.Abs((float)fixedTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - .9f) < .001,
+                "Explicit new cadence settings survive retirement of older timing controls");
+            Check(!File.ReadAllText(legacyFile).Contains("NearPeriod") && !File.ReadAllText(legacyFile).Contains("FarPeriod")
+                && !File.ReadAllText(legacyFile).Contains("\nPulseInterval"),
+                "Retired timing keys are removed from saved settings");
+            File.WriteAllText(legacyFile, "[Object sonar]\nNearPulseInterval = 0.14\nFarPulseInterval = 0.8\n");
+            var fastTiming = new ConfigFile(legacyFile, false); Call(settings, "Initialize", fastTiming);
+            Check(Math.Abs((float)fastTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .5f) < .001
+                && Math.Abs((float)fastTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - 1.6f) < .001,
+                "Previous stock fast timing upgrades to the slower pair");
+            fastTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue = .14f;
+            fastTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue = .8f;
+            fastTiming.Save();
+            var deliberateFast = new ConfigFile(legacyFile, false); Call(settings, "Initialize", deliberateFast);
+            Check(Math.Abs((float)deliberateFast[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .14f) < .001
+                && Math.Abs((float)deliberateFast[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - .8f) < .001,
+                "Completed migration preserves an intentional later return to fast timing");
         }
         finally { if (File.Exists(legacyFile)) File.Delete(legacyFile); }
         Call(settings, "Initialize", config);

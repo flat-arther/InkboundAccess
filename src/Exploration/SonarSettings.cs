@@ -52,8 +52,18 @@ namespace InkboundAccess.Exploration
                 if (GlobalMode.Value == SonarMode.Inherit) GlobalMode.Value = SonarMode.SelectedOnly;
                 GlobalVolume = Number(config, "Object sonar", "Volume", .6f, 0, 1);
                 GlobalRange = Number(config, "Object sonar", "Range", 25, 1, 60);
-                Near = Number(config, "Object sonar", "NearPeriod", .5f, .15f, 3);
-                Far = Number(config, "Object sonar", "FarPeriod", 1.6f, .15f, 5);
+                Near = Number(config, "Object sonar", "NearPulseInterval", .5f, .05f, 3);
+                Far = Number(config, "Object sonar", "FarPulseInterval", 1.6f, .05f, 5);
+                var slowCadence = config.Bind("Sonar migration", "SlowCadence", false, "Internal migration to slower shared pulse defaults.");
+                // Replace the preceding stock fast cadence, preserving customized pairs.
+                if (!slowCadence.Value && Math.Abs(Near.Value - .14f) < .0001f && Math.Abs(Far.Value - .8f) < .0001f)
+                { Near.Value = .5f; Far.Value = 1.6f; }
+                slowCadence.Value = true;
+                foreach (string key in new[] { "NearPeriod", "FarPeriod", "PulseInterval" })
+                {
+                    var retired = config.Bind("Object sonar", key, 1f, "Retired sonar timing.");
+                    config.Remove(retired.Definition);
+                }
                 var migrated = config.Bind("Sonar migration", "CategoryModes", false, "Internal migration to shared object sound settings.");
                 bool legacy = !migrated.Value && saved.Any(d => d.Section == "Sonar in combat" || d.Section == "Sonar out of combat");
                 var oldValues = new Dictionary<ConfigDefinition, object>();
@@ -75,8 +85,8 @@ namespace InkboundAccess.Exploration
                 {
                     Migrate(GlobalVolume, Old("Sonar out of combat", "Volume", .6f));
                     Migrate(GlobalRange, Old("Sonar out of combat", "Range", 25f));
-                    Migrate(Near, Old("Sonar out of combat", "NearPeriod", .5f));
-                    Migrate(Far, Old("Sonar out of combat", "FarPeriod", 1.6f));
+                    Old("Sonar out of combat", "NearPeriod", .5f);
+                    Old("Sonar out of combat", "FarPeriod", 1.6f);
                     Migrate(GlobalMode, Old("Sonar out of combat", "SelectedOnly", true) ? SonarMode.SelectedOnly : SonarMode.Always);
                 }
                 Categories.Clear();
