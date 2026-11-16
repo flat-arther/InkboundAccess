@@ -43,6 +43,8 @@ namespace InkboundAccess.Exploration
         private static ConfigEntry<bool> _followCursorWhileAiming;
         private static ConfigEntry<bool> _useCastingOriginForCursorDistance;
         private static ConfigEntry<bool> _useCursorOriginForScannerDistance;
+        private static ConfigEntry<bool> _followReviewCursor;
+        internal static bool FollowReviewCursor => _followReviewCursor.Value;
         private static bool _followCursor;
         private static bool? _aimFollowOverride;
         private static readonly CursorAnchor Anchor = new CursorAnchor();
@@ -107,6 +109,8 @@ namespace InkboundAccess.Exploration
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
             _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", false,
                 "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
+            _followReviewCursor = config.Bind("Navigation", "FollowReviewCursor", false,
+                "Place the navigation cursor on each scanner selection, as with Home. While aiming, attach aim to selected units.");
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
                 Role = "silent", Label = new Dynamic<string>(() => _announcement ?? Loc.T("nav.ready")),

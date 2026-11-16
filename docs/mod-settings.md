@@ -42,6 +42,9 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   measures from the character. Use cursor for scanner distance is off by default: scanner distances,
   directions, nearest-first ordering, "here" checks and zone boundary destinations use the character.
   Enabling it uses the navigation cursor instead, independently of the cursor-distance setting.
+  Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
+  on each scanner selection, including category/subcategory browsing and quick review, as with Home.
+  While aiming, selected units receive the same aim tracking as Home; the character does not move.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
   Log only keeps it for manual review; Log and speech also reads new matching events. Category

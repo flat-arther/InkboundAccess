@@ -6,6 +6,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
+
 ### Changed
 
 - Changed item review buffers to start with the item's name and end with its artwork description.

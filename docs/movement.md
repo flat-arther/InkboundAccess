@@ -29,6 +29,8 @@ Regular arrow movement stops at native navigation walls and floor edges, in both
 mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
 Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
+F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
 Shift+P switches between grid and polar aiming without moving the cursor. Polar is the default;
 the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
 Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.

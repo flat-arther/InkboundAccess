@@ -212,6 +212,7 @@ namespace InkboundAccess.Exploration
 
         private static string ItemLine(ScanItem item, int index)
         {
+            if (NavigationCursor.FollowReviewCursor) NavigationCursor.ScannerTarget(item);
             SonarSystem.Review(item);
             string label = item.SpokenName;
             return Loc.T(item.IsHere ? "scanner.item_here" : "scanner.item", new

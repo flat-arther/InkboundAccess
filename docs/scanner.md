@@ -8,6 +8,12 @@ casting point while aiming when F12 > Navigation > Use casting point for cursor 
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
 
+F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+Page-key item, category and subcategory browsing and quick review keys place the navigation cursor
+on the selected object or zone, using the same placement and inspection as Home. While aiming,
+selected units receive aim tracking. Empty groups leave the navigation cursor in place.
+The scanner readout uses its origin from before placement; character movement is unchanged.
+
 Player names in scanner announcements and cursor hover/repeat readouts append
 their current native activity: typing, sending feedback or disconnected. A single
 status follows the name, before any quest marker, separated by a newline. Native
@@ -152,8 +158,9 @@ While aiming, **Valid targets** appears after Quest interactions, including when
 the selected binding can affect when aimed at each unit's position, using native target selection and
 cast-position validation. It includes self when eligible, and respects range, team/status requirements,
 mutations, secondary areas and totem auras. Page Up/Down browse; Home or `/` aims at the selection.
-It refreshes on scanner actions and disappears when targeting ends. Scanner browsing still does not
-change aim. Period and Shift+period continue reviewing all visible enemies, without automatic aiming.
+It refreshes on scanner actions and disappears when targeting ends. By default, scanner browsing does not
+change aim. Period and Shift+period review all visible enemies. Enabling Navigation cursor follows
+scanner also aims at these selections.
 Each category includes its All entry. Lists sort nearest first and preserve the selected entity when distances
 change. The first item key reads the nearest object; subsequent presses cycle, wrapping at either end.
 
