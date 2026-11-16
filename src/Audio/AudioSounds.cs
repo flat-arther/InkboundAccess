@@ -17,11 +17,6 @@ namespace InkboundAccess.Audio
             new SoundDefinition("HazardSouth", "hazard", "sizzle/south.wav", "hazard_audio.south", "hazard_audio.south_desc", 0f),
             new SoundDefinition("HazardEast", "hazard", "sizzle/east.wav", "hazard_audio.east", "hazard_audio.east_desc", 0f),
             new SoundDefinition("HazardWest", "hazard", "sizzle/west.wav", "hazard_audio.west", "hazard_audio.west_desc", 0f),
-            // Inside danger: a distinct hollow warble, retaining the compass pitch bands.
-            new SoundDefinition("HazardInsideNorth", "hazard", "inside/north.wav", "hazard_audio.inside_north", "hazard_audio.inside_north_desc", 0f),
-            new SoundDefinition("HazardInsideSouth", "hazard", "inside/south.wav", "hazard_audio.inside_south", "hazard_audio.inside_south_desc", 0f),
-            new SoundDefinition("HazardInsideEast", "hazard", "inside/east.wav", "hazard_audio.inside_east", "hazard_audio.inside_east_desc", 0f),
-            new SoundDefinition("HazardInsideWest", "hazard", "inside/west.wav", "hazard_audio.inside_west", "hazard_audio.inside_west_desc", 0f),
             new SoundDefinition("HazardBedLeft", "hazard", "inside_low/left.wav", "hazard_audio.bed_left", "hazard_audio.bed_desc", 0f),
             new SoundDefinition("HazardBedRight", "hazard", "inside_low/right.wav", "hazard_audio.bed_right", "hazard_audio.bed_desc", 0f),
             new SoundDefinition("HazardExitPointer", "hazard", "exit-pointer.wav", "hazard_audio.pointer", "hazard_audio.pointer_desc", 0f),

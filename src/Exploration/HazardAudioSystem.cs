@@ -18,13 +18,27 @@ namespace InkboundAccess.Exploration
     // One union field, never a chorus of per-enemy hazard sounds. All calls run on Unity's thread.
     internal static class HazardAudioSystem
     {
+        private sealed class InsideGuidanceModes : AcceptableValueBase
+        {
+            internal InsideGuidanceModes() : base(typeof(HazardAudioMode)) { }
+            public override bool IsValid(object value)
+                => value is HazardAudioMode mode && (mode == HazardAudioMode.Pulse || mode == HazardAudioMode.Disabled);
+            public override object Clamp(object value) => IsValid(value) ? value : HazardAudioMode.Pulse;
+            public override string ToDescriptionString() => "# Acceptable values: Pulse, Disabled";
+        }
+
         private static readonly HazardField Field = new HazardField();
         private static readonly Point[] Directions = { new Point(0, 1), new Point(0, -1), new Point(1, 0), new Point(-1, 0) };
         private static readonly string[] Tones = { "HazardNorth", "HazardSouth", "HazardEast", "HazardWest",
-            "HazardInsideNorth", "HazardInsideSouth", "HazardInsideEast", "HazardInsideWest", "HazardBedLeft", "HazardBedRight" };
+            "HazardBedLeft", "HazardBedRight" };
         private static readonly float[] Pans = { 0, 0, 1, -1 };
-        private static readonly float[] Applied = new float[10];
+        private static readonly float[] Applied = new float[6];
+        private static readonly float[] AppliedPitch = new float[6];
         private static readonly HazardExitSearch Escape = new HazardExitSearch();
+        private static readonly HazardBed Bed = new HazardBed();
+        private static WorldState _bedWorld;
+        private static int _bedDamage;
+        private static float _nextBedSample, _lastBedUpdate;
         private static ConfigEntry<bool> _enabled, _ground, _bed;
         private static ConfigEntry<HazardAudioMode> _outsideMode, _insideMode;
         private static ConfigEntry<float> _range, _volume, _nearPeriod, _farPeriod, _bedVolume, _guidanceVolume,
@@ -40,12 +54,14 @@ namespace InkboundAccess.Exploration
             _enabled = config.Bind("Hazard audio", "Enabled", true, "Enable hazard guidance, the inside bed and entry/leave cues.");
             _ground = config.Bind("Hazard audio", "GroundHazards", true, "Include visible ground gunk and combat blight with enemy telegraphs.");
             _outsideMode = config.Bind("Hazard audio", "OutsideMode", HazardAudioMode.Tones, "Outside danger: directional sizzles, a danger-boundary pulse, or disabled.");
-            _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Pulse, "Inside danger: reachable-exit pulses, hollow directional tones, or disabled.");
-            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a low, wide sizzle while the listener is inside danger, independently of guidance mode.");
+            _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Pulse,
+                new ConfigDescription("Inside danger: reachable-exit pulses or disabled. Legacy tone selections use pulses.",
+                    new InsideGuidanceModes()));
+            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide sizzle inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _range = config.Bind("Hazard audio", "Range", 10f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
             _guidanceVolume = Number(config, "GuidanceVolume", 1, 0, 1);
-            _bedVolume = Number(config, "BedVolume", .45f, 0, 1);
+            _bedVolume = Number(config, "BedVolume", 1, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);
             _nearPeriod = config.Bind("Hazard audio", "NearPeriod", .3f, new ConfigDescription("Pulse interval near a danger boundary, in seconds.", new AcceptableValueRange<float>(.15f, 2)));
@@ -114,24 +130,22 @@ namespace InkboundAccess.Exploration
                     Plugin.Audio.Play(cue);
                 }
                 _known = true; _inside = inside;
-                SetLoop(8, inside && _bed.Value ? _volume.Value * _bedVolume.Value : 0, -.5f);
-                SetLoop(9, inside && _bed.Value ? _volume.Value * _bedVolume.Value : 0, .5f);
+                UpdateBed(inside, center, local);
                 var mode = inside ? _insideMode.Value : _outsideMode.Value;
                 using var navigation = mode == HazardAudioMode.Tones || (inside && mode == HazardAudioMode.Pulse)
                     ? new HazardNavigation(world, local, combatZone) : null;
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 4; i++)
                 {
                     float gain = 0;
-                    if (mode == HazardAudioMode.Tones && (i >= 4) == inside)
+                    if (!inside && mode == HazardAudioMode.Tones)
                     {
-                        int direction = i % 4;
-                        float distance = inside ? ReachableExit(point, Directions[direction], navigation)
-                            : Approach(point, Directions[direction], navigation);
+                        int direction = i;
+                        float distance = Approach(point, Directions[direction], navigation);
                         float t = Mathf.Clamp01(distance / _range.Value);
-                        gain = inside ? .08f + .92f * t * t : (1 - t) * (1 - t);
+                        gain = (1 - t) * (1 - t);
                         gain *= _volume.Value * _guidanceVolume.Value * (direction < 2 ? .70710677f : 1);
                     }
-                    SetLoop(i, gain, Pans[i % 4]);
+                    SetLoop(i, gain, Pans[i]);
                 }
                 if (mode != HazardAudioMode.Pulse) { StopPulse(); return; }
                 if (inside)
@@ -173,15 +187,6 @@ namespace InkboundAccess.Exploration
                 if (navigation.OnMesh(end) && navigation.Link(start, end)) best = distance;
             }
             return (float)best;
-        }
-
-        private static float ReachableExit(Point origin, Point direction, HazardNavigation navigation)
-        {
-            double distance = Field.ExitDistance(origin, direction, _range.Value);
-            if (distance >= _range.Value) return _range.Value;
-            var end = origin + direction * (distance + .05);
-            return !Field.Contains(end) && navigation.Allowed(end) && navigation.Link(origin, end)
-                ? (float)distance : _range.Value;
         }
 
         private static void PulseExits(Point point, HazardNavigation navigation)
@@ -230,6 +235,32 @@ namespace InkboundAccess.Exploration
                 if (aura.Hostile) HazardFootprint.Add(aura.Shape, world.GetUnitCombatDBRo().GetTargetingRadius(local).ToFloat(), Field.Shapes);
         }
 
+        private static void UpdateBed(bool inside, FixVec2 center, EntityHandle local)
+        {
+            bool active = inside && _bed.Value && _volume.Value > 0 && _bedVolume.Value > 0;
+            float now = Time.unscaledTime;
+            if (active && now >= _nextBedSample)
+            {
+                // No turn simulation or changes to the real player. Reuse only this independent copy.
+                if (_bedWorld == null) _bedWorld = new WorldState();
+                WorldModel.Application.WorldClient.GetPredictedWorldStateCopy(_bedWorld);
+                _bedWorld.GetWorldBoardDB().SetEntityPosition(local, center);
+                long damage = 0;
+                foreach (var threat in Combat.ThreatZones.Collect(_bedWorld, local))
+                    if (!threat.TeamWide && (!threat.Ground || _ground.Value)
+                        && Combat.ThreatZones.Covers(threat, _bedWorld, local, center))
+                        damage += Combat.CursorZones.EstimateDamage(threat.Intent, _bedWorld, local);
+                _bedDamage = (int)Math.Min(int.MaxValue, damage);
+                _nextBedSample = now + .1f;
+            }
+            if (!active) { _bedWorld = null; _bedDamage = 0; _nextBedSample = 0; }
+            float pitch = Bed.Update(active, _bedDamage, _lastBedUpdate > 0 ? now - _lastBedUpdate : 0);
+            _lastBedUpdate = now;
+            float volume = active ? _volume.Value * _bedVolume.Value : 0;
+            SetLoop(4, volume, -.5f, pitch);
+            SetLoop(5, volume, .5f, pitch);
+        }
+
         internal static void PlayTeamWarning()
         {
             if (Plugin.Audio == null || !_enabled.Value) return;
@@ -237,11 +268,14 @@ namespace InkboundAccess.Exploration
             Plugin.Audio.Play("TeamThreat");
         }
 
-        private static void SetLoop(int i, float volume, float pan)
+        private static void SetLoop(int i, float volume, float pan, float pitch = 1)
         {
             if (Applied[i] != volume) { Plugin.Audio.SetVolume(Tones[i], volume); Applied[i] = volume; }
             if (volume > 0 && !Plugin.Audio.IsPlaying(Tones[i]))
-                Plugin.Audio.Play(Tones[i], new PlaybackOptions { Loop = true, Pan = pan });
+                Plugin.Audio.Play(Tones[i], new PlaybackOptions { Loop = true, Pan = pan, Pitch = pitch });
+            else if (AppliedPitch[i] != pitch)
+                Plugin.Audio.SetPitch(Tones[i], pitch);
+            AppliedPitch[i] = pitch;
         }
 
         private static void StopPulse()
@@ -255,13 +289,14 @@ namespace InkboundAccess.Exploration
             if (!_active) return;
             if (Plugin.Audio != null)
             {
-                for (int i = 0; i < Tones.Length; i++) { Plugin.Audio.Stop(Tones[i]); Applied[i] = -1; }
+                for (int i = 0; i < Tones.Length; i++) { Plugin.Audio.Stop(Tones[i]); Applied[i] = AppliedPitch[i] = -1; }
                 StopPulse();
                 Plugin.Audio.Stop("HazardEnter"); Plugin.Audio.Stop("HazardLeave");
                 Plugin.Audio.Stop("TeamThreat");
             }
             Field.Shapes.Clear(); _known = false; _inside = false; _context = null;
             Escape.Clear(); _cycle = 0; _nextSearch = 0;
+            Bed.Update(false, 0, 0); _bedWorld = null; _bedDamage = 0; _nextBedSample = _lastBedUpdate = 0;
             _active = false;
             _nextPulse = _nextSample = 0;
         }

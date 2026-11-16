@@ -9,7 +9,7 @@ Run on Windows x64 with an available output device:
 dotnet run --project tests/Audio/AudioChecks.csproj
 ```
 
-The checks use the shipped native DLL and all 31 real cue files, with master volume muted.
+The checks use the shipped native DLL and all 27 real cue files, with master volume muted.
 They cover decoding failures, property round trips, playback/resume/end/restart, native 3D controls,
 concurrent calls, tag controls, queued playback/cancellation, positional pan/pitch/distance mixing,
 listener loss, partial catalog failures and disposal with live sounds. Only Unity value math is stubbed.

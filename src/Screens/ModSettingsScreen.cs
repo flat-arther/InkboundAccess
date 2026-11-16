@@ -123,6 +123,7 @@ namespace InkboundAccess.Screens
             else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
             {
                 var options = Enum.GetValues(typeof(HazardAudioMode)).Cast<HazardAudioMode>()
+                    .Where(mode => entry.Description.AcceptableValues?.IsValid(mode) != false)
                     .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
                         Label = new Dynamic<string>(() => Loc.T("hazard_audio.mode." + mode)) });
                 var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,

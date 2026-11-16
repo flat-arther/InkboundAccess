@@ -12,6 +12,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed inside-danger guidance to Directional pulse or Off, removing the four-tone mode and its glossary sounds. Saved inside four-tone selections use pulses.
+- Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
 - Changed item review buffers to start with the item's name and end with its artwork description.
 - Changed symbol hotkeys to spoken names such as Backslash and Left bracket. Mod Settings lists each action's primary and secondary bindings together and uses those names throughout.

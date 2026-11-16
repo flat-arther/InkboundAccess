@@ -1,4 +1,4 @@
-# Rebuild the original inside-tone bank and exit pointer. Existing Grimdark sizzles/bed are untouched.
+# Rebuild the exit pointer. Existing Grimdark sizzles/bed are untouched.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -23,19 +23,6 @@ public static class HazardCueGenerator {
         }
     }
     public static void Generate(string root) {
-        string[] directions = { "north", "south", "east", "west" };
-        double[] frequencies = { 1234, 426, 834, 834 };
-        for (int d = 0; d < 4; d++) {
-            var samples = new double[Rate * 4];
-            for (int i = 0; i < samples.Length; i++) {
-                double t = (double)i / Rate;
-                // Integer carrier/modulation periods make a seamless four-second loop.
-                double phase = 2 * Math.PI * frequencies[d] * t + 4 * Math.Sin(2 * Math.PI * 4 * t);
-                samples[i] = (Math.Sin(phase) + .28 * Math.Sin(3 * phase))
-                    * (.8 + .2 * Math.Cos(2 * Math.PI * 2 * t));
-            }
-            Write(Path.Combine(root, "inside", directions[d] + ".wav"), samples, .1);
-        }
         // 440 Hz base, played at 0.5..2 pitch: Grimdark's 220..880 Hz compass range.
         var pointer = new double[(int)(Rate * .09)];
         for (int i = 0; i < pointer.Length; i++) {
@@ -48,4 +35,4 @@ public static class HazardCueGenerator {
 }
 '@
 [HazardCueGenerator]::Generate($audioRoot)
-Write-Host "Generated four inside warbles and one exit pointer in $audioRoot"
+Write-Host "Generated exit pointer in $audioRoot"

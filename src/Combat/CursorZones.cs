@@ -13,7 +13,7 @@ using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Combat
 {
-    // Called only by the settled cursor reader. Never change the live/predicted world.
+    // Cursor inspection and hazard-bed estimates use isolated copies, never the live/predicted world.
     [HarmonyPatch]
     internal static class CursorZones
     {
@@ -112,6 +112,22 @@ namespace InkboundAccess.Combat
             {
                 _damageWorld = world;
                 return CollectDamage(intent, world, local);
+            }
+            finally { _damageWorld = previous; }
+        }
+
+        // The caller positions the player in its isolated world copy before estimating.
+        // Share the distance-context patch with spoken cursor damage, including scaling circles.
+        internal static int EstimateDamage(IncomingThreats.Intent intent, WorldState world, EntityHandle local)
+        {
+            var previous = _damageWorld;
+            try
+            {
+                _damageWorld = world;
+                AIIntentUISystemHelper.CalculatePredictedDamageFromAbility(intent.Owner, local, intent.Ability,
+                    Handle<AbilityInUse>.Invalid, false, DamagePreviewType.AbilityData, world,
+                    WorldModel.Application.AssetLibrary, out var baseDamage, out var damage, out var ignoresShields);
+                return Math.Max(0, damage);
             }
             finally { _damageWorld = previous; }
         }

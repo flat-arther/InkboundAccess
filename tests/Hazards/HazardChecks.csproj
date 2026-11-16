@@ -8,6 +8,8 @@
     <Compile Include="Program.cs" />
     <Compile Include="SonarChecks.cs" />
     <Compile Include="HazardExitChecks.cs" />
+    <Compile Include="HazardBedChecks.cs" />
+    <Compile Include="../../src/Exploration/HazardBed.cs" Link="HazardBed.cs" />
     <Compile Include="../../src/Exploration/HazardExitSearch.cs" Link="HazardExitSearch.cs" />
     <Compile Include="../../src/Exploration/SonarField.cs" Link="SonarField.cs" />
     <Compile Include="../../src/Exploration/ZoneBoundary.cs" Link="ZoneBoundary.cs" />

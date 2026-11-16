@@ -214,7 +214,7 @@ public static class SettingsChecks
         ConfigEntryBase Entry(string key) => config[new ConfigDefinition("Hazard audio", key)];
         Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Hazard outside defaults to sizzles");
         Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Hazard inside defaults to reachable-exit pulses");
-        Check((bool)Entry("InsideBed").BoxedValue && (float)Entry("BedVolume").BoxedValue == .45f, "Inside bed defaults match Grimdark");
+        Check((bool)Entry("InsideBed").BoxedValue && (float)Entry("BedVolume").BoxedValue == 1f, "Inside bed defaults to enabled with a full-volume ceiling");
         Check((float)Entry("ExitPulsePeriod").BoxedValue == .2f && (float)Entry("ExitRoundGap").BoxedValue == .35f, "Exit cadence defaults match Grimdark");
         var tree = root.Add(new Tree("hazard-settings-checks"));
         foreach (var entry in config.Where(p => p.Key.Section == "Hazard audio").Select(p => p.Value).ToArray())
@@ -222,14 +222,16 @@ public static class SettingsChecks
         Check(tree.Children.Count == config.Count(p => p.Key.Section == "Hazard audio"), "Every hazard preference is exposed");
         Widget Widget(string key) => tree.Children.Single(w => w.Id == "modsettings:value:Hazard audio:" + key);
         var inside = (Dropdown)Widget("InsideMode"); var outside = (Dropdown)Widget("OutsideMode");
-        Check(inside.Options.Count == 3 && outside.Options.Count == 3, "Both modes expose pulse, tones and off");
+        Check(inside.Options.Count == 2 && inside.Options.All(o => o.Id != "Tones") && outside.Options.Count == 3,
+            "Inside exposes pulse and off; outside retains tones");
         Check(inside.GetValue() == "Directional pulse" && outside.GetValue() == "Four tones", "Localized mode values");
-        var tones = inside.Options.Single(o => o.Id == "Tones").Value;
-        inside.SetValue(tones);
-        Check(Entry("InsideMode").BoxedValue.Equals(tones), "Inside dropdown changes persisted feature setting");
+        var tones = outside.Options.Single(o => o.Id == "Tones").Value;
+        Entry("InsideMode").BoxedValue = tones;
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Legacy inside tones clamp to directional pulses");
         Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Inside changes preserve outside choice");
         var disabled = inside.Options.Single(o => o.Id == "Disabled").Value;
         inside.SetValue(disabled);
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Disabled", "Inside dropdown persists off");
         Check((bool)Entry("InsideBed").BoxedValue, "Disabling inside guidance preserves independent bed");
         var gap = (Slider)Widget("ExitRoundGap"); gap.SetValue(.5, announce: false);
         Check(gap.GetValue().Contains("seconds"), "Exit round pause uses seconds rather than meters");

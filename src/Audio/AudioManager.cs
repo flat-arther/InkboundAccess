@@ -264,6 +264,13 @@ namespace InkboundAccess.Audio
 
         public bool IsPlaying(string id) => GetRecord(id)?.Sound.IsPlaying ?? false;
 
+        // Changes an existing loop without stopping or restarting it.
+        public void SetPitch(string id, float pitch)
+        {
+            var record = GetRecord(id);
+            if (record != null) record.Sound.Pitch = pitch;
+        }
+
         public void SetVolume(string id, float volume)
         {
             var record = GetRecord(id);

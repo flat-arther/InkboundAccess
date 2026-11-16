@@ -4,18 +4,18 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 31 definitions and 31 distinct WAV files: four wall tones, fifteen hazard cues,
+It contains 27 definitions and 27 distinct WAV files: four wall tones, eleven hazard cues,
 two cursor object-boundary cues and ten sonar cues. The F12 glossary describes their actual
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
-also removes the 14 retired files from old output/install directories. A saved sonar assignment
+also removes the 18 retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
 See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an inside bed and
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
-instances. Outside tones use Grimdark's directional sizzle bank at its original pitch;
-inside tones use a distinct generated hollow warble with matching compass pitch bands.
-All fifteen hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
-the outside bank, `inside/` the warbles and `inside_low/` Grimdark's decorrelated bed pair.
-`scripts/generate-hazard-audio.ps1` deterministically rebuilds the inside bank and triangle
+instances. Outside tones use Grimdark's directional sizzle bank at its original pitch.
+Inside guidance uses directional exit pulses.
+All eleven hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
+the outside bank and `inside_low/` Grimdark's decorrelated bed pair.
+`scripts/generate-hazard-audio.ps1` deterministically rebuilds the triangle
 exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). `team-threat.wav` is a generated
 0.32-second mono 44.1 kHz PCM cue: two decaying harmonic notes at 880 and 587.33 Hz.
 

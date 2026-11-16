@@ -102,6 +102,23 @@ static class Program
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             var loop = new PlaybackOptions { Loop = true };
+            foreach (var id in new[] { "HazardBedLeft", "HazardBedRight" })
+            {
+                float pan = id == "HazardBedLeft" ? -.5f : .5f;
+                manager.SetVolume(id, .7f);
+                Check(manager.Play(id, new PlaybackOptions { Loop = true, Pan = pan, Pitch = 1 }), "Bed loop starts");
+                var bed = ManagedSound(manager, id);
+                foreach (float pitch in new[] { 2f, 4f, 1f })
+                {
+                    manager.SetPitch(id, pitch);
+                    manager.Tick();
+                    Near(bed.Pitch, pitch);
+                    Near(bed.Volume, .7f);
+                    Near(bed.Pan, pan);
+                    Check(bed.IsPlaying && bed.Looping, "Pitch changes preserve the bed loop and steady volume");
+                }
+                manager.Stop(id);
+            }
             Check(manager.Play("ObjectEnter", loop), "Managed cue plays");
             Check(!manager.Play("ObjectEnter", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");
             manager.SetTagVolume("General", .3f);

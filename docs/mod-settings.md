@@ -24,8 +24,10 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
 ## Categories
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
-  range and hazard inclusion/pulse settings. Hazard audio has separate inside/outside Off, Directional
-  pulse and Four tones choices, an independent inside bed and relative bed/guidance volumes.
+  range and hazard inclusion/pulse settings. Hazard audio offers Off or Directional pulse inside danger, with Four tones also available
+  outside danger, an independent inside bed and relative bed/guidance volumes.
+  The bed rises in pitch with estimated area damage at the listening position, keeping a steady
+  volume at its configured level. Areas without direct damage use the base pitch.
   Defaults use outside sizzles, inside reachable-exit pulses and the bed. See [Hazard audio](hazard-audio.md).
   Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.

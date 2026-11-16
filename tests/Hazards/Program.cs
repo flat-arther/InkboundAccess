@@ -19,6 +19,7 @@ static class Program
 
     static void Main()
     {
+        HazardBedChecks.Run();
         var field = new HazardField();
         var origin = new Point(0, 0);
         Check(!field.Contains(origin), "Empty battlefield is clear");

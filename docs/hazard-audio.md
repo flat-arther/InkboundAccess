@@ -20,7 +20,9 @@ include those zones. Friendly auras and pending spawn markers are informational,
 ## Modes and controls
 
 F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
-guidance dropdowns. Each offers Directional pulse, Four tones and Off. Defaults follow Grimdark:
+guidance dropdowns. Outside offers Directional pulse, Four tones and Off; inside offers
+Directional pulse and Off. Saved inside Four tones selections fall back to Directional pulse.
+Defaults follow Grimdark:
 outside sizzles, inside exit pulses and an enabled low, wide inside-danger bed. Choosing Off for
 guidance leaves the independently controlled bed and entry/leave cues available. Overall hazard,
 directional guidance and inside-bed volumes are separate. Settings apply immediately and persist;
@@ -28,7 +30,7 @@ existing saved range and volume preferences take precedence over new defaults.
 
 Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
 Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
-No new shortcut is introduced. The F12 Audio glossary previews both tone banks, the bed and
+No new shortcut is introduced. The F12 Audio glossary previews the outside tones, the bed and
 the pointer with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
@@ -70,17 +72,22 @@ turn's movement anchor. Movement locks suppress exit pointers. Trigger volumes d
 The route is checked again before each pulse. No destination means no pointer; the bed can still
 indicate danger. No movement or resources are committed by these read-only queries.
 
-Four tones uses a separate hollow, gently warbling bank, keeping the same compass pitch bands
-and panning as the outside sizzles. Quieter means nearer reachable clear ground along that compass
-ray; louder means danger extends farther. The first genuinely clear interval must leave **all**
-included shapes. Overlapping and touching zones have no internal exit. A blocked straight route,
-an exit beyond movement/arena limits, or no exit within range gives maximum strength. The small
-level floor preserves inside feedback beside an edge. These are straight cardinal measurements;
-the pulse mode can instead guide around corners and toward diagonal exits.
+The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
+with a default relative volume of 100 percent. It remains available when inside guidance is Off.
+The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
+enabled ground hazards. It follows the listening position: the character or the navigation cursor.
+Scaling circles use the native distance bands, damage modifiers and immunity checks at that position.
+The estimate uses a separate world copy every 100 ms; it does not move the player or run a turn simulation.
 
-The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5.
-It remains the same in either guidance mode, with a default relative volume of 45 percent.
-The inside warbles and outside sizzles remain distinguishable when the bed is disabled.
+While covered, the bed plays at its configured volume; damage changes pitch rather than volume.
+Zero damage keeps the original 260 Hz pitch, 25 damage raises it one octave to about 520 Hz,
+and 50 damage or more raises it two octaves to about 1,040 Hz. Every 10 damage adds 4.8 semitones.
+Both sides use the same pitch, preserving the stereo spread. Changes blend over roughly 120 ms
+without restarting the loops; leaving danger silences the bed immediately. Exit pointers retain
+their separate directional pitch and volume.
+Status-only auras and other zones without direct damage retain the base pitch. This is an area
+damage estimate per activation, before shield absorption, rather than a whole-turn HP-loss forecast:
+it does not include direct attacks, team-wide effects, future status ticks or hypothetical proc chains.
 
 ## Transitions and suspension
 
@@ -91,7 +98,7 @@ leave. The files remain `hazard_enter.wav` and `hazard_leave.wav`.
 
 Menus, focus loss, cinematics, combat exit, death and the end of the player's turn silence feedback
 and retire exit search state. Stage, player, arena, turn, listening-mode and settings changes start
-a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 15 hazard
+a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 11 hazard
 cues, including the centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
 Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
 hazard Enabled/Volume preferences independently of the guidance mode.
@@ -114,12 +121,12 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | Enabled | true | Whole feature, including transitions and bed |
 | GroundHazards | true | Include ground gunk/blight |
 | OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
-| InsideMode | Pulse | Disabled, Pulse or Tones inside danger |
+| InsideMode | Pulse | Disabled or Pulse inside danger; saved Tones values become Pulse |
 | InsideBed | true | Independent inside indication |
-| Range | 10 | Outside detection and cardinal inside clearance, meters (0.5–40) |
+| Range | 10 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
 | GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
-| BedVolume | 0.45 | Relative inside-bed level (0–1) |
+| BedVolume | 1 | Steady relative inside-bed level (0–1); damage changes pitch |
 | ExitPulsePeriod | 0.2 | Seconds between pointers within a round |
 | ExitRoundGap | 0.35 | Additional seconds after the final pointer |
 | NearPeriod | 0.3 | Outside pulse interval near the danger boundary |
