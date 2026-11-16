@@ -21,6 +21,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
 - Fixed shared widget navigation to follow the Civ accessibility model: Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
 - Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.
 - Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.

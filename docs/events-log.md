@@ -143,6 +143,9 @@ checks this routing and communication-message exclusions against the installed a
 method, the ordered native presentation stream behind chat and animation updates. Eligibility
 follows `MessagingSystem` combat/friendly gates, plus the native status visibility rules. Healing,
 currency and loot prediction wrappers are accepted only when real; prediction and rollback copies are ignored.
+Like native `SendLocalGameplayMessage`, combat outcomes, Will gains, status changes and
+binding/consumable use are excluded in the Atheneum hub. This also excludes unrelated lobby
+players' gameplay changes. General notices, currency changes and draft/equipment results remain available.
 Ordinary damage/shield changes are unwrapped by the native engine itself. Hover/end-turn simulations
 do not pass through this presentation stream.
 

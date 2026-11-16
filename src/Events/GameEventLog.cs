@@ -171,7 +171,10 @@ namespace InkboundAccess.Events
         {
             Journal.Add(fact); _lastEvent = Time.unscaledTime;
         }
-        private static bool Report(Team team, bool combat) => combat || team == Team.Friendly;
+        // Native SendLocalGameplayMessage suppresses combat/resource/status chatter in the hub.
+        // General notices and draft/equipment results use a separate native path and remain available.
+        private static bool GameplayMessagesAllowed => !WorldGenerationHelper.IsCurrentWorldHub(_world.GetWorldGenerationDBRo());
+        private static bool Report(Team team, bool combat) => GameplayMessagesAllowed && (combat || team == Team.Friendly);
 
         private static void Read(WorldStateChange change)
         {
@@ -204,7 +207,7 @@ namespace InkboundAccess.Events
                 case WorldStateChangeUnitPlayAbility play:
                     if (play.WasPlayedFromActionNode) break;
                     Flush();
-                    if (play.Team != Team.Friendly || !units.GetHasEntity(play.UnitEntityHandle)
+                    if (!GameplayMessagesAllowed || play.Team != Team.Friendly || !units.GetHasEntity(play.UnitEntityHandle)
                         || string.IsNullOrWhiteSpace(GameText.Key(play.AbilityData.NameKey))) break;
                     var use = Fact("use", LogCategory.Binding, play.UnitEntityHandle, play.UnitEntityHandle);
                     use.Effect = GameText.Key(play.AbilityData.NameKey);
@@ -256,11 +259,12 @@ namespace InkboundAccess.Events
                     if (death.IsCombatGunk || !Report(death.Team, death.IsInActiveCombat)) break;
                     Add(Fact("death", LogCategory.Combat, death.UnitEntityHandle, death.UnitEntityHandle)); break;
                 case WorldStateChangeModifyResource resource:
-                    if (!units.GetHasEntity(resource.UnitEntityHandle) || units.GetTeam(resource.UnitEntityHandle) != Team.Friendly
+                    if (!GameplayMessagesAllowed || !units.GetHasEntity(resource.UnitEntityHandle) || units.GetTeam(resource.UnitEntityHandle) != Team.Friendly
                         || resource.ResourceType != ResourceType.ManaPoints || resource.NewValue <= resource.PreviousValue) break;
                     var will = Fact("will", LogCategory.Combat, resource.UnitEntityHandle, resource.UnitEntityHandle);
                     will.Amount = resource.NewValue - resource.PreviousValue; Add(will); break;
                 case WorldStateChangeUnitConsumedEquipment consumed:
+                    if (!GameplayMessagesAllowed) break;
                     Equipment("use", consumed.PlayerUnitHandle, consumed.EquipmentData, LogCategory.Consumable); break;
                 case WorldStateChangeAbilityDrafted drafted:
                     Binding("draft_binding", drafted.PlayerUnitHandle, drafted.AbilityData); break;
