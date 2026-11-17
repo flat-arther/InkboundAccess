@@ -53,10 +53,11 @@ namespace InkboundAccess.Exploration
             return index < 0 ? null : SonarSettings.Find(SonarSettings.Names[index], inCombat);
         }
 
-        private static string CueFor(SonarSettings.Category category)
+        private static string CueFor(SonarSettings.Category category, ScanItem item)
         {
             if (category == null || category.EffectiveMode == SonarMode.Disabled) return null;
             string cue = ResolveCue(category.Name, category.Sound.Value);
+            if (cue == "Transition" && item.In("travel.passages")) cue = "Passage";
             return cue == "silent" ? null : cue;
         }
 
@@ -119,7 +120,7 @@ namespace InkboundAccess.Exploration
             foreach (var item in WorldModel.Collect(out var unused))
             {
                 var category = SettingsFor(item, inCombat);
-                string cue = CueFor(category);
+                string cue = CueFor(category, item);
                 double distance = item.DistanceTo(origin);
                 if (cue == null || distance > category.EffectiveRange || !AutomaticCategoryAllowed(item, inCombat)) continue;
                 Sources[item.Id] = new Source { Item = item, Cue = cue, Category = category };
@@ -156,7 +157,7 @@ namespace InkboundAccess.Exploration
                 EnsureContext();
                 _nextScan = 0;
                 var category = SettingsFor(item, NavigationCursor.InCombat);
-                string cue = CueFor(category);
+                string cue = CueFor(category, item);
                 var center = NavigationCursor.AudioCenter;
                 double distance = item.DistanceTo(new Vector3(center.X.ToFloat(), 0, center.Y.ToFloat()));
                 if (cue == null || distance > category.EffectiveRange) return;

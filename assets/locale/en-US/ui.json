@@ -1144,6 +1144,7 @@
   "AudioMechanismDesc": "Sonar for merchants, modification services and quest or environment mechanisms.",
   "AudioTransitionName": "Exits",
   "AudioTransitionDesc": "Sonar for portals, exits and route choices.",
+  "log.passage_opened": "Passage opened {direction}.",
   "log.vote_choice": "{player} chose {name}.",
   "vote.chosen_by": "{name}, chosen by {players}",
   "vote.canceled": "Choice canceled.",

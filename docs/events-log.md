@@ -62,6 +62,9 @@ contain only short messages. The normal Interface buffer can still review the fo
   the same pending choice, and unrelated Atheneum players do not add vote entries. Cancelling
   does not remove history; choosing again produces a new entry.
   Moving to cancel your own choice speaks **Choice canceled.** locally, without an event entry.
+- Newly opened room passages report **Passage opened north.** or **Passage opened east.**
+  under **Progression/You**, using the actual connection direction. Each opening is logged once
+  when its native unlock reaches presentation; initial rooms and loading existing rooms are silent.
 - Passive quest and progression banners as actually presented by the game. The **Quests** and
   **Progression** filters cover these independently; see [Notifications](notifications.md).
 - Timed reward popups, including their native title and description, under **Progression**.

@@ -187,6 +187,9 @@ namespace InkboundAccess.Events
                 case WorldStateChangeChannelingStopped stoppedVote:
                     VotingChoices.Stopped(stoppedVote, _local);
                     break;
+                case WorldStateChangeStageChunkUnlocked opened:
+                    PassageEvents.Read(opened);
+                    break;
                 case WorldStateChangeUnitAdded added:
                     if (!IncomingSpawns.IsAnnouncement(added, _world, _local)) break;
                     string spawnContext = _world.GetWorldGenerationDBRo().GetStageGuid() + ":" + _local.Handle + ":" + added.CombatZoneHandle.Handle;
