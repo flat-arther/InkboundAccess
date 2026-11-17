@@ -1,5 +1,28 @@
 # Movement, navigation cursor, and interaction
 
+Environment location and temporary effects are tracked separately at the character position,
+even when the inspection cursor is elsewhere. Only one environment location is current: its room
+or passage name speaks when it changes, with combat area as a fallback when no room is named.
+Temporary area attacks, pools, shrinking danger, hostile/helpful auras and spawn markers each have
+independent membership. Simultaneous departures form one Off group, followed by one On group for
+simultaneous arrivals, in stable source order. Each prefix shares a line with the first entry:
+Off Rhinkling 1 Line, or On Rhinkling 1 Line 4 damage. Additional entries use newline separators;
+the source and shape stay together. Off omits damage; helpful auras use their native
+effect names. Remaining inside and damage/text changes alone stay silent. A disappearing source
+also reports Off. There is no top zone, repeated underlying aura or clear-ground transition.
+Initial map/player setup establishes membership silently. Hazard audio settings do not affect
+these announcements. Ordinary cursor-follow movement does not duplicate the zone readout;
+independent cursor inspection and explicit K/X reads retain their existing descriptions.
+
+Space (`BindingReadPreview`) reads details of every temporary zone covering the character when
+no binding is being aimed: source, native shape/dimensions, direct compass bearing for directional
+shapes (for example east 90 degrees or northeast 45 degrees), conditional damage or aura effect
+name, and currently eligible visible affected unit names. Harmful zones precede helpful ones.
+Bearings increase clockwise from north 0 degrees; circles, rings and auras omit them. Spawn
+markers have footprint details but no affected-unit claim. No coverage says No active zones.
+This explicit read does not move the cursor or consume automatic transitions. While aiming,
+the same action retains the binding preview. Rebind it through F12 > Controls.
+
 The guided first combat briefly requires R to read movement, then Alt+R to return
 to the anchor. Trying a position is optional; an accepted return while already at
 the anchor counts. Casting, consumables, item pickups and End turn give a tutorial

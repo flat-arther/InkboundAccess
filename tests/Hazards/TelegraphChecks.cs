@@ -148,7 +148,46 @@ internal static class TelegraphChecks
         CursorFootprintChecks(mod);
         GroundPoolChecks(mod);
         MovementRangeChecks(mod, world, blocker, arena);
+        BearingChecks(mod);
         Console.WriteLine("PASS: " + checks + " installed telegraph/native-world checks.");
+    }
+
+    static void BearingChecks(Assembly mod)
+    {
+        var message = mod.GetType("InkboundAccess.Localization.Message");
+        var resolver = message.GetProperty("LocalizationResolver");
+        var previous = resolver.GetValue(null);
+        var locale = (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
+            .Invoke(null, new object[] { File.ReadAllText("assets/locale/en-US/ui.json") });
+        resolver.SetValue(null, new Func<string, string, string>((table, key) => (string)locale[key]));
+        try
+        {
+            var type = mod.GetType("InkboundAccess.Exploration.HazardShape");
+            var shape = Activator.CreateInstance(type, true);
+            var kind = type.GetField("Kind", Members);
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Rectangle"));
+            var pointType = type.GetField("Center", Members).FieldType;
+            Func<double, double, object> point = (x, z) => Activator.CreateInstance(pointType, Members, null, new object[] { x, z }, null);
+            Set(shape, "Center", point(0, 0)); Set(shape, "Width", 2d);
+            var describe = mod.GetType("InkboundAccess.Combat.ZoneShapeText").GetMethod("Describe", BindingFlags.Static | BindingFlags.NonPublic);
+            string[] directions = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" };
+            for (int i = 0; i < directions.Length; i++)
+            {
+                double angle = i * Math.PI / 4;
+                Set(shape, "End", point(8 * Math.Sin(angle), 8 * Math.Cos(angle)));
+                string text = (string)describe.Invoke(null, new object[] { shape, null, false, true });
+                Check(text.EndsWith("\n" + locale["scanner.direction." + directions[i]] + " " + (i * 45) + " degrees"),
+                    "Direct compass bearing without Facing: " + text);
+            }
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Circle")); Set(shape, "Outer", 3d);
+            string circle = (string)describe.Invoke(null, new object[] { shape, null, true, true });
+            Check(!circle.Contains("degrees") && !circle.Contains("Facing"), "Aura omits directional bearing");
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Sector"));
+            Set(shape, "End", point(1, 1)); Set(shape, "Width", 60d);
+            string cone = (string)describe.Invoke(null, new object[] { shape, null, false, true });
+            Check(cone.EndsWith("\n" + locale["scanner.direction.northeast"] + " 45 degrees"), "Cone uses native heading as a direct bearing");
+        }
+        finally { resolver.SetValue(null, previous); }
     }
 
     static void GroundPoolChecks(Assembly mod)

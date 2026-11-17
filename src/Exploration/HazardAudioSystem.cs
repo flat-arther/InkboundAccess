@@ -152,8 +152,8 @@ namespace InkboundAccess.Exploration
                     float gain = 0;
                     if (!inside && mode == HazardAudioMode.Tones)
                     {
-                        int direction = i;
-                        float distance = Approach(point, Directions[direction], navigation);
+                        float distance = (float)Field.ApproachDistance(point, Directions[i], _range.Value,
+                            navigation.OnMesh, navigation.Link);
                         float t = Mathf.Clamp01(distance / _range.Value);
                         gain = (1 - t) * (1 - t);
                         gain *= _volume.Value * _guidanceVolume.Value;
@@ -184,24 +184,6 @@ namespace InkboundAccess.Exploration
                 _failed = true;
                 Plugin.Log.LogError($"[hazard-audio] {e}");
             }
-        }
-
-        private static float Approach(Point origin, Point direction, HazardNavigation navigation)
-        {
-            // Grimdark's three narrow approach lanes. The nearest marked boundary wins;
-            // a lane cannot warn through a wall. Outside warnings ignore movement allowance.
-            double best = _range.Value;
-            var side = new Point(-direction.Z, direction.X);
-            for (int lane = -1; lane <= 1; lane++)
-            {
-                var start = origin + side * (lane * .5);
-                if (!navigation.OnMesh(start) || !navigation.Link(origin, start)) continue;
-                double distance = Field.EntryDistance(start, direction, best);
-                if (distance >= best) continue;
-                var end = start + direction * distance;
-                if (navigation.OnMesh(end) && navigation.Link(start, end)) best = distance;
-            }
-            return (float)best;
         }
 
         private static void PulseExits(Point point, HazardNavigation navigation)

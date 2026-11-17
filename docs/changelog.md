@@ -8,11 +8,14 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.
+- Added detailed current-zone readouts on Space when no binding is being aimed, including sources, shapes, dimensions, directional bearings, damage or effect names, and affected units. Space retains the binding preview while aiming.
 - Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
 - Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
 
 ### Changed
 
+- Changed directional zone descriptions to read the compass direction and degrees directly, such as east 90 degrees.
 - Changed mod audio panning to keep loudness more consistent between the center and sides.
 - Changed object sonar to three pitch bands: lower south, normal within two meters north or south, and higher north. Each pulse keeps its starting pitch and finishes its tail even when another pulse begins.
 - Changed sonar pulse staggering to separate scheduled starts within each category. Enemies use the same timing and pitch rules as other objects; default intervals range from 0.5 seconds nearby to 1.6 seconds far away.
@@ -32,6 +35,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.
 - Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
 - Fixed widget navigation so Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.

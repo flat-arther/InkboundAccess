@@ -92,9 +92,50 @@ static class Program
         field.Shapes.Clear();
         Check(!field.Contains(origin), "Removing all sources clears membership");
         CheckFootprints();
+        CheckApproachLanes();
         HazardExitChecks.Run();
         Console.WriteLine($"Hazard field checks passed: {checks}");
         SonarChecks.Run();
+    }
+
+    static void CheckApproachLanes()
+    {
+        var field = new HazardField();
+        var directions = new[] { North, new Point(0, -1), East, new Point(-1, 0) };
+        double Approach(Point origin, Point direction) => field.ApproachDistance(origin, direction, 10,
+            p => true, (a, b) => true);
+
+        // Rotate the flat-edge reproduction through every cardinal direction.
+        foreach (var away in directions)
+        {
+            var side = new Point(-away.Z, away.X);
+            field.Shapes.Clear();
+            field.Shapes.Add(Rect(side * -5, side * 5, 2));
+            var origin = away * 1.01;
+            Check(!field.Contains(origin), "Flat-edge listener is outside danger");
+            Near(10, Approach(origin, away), "No warning away from a flat edge");
+            Near(10, Approach(origin, side), "No false warning along a flat edge");
+            Near(10, Approach(origin, side * -1), "No false warning along the reverse edge");
+            Near(.01, Approach(origin, away * -1), "Warning toward the nearby flat edge remains");
+        }
+
+        field.Shapes.Clear(); field.Shapes.Add(Circle(0, 0, 2));
+        var corner = new Point(1.42, 1.42);
+        Check(!field.Contains(corner), "Curved-edge listener is outside danger");
+        Near(10, Approach(corner, North), "No false north warning away from curved edge");
+        Near(10, Approach(corner, East), "No false east warning away from curved edge");
+        Check(Approach(corner, new Point(0, -1)) < .02, "Nearby curved edge warns south");
+        Check(Approach(corner, new Point(-1, 0)) < .02, "Nearby curved edge warns west");
+
+        field.Shapes.Clear();
+        foreach (var direction in directions)
+            field.Shapes.Add(Circle(direction.X * 3, direction.Z * 3, 1));
+        foreach (var direction in directions)
+            Near(2, Approach(new Point(0, 0), direction), "Genuine surrounding hazards retain all four warnings");
+        Near(10, field.ApproachDistance(new Point(0, 0), North, 10, p => false, (a, b) => true),
+            "Off-mesh lanes remain excluded");
+        Near(10, field.ApproachDistance(new Point(0, 0), North, 10, p => true, (a, b) => false),
+            "Blocked approach lanes remain excluded");
     }
 
     static void CheckFootprints()

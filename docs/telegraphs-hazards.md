@@ -9,6 +9,18 @@ unit visibility checks. Regular intents remain eligible with any presentation fl
 the native area renderer does not use that flag as a visibility gate. Native coverage and dynamic
 geometry remain authoritative.
 
+Character coverage uses the same native geometry as cursor inspection. Temporary-zone arrivals
+and departures announce in grouped On/Off readouts, including overlapping area attacks, pools,
+shrinking danger, helpful/hostile auras and spawn markers. Off retains the source/shape identity
+without damage; helpful auras use their native names. Disappearing zones also report Off.
+Unchanged membership and damage changes alone stay silent. Room/passage location is a separate,
+single current environment with no On/Off wording; there is no temporary clear-ground zone.
+Loading establishes the initial membership silently. Audio settings and cursor placement do not
+disable speech. Space (`BindingReadPreview`) while not aiming reads all character-covered zones
+with source, shape, dimensions, directional bearing, damage/effect and visible affected units.
+This is current native eligibility/coverage, not a future guarantee or proc simulation. See
+[Movement](movement.md) for control details; X continues to inspect the cursor.
+
 Damage and visible hostile status additions triggered by using a binding are attributed to their
 actual external sources, separately from the binding's outgoing targets. See [targeting.md](targeting.md)
 for Enter confirmation and cancellation.

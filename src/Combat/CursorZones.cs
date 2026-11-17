@@ -65,34 +65,7 @@ namespace InkboundAccess.Combat
                 var local = NavigationCursor.Player;
                 world.GetWorldBoardDB().SetEntityPosition(local, NavigationCursor.Position);
                 GameText.Localization = app.GetLocalizationRo();
-                var zones = new List<ZoneTransitions.Zone>();
-
-                foreach (var zone in ThreatZones.Collect(world, local))
-                {
-                    var owner = zone.Owner;
-                    var intent = zone.Intent;
-                    if (zone.TeamWide) continue; // Global warnings do not imply a cursor boundary or escape direction.
-                    // Inspect the whole character footprint, shared with hazard audio and scanner coverage.
-                    // Temporary immunity is not a geometric escape from a marked zone.
-                    if (!ThreatZones.Covers(zone, world, local, NavigationCursor.Position)) continue;
-                    string damage = DamageAtCursor(intent, world, local);
-                    string speech = zone.Unit?.IsCombatZoneBlight == true
-                        ? Loc.T("cursor.shrinking_danger", new { damage }) : Loc.T("cursor.zone", new
-                    {
-                        name = IncomingThreats.SourceName(owner, world),
-                        shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()),
-                        damage,
-                    });
-                    // Zone changes belong to hazard inspection, never the binding's in/out list.
-                    // Disappearing telegraphs do not imply that an entity left targeting range.
-                    zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid,
-                        Damage = damage, Speech = speech, Danger = true });
-                }
-                AddAuras(world, local, zones);
-                foreach (var spawn in IncomingSpawns.Collect(world, local))
-                    if (spawn.Shape.Contains(new Exploration.ZoneBoundary.Point(NavigationCursor.Position.X.ToFloat(), NavigationCursor.Position.Y.ToFloat())))
-                        zones.Add(new ZoneTransitions.Zone { Id = spawn.Key,
-                            Speech = Loc.T("spawns.cursor", new { name = IncomingSpawns.Name(spawn.Owner, world, local) }) });
+                var zones = Collect(world, local, NavigationCursor.Position);
 
                 var combatZone = world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(local);
                 var board = world.GetWorldBoardDBRo();
@@ -103,6 +76,45 @@ namespace InkboundAccess.Combat
                 return Message.Join("\n", Message.Raw(roomText), Message.Raw(lines.Count == 0 ? null : string.Join("\n", lines))).Resolve();
             }
             catch (Exception e) { Plugin.Log.LogError($"[cursor:zones] {e}"); return null; }
+        }
+
+        // The caller supplies an isolated world with the player at the inspected position.
+        internal static List<ZoneTransitions.Zone> Collect(WorldState world, EntityHandle local, FixVec2 position, bool concise = false)
+        {
+            var zones = new List<ZoneTransitions.Zone>();
+
+            foreach (var zone in ThreatZones.Collect(world, local))
+            {
+                var owner = zone.Owner;
+                var intent = zone.Intent;
+                if (zone.TeamWide) continue; // Global warnings do not imply a cursor boundary or escape direction.
+                // Inspect the whole character footprint, shared with hazard audio and scanner coverage.
+                // Temporary immunity is not a geometric escape from a marked zone.
+                if (!ThreatZones.Covers(zone, world, local, position)) continue;
+                string damage = DamageAtCursor(intent, world, local);
+                string speech = zone.Unit?.IsCombatZoneBlight == true
+                    ? Loc.T("cursor.shrinking_danger", new { damage }) : Loc.T("cursor.zone", new
+                {
+                    name = IncomingThreats.SourceName(owner, world),
+                    shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()),
+                    damage,
+                });
+                // Zone changes belong to hazard inspection, never the binding's in/out list.
+                // Disappearing telegraphs do not imply that an entity left targeting range.
+                string name = zone.Unit?.IsCombatZoneBlight == true ? Loc.T("zone.shrinking_danger")
+                    : Loc.T("zones.source_shape", new { name = IncomingThreats.SourceName(owner, world),
+                        shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()) });
+                zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid, Name = name,
+                    Damage = damage, Speech = speech, Danger = true });
+            }
+            AddAuras(world, local, position, zones, concise);
+            var spawnPosition = position;
+            foreach (var spawn in IncomingSpawns.Collect(world, local))
+                if (spawn.Shape.Contains(new Exploration.ZoneBoundary.Point(spawnPosition.X.ToFloat(), spawnPosition.Y.ToFloat())))
+                    zones.Add(new ZoneTransitions.Zone { Id = spawn.Key, Name = IncomingSpawns.Name(spawn.Owner, world, local),
+                        Speech = Loc.T("spawns.cursor", new { name = IncomingSpawns.Name(spawn.Owner, world, local) }) });
+
+            return zones;
         }
 
         internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local)
@@ -154,14 +166,16 @@ namespace InkboundAccess.Combat
             return IncomingThreats.DamageText(amounts);
         }
 
-        private static void AddAuras(WorldState.IReadonly world, EntityHandle local, List<ZoneTransitions.Zone> zones)
+        private static void AddAuras(WorldState.IReadonly world, EntityHandle local, FixVec2 position, List<ZoneTransitions.Zone> zones, bool concise)
         {
             foreach (var aura in AuraZones.Collect(world, local))
             {
-                if (!AuraZones.Covers(aura, local, world, NavigationCursor.Position)) continue;
-                zones.Add(new ZoneTransitions.Zone { Id = aura.Key, Danger = aura.Hostile,
-                    Speech = Loc.T("cursor.aura", new { name = WorldObjectNames.Totem(aura.Data),
-                        shape = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura"), effect = GameText.Key(aura.Aura.NameKey) }) });
+                if (!AuraZones.Covers(aura, local, world, position)) continue;
+                string name = GameText.Key(aura.Aura.NameKey);
+                if (string.IsNullOrWhiteSpace(name)) name = WorldObjectNames.Totem(aura.Data);
+                string speech = concise && !aura.Hostile ? name : Loc.T("cursor.aura", new { name = WorldObjectNames.Totem(aura.Data),
+                    shape = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura"), effect = name });
+                zones.Add(new ZoneTransitions.Zone { Id = aura.Key, Danger = aura.Hostile, Name = speech, Speech = speech });
             }
         }
     }

@@ -191,7 +191,11 @@ namespace InkboundAccess.Exploration
             }, shift: true);
             Bind("CursorReadPosition", Key.K, ReadPosition);
             Bind("CursorReadZones", Key.X, () => Announce(CursorZones.Read(true) ?? Loc.T("cursor.no_zones")));
-            Bind("BindingReadPreview", Key.Space, BindingPreview.RequestPreview);
+            Bind("BindingReadPreview", Key.Space, () =>
+            {
+                if (Aiming) BindingPreview.RequestPreview();
+                else Announce(ZoneDetails.Read());
+            });
             var keys = new[] { Key.W, Key.S, Key.A, Key.D };
             var ids = new[] { "MoveNorth", "MoveSouth", "MoveWest", "MoveEast" };
             for (int i = 0; i < keys.Length; i++)

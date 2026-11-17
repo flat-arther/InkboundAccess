@@ -29,7 +29,7 @@ and duplicate facing labels. Examples after speech filtering:
 
 - `Aura, Radius 5 meters`
 - `Cone, 60 degrees, Reach 6 meters`
-- `Line, Length 6, width 2 meters, Facing east 90 degrees`
+- `Line, Length 6, width 2 meters, east 90 degrees`
 - `Ring, Radius 2 to 5 meters`
 
 Positive minimum reach, placement range, variable length, first-hit and beyond-impact behavior
@@ -169,6 +169,10 @@ release. See [movement](movement.md) for sounds and controls.
 | Ctrl+Space | `WorldEndTurn` | End the player turn |
 | Enter | `WorldConfirm` | Submit the cast through native validation |
 | Escape | `WorldCancel` | Cancel targeting |
+
+Outside targeting, Space reads full details of the temporary zones covering the character;
+see [Movement](movement.md). Directional zone bearings omit the word Facing and use clockwise
+degrees from north, such as east 90 degrees or northeast 45 degrees.
 
 ## Native data and freshness
 

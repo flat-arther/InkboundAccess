@@ -109,6 +109,26 @@ namespace InkboundAccess.Exploration
             return length < 1e-8 || EntryDistance(start, (end - start) * (1 / length), length) >= length;
         }
 
+        // Three parallel outside-warning lanes, with native navigation supplied by the caller.
+        internal double ApproachDistance(Point origin, Point direction, double range,
+            Func<Point, bool> onMesh, Func<Point, Point, bool> link)
+        {
+            double best = range;
+            var side = new Point(-direction.Z, direction.X);
+            for (int lane = -1; lane <= 1; lane++)
+            {
+                var start = origin + side * (lane * .5);
+                // A lateral offset can already be inside danger while the listener is clear.
+                // It has no entry ahead and must not report zero distance in every direction.
+                if (Contains(start) || !onMesh(start) || !link(origin, start)) continue;
+                double distance = EntryDistance(start, direction, best);
+                if (distance >= best) continue;
+                var end = start + direction * distance;
+                if (onMesh(end) && link(start, end)) best = distance;
+            }
+            return best;
+        }
+
         // Analytic approach distance; thin hazards must not disappear between samples.
         internal double EntryDistance(Point p, Point direction, double range)
         {

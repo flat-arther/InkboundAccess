@@ -120,18 +120,23 @@ namespace InkboundAccess.Exploration
 
         internal static string Read(bool repeat)
         {
-            var app = WorldModel.Application;
             var world = NavigationCursor.World;
             string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + NavigationCursor.Player.Handle;
-            var navigation = app.GetWorldClientRo().GetNavigationRo();
-            var zones = new List<ScanItem>();
-            Add(zones, world, NavigationCursor.Player, NavigationCursor.Position.FixVec2ToVector3());
-            string text = null;
-            if (navigation.TryGetNavMeshInstanceWithPointInBounds(NavigationCursor.Position, out var room))
-                text = zones.Find(z => z.Id == room.Handle)?.Name;
-            bool changed = context != _cursorContext || room.Handle != _cursorRoom || text != _cursorText;
-            _cursorContext = context; _cursorText = text; _cursorRoom = room.Handle;
+            var zone = At(world, NavigationCursor.Player, NavigationCursor.Position);
+            string text = zone?.Name;
+            int room = zone?.Id ?? -1;
+            bool changed = context != _cursorContext || room != _cursorRoom || text != _cursorText;
+            _cursorContext = context; _cursorText = text; _cursorRoom = room;
             return repeat || changed ? text : null;
+        }
+
+        internal static ScanItem At(WorldState.IReadonly world, EntityHandle local, FixVec2 position)
+        {
+            var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
+            if (!navigation.TryGetNavMeshInstanceWithPointInBounds(position, out var room)) return null;
+            var zones = new List<ScanItem>();
+            Add(zones, world, local, position.FixVec2ToVector3());
+            return zones.Find(z => z.Id == room.Handle);
         }
     }
 }

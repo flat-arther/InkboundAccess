@@ -45,6 +45,7 @@ namespace InkboundAccess
             var manager = UIManager.Instance;
             if (manager == null) return;
             Run(Screens.ScreenSceneCleanup.Tick, "screen-scene-cleanup");
+            Run(Combat.CharacterZones.Tick, "character-zones");
             Run(Combat.BindingPreview.Tick, "binding-preview");
             Run(Combat.IncomingThreats.Tick, "incoming-threats");
             Run(Combat.ThreatWarnings.Tick, "threat-warnings");
@@ -71,6 +72,7 @@ namespace InkboundAccess
             Run(Screens.ScreenSceneCleanup.Shutdown, "screen-scene-cleanup-shutdown");
             Run(Screens.DraftSubmission.Shutdown, "draft-submit-shutdown");
             Run(Exploration.HazardAudioSystem.Reset, "hazard-audio-shutdown");
+            Run(Combat.CharacterZones.Reset, "character-zones-shutdown");
             Run(Exploration.SonarSystem.Reset, "sonar-shutdown");
             Run(Screens.CodeRedeemScreen.Shutdown, "redeem-shutdown");
             Run(Screens.RunStartScreen.Shutdown, "run-start-shutdown");

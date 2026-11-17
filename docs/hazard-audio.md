@@ -44,7 +44,9 @@ or off-mesh cursor does not receive clear-ground pulses.
 
 Four tones uses Grimdark's unchanged rough directional sizzles: higher north, lower south,
 east right and west left. Louder means a nearer danger boundary. Each direction checks three
-lanes, spaced 0.5 meters apart. The nearest hazard in any lane wins, with squared proximity
+lanes, spaced 0.5 meters apart. Side lanes that already start inside danger are excluded so
+standing just outside an edge does not produce warnings along or away from that edge.
+The nearest hazard ahead in any remaining lane wins, with squared proximity
 gain. Analytic shape crossings detect thin hazards without fixed-step marching. Native navmesh
 and player-sized collision checks prevent warnings through obstacles. Outside warnings do not
 depend on available movement; danger beyond this turn's movement radius still matters.

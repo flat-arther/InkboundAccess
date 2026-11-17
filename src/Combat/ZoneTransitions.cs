@@ -7,7 +7,7 @@ namespace InkboundAccess.Combat
     {
         internal sealed class Zone
         {
-            internal string Id, Damage, Speech, ExitSpeech;
+            internal string Id, Name, Damage, Speech, ExitSpeech;
             internal bool Danger;
         }
 

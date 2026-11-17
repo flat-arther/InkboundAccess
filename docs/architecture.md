@@ -147,6 +147,11 @@
     It uses native action callbacks, confirmation and UI sounds. See [Trinkets](trinkets.md).
   - `Combat/`: binding availability and targeting, outgoing previews, incoming turn forecasts,
     and cursor telegraph/hazard/aura inspection. Navigation and scanner code call this shared combat layer.
+    `CharacterZones` samples actual character coverage independently of cursor placement and audio,
+    reusing `CursorZones.Collect` and `RoomZones.At`. `ZoneEntries` tracks identity-only On/Off batches
+    independently of the single `ZoneLocation` environment. `ZoneDetails` supplies explicit
+    character coverage, geometry and affected-unit readouts on Space outside targeting;
+    cursor inspection retains its separate content-sensitive `ZoneTransitions` state.
     `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
     `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.
     The incoming forecast waits for the matching real turn entry. See [turns](turns.md).

@@ -1,5 +1,11 @@
 # Keyboard input and remapping
 
+Space (`BindingReadPreview`) reads the temporary hazards and beneficial effects covering the
+character when no binding is being aimed. It includes source, shape, dimensions, compass bearing
+for directional shapes, damage/effect and affected names. While aiming it retains the binding
+preview. Ctrl+Space retains End turn/Resume turn. Rebinding the action changes both readout uses;
+menus retain their own Space activation. See [Movement](movement.md).
+
 Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
 normal typing, selection, clipboard and cursor commands. Up/Down stay editing commands while
 the field is active; use Tab/Shift+Tab to leave it. A newline-only insertion preserves the selection.

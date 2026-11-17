@@ -452,7 +452,7 @@ namespace InkboundAccess.Combat
                 _pendingOutcomeDetailed = _pendingHoverDetailed = false;
                 _pendingPreviewDetailed = false;
             }
-            string zones = NavigationCursor.Inspecting || moved || fullInspection
+            string zones = (NavigationCursor.Inspecting && NavigationCursor.Position != NavigationCursor.PlayerPosition) || fullInspection
                 ? CursorZones.Read(fullInspection, force: moved || fullInspection) : null;
             string hover = moved || fullInspection || NavigationCursor.Inspecting
                 ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && Ready) : null;
