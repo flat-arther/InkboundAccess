@@ -50,6 +50,13 @@ internal static class Program
         Check(!rows[0].Text.Contains("description") && rows[0].Detail.Contains("Keyword"), "Details separate from short readout");
         Check(journal.Flush().Count == 0, "Flushed facts cannot replay");
 
+        journal.Add(new LogFact { Kind = "critical_charge", Effect = "Bonk", Category = LogCategory.Binding,
+            People = LogPeople.Self, Detail = "Binding description" });
+        rows = journal.Flush();
+        Check(rows.Count == 1 && rows[0].Text == "Bonk gained critical charge.", "Critical charge names the binding");
+        Check(rows[0].Category == LogCategory.Binding && rows[0].People == LogPeople.Self
+            && rows[0].Detail == "Binding description", "Critical charge retains filters and panel description");
+
         var objectives = new EventJournal();
         const string instruction = "Try walking before committing movement\nPress R to check movement";
         objectives.Add(new LogFact { Kind = "instruction", Effect = instruction,

@@ -13,7 +13,8 @@ status with teammate build inspection.
 
 The tree has three initially collapsed categories followed by a trinket leaf, in this order:
 
-- Bindings: five slots, with current name, adjusted Will cost, base cooldown, remaining cooldown,
+- Bindings: five slots, with current name (immediately followed by **critical** when charged,
+  for example **Bonk, critical**), adjusted Will cost, base cooldown, remaining cooldown,
   full effect text and ascended state. Expand a binding to review its augments, including rarity
   and effect descriptions. Enter/Space on a binding or an augment child selects that binding.
 - Consumables: two slots, including empty slots. Each occupied row reads its name, rarity and effect

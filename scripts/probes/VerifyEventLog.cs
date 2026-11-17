@@ -132,6 +132,36 @@ public static class InkboundProbe
             Set(status, "hideNotification", false); Set(status, "visualizeInUILocation", VisualizeInUILocation.VisibleForSourcePlayerOnly);
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Sam, Team.Friendly, true, new Handle<StatusEffect>(1), status, 5, 10)); Flush();
             Check(entries.Count == count + 1, "Other player's private status excluded");
+
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Sam, new Handle<AbilityInUse>(1), ability));
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Enemy, new Handle<AbilityInUse>(1), ability)); Flush();
+            Check(entries.Count == count, "Other players' critical charges excluded");
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Alex, new Handle<AbilityInUse>(1), ability)); Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Smash gained critical charge.", "Local binding critical charge wording");
+            var criticalEntry = entries[count];
+            Check(criticalEntry.GetType().GetField("Category", I).GetValue(criticalEntry).ToString() == "Binding"
+                && criticalEntry.GetType().GetField("People", I).GetValue(criticalEntry).ToString() == "Self", "Charge uses Binding/Self filters");
+            Check((string)typeof(GameText).GetMethod("BindingName", S).Invoke(null, new object[] { "Bonk", true }) == "Bonk, critical"
+                && (string)typeof(GameText).GetMethod("BindingName", S).Invoke(null, new object[] { "Bonk", false }) == "Bonk", "Charged and uncharged binding names");
+
+            Data.StatusEffectData icon;
+            Check(library.TryGetData<Data.StatusEffectData>("fixture:aspect", out icon), "Counter fixture resolves");
+            foreach (var owner in new[] { Alex, Sam })
+                world.GetStatusEffectDB().AddStatusEffect(owner, owner, EntityHandle.InvalidEntity, 1, 0,
+                    EntityHandle.InvalidEntity, icon, true, out _, out _, out _);
+            Set(status, "hideNotification", true); Set(status, "visualizeInUILocation", VisualizeInUILocation.None);
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Alex gained +5 Burn.", "Hidden local HUD counter gained with usual stack wording");
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 2, 3)); Flush();
+            Check(Text(entries.Count - 1) == "Alex lost 2 Burn.", "HUD counter partial loss");
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0)); Flush();
+            Check(Text(entries.Count - 1) == "Alex lost Burn.", "HUD counter complete removal");
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Sam, Sam, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
+            Check(entries.Count == count, "Party icon does not expose hidden counter numeral");
+            Set(status, "hideNotification", false); Set(status, "visualizeInUILocation", VisualizeInUILocation.Default);
             var vestige = new Data.EquipmentData(); Set(vestige, "id", "fixture:vestige"); Set(vestige, "equipmentName", "Test Vestige");
             Set(vestige, "description", "Vestige description"); Set(vestige, "equipmentType", EquipmentType.Accessory);
             Capture(new WorldStateChangeItemDrafted(Sam, vestige)); Flush();
@@ -250,7 +280,12 @@ public static class InkboundProbe
         protected override AssetLibraryManifest CreateManifest()
         {
             var action = new Data.ActionData(); Set(action, "paramInt", 12);
+            var icon = new Data.StatusEffectData(); Set(icon, "id", "fixture:aspect"); Set(icon, "maxStacks", 1);
+            Set(icon, "visualizeInUILocation", VisualizeInUILocation.ClassPassiveHudIcon);
+            Set(icon, "classPassiveStatusEffectNumeralReferenceGuid", "fixture:burn");
             return new AssetLibraryManifest { entries = new List<AssetLibraryManifest.Entry> {
+                new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:aspect"), name = "events-fixture:aspect",
+                    dataId = "fixture:aspect", className = typeof(Data.StatusEffectData).FullName, classType = typeof(Data.StatusEffectData), asset = icon },
                 new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:action"), name = "events-fixture:action",
                     dataId = "Jo2d59nU", className = typeof(Data.ActionData).FullName, classType = typeof(Data.ActionData), asset = action } } };
         }

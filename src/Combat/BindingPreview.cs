@@ -510,9 +510,9 @@ namespace InkboundAccess.Combat
             AbilityDBHelper.TryGetAbilityInUse(NavigationCursor.Player, targeting.AbilityHandle,
                 NavigationCursor.World.GetAbilityDBRo(), app.AssetLibrary, out var data);
             var info = targeting.GetTargetInfo();
-            var parts = new List<string> { GameText.Key(data.NameKey), Shape(info) };
-            if (NavigationCursor.World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(NavigationCursor.Player,
-                targeting.AbilityHandle, out var charged) && charged) parts.Add(Loc.T("binding.critical_ready"));
+            bool critical = NavigationCursor.World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(NavigationCursor.Player,
+                targeting.AbilityHandle, out var charged) && charged;
+            var parts = new List<string> { GameText.BindingName(GameText.Key(data.NameKey), critical), Shape(info) };
             if (info.TryGetCastFromTotemType(out var totem))
                 parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
             if (info.GetRangeMode() != RangeMode.SelfImmediate)

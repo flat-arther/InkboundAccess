@@ -217,6 +217,13 @@ namespace InkboundAccess.Events
                 case WorldStateChangeUnitFinishPlayAbility finish:
                     if (!finish.WasPlayedFromActionNode) Flush();
                     break;
+                case WorldStateChangeUnitRolledCritForAbility critical:
+                    if (!GameplayMessagesAllowed || critical.UnitHandle != _local) break;
+                    var charge = Fact("critical_charge", LogCategory.Binding, _local, _local);
+                    charge.Effect = GameText.Key(critical.AbilityData.NameKey);
+                    charge.Detail = AbilityDetails(critical.AbilityData, _local);
+                    Add(charge);
+                    break;
                 case WorldStateChangeDamageUnit damage:
                     if (!Report(damage.UnitTeam, damage.IsInActiveCombat) || !units.GetHasEntity(damage.UnitEntityHandle)
                         || !units.GetHasEntity(damage.SourceEntityHandle)) break;
@@ -254,7 +261,7 @@ namespace InkboundAccess.Events
                         gain.CasterUnitEntityHandle, gain.StacksAdded, false); break;
                 case WorldStateChangeUnitRemoveStatusEffectStacks loss:
                     Status(loss.StatusEffectData, loss.TargetUnitEntityHandle, loss.TargetUnitTeam, loss.IsInActiveCombat,
-                        loss.CasterUnitEntityHandle, loss.NewStacksValue == 0 ? 0 : loss.StacksRemoved, true); break;
+                        loss.CasterUnitEntityHandle, loss.StacksRemoved, true, loss.NewStacksValue == 0); break;
                 case WorldStateChangeUnitDeath death:
                     if (death.IsCombatGunk || !Report(death.Team, death.IsInActiveCombat)) break;
                     Add(Fact("death", LogCategory.Combat, death.UnitEntityHandle, death.UnitEntityHandle)); break;
@@ -304,17 +311,37 @@ namespace InkboundAccess.Events
             }
         }
 
-        private static void Status(Data.StatusEffectData data, EntityHandle target, Team team, bool combat, EntityHandle caster, int amount, bool loss)
+        private static void Status(Data.StatusEffectData data, EntityHandle target, Team team, bool combat, EntityHandle caster, int amount, bool loss, bool removed = false)
         {
             var units = _world.GetUnitCombatDBRo();
-            if (data.HideNotification || !Report(team, combat) || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(), team == Team.Friendly, caster == _local)
-                || !units.GetHasEntity(target)) return;
+            if (!Report(team, combat) || !units.GetHasEntity(target) || amount <= 0) return;
+            bool counter = false;
+            // The native local aspect icon exposes a hidden status's stack count.
+            // Resolve the active icon through authoritative status data, including when the
+            // counter itself has just been removed. Do not expose unrelated hidden effects.
+            // Party inspection shows the icon, but does not expose its referenced numeral.
+            if (target == _local)
+            {
+                var statuses = _world.GetStatusEffectDBRo();
+                foreach (var state in statuses.GetStatusEffects(target))
+                {
+                    if (state.Stacks <= 0 || !statuses.TryFindStatusEffectDataId(target, state.InstanceHandle, out var id)
+                        || !_library.TryGetData<Data.StatusEffectData>(id, out var icon, false)
+                        || icon.GetVisualizeInUILocation() != VisualizeInUILocation.ClassPassiveHudIcon
+                        || icon.ClassPassiveStatusEffectNumeralReferenceGuid != data.Guid) continue;
+                    counter = true;
+                    break;
+                }
+            }
+            if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
+                team == Team.Friendly, caster == _local))) return;
             // Native combat cleanup removes statuses from dead enemies still in the DB.
             // These are bookkeeping changes, not useful status-loss announcements.
             if (loss && team.HasFlag(Team.Enemy) && units.GetIsDead(target)) return;
             var fact = Fact(loss ? "loss" : "gain", LogCategory.Status, target, target);
             fact.SourceId = caster.Handle;
-            fact.Amount = amount; fact.Effect = GameText.Key(data.NameKey); fact.EffectId = data.Guid;
+            fact.Amount = loss && removed ? 0 : amount;
+            fact.Effect = GameText.Key(data.NameKey); fact.EffectId = data.Guid;
             fact.Detail = StatusDetails(data, target); Add(fact);
         }
 

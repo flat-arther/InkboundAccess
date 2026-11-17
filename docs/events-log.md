@@ -66,6 +66,12 @@ contain only short messages. The normal Interface buffer can still review the fo
 - Visible status gains, partial stack losses and complete removals. Native hidden-notification
   effects and effects private to a different source player are excluded.
 - Deaths, excluding combat gunk.
+- Local aspect counter gains and losses, including Heat and Psionic Charge, use the same
+  stack wording and Status/Self filters. Hidden counters qualify only when referenced by an
+  active native aspect HUD icon. The native party icon does not expose that numeral, so these
+  hidden counter changes are local only. Complete removal uses the usual status-loss wording.
+- Local bindings gaining a critical charge, for example **Bonk gained critical charge.**,
+  under Binding/Self. Teammate charges and charge consumption do not generate entries.
 - Newly revealed incoming reinforcement markers, grouped by distinct native entity in a resolution
   batch under Combat/Enemies. Panel details retain their intended positions; automatic speech and
   the Events buffer use the count. Initial hidden waves, future wave definitions and resume snapshots

@@ -233,9 +233,8 @@ namespace InkboundAccess.Buffers
             var tag = data.GetActionTags().FirstOrDefault(t => t != null && !string.IsNullOrWhiteSpace(t.AssetAddressIcon));
             string type = tag == null ? Loc.T("items.binding") : Loc.T("format.binding_type", new { type = GameText.Key(tag.NameKey) });
             var lines = BindingHeader(type, will, remaining, data.CooldownTurnCount);
-            if (!tooltip) lines.Insert(0, GameText.Key(data.NameKey));
-            if (live && abilities.TryGetAbilityInUseWillCrit(subject.Owner, subject.Handle, out var charged) && charged)
-                lines.Add(Loc.T("binding.critical_ready"));
+            bool critical = live && abilities.TryGetAbilityInUseWillCrit(subject.Owner, subject.Handle, out var charged) && charged;
+            if (!tooltip) lines.Insert(0, GameText.BindingName(GameText.Key(data.NameKey), critical));
             using (AbilityDataLocalizationContext.GetFromPool(data, live ? subject.Handle : Handle<AbilityInUse>.Invalid,
                 subject.Owner, subject.Owner, live ? DamagePreviewType.AbilityState : DamagePreviewType.AbilityData,
                 world, GameText.Localization, subject.Assets, out var context))

@@ -243,7 +243,9 @@ namespace InkboundAccess.Screens
             var world = World;
             var abilities = world.GetAbilityDBRo();
             var data = ui.AbilityData;
-            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1, name = GameText.Key(data.NameKey) });
+            bool critical = abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged;
+            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1,
+                name = GameText.BindingName(GameText.Key(data.NameKey), critical) });
             var parts = new List<Message>();
             int will = data.GetUnadjustedCostForResource(ResourceType.ManaPoints);
             foreach (var cost in UnitResourceDBHelper.GetAbilityAdjustedResourceCosts(data, Player, world.GetUnitCombatDBRo(), abilities))
@@ -251,8 +253,6 @@ namespace InkboundAccess.Screens
             parts.Add(Message.Raw(GameText.WillCost(will)));
             parts.Add(Message.Raw(GameText.Cooldown(data.CooldownTurnCount)));
             parts.Add(Message.Raw(Loc.T("hud.cooldown_remaining", new { turns = abilities.GetAbilityCooldownTurnCount(Player, ui.AbilityHandle) })));
-            if (abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged)
-                parts.Add(Message.Raw(Loc.T("binding.critical_ready")));
             using (AbilityDataLocalizationContext.GetFromPool(data, ui.AbilityHandle, Player, Player, DamagePreviewType.AbilityState,
                 world, app.GetLocalizationRo(), app.AssetLibrary, out var context))
                 parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, context)));

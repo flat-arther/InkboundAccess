@@ -20,8 +20,9 @@ Focused vestige set rows already announce the current count, thresholds and bonu
 Their review buffers include these details together with further keyword explanations.
 ## Entry order
 
-Live charged bindings include **Critical charge ready**, read from the native
-per-binding charge flag. Static collection/draft descriptions do not invent a charge.
+Live charged bindings append **critical** immediately after the name in their first entry,
+for example **Bonk, critical**, read from the native per-binding charge flag.
+Static collection/draft descriptions do not invent a charge.
 
 Bindings and ascensions:
 

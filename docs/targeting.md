@@ -14,7 +14,8 @@ Escape uses the native forced deactivation event used by targeting cancellation,
 so the game clears targeting and deselects the active binding through its usual handlers.
 Both routes clear the armed cast and any pending Enter request as soon as native targeting clears.
 
-Charged bindings announce **Critical charge ready** when selected for aiming.
+Charged bindings append **critical** immediately after their name when selected for aiming,
+for example **Bonk, critical**.
 Equipment's binding rows and their live item buffers expose the same native
 per-binding state. Selecting or inspecting a charged binding does not consume it.
 
