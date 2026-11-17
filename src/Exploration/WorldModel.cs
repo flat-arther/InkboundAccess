@@ -104,6 +104,9 @@ namespace InkboundAccess.Exploration
                         if (choiceNames.TryGetValue(handle.Handle, out var choiceName)) item.Name = choiceName;
                     }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
+                    if (type == EntityType.Interactable)
+                        item.Name = VotingChoices.Annotate(item.Name, handle,
+                            app.GetWorldClientRo().GetWorldStateRo(), local, library);
                     items.Add(item);
                 }
                 catch (Exception e)
@@ -198,7 +201,7 @@ namespace InkboundAccess.Exploration
                         world.GetInteractableDBRo(), out var machine, out var state)
                         && machine.TryGetStateWrapper(state, out var wrapper, false)
                         && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
-                    ReadInteractableText(handle, interactable, world, library, item);
+                    ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
                     // Authored data IDs identify unnamed entrances and hub scenery. Game wording wins.
                     if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(interactable.Guid, out string nameKey))
                         item.Name = Loc.T(nameKey);
@@ -262,13 +265,38 @@ namespace InkboundAccess.Exploration
                 return GameText.Format(item.DescriptionKey, context);
         }
 
+        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library,
+            LocalizationSystem.State.IReadonly localization, WorldStateChangeChannelingStarted vote)
+        {
+            if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data))
+            {
+                string fallback = GameText.Key(vote.VillainData?.NameKey);
+                if (string.IsNullOrWhiteSpace(fallback)) fallback = GameText.Key(vote.Chunk?.interactableNameLeadingToChunkOverride);
+                return string.IsNullOrWhiteSpace(fallback) ? GameText.Key(vote.Stage?.NameKey) : fallback;
+            }
+            var item = new ScanItem();
+            ReadInteractableText(handle, data, world, library, localization, item, vote);
+            if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(data.Guid, out var key))
+                item.Name = Loc.T(key);
+            if (string.IsNullOrWhiteSpace(item.Name) && Application != null)
+            {
+                var choices = WorldObjectNames.SeaBreachChoices(world, vote.PlayerHandle,
+                    Application.GetWorldClientRo().GetWorldEngineRo(), library);
+                choices.TryGetValue(handle.Handle, out item.Name);
+            }
+            if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote.Stage?.NameKey);
+            return item.Name;
+        }
+
         private static void ReadInteractableText(EntityHandle handle, Data.InteractableData data,
-            WorldState.IReadonly world, AssetLibrary library, ScanItem item)
+            WorldState.IReadonly world, AssetLibrary library, LocalizationSystem.State.IReadonly localization,
+            ScanItem item, WorldStateChangeChannelingStarted vote = null)
         {
             // Boss choices intentionally have empty hover labels. The native overhead UI
             // replaces those labels with a separate pending-boss preview panel.
             var villain = data.VillainData;
-            if (villain != null && world.GetWorldGenerationDBRo().TryFindPendingVillain(villain.Guid, out var pendingVillain))
+            if (villain != null && (vote?.VillainData != null
+                || world.GetWorldGenerationDBRo().TryFindPendingVillain(villain.Guid, out var pendingVillain)))
             {
                 item.Name = GameText.Key(villain.NameKey);
                 if (DifficultyHelper.TryGetBossChallengeBuffAffix(villain.VillainUnit, world, library, out var buff)
@@ -283,7 +311,7 @@ namespace InkboundAccess.Exploration
                 return;
             }
             item.Name = GameText.Key(OverheadScreen.GetInteractableHoverTextKey(
-                handle, data, world, Application.GetLocalizationRo(), library));
+                handle, data, world, localization, library));
             item.Description = GameText.Key(data.DescriptionKey);
             if (string.IsNullOrWhiteSpace(item.Name) && data.StageToTransitionTo != null)
             {
@@ -291,9 +319,11 @@ namespace InkboundAccess.Exploration
                 item.Description = GameText.Key(data.StageToTransitionTo.DescriptionKey);
             }
 
-            if (string.IsNullOrEmpty(data.GameplayTagForChunkSelection)
-                || !world.GetWorldGenerationDBRo().TryGetPendingChunkChoiceForInteractable(handle, out var choice)
-                || !library.TryGetData<Data.WorldGen.Chunk>(choice.GetChunkGuid(), out var chunk, false)) return;
+            if (string.IsNullOrEmpty(data.GameplayTagForChunkSelection)) return;
+            world.GetWorldGenerationDBRo().TryGetPendingChunkChoiceForInteractable(handle, out var choice);
+            var chunk = vote?.Chunk;
+            if (chunk == null && (choice == null
+                || !library.TryGetData<Data.WorldGen.Chunk>(choice.GetChunkGuid(), out chunk, false))) return;
 
             // Match OverheadScreen.TryUpdateNodeDisplay: an override keeps the base description;
             // otherwise combat rewards replace the description, never the entrance title.
@@ -302,7 +332,7 @@ namespace InkboundAccess.Exploration
             if (!string.IsNullOrEmpty(overrideKey)
                 && overrideKey != "EmptyString-00000000-00000000000000000000000000000000")
                 titleKey = overrideKey;
-            else if (choice.GetCombatRewardInteractables().Count > 0)
+            else if (choice != null && choice.GetCombatRewardInteractables().Count > 0)
             {
                 var descriptor = ShinyShoe.Ares.WorldGenRuntime.StageGeneratorConnectionDescriptorHelper
                     .ConnectionDescriptorWithGuid(choice.GetGameplayTag(), library);
@@ -315,7 +345,7 @@ namespace InkboundAccess.Exploration
                     TableEntryReference = "UI_OverheadScreen_MultipleRewards",
                 };
                 item.Description = TextUtil.StripRichText(OverheadScreen.GetCondensedLocalizedRewards(
-                    choice, format, Application.GetLocalizationRo(), library));
+                    choice, format, localization, library));
             }
             item.Name = GameText.Key(titleKey);
         }

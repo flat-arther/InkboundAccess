@@ -79,6 +79,16 @@ Used entrances are removed from object tracking. This includes all three initial
 once the native vote clears their pending previews; unusable exits and rejected choices are
 excluded even if their visual meshes remain.
 
+Objects with pending party votes append their current voters to the name, for example
+**The Proving Grounds, chosen by Player1, Player2, Player3**. This shared name appears in
+scanner entries, navigation cursor and nearby interaction readouts, and the Review cursor and
+Navigation cursor buffers. Names come from the players' display names, including your own.
+The suffix follows confirmed game state: moving to cancel, changing choices, completing the
+vote or leaving the party removes the corresponding pending voters. Unrelated hub players
+are excluded. Vote history remains in [Events](events-log.md).
+When moving cancels your own pending choice, **Choice canceled.** speaks locally without
+adding an Events entry. Teammates' cancellations and successful votes do not produce this feedback.
+
 Environment includes **Rooms** zones, while Travel includes **Passages** zones. The current room and its directly connected,
 unlocked neighbors use stable native chunk identities and enabled navigation bounds. An explicit
 native chunk title is retained when supplied; otherwise rooms use `Room {number}` from the native

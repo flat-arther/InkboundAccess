@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
 - Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge, and for local bindings gaining critical charges.
 - Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
 - Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.

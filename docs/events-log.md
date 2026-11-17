@@ -56,6 +56,12 @@ contain only short messages. The normal Interface buffer can still review the fo
 
 ## Included events
 
+- Party votes report **Player1 chose The Proving Grounds.** using the player's display name
+  and the chosen object's base name. Confirmed native vote starts produce Progression entries,
+  with You for your votes and Allies for teammates. Browsing choices, repeated interaction with
+  the same pending choice, and unrelated Atheneum players do not add vote entries. Cancelling
+  does not remove history; choosing again produces a new entry.
+  Moving to cancel your own choice speaks **Choice canceled.** locally, without an event entry.
 - Passive quest and progression banners as actually presented by the game. The **Quests** and
   **Progression** filters cover these independently; see [Notifications](notifications.md).
 - Timed reward popups, including their native title and description, under **Progression**.
@@ -138,6 +144,13 @@ to Log only when the old AutomaticSpeech preference was off; subsequent launches
 Changing modes refreshes mounted views in place, preserving focus and unrelated widgets.
 
 ## Collection and verification
+
+`Exploration/VotingChoices.cs` reads native `WorldStateChangeChannelingStarted` changes through
+the same ordered presentation collector. It copies player/object text into normal notification
+entries and shares current party-voter annotations with world readouts. Object names use the
+scanner's native title rules; the vote payload preserves boss and route titles after pending
+choices clear. No initial-sync vote events are synthesized. `scripts/test-voting.ps1` checks vote
+routing, player filters and current annotations using isolated API doubles without launching Unity.
 
 `Events/ChatNotices.cs` identifies those four native message keys, including nested localized
 messages, as they reach the native chat presentation callback. It copies text/category/participant

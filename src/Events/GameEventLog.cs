@@ -181,6 +181,12 @@ namespace InkboundAccess.Events
             var units = _world.GetUnitCombatDBRo();
             switch (change)
             {
+                case WorldStateChangeChannelingStarted vote:
+                    VotingChoices.Read(vote, _world, _local, _library, GameText.Localization);
+                    break;
+                case WorldStateChangeChannelingStopped stoppedVote:
+                    VotingChoices.Stopped(stoppedVote, _local);
+                    break;
                 case WorldStateChangeUnitAdded added:
                     if (!IncomingSpawns.IsAnnouncement(added, _world, _local)) break;
                     string spawnContext = _world.GetWorldGenerationDBRo().GetStageGuid() + ":" + _local.Handle + ":" + added.CombatZoneHandle.Handle;
