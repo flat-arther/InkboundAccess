@@ -289,17 +289,29 @@ namespace InkboundAccess.Buffers
         internal static string PartyName(EntityHandle handle, WorldState.IReadonly world) => handle == Player
             ? Loc.T("buffers.you") : UnitNames.Get(handle, world, WorldModel.Application.AssetLibrary);
 
-        private static void AddBossPhases(EntityHandle handle, WorldState.IReadonly world, List<string> lines)
+        internal static void AddBossPhases(EntityHandle handle, WorldState.IReadonly world, List<string> lines,
+            bool upcomingOnly = false)
         {
             if (!CombatZoneDBHelper.TryGetObjectiveUnitEntityHandle(Player, world.GetUnitCombatDBRo(), world.GetCombatZoneDBRo(), out var boss)
                 || boss != handle || !world.GetScriptableObjectDBRo().TryGetGuid(handle, out var id)
                 || !WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return;
-            int maxHp = UnitCombatDBHelper.GetUnitMaxHealth(handle, world.GetUnitCombatDBRo());
+            var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, world.GetUnitCombatDBRo());
+            string phaseName = upcomingOnly ? GameText.Key("HelperData_titleKey-hnterW7D-58d8c166e06889647b7db560df4e8be3") : null;
             foreach (var phase in data.AIPhasesRo(handle, world))
             {
                 if (phase.StatusEffectCondition != null && world.GetStatusEffectDBRo().GetNumStacks(handle, phase.StatusEffectCondition.Guid) <= 0) continue;
-                int percent = phase.UseLiteralHpThreshold ? (maxHp > 0 ? phase.HpThreshold * 100 / maxHp : 0) : phase.HpThreshold;
-                if (percent > 1) lines.Add(Loc.T("buffers.boss_phase", new { percent }));
+                int percent = phase.UseLiteralHpThreshold && health.maxHp > 0
+                    ? (int)((long)phase.HpThreshold * 100 / health.maxHp)
+                    : phase.UseLiteralHpThreshold ? 0 : phase.HpThreshold;
+                if (percent <= 1) continue;
+                if (upcomingOnly)
+                {
+                    int threshold = phase.UseLiteralHpThreshold ? phase.HpThreshold
+                        : DamageHelper.GetHpFromPercent(percent, health.maxHp);
+                    if (threshold <= 0 || health.hp <= threshold) continue;
+                }
+                lines.Add(string.IsNullOrEmpty(phaseName) ? Loc.T("buffers.boss_phase", new { percent })
+                    : Loc.T("scanner.boss_phase", new { name = phaseName, percent }));
             }
         }
 

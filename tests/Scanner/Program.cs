@@ -268,9 +268,11 @@ internal static class Program
         Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "outside cone angle is not here");
         Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(6, 0), start, facing, 0, 5, 90), "past cone arc is not here");
         Equal(true, ZoneBoundary.InSector(new ZoneBoundary.Point(-3, 0), start, facing, 0, 5, 360), "full circle contains behind caster");
-        Equal("Chest, here, 2 of 3", InkboundAccess.Localization.Loc.T("scanner.item_here",
-            new { name = "Chest", index = 2, count = 3, distance = "99 meters", direction = "north" }),
-            "here item readout omits both distance and direction");
+        Equal("here", InkboundAccess.Localization.Loc.T("scanner.here"), "here is a standalone position field");
+        Equal("8 meters northeast", InkboundAccess.Localization.Loc.T("scanner.target_position",
+            new { distance = "8 meters", direction = "northeast" }), "position reads distance before direction");
+        Equal("2 of 3", InkboundAccess.Localization.Loc.T("scanner.item_index",
+            new { index = 2, count = 3 }), "list position is separate from the label and distance");
         CheckPoint(5, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(7, 0), start, facing, 0, 5, 90), "cone outer arc");
         CheckPoint(2, 2, ZoneBoundary.Sector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "cone side outside");
         CheckPoint(1.5, 1.5, ZoneBoundary.Sector(new ZoneBoundary.Point(2, 1), start, facing, 0, 5, 90), "cone inside nearest side");

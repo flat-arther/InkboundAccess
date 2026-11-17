@@ -65,7 +65,8 @@ namespace InkboundAccess.Buffers
             {
                 var intent = threat.Intent;
                 if (!intent.Hits || (threat.TeamWide && !TeamThreats.Affects(threat, local, inspectionWorld, out var unused))) continue;
-                var name = GameText.Key(intent.Ability.NameKey);
+                var name = threat.Unit?.IsCombatZoneBlight == true
+                    ? ThreatZones.Label(threat, inspectionWorld) : GameText.Key(intent.Ability.NameKey);
                 if (string.IsNullOrWhiteSpace(name)) name = IncomingThreats.SourceName(threat.Owner, inspectionWorld);
                 int turn = combat.GetTurnPhaseStateMachineRo().GetCurrentTurn();
                 hazards.Add(new Hazard { Key = "hazard:" + threat.Owner.Handle + ":" + intent.Ability.Guid + ":" + turn,

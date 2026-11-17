@@ -150,6 +150,11 @@ namespace InkboundAccess.Localization
 
         public static string Format(string text) => FormatCore(text, null);
         public static string WillName => Resolve("Resource_Mana").Name ?? Loc.T("icon.will");
+
+        internal static string CurrencyName(string sprite, long amount) =>
+            Definitions.TryGetValue(sprite, out var definition)
+                ? AmountName(definition.AmountNameKey, amount) ?? Resolve(sprite).Name
+                : null;
         /// <summary>One typed stat span, including an icon-only tooltip value. Never pass a multi-stat paragraph.</summary>
         public static string FormatStat(string text, string statName)
         {

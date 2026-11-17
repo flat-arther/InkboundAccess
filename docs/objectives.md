@@ -67,7 +67,7 @@ categories. Aiming's Valid targets category follows Quest interactions.
 | R | Repeat the selected object and current marker |
 | Home or / | Place the cursor at the selected marker destination |
 | K | Repeat cursor position/object, including its current marker |
-| Shift+X / existing object-review buffers | Review the object's description and associated quest name |
+| Scanner browsing / object-review buffers | Review the object's description and associated quest name |
 
 Existing Backspace travel, Enter interaction and sonar controls apply. Marker state is refreshed
 on scanner collection and cursor readouts; no new background marker speech or desktop input is

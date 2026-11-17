@@ -61,6 +61,16 @@ internal static class Program
         Equal(Format("<sprite name=\"RunCurrency\">1"), "Kwilling 1", "Singular Kwilling");
         Equal(Format("1 <sprite name=\"GoldCurrency\">"), "1 Glyph", "Singular Glyph");
         Equal(Format("2 <sprite name=\"GoldCurrency\">"), "2 Glyphs", "Plural Glyphs");
+        var price = Loc.T("format.resource_cost", new { amount = 1, resource = GameIcons.CurrencyName("RunCurrency", 1) });
+        Equal(Loc.T("scanner.cost", new { cost = price }), "Cost\n1 Kwilling", "Scanner uses the native singular currency name");
+        Equal(Loc.T("buffers.effect_stacked", new { count = 3, name = "Poison" }), "3 Poison", "Scanner status stack readout");
+        Equal(Loc.T("scanner.boss_phase", new { name = Native("HelperData_titleKey-hnterW7D-58d8c166e06889647b7db560df4e8be3"),
+            percent = 50 }), "Phase Shift at 50% HP", "Scanner phase readout uses the native status name");
+        Equal(Loc.T("zones.source_shape", new { name = "Figment 1", shape = Loc.T("zone.name.aura") }),
+            "Figment 1 Aura", "Scanner zone label uses the cursor's short shape name");
+        Equal(Loc.T("zone.circle", new { radius = 5 }), "Radius 5 meters", "Zone dimensions omit the shape label");
+        Equal(Loc.T("scanner.turn_remaining", new { turns = 1 }), "1 turn remaining", "Orb expiration uses singular turn");
+        Equal(Loc.T("spawns.description"), "Enemy spawn point", "Spawn marker description stays brief");
         Equal(Format("<sprite name=\"RunCurrency\">Kwilling"), "Kwilling", "Printed singular already labels icon");
         Equal(Format("Gain +100% <sprite name=\"DamageType_Piercing\">"), "Gain +100% Omni Damage", "Quest icon-only stat");
         Equal(Format("<sprite name=\"Stat_CritChance\">Crit Damage"), "Crit Damage", "Misnamed crit sprite");

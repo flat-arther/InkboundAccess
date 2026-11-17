@@ -23,7 +23,7 @@ public static class InkboundQuery
         var zone = units.GetCombatZoneEntityHandle(local);
         world.GetCombatZoneDBRo().TryGetCombatStateRo(zone, out var combat);
         var items = ((IEnumerable)asm.GetType("InkboundAccess.Exploration.WorldModel").GetMethod("Collect", Flags)
-            .Invoke(null, new object[] { null, true, false })).Cast<object>().ToArray();
+            .Invoke(null, new object[] { null, true, false, null, false })).Cast<object>().ToArray();
         return Object("combat", zone.IsValid, "turn", zone.IsValid
                 ? combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() : -1,
             "playerTurn", App.Movement.IsPlayerTurn, "player", local.Handle,

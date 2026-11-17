@@ -29,7 +29,7 @@ for Enter confirmation and cancellation.
 
 TeamImmediate intents now have scanner entries under Combat and hazards / Team-wide effects.
 Their position is the source's position: Home goes to the source, not an invented boundary.
-Shift+X and the review buffer describe native timing, effect and currently eligible party members.
+Scanner browsing and the review buffer describe native timing, effect and currently eligible party members.
 Target status and caster unlock gates are checked. Unfiltered team targeting says "Cannot evade
 by moving"; closest/farthest/random and other filtered selection says "Target selection may vary".
 These statements describe native targeting, not a guarantee of damage through immunity or later
@@ -273,8 +273,8 @@ ground within the native arena fence says "Clear ground"; outside the fence it
 does not. This describes the character's targeting footprint placed at the cursor, while I/Alt+I
 forecast the character's current position.
 Direct attacks, other damage sources and enemy movement can still produce incoming damage.
-Combat blight
-uses its native ring membership and reads "Shrinking danger zone" with damage on entry. X repeats
+Combat blight uses its native ring membership. The scanner, cursor and hazard buffer use the
+controller's localized name, usually "Creeping Blight". Cursor entry also reads damage. X repeats
 all covering zones through the same reader. Direct attacks have no ground zone and are excluded. Native
 intent visibility filters ordinary attacks; gunk/blight controllers display zones independently
 of the intent visibility enum. Sources must be visible, alive and in the player's combat zone.

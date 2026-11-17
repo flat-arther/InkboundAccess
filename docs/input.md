@@ -138,7 +138,7 @@ Page Up/Down browsing and the same Home or `/` placement. Period and Shift+perio
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
-Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Shift+X describes the scanner target, Space reads binding results, and Ctrl+Space ends the turn. Shift+K is unbound,
+Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. Shift+X is reserved for visual descriptions. Shift+K is unbound,
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.
@@ -174,7 +174,7 @@ use Up/Down, Enter/Space for native buttons and checkboxes, and Tab to enter/lea
 
 Scanner category cycling (Ctrl+Page Up/Down) includes Quest interactions after Environment.
 Scanner and cursor object readouts announce the current native quest/dialogue marker after the
-object label. Existing Page keys, R, Home or /, Shift+X and K retain their usual review/placement roles.
+object label. Existing Page keys, R, Home or / and K retain their usual review/placement roles.
 
 In [Trinkets](trinkets.md), Tab/Shift+Tab move between the main tree and Favorites.
 Up/Down browse; Right/Left expand/collapse tree categories and navigate parents.

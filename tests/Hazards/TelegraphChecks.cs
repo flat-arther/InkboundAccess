@@ -183,6 +183,10 @@ internal static class TelegraphChecks
             kind.SetValue(shape, Enum.Parse(kind.FieldType, "Circle")); Set(shape, "Outer", 3d);
             string circle = (string)describe.Invoke(null, new object[] { shape, null, true, true });
             Check(!circle.Contains("degrees") && !circle.Contains("Facing"), "Aura omits directional bearing");
+            var dimensions = describe.DeclaringType.GetMethod("Dimensions", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(circle == "Aura\nRadius 3 meters", "Full aura description retains its shape name");
+            Check((string)dimensions.Invoke(null, new object[] { shape, null, true }) == "Radius 3 meters",
+                "Scanner aura dimensions omit the shape name");
             kind.SetValue(shape, Enum.Parse(kind.FieldType, "Sector"));
             Set(shape, "End", point(1, 1)); Set(shape, "Width", 60d);
             string cone = (string)describe.Invoke(null, new object[] { shape, null, false, true });

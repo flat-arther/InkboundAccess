@@ -49,7 +49,7 @@ namespace InkboundAccess.Exploration
         public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); QuestMarkers.Clear(); }
 
         public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
-            Vector3? comparisonOrigin = null)
+            Vector3? comparisonOrigin = null, bool includeZoneDetails = false)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
@@ -116,7 +116,7 @@ namespace InkboundAccess.Exploration
             }
             RoomZones.Add(items, world, local, origin, compareAtOrigin: comparisonOrigin.HasValue);
             MovementAnchor.Add(items, world, local, origin);
-            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin);
+            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin, includeZoneDetails);
             return items;
         }
 
@@ -197,11 +197,14 @@ namespace InkboundAccess.Exploration
                     if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
                     // Resolve native per-player state, rather than treating a retained mesh as
                     // an available interaction. Open passages are handled separately above.
-                    if (InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
-                        world.GetInteractableDBRo(), out var machine, out var state)
-                        && machine.TryGetStateWrapper(state, out var wrapper, false)
+                    bool hasState = InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
+                        world.GetInteractableDBRo(), out var machine, out var state);
+                    if (hasState && machine.TryGetStateWrapper(state, out var wrapper, false)
                         && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
                     ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
+                    if (hasState && interactable.HasCurrencyCost() && machine.ShouldShowCost(state))
+                        item.Description = Message.Join("\n", Message.Raw(InteractableCost(interactable)),
+                            Message.Raw(item.Description)).Resolve();
                     // Authored data IDs identify unnamed entrances and hub scenery. Game wording wins.
                     if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(interactable.Guid, out string nameKey))
                         item.Name = Loc.T(nameKey);
@@ -229,7 +232,7 @@ namespace InkboundAccess.Exploration
                         item.Description = GameText.Format(pickup.DescriptionKey, pickupContext);
                     item.Nodes.Add(pickup.IsPrimaryPickupOrb ? "items.orbs" : "items.pickups");
                     if (pickups.TryGetTurnCountUntilRemoved(handle, out int turns) && turns > 0)
-                        item.State = Loc.T("scanner.turns_remaining", new { turns });
+                        item.State = Loc.T(turns == 1 ? "scanner.turn_remaining" : "scanner.turns_remaining", new { turns });
                     break;
                 case EntityType.Totem:
                     if (!world.GetTotemDBRo().TryGetTotemDataGuid(handle, out var totemId)
@@ -263,6 +266,28 @@ namespace InkboundAccess.Exploration
             }
             using (UnitEntityLocalizationContext.GetFromPool(local, local, DamagePreviewType.None, library, world, out var context))
                 return GameText.Format(item.DescriptionKey, context);
+        }
+
+        private static string InteractableCost(Data.InteractableData data)
+        {
+            var costs = new Dictionary<CurrencyType, long>();
+            CurrencyHelper.GetCurrencyTypeToCostMap(data.CurrencyCost, costs);
+            var amounts = new List<Message>();
+            foreach (var cost in costs)
+            {
+                if (cost.Value <= 0) continue;
+                string currency = cost.Key switch
+                {
+                    CurrencyType.Run => GameIcons.CurrencyName("RunCurrency", cost.Value),
+                    CurrencyType.Gold => GameIcons.CurrencyName("GoldCurrency", cost.Value),
+                    CurrencyType.Trinket => Loc.T("conversation.currency.TrinketCurrency"),
+                    CurrencyType.PremiumCurrency => Loc.T("icon.vault_dust"),
+                    _ => null,
+                };
+                if (currency != null)
+                    amounts.Add(Message.Raw(Loc.T("format.resource_cost", new { amount = cost.Value, resource = currency })));
+            }
+            return amounts.Count == 0 ? null : Loc.T("scanner.cost", new { cost = Message.Join("\n", amounts.ToArray()) });
         }
 
         internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library,

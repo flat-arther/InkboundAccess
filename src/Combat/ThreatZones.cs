@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using FixedPointy;
 using InkboundAccess.Exploration;
+using InkboundAccess.Localization;
+using InkboundAccess.Screens;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
@@ -27,6 +29,17 @@ namespace InkboundAccess.Combat
             if (world.GetScriptableObjectDBRo().TryGetGuid(owner, out var id)
                 && WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return data;
             return null;
+        }
+
+        internal static string Label(Zone zone, WorldState.IReadonly world)
+        {
+            if (zone.Unit?.IsCombatZoneBlight == true)
+            {
+                string name = GameText.Key(zone.Unit.NameKey);
+                return string.IsNullOrWhiteSpace(name) ? IncomingThreats.SourceName(zone.Owner, world) : name;
+            }
+            return Loc.T("zones.source_shape", new { name = IncomingThreats.SourceName(zone.Owner, world),
+                shape = ZoneShapeText.Name(zone.Intent.Ability.GetTargetInfo()) });
         }
 
         internal static bool Covers(Zone zone, WorldState.IReadonly world, EntityHandle local, FixVec2 position)

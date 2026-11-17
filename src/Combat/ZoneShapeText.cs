@@ -41,19 +41,27 @@ namespace InkboundAccess.Combat
 
         internal static string Describe(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool aura = false, bool facing = true)
         {
-            string name = aura ? Name(null, aura: true) : info != null ? Name(info)
-                : Loc.T("zone.name." + (shape.Kind == HazardShape.ShapeKind.Ring ? "ring"
-                    : shape.Kind == HazardShape.ShapeKind.Rectangle ? "line"
+            string name = IsRing(shape) ? Loc.T("zone.name.ring")
+                : aura ? Name(null, aura: true) : info != null ? Name(info)
+                : Loc.T("zone.name." + (shape.Kind == HazardShape.ShapeKind.Rectangle ? "line"
                     : shape.Kind == HazardShape.ShapeKind.Sector ? (shape.Width >= 360 ? "aura" : "cone") : "circle"));
+            return Message.Join("\n", Message.Raw(name), Message.Raw(Dimensions(shape, info, facing))).Resolve();
+        }
+
+        private static bool IsRing(HazardShape shape) => shape.Kind == HazardShape.ShapeKind.Ring
+            || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width >= 360 && shape.Inner > 0);
+
+        internal static string Dimensions(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool facing = true)
+        {
             var parts = new List<Message>();
-            bool ring = shape.Kind == HazardShape.ShapeKind.Ring || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width >= 360 && shape.Inner > 0);
+            bool ring = IsRing(shape);
             if (ring)
-                parts.Add(Message.Raw(Loc.T("zone.ring", new { name = Loc.T("zone.name.ring"), inner = Number(shape.Inner), outer = Number(shape.Outer) })));
+                parts.Add(Message.Raw(Loc.T("zone.ring", new { inner = Number(shape.Inner), outer = Number(shape.Outer) })));
             else if (shape.Kind == HazardShape.ShapeKind.Rectangle)
-                parts.Add(Message.Raw(Loc.T("zone.line", new { name, length = Number(ZoneBoundary.Length(shape.End - shape.Center)), width = Number(shape.Width) })));
+                parts.Add(Message.Raw(Loc.T("zone.line", new { length = Number(ZoneBoundary.Length(shape.End - shape.Center)), width = Number(shape.Width) })));
             else if (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width < 360)
-                parts.Add(Message.Raw(Loc.T("zone.cone", new { name, angle = Number(shape.Width), reach = Number(shape.Outer) })));
-            else parts.Add(Message.Raw(Loc.T("zone.circle", new { name, radius = Number(shape.Outer) })));
+                parts.Add(Message.Raw(Loc.T("zone.cone", new { angle = Number(shape.Width), reach = Number(shape.Outer) })));
+            else parts.Add(Message.Raw(Loc.T("zone.circle", new { radius = Number(shape.Outer) })));
             if (!ring && shape.Inner > 0) parts.Add(Message.Raw(Loc.T("zone.minimum", new { min = Number(shape.Inner) })));
             if (facing && (shape.Kind == HazardShape.ShapeKind.Rectangle || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width < 360)))
             {

@@ -35,6 +35,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Removed redundant Close buttons from screens; Escape follows the screen's closure rules.
 - Moved the aspect tutorial restriction into the tree label and matched starter binding readouts to the equipment tree.
 - Changed scanner distances and directions to use the character by default; Navigation > Use cursor for scanner distance switches distances, sorting and zone coverage to the cursor.
+- Changed scanner browsing to read the label, distance and direction, description, then list position. Unit descriptions include HP, shield, status stacks, aspect counters and upcoming boss phase thresholds. Object descriptions include available rewards, book details and interaction prices. Power Orbs read remaining turns before their effect. Shift+X is reserved for future visual descriptions.
+- Changed hazard scanner labels to match cursor shape names, with dimensions and affected units in the description. Combat blight uses its native localized name in the scanner, cursor and hazard review buffer, and incoming spawn descriptions are shorter.
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
 - Changed the cursor to return to the character and resume following when combat begins or ends.
 - Changed Follow cursor while aiming to off by default; saved preferences still apply.

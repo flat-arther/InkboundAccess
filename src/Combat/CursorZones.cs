@@ -92,8 +92,9 @@ namespace InkboundAccess.Combat
                 // Temporary immunity is not a geometric escape from a marked zone.
                 if (!ThreatZones.Covers(zone, world, local, position)) continue;
                 string damage = DamageAtCursor(intent, world, local);
+                string name = ThreatZones.Label(zone, world);
                 string speech = zone.Unit?.IsCombatZoneBlight == true
-                    ? Loc.T("cursor.shrinking_danger", new { damage }) : Loc.T("cursor.zone", new
+                    ? Message.Join("\n", Message.Raw(name), Message.Raw(damage)).Resolve() : Loc.T("cursor.zone", new
                 {
                     name = IncomingThreats.SourceName(owner, world),
                     shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()),
@@ -101,9 +102,6 @@ namespace InkboundAccess.Combat
                 });
                 // Zone changes belong to hazard inspection, never the binding's in/out list.
                 // Disappearing telegraphs do not imply that an entity left targeting range.
-                string name = zone.Unit?.IsCombatZoneBlight == true ? Loc.T("zone.shrinking_danger")
-                    : Loc.T("zones.source_shape", new { name = IncomingThreats.SourceName(owner, world),
-                        shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()) });
                 zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid, Name = name,
                     Damage = damage, Speech = speech, Danger = true });
             }

@@ -52,7 +52,7 @@ namespace InkboundAccess.Combat
             return harmful.Count == 0 ? Loc.T("zones.none") : Message.Join("\n\n", harmful.ToArray()).Resolve();
         }
 
-        private static string Affecting(WorldState.IReadonly world, Func<EntityHandle, bool> affects)
+        internal static string Affecting(WorldState.IReadonly world, Func<EntityHandle, bool> affects)
         {
             var app = WorldModel.Application;
             var local = NavigationCursor.Player;

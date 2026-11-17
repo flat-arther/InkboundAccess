@@ -81,7 +81,8 @@ Gameplay adds these sources after Interface, in this cycle order:
 2. Review cursor: the scanner-selected object, re-resolved by stable ID against current visible
    scanner state. The first entry is the object's name, followed by description, health/shield
    and visible effects/mechanics where applicable. **No distance, direction, list position or
-   interaction state is added.** Ordinary scanner navigation retains its existing readouts.
+   interaction state is added.** Scanner browsing includes its own concise description between
+   distance/direction and list position.
 3. Navigation cursor: the object under the navigation cursor, with the same object information
    and the selected binding's native damage/result preview when available. It is independent
    of scanner selection. Object identity and live visibility are rechecked before reading.
