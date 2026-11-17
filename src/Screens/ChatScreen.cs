@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -26,7 +27,10 @@ namespace InkboundAccess.Screens
             internal long Id;
             internal Category Category;
             internal string Text, PlayerId, PlayerName;
+            internal Func<string> ReadText;
+            internal string Tooltip;
             internal bool Clickable;
+            internal IReadOnlyList<ReviewBuffer> Buffers;
         }
 
         private const int HistoryLimit = 200;
@@ -63,6 +67,7 @@ namespace InkboundAccess.Screens
 
         internal static void Initialize()
         {
+            InitializePings();
             foreach (bool party in new[] { false, true })
             {
                 bool toParty = party;
@@ -286,8 +291,16 @@ namespace InkboundAccess.Screens
                 var row = _history.Children.FirstOrDefault(c => c.Id == id);
                 if (row == null)
                 {
-                    row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
-                    row.Label = entry.Text;
+                    // StaticText folds descriptions into labels. Pings keep a separate tooltip.
+                    if (entry.Category == Category.Pings)
+                    {
+                        row = new Widget(id) { Role = "text" };
+                        row.Speech.Role = false;
+                    }
+                    else row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
+                    row.Label = new Dynamic<string>(() => entry.ReadText?.Invoke() ?? entry.Text);
+                    row.Description = entry.Tooltip ?? "";
+                    if (entry.Buffers != null) ItemBufferSources.AttachSnapshot(row, entry.Buffers);
                     _history.Add(row);
                 }
                 if (row.IndexInParent != index) _history.ReorderChild(row, index);
@@ -345,6 +358,8 @@ namespace InkboundAccess.Screens
             ChatSystemFilterType chatSystemFilterType, LocalizationSystem.State.IReadonly localizationRo) => Guard(() =>
         {
             if (__instance != _visual) return;
+            // Native ping events supply richer, persistent entries, including ground locations.
+            if ((chatSystemFilterType & ChatSystemFilterType.Pings) != 0) return;
             var notice = ChatNotices.Find(chatUiEntry.locText);
             if (notice != null)
             {

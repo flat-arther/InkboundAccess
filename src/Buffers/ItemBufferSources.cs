@@ -32,18 +32,37 @@ namespace InkboundAccess.Buffers
             internal string ArtworkAddress, ArtworkSprite;
         }
 
-        private sealed class Source { internal Func<Subject> Resolve; }
+        private sealed class Source { internal Func<Subject> Resolve; internal IReadOnlyList<ReviewBuffer> Snapshot; }
         private static readonly ConditionalWeakTable<Widget, Source> Sources = new ConditionalWeakTable<Widget, Source>();
+
+        internal static IReadOnlyList<ReviewBuffer> Snapshot(Subject subject)
+        {
+            Prepare(subject);
+            return Build(subject).Select(buffer =>
+            {
+                var lines = buffer.GetLines().ToArray();
+                return new ReviewBuffer(buffer.Key, buffer.Label, () => lines);
+            }).ToArray();
+        }
+
+        internal static void AttachSnapshot(Widget widget, IReadOnlyList<ReviewBuffer> buffers)
+        {
+            Sources.Remove(widget);
+            Sources.Add(widget, new Source { Snapshot = buffers });
+            widget.DescriptionOverride = null;
+        }
 
         internal static Widget Attach(Widget widget, Func<Subject> resolve)
         {
-            if (Sources.TryGetValue(widget, out var source)) source.Resolve = resolve;
+            bool needsRenderer = !Sources.TryGetValue(widget, out var source) || source.Snapshot != null;
+            if (source != null) source.Resolve = resolve;
             else
             {
                 source = new Source { Resolve = resolve };
                 Sources.Add(widget, source);
-                widget.DescriptionOverride = () => Tooltip(source);
             }
+            source.Snapshot = null;
+            if (needsRenderer) widget.DescriptionOverride = () => Tooltip(source);
             return widget;
         }
         internal static void Detach(Widget widget)
@@ -122,7 +141,9 @@ namespace InkboundAccess.Buffers
         {
             try
             {
-                var subject = Find(widget)?.Resolve();
+                var source = Find(widget);
+                if (source?.Snapshot != null) return true;
+                var subject = source?.Resolve?.Invoke();
                 return subject != null && (subject.Binding != null || subject.Equipment != null || subject.Effect != null
                     || subject.Trinket != null || subject.Set != null);
             }
@@ -132,7 +153,8 @@ namespace InkboundAccess.Buffers
         {
             if (widget == null || widget.Manager == null || widget.IsHidden()) return Array.Empty<ReviewBuffer>();
             var source = Find(widget);
-            var subject = source?.Resolve();
+            if (source?.Snapshot != null) return source.Snapshot;
+            var subject = source?.Resolve?.Invoke();
             if (subject == null) return Array.Empty<ReviewBuffer>();
             Prepare(subject);
             return Build(subject);

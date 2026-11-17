@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
 - Added Events entries stating whether a newly opened passage leads north or east.
 - Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
 - Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge, and for local bindings gaining critical charges.

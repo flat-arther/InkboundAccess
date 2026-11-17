@@ -1,4 +1,10 @@
 {
+  "ping.ground": "Ground location",
+  "ping.equipment": "Ping equipment",
+  "ping.no_equipment": "No equipment selected",
+  "ping.action.PingCharacter": "Ping character location",
+  "ping.action.PingCursor": "Ping navigation cursor",
+  "ping.action.PingScanner": "Ping scanner selection",
   "sonar.mode.Inherit": "Inherit",
   "sonar.mode.Disabled": "Disabled",
   "sonar.mode.SelectedOnly": "Selected only",

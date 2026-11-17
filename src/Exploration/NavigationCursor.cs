@@ -565,9 +565,13 @@ namespace InkboundAccess.Exploration
 
         internal static ScanItem Hit()
         {
-            var objects = Objects();
+            return HitAt(Position, Objects());
+        }
+
+        internal static ScanItem HitAt(FixVec2 position, IEnumerable<ScanItem> objects)
+        {
             var contacts = new List<EntityHandle>();
-            World.GetPhysicsRo().OverlapPointCollision2D(Position, contacts);
+            World.GetPhysicsRo().OverlapPointCollision2D(position, contacts);
             ScanItem best = null;
             float distance = float.MaxValue;
             foreach (var item in objects)
@@ -579,7 +583,7 @@ namespace InkboundAccess.Exploration
                 // Zones and ground hazards are deliberately left for the zone navigation work.
                 if (type == EntityType.CombatZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 var point = new Vector2(item.Position.x, item.Position.z);
-                float d = (point - Position.ToVector2()).sqrMagnitude;
+                float d = (point - position.ToVector2()).sqrMagnitude;
                 float radius = type == EntityType.Unit ? World.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
                 if (!contacts.Contains(handle) && d > radius * radius) continue;
                 if (d < distance) { best = item; distance = d; }

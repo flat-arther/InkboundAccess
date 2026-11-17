@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.IO;
 using BepInEx.Configuration;
+using InkboundAccess.Buffers;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -189,17 +190,41 @@ public static class ChatChecks
                 Check(binding.Key == Key.Backslash && binding.Phase == InputPhase.Press && !binding.AllowRepeat, "Incorrect chat key/phase");
                 Check(binding.Shift == (binding.Id == "OpenPartyChat"), "Incorrect party modifier");
             }
+            var pings = ModInput.GetGameBindings().Where(b => b.Id == "PingCharacter" || b.Id == "PingCursor" || b.Id == "PingScanner").ToArray();
+            Check(pings.Length == 3, "Missing remappable ping actions");
+            foreach (var binding in pings)
+            {
+                Check(binding.Key == Key.J && !binding.AllowRepeat && !binding.Ctrl, "Ping default key and repeat policy");
+                Check(binding.Shift == (binding.Id == "PingCursor") && binding.Alt == (binding.Id == "PingScanner"), "Ping source modifier");
+            }
+            Check((bool)Call("ShouldCapturePing", true, true, true, true), "Local input must enter history immediately");
+            Check(!(bool)Call("ShouldCapturePing", true, true, false, true), "Local authoritative echo must not duplicate history");
+            Check((bool)Call("ShouldCapturePing", true, false, false, true), "Teammate authoritative ping must enter history");
+            Check(!(bool)Call("ShouldCapturePing", true, false, false, false), "Unrelated hub player must not enter party history");
+            Check(!(bool)Call("ShouldCapturePing", false, false, false, true), "World teardown must not inspect stale ping state");
         }
         finally
         {
             rootField.SetValue(null, null);
             gameplay.Destroy();
             ModInput.UnregisterGameAction("OpenChat"); ModInput.UnregisterGameAction("OpenPartyChat");
+            foreach (var id in new[] { "PingCharacter", "PingCursor", "PingScanner" }) ModInput.UnregisterGameAction(id);
         }
 
         Record("Local", "First", true);
         Record("Party", "Second", true);
         Record("Npc", "NPC"); Record("Pings", "Ping"); Record("System", "Notice");
+        int beforeNativePing = ((ICollection)Get("History")).Count;
+        Call("Incoming", null, new ChatUIEntry(), WebSocketMessage.ChatMode.Gameplay, ChatSystemFilterType.Pings, null);
+        Check(((ICollection)Get("History")).Count == beforeNativePing, "Native ping text duplicated the event-backed entry");
+        var pingEntry = ((IEnumerable)Get("History")).Cast<object>().ElementAt(3);
+        const BindingFlags EntryFields = BindingFlags.Instance | BindingFlags.NonPublic;
+        string relativeLocation = "North 5 meters";
+        pingEntry.GetType().GetField("ReadText", EntryFields).SetValue(pingEntry, new Func<string>(() => relativeLocation));
+        pingEntry.GetType().GetField("Tooltip", EntryFields).SetValue(pingEntry, "Equipment description\nKeywords");
+        var detailLines = new[] { "Original item", "Original details" };
+        pingEntry.GetType().GetField("Buffers", EntryFields).SetValue(pingEntry,
+            new[] { new ReviewBuffer("fixture:ping", "Original item", () => detailLines) });
         Call("CreatePanel");
         var root = (Panel)Get("_root");
         root.Hidden = false; // No native visual in this offline fixture.
@@ -222,6 +247,17 @@ public static class ChatChecks
             manager.Add(root, announce: false, focusTarget: input);
             Check(manager.FocusedWidget == input, "Direct mount did not land on Message");
             Check(history.Children.Count == 5 && history.Children[0] is Button && history.Children[2] is StaticText, "Actionable/static history rows");
+            var pingRow = history.Children[3];
+            Check(pingRow.GetLabel() == "North 5 meters", "Ping relative location label");
+            Check(pingRow.GetDescription() == "Equipment description\nKeywords", "Ping tooltip must retain equipment details separately from its short label");
+            relativeLocation = "South 2 meters";
+            Check(pingRow.GetLabel() == relativeLocation, "Ping location does not refresh on read");
+            var itemSources = Adapter.Assembly.GetType("InkboundAccess.Buffers.ItemBufferSources");
+            var pingBuffers = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)itemSources.GetMethod("Collect", Static)
+                .Invoke(null, new object[] { pingRow })).ToArray();
+            Check(pingBuffers.Length == 1 && pingBuffers[0].GetLines().SequenceEqual(detailLines), "Ping details missing from custom review buffer");
+            manager.Batch(() => Call("RefreshHistory"), announce: false);
+            Check(ReferenceEquals(pingRow, history.Children[3]), "Ping refresh replaced unchanged row");
             input.SetText("Unsent draft");
             int commits = 0;
             input.OnValueChange.Subscribe(e => commits++);

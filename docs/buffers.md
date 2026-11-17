@@ -30,6 +30,10 @@ Focused items first supply their [custom item buffers](item-buffers.md), replaci
 Interface for that context. Trinkets can add related binding buffers immediately
 after their own. Other controls use Interface as follows.
 
+Chat History [ping entries](pings.md) also replace Interface with copied object/item buffers.
+Object pings include their saved point's distance/direction, refreshed from the scanner's current
+character/cursor origin in the same world. Binding pings include separate augment buffers.
+
 [Cosmetic artwork](cosmetic-artwork.md) appears directly in tooltips for Cosmetics,
 direct Emotes and store entries, including wide nameplates and assignment text.
 The ordinary Interface buffer reads that tooltip; cosmetics have no custom buffer.

@@ -32,13 +32,16 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Up / Down | Browse visible tree rows |
 | Right / Left | Expand/enter details or return/collapse |
 | Enter / Space | Select a binding (including from an augment child), or use a consumable |
+| Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`) |
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
 | Delete on a consumable | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
 | 6 / 7 in gameplay | Use consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
 
-Number actions remain remappable through `InputBindings.json`. Their registration and activation
+Number actions and the Equipment-only ping action remain remappable through `InputBindings.json`.
+See [Multiplayer pings](pings.md) for persistent chat entries and item review details.
+Number-action registration and activation
 now belong to `EquipmentHud`; navigation no longer sends direct binding activation events. Both
 tree and shortcut activation submit the native hand's game button, preserving the game's selection
 logic and its selection sound. Successful submissions silently focus the gameplay View. HUD focus

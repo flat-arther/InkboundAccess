@@ -36,6 +36,7 @@ try {
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
     $keys += @('chat.output_settings', 'modsettings.category.chat', 'modsettings.category.events', 'modsettings.chat', 'modsettings.events')
+    $keys += @('ping.ground', 'ping.equipment', 'ping.no_equipment', 'ping.action.PingCharacter', 'ping.action.PingCursor', 'ping.action.PingScanner')
     foreach ($key in $keys | Select-Object -Unique) {
         if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization: $key" }
         $checks++

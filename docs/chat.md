@@ -40,6 +40,8 @@ Eligible player messages are buttons invoking the native chat player handler;
 other entries are static text. Player actions reuse the existing adapter, including Block/Unblock.
 
 The five output categories are Local, Party, NPC conversation, Pings and System messages.
+Pings include persistent world locations and focused-item review buffers; see [Multiplayer pings](pings.md)
+for J, Shift+J, Alt+J and Equipment Ctrl+Enter controls and location behavior.
 Each has Disabled, History only and History and speech choices, shared with F12 under
 Announcements > Chat. Disabled hides matching messages and suppresses incoming speech;
 History only keeps them for manual review; History and speech also announces new messages,

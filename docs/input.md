@@ -142,6 +142,11 @@ Enter confirms casts while aiming. K reads cursor position/direction and the hov
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.
+J (`PingCharacter`), Shift+J (`PingCursor`) and Alt+J (`PingScanner`) send party pings from the
+character, navigation cursor and scanner selection. Ctrl+Enter (`PingEquipment`) pings the focused
+Equipment slot. Shift+P (`CursorModeToggle`) switches grid/polar aiming.
+These controls are remappable; see [Multiplayer pings](pings.md) for chat history and review buffers.
+
 Ctrl+Space uses the native End turn / Resume turn flow, including the remaining-Will warning.
 Confirmed actions announce Turn ended / Turn resumed; co-op end feedback hints at resuming while
 it remains available. Turn starts and enemy phases are Events entries; forecasts omit turn numbers.

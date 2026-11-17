@@ -45,6 +45,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Cosmetic artwork descriptions and audit](docs/cosmetic-artwork.md)
 - [Events log](docs/events-log.md)
 - [Chat](docs/chat.md)
+- [Multiplayer pings](docs/pings.md)
 - [Notifications and reward popups](docs/notifications.md)
 - [Shared enemy names](docs/enemy-names.md)
 - [World scanner](docs/scanner.md)
