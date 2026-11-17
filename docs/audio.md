@@ -7,7 +7,7 @@ The catalog is available to mod features; individual features wire gameplay even
 It contains 27 definitions and 27 distinct WAV files: four wall tones, eleven hazard cues,
 two cursor object-boundary cues and ten sonar cues. The F12 glossary describes their actual
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
-also removes the 18 retired files from old output/install directories. A saved sonar assignment
+also removes the 20 retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
 See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an inside bed and
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
@@ -16,7 +16,9 @@ Inside guidance uses directional exit pulses.
 All eleven hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
 the outside bank and `inside_low/` Grimdark's decorrelated bed pair.
 `scripts/generate-hazard-audio.ps1` deterministically rebuilds the triangle
-exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). `team-threat.wav` is a generated
+exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). Stacked hazard transitions reuse the original
+150 ms `hazard_enter.wav` and `hazard_leave.wav` files with runtime pitch following overlap count;
+the queue waits for playback completion before starting another cue. `team-threat.wav` is a generated
 0.32-second mono 44.1 kHz PCM cue: two decaying harmonic notes at 880 and 587.33 Hz.
 
 Use `Play(id, options)` for a cue and `PlayAt(id, worldPosition, options)` for positional playback.

@@ -171,6 +171,7 @@ namespace InkboundAccess.Screens
             {
                 case "MasterVolume": case "GroundHazards":
                 case "InsideBed": case "BedVolume": case "GuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
+                case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
                 case "FollowReviewCursor":

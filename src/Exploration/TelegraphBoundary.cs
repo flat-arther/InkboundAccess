@@ -49,6 +49,24 @@ namespace InkboundAccess.Exploration
                 double body = shape.Outer * System.Math.Abs(1 - shape.Inner);
                 HazardFootprint.Add(shape, radius, output, body, info.GetRangeRo().GetMaxRange().ToFloat());
             }
+            else if (info.GetRangeMode() == RangeMode.RuhnstoneStraightLineTargetLimit)
+            {
+                // The native charge selects its victim before rounding the stopping point
+                // through fixed-point normalization/multiplication. That rounded endpoint
+                // can stop just short of touching the selected victim's radius. Preserve the
+                // drawn boundary, but make its audio footprint inclusive of this precision
+                // loss (12 fractional bits, with error growing along the normalized ray).
+                var delta = shape.End - shape.Center;
+                double length = ZoneBoundary.Length(delta);
+                if (length > 1e-10)
+                {
+                    double padding = (4 + length) / 4096;
+                    var inclusive = new HazardShape { Kind = shape.Kind, Center = shape.Center,
+                        End = shape.End + delta * (padding / length), Width = shape.Width };
+                    HazardFootprint.Add(inclusive, radius, output);
+                }
+                else HazardFootprint.Add(shape, radius, output);
+            }
             else HazardFootprint.Add(shape, radius, output);
         }
 

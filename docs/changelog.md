@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
 - Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.
 - Added detailed current-zone readouts on Space when no binding is being aimed, including sources, shapes, dimensions, directional bearings, damage or effect names, and affected units. Space retains the binding preview while aiming.
 - Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
@@ -35,6 +36,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
 - Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.
 - Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.

@@ -28,7 +28,9 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   outside danger, an independent inside bed and relative bed/guidance volumes.
   The bed rises in pitch with estimated area damage at the listening position, keeping a steady
   volume at its configured level. Areas without direct damage use the base pitch.
-  Defaults use outside sizzles, inside nearest-clear-point pulses and the bed. See [Hazard audio](hazard-audio.md).
+  Defaults use outside sizzles, inside nearest-clear-point pulses, the bed and stacked entry/leave sounds.
+  Stacked hazard sounds can be disabled to restore combined danger cues; Entry and leave volume
+  controls either mode independently. See [Hazard audio](hazard-audio.md).
   Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
 - Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly

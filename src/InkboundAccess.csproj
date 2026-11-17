@@ -42,6 +42,7 @@
     <!-- Retire exact unused files from older deployments and incremental output. -->
     <ItemGroup>
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
+      <RetiredAudio Include="hazard\stack-enter.wav;hazard\stack-leave.wav" />
       <RetiredAudio Include="General\compass_north.wav;General\control_gained.wav;General\control_lost.wav;General\fog_enter.wav;General\fog_exit.wav;General\surface_enter.wav;General\surface_exit.wav;General\tracking.wav;interactables\trap-zone.wav;interactables\trap.wav;interactables\door.wav;interactables\door_open.wav;interactables\loot-corpse.wav;interactables\loot-stash.wav" />
     </ItemGroup>
     <Delete Files="@(RetiredAudio->'$(TargetDir)assets\audio\%(Identity)');@(RetiredAudio->'$(PluginDir)\assets\audio\%(Identity)')" />

@@ -104,15 +104,31 @@ it does not include direct attacks, team-wide effects, future status ticks or hy
 
 ## Transitions and suspension
 
-`HazardEnter` plays on entering the union, including first activation inside it. `HazardLeave`
-plays only after leaving every included zone. Internal overlap boundaries do not play transitions;
-source removal and geometry changes can change membership. Starting on clear ground does not play
-leave. The files remain `hazard_enter.wav` and `hazard_leave.wav`.
+F12 > Audio cues > Hazard audio > Stacked hazard sounds is on by default. Each included hazard
+entered queues the existing `HazardEnter` sound; each hazard left queues `HazardLeave`. Sounds are
+centered and spaced at least 100 ms apart, waiting for the previous cue to finish (the original
+files last about 150 ms at base pitch). Pitch follows the overlap count after each note, rising two semitones per
+hazard up to two octaves. The lowest note marks leaving the last hazard onto clear ground.
+This count is independent of the bed's estimated-damage pitch. Expanded geometry for one source
+counts once; hostile aura effects have independent identities. Helpful auras and team-wide attacks
+do not join these transitions. The listening position follows the character or navigation cursor,
+as it does for guidance.
+
+Departures sound before arrivals, so replacing one hazard with another gives a down/up pair even
+when the total count stays the same. Unchanged coverage stays silent. Source removal and geometry
+changes can trigger departures or arrivals. The queue reconciles current coverage with hazards
+already sounded: rapid reversals cancel unheard transitions rather than leaving a stale backlog.
+First activation inside danger queues the current hazards; starting on clear ground stays silent.
+
+Disabling Stacked hazard sounds restores `HazardEnter` on entering the combined danger area and
+`HazardLeave` only after leaving every included zone. Internal overlap boundaries then stay silent.
+Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 50 percent
+of overall hazard volume and controls both transition modes independently of guidance and the bed.
 
 Menus, focus loss, cinematics, combat exit, death and the end of the player's turn silence feedback
 and retire exit search state. Stage, player, arena, turn, listening-mode and settings changes start
 a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 11 hazard
-cues, including the centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
+cues, including the entry/leave sounds and centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
 Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
 hazard Enabled/Volume preferences independently of the guidance mode.
 
@@ -136,6 +152,8 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
 | InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |
+| StackedTransitions | true | Individual pitched entry/leave sounds; false restores combined danger cues |
+| TransitionVolume | 0.5 | Relative entry/leave level for either transition mode (0–1) |
 | Range | 10 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
 | GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
@@ -154,6 +172,10 @@ The fresh range/volume defaults do not overwrite existing saved values.
 The existing analytic union preserves circles, rings, sectors and rounded strips, including native
 player-radius targeting rules and center-only shrinking-blight rings. `HazardField.EntryDistance`
 also supplies outside approach lanes and rejects thin hazard crossings when connecting clear cells.
+Charge stopping edges include a small fixed-point precision margin in their hit footprints, so
+rounding the native endpoint cannot label a selected victim's touching collision radius as clear.
+The margin grows with ray length (about 1–4 mm for ordinary charge distances); drawn scanner
+boundaries retain the native endpoint.
 Searches run every 250 ms, or before a due pulse after listener movement. Field membership and
 tones refresh at the game's 50 ms simulation interval. Only copied points and grid identities
 persist between searches; native services and bodies are resolved in a short-lived query scope.

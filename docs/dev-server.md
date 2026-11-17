@@ -67,6 +67,14 @@ Use `-Source path.cs` instead of `-Code` for a complete class exposing
 4.7.2 targeting pack on the client machine. Native public APIs compile directly; use reflection
 when investigating inaccessible implementation details. This does not replace the running mod.
 
+`scripts/probes/InspectHazardCoverage.cs` compares native hits with reconstructed audio footprints
+at the current listening position. It also checks a nearby 13 by 13 grid in an independent world
+copy, returning missed native hits without moving the real player or advancing the saved run:
+
+```powershell
+.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/InspectHazardCoverage.cs
+```
+
 Queries can call native handlers and change state as well as inspect it. Keep them short and
 synchronous; arbitrary code can block or crash the game. HTTP times out after 15 seconds and
 cancels work that has not started. Executing C# cannot be interrupted. The client never retries

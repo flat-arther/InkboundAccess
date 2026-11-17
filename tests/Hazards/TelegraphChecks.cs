@@ -146,6 +146,7 @@ internal static class TelegraphChecks
         SpawnChecks(mod, world, blocker, arena, library);
         TriggerChecks(mod, world, owner, blocker);
         CursorFootprintChecks(mod);
+        ChargePrecisionChecks(mod);
         GroundPoolChecks(mod);
         MovementRangeChecks(mod, world, blocker, arena);
         BearingChecks(mod);
@@ -270,6 +271,41 @@ internal static class TelegraphChecks
         At(.75, 0, V(3, 0), false, "Native blight hole uses center distance without shrinking by player radius");
         At(1.25, 0, V(3, 0), true, "Native blight ring remains danger");
         At(2.25, 0, V(3, 0), false, "Native blight outer edge does not expand with player radius");
+    }
+
+    static void ChargePrecisionChecks(Assembly mod)
+    {
+        var world = new WorldState();
+        var owner = new EntityHandle(41); var local = new EntityHandle(42);
+        Add(world, owner, 0, 0, Team.Enemy); Add(world, local, 0, 0, Team.Friendly);
+        FixVec2 Exact(double x, double y) => new FixVec2(new Fix((int)Math.Round(x * 4096)), new Fix((int)Math.Round(y * 4096)));
+        var origin = Exact(97.800048828125, 169.81982421875);
+        var target = Exact(106.19140625, 166.56787109375);
+        world.GetWorldBoardDB().SetEntityPosition(owner, origin);
+        world.GetUnitCombatDB().SetTargetingRadius(local, new Fix(819));
+        var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(9)), RangeMode.RuhnstoneStraightLineTargetLimit,
+            F(5), TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+        var contains = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary")
+            .GetMethod("ContainsFootprint", BindingFlags.NonPublic | BindingFlags.Static);
+        void Covered(FixVec2 position, string label)
+        {
+            world.GetWorldBoardDB().SetEntityPosition(local, position);
+            var shape = Shape(world, owner, info, target);
+            Check(ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target), label + " native hit");
+            Check((bool)contains.Invoke(null, new object[] { world, owner, local, info, shape, position }), label + " audio footprint hit");
+        }
+        Covered(Exact(100.04638671875, 168.966552734375), "Saved encounter nearby charge endpoint A");
+        Covered(Exact(101.29638671875, 168.466552734375), "Saved encounter nearby charge endpoint B");
+        for (int i = 1; i <= 24; i++)
+            Covered(origin + (target - origin).Normalize() * Fix.Ratio(i, 4), "Diagonal charge contact " + i);
+        var blocker = new EntityHandle(43);
+        Add(world, blocker, 0, 0, Team.Friendly);
+        world.GetWorldBoardDB().SetEntityPosition(blocker, origin + (target - origin).Normalize() * F(1));
+        var behind = origin + (target - origin).Normalize() * F(5);
+        world.GetWorldBoardDB().SetEntityPosition(local, behind);
+        var blocked = Shape(world, owner, info, target);
+        Check(!ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target), "Blocked charge misses player");
+        Check(!(bool)contains.Invoke(null, new object[] { world, owner, local, info, blocked, behind }), "Precision margin does not extend through blocker");
     }
 
     static void MovementRangeChecks(Assembly mod, WorldState world, EntityHandle local, EntityHandle arena)
