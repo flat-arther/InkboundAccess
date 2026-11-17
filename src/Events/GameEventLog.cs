@@ -210,6 +210,7 @@ namespace InkboundAccess.Events
                         currency.UnitEntityHandle, currency.UnitEntityHandle);
                     money.CurrencyAmount = Math.Abs(currency.AmountAdded);
                     money.Balance = currency.NewCurrencyAmount;
+                    money.EffectId = currency.CurrencyType.ToString();
                     money.Effect = Loc.T(currency.CurrencyType == CurrencyType.Run ? "icon.kwillings" : "icon.glyphs");
                     Add(money);
                     break;

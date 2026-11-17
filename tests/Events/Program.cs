@@ -24,6 +24,10 @@ internal static class Program
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
     private static LogFact Status(string kind, int target, string name, string effect, int amount)
         => new LogFact { Kind = kind, TargetId = target, Target = name, Effect = effect, EffectId = effect, Amount = amount, Category = LogCategory.Status };
+    private static LogFact Money(string currency, long amount, long balance, int target = 1)
+        => new LogFact { Kind = "currency_gain", TargetId = target, Target = target == 1 ? "Alex" : "Sam",
+            CurrencyAmount = amount, Balance = balance, Effect = currency, EffectId = currency,
+            Category = LogCategory.Resources, People = target == 1 ? LogPeople.Self : LogPeople.Allies };
     public static void Main()
     {
         EventOutput Output(EventOutput category, LogPeople people, EventOutput self, EventOutput enemy = EventOutput.Disabled)
@@ -208,6 +212,31 @@ internal static class Program
             "Currency gains, losses and long balances preserve order without netting");
         Check(rows.All(e => e.Category == LogCategory.Resources && e.People == LogPeople.Self), "Resources retain category and participant filters");
         Check(resources.Flush().Count == 0, "Resource events cannot replay on another flush");
+        resources.Add(Money("Kwillings", 3000000000L, 3000000050L));
+        resources.Add(Money("Glyphs", 2, 4));
+        resources.Add(Money("Kwillings", 25, 3000000075L));
+        var currencyReward = resources.Flush().Single();
+        Check(currencyReward.Text == "Alex gained 3000000025 Kwillings and 2 Glyphs. Balance: 3000000075 Kwillings and 4 Glyphs.",
+            "Reward gains share one entry with long totals and the final balance of each currency");
+        Check(currencyReward.Category == LogCategory.Resources && currencyReward.People == LogPeople.Self,
+            "Combined currency reward retains output filters");
+        Check(resources.Flush().Count == 0, "Combined currency gains cannot replay");
+        resources.Add(Money("Glyphs", 1, 5)); resources.Add(Money("Glyphs", 2, 7));
+        Check(resources.Flush().Single().Text == "Alex gained 3 Glyphs. Balance: 7.", "Repeated gains of one currency sum");
+        resources.Add(Money("Glyphs", 1, 8)); resources.Add(Money("Kwillings", 5, 20, 2));
+        resources.Add(Money("Kwillings", 10, 3000000085L));
+        rows = resources.Flush();
+        Check(rows.Count == 3 && rows[1].Text.StartsWith("Sam gained") && rows[1].People == LogPeople.Allies,
+            "Another player's gain remains separate and preserves order and filters");
+        resources.Add(Money("Glyphs", 1, 9));
+        resources.Add(new LogFact { Kind = "notification", Effect = "Reward claimed", Category = LogCategory.Progression });
+        resources.Add(Money("Kwillings", 10, 3000000095L));
+        rows = resources.Flush();
+        Check(rows.Count == 3 && rows[1].Text == "Reward claimed", "Intervening events are currency aggregation barriers");
+        resources.Add(Money("Glyphs", 1, 10)); resources.Flush();
+        resources.Add(Money("Kwillings", 10, 3000000105L));
+        Check(resources.Flush().Single().Text == "Alex gained 10 Kwillings. Balance: 3000000105.",
+            "Separate presentation batches never merge currency rewards");
         for (int id = 1; id <= 3; id++) listAudit.Add(Status("loss", id, "Enemy " + id, "Threaded", 0));
         Check(listAudit.Flush().Single().Text == "Enemy 1, Enemy 2, and Enemy 3 lost Threaded.", "Three-subject status list uses natural conjunction");
         listAudit.Add(Status("gain", 1, "Alex", "Burn", 5)); listAudit.Add(Status("gain", 1, "Alex", "Frostbite", 4));

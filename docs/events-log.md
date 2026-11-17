@@ -91,8 +91,10 @@ contain only short messages. The normal Interface buffer can still review the fo
   Opening a tuner/vault or browsing its choices does not generate a result. General consumable and
   consumable pickups are not added beyond the native reporting scope.
 - Kwillings and Glyphs gained or lost, with the actual signed native delta and resulting balance.
-  Zero changes, enemy currency and other currency types are excluded. Gains and losses retain
-  their order rather than being combined into a net change. Native 64-bit amounts are preserved.
+  Zero changes, enemy currency and other currency types are excluded. Consecutive gains for the
+  same player in one presentation batch share one entry and announcement, with summed amounts
+  and the final balance for each currency. Spending, other players and intervening events separate
+  gains, so gains and losses retain their order without netting. Native 64-bit amounts are preserved.
   Sea Breach cost popups are not logged separately: their HP cost uses the existing damage
   path and their Kwilling cost uses the currency path, avoiding duplicate announcements.
 

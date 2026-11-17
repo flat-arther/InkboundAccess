@@ -52,7 +52,14 @@ namespace InkboundAccess.Events
             {
                 var first = _pending[0];
                 List<LogFact> group;
-                if (first.Kind == "gain" || first.Kind == "loss")
+                if (first.Kind == "currency_gain")
+                {
+                    // Only consecutive gains for this player share a reward readout.
+                    // Spending and intervening events must retain their chronological position.
+                    group = _pending.TakeWhile(f => f.Kind == first.Kind && f.TargetId == first.TargetId
+                        && f.Category == first.Category && f.People == first.People).ToList();
+                }
+                else if (first.Kind == "gain" || first.Kind == "loss")
                 {
                     // An opposite status change is a chronological barrier. Within that
                     // window combine subjects only when their complete effect sets match.
@@ -102,7 +109,20 @@ namespace InkboundAccess.Events
             if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
             if (f.Kind == "currency_gain" || f.Kind == "currency_loss")
-                return Loc.T("log." + f.Kind, new { target = f.Target, amount = f.CurrencyAmount, effect = f.Effect, balance = f.Balance });
+            {
+                var currencies = facts.GroupBy(x => x.EffectId ?? x.Effect).Select(g => new
+                { Effect = g.First().Effect, Amount = g.Sum(x => x.CurrencyAmount), Balance = g.Last().Balance }).ToArray();
+                if (currencies.Length == 1)
+                    return Loc.T("log." + f.Kind, new { target = f.Target, amount = currencies[0].Amount,
+                        effect = currencies[0].Effect, balance = currencies[0].Balance });
+                var amounts = currencies.Select(c => Message.Localized(Loc.Table, "buffers.currency",
+                    new { amount = c.Amount, name = c.Effect })).ToArray();
+                var balances = currencies.Select(c => Message.Localized(Loc.Table, "buffers.currency",
+                    new { amount = c.Balance, name = c.Effect })).ToArray();
+                return Loc.T("log.currency_gains", new { target = f.Target,
+                    amounts = Message.Localized(Loc.Table, "log.list_pair", new { head = amounts[0], tail = amounts[1] }),
+                    balances = Message.Localized(Loc.Table, "log.list_pair", new { head = balances[0], tail = balances[1] }) });
+            }
             if (f.Kind == "damage")
             {
                 // Repeated hits of this effect sum per target; different effects and criticals stay separate.

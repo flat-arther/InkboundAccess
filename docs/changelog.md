@@ -20,6 +20,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed consecutive Kwillings and Glyphs gains for the same player to share one Events entry and announcement, with combined amounts and final balances.
 - Changed exits and open passages to use distinct sonar sounds.
 - Changed charged binding readouts in equipment, aiming and item review buffers to append "critical" immediately after the binding name, such as "Bonk, critical".
 - Changed directional zone descriptions to read the compass direction and degrees directly, such as east 90 degrees.

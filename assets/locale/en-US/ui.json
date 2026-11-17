@@ -434,6 +434,7 @@
   "notification.dismiss": "Dismiss",
   "notification.quest_progress": "Quest progress:\n{text}",
   "log.currency_gain": "{target} gained {amount} {effect}. Balance: {balance}.",
+  "log.currency_gains": "{target} gained {amounts}. Balance: {balances}.",
   "log.currency_loss": "{target} lost {amount} {effect}. Balance: {balance}.",
   "log.filter.Self": "You",
   "log.filter.Allies": "Allies",
