@@ -83,13 +83,13 @@ Automatic polar readouts speak only the adjusted coordinate: distance after radi
 compass direction and angle after rotation, or both coordinates when both were adjusted.
 Target and damage feedback still follows.
 The first binding preview, scanner placement, and K read both coordinates; polar distance is
-measured from the casting origin. Grid readouts retain compass direction and distance, also
-measured from the casting origin.
+measured from the casting origin. Grid aiming reads the cursor position in the format chosen
+under F12 > Navigation > Position readout. Only polar aiming includes an angle in the position
+readout. Shorten directions controls compass abbreviations for both.
 
 Releasing all cursor arrows requests inspection immediately. Display-identical coordinates stay
 silent. Polar movement reads the adjusted coordinate only; Home and K inspect both coordinates.
-Position uses the native casting origin, including casting totems. Directed grid shapes retain
-the native attack bearing.
+Position uses the native casting origin, including casting totems, by default.
 
 Direction/distance queues as its own announcement first, independently of preview readiness.
 Validity changes also announce immediately. While valid aim awaits an enabled native simulation,

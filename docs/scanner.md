@@ -126,7 +126,7 @@ attaches aim to a selected unit without moving the character. Aim follows its na
 an arrow adjustment, targeting ends or the unit becomes unavailable. Ground/zone placement remains
 fixed in the world. Nearby currency and health retain the game's automatic collection behavior.
 Browsing reads the label (including any player activity and quest/dialogue marker),
-distance/direction, description, then list position. For example, "Jabber", "8 meters northeast",
+distance/direction, description, then list position. For example, "Jabber", "8 meters NE",
 "32 of 40 HP", "2 of 12". End refreshes just the
 distance/direction field. When the scanner origin is on an object's footprint or inside/on a zone,
 that field reads "here".
@@ -195,6 +195,9 @@ Distances are horizontal straight-line distances in meters, measured to object p
 boundary, not walking route lengths. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
+F12 > Navigation > Position readout offers Cardinal offsets, such as "5.3 N, 4 W".
+Offsets are in meters, with up to one decimal place and any axis that rounds to zero omitted.
+Shorten directions is enabled by default. Turn it off to hear "5.3 north, 4 west" or full compass names.
 
 Inkbound movement is continuous, not a fixed distance per key press or animation step. `WorldEngineHelper.EvalMovement`
 uses direction × speed × simulation interval × acceleration. The simulation runs at 20 Hz. Extracted default

@@ -199,8 +199,7 @@ namespace InkboundAccess.Events
                     Add(new LogFact { Kind = "incoming_spawn", Category = LogCategory.Combat, People = LogPeople.Enemies,
                         TargetId = added.UnitHandle.Handle,
                         Detail = Loc.T("spawns.event_detail", new { name = IncomingSpawns.Name(added.UnitHandle, _world, _local),
-                            direction = Spatial.Direction(offset.X.ToFloat(), offset.Y.ToFloat()),
-                            distance = Spatial.Meters(offset.GetMagnitude().ToFloat()) }) });
+                            position = PositionReadout.Describe(offset) }) });
                     break;
                 case WorldStateChangeAddCurrencyToUnit currency:
                     if (currency.AmountAdded == 0 || !units.GetHasEntity(currency.UnitEntityHandle)

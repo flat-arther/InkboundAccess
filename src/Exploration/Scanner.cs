@@ -277,11 +277,8 @@ namespace InkboundAccess.Exploration
         }
 
         private static string TargetPosition(ScanItem target) =>
-            target.IsHere ? Loc.T("scanner.here") : Loc.T("scanner.target_position", new
-            {
-                direction = Spatial.Direction(target.Position.x - _origin.x, target.Position.z - _origin.z),
-                distance = Spatial.Meters(target.DistanceTo(_origin)),
-            });
+            target.IsHere ? Loc.T("scanner.here") :
+                PositionReadout.Describe(target.Position.x - _origin.x, target.Position.z - _origin.z);
 
         private static void Announce(string text)
         {

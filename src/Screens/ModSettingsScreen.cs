@@ -135,6 +135,18 @@ namespace InkboundAccess.Screens
                 dropdown.SetValue(hazardMode.Value, silent: true);
                 dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(hazardMode.Value, silent: true); });
             }
+            else if (entry is ConfigEntry<PositionReadoutFormat> positionFormat)
+            {
+                Dynamic<string> ModeLabel(PositionReadoutFormat mode) => L("position_format." + mode);
+                var options = Enum.GetValues(typeof(PositionReadoutFormat)).Cast<PositionReadoutFormat>()
+                    .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode, Label = ModeLabel(mode) });
+                var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                    Description = L("help." + key),
+                    Value = new Dynamic<string>(() => ModeLabel(positionFormat.Value).Get()),
+                    ValueSetter = value => positionFormat.Value = (PositionReadoutFormat)value });
+                dropdown.SetValue(positionFormat.Value, silent: true);
+                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(positionFormat.Value, silent: true); });
+            }
             else if (entry is ConfigEntry<bool> boolean)
             {
                 parent.Add(new Checkbox(Id(entry)) { Label = label,
@@ -174,7 +186,7 @@ namespace InkboundAccess.Screens
                 case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
-                case "FollowReviewCursor":
+                case "FollowReviewCursor": case "ShortenDirections":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
                 default: return default;

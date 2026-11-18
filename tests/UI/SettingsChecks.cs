@@ -192,6 +192,7 @@ public static class SettingsChecks
             Check((int)Call(sonar, "CategoryOf", Zone("travel.passages")) == 6, "Passage zones use travel sonar");
             Check((int)Call(sonar, "CategoryOf", Zone("environment.rooms")) == -1, "Room zones remain silent");
             Check((int)Call(sonar, "CategoryOf", Zone("combat.areas")) == -1, "Combat zones remain outside object sonar");
+            CheckPositionSettings(config, root);
             CheckSonar(config, manager, root, prefix);
             CheckSonarPlayback(repository);
             Check((string)Call(sonar, "ResolveCue", "Travel", "Door") == "Transition", "Removed cue falls back to category default");
@@ -204,6 +205,32 @@ public static class SettingsChecks
         {
             foreach (string extension in new[] { ".cfg", ".json", ".json.bak", ".json.tmp" }) if (File.Exists(prefix + extension)) File.Delete(prefix + extension);
         }
+    }
+
+    static void CheckPositionSettings(ConfigFile config, Panel root)
+    {
+        var assembly = typeof(Plugin).Assembly;
+        var settings = assembly.GetType("InkboundAccess.Exploration.PositionReadout");
+        var screen = assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+        Call(settings, "Initialize", config);
+        var tree = root.Add(new Tree("position-settings-checks"));
+        var format = config[new ConfigDefinition("Navigation", "PositionReadoutFormat")];
+        var shorten = config[new ConfigDefinition("Navigation", "ShortenDirections")];
+        Call(screen, "AddEntry", tree, format);
+        Call(screen, "AddEntry", tree, shorten);
+        var dropdown = (Dropdown)tree.Children[0];
+        var checkbox = (Checkbox)tree.Children[1];
+        var describe = settings.GetMethod("Describe", Static, null, new[] { typeof(double), typeof(double) }, null);
+        string Read() => (string)describe.Invoke(null, new object[] { -4d, 5d });
+        Check(dropdown.GetValue() == "Compass and distance" && checkbox.IsChecked && Read().EndsWith(" NW"),
+            "Compass readout and shortened directions are selected initially");
+        Check(dropdown.SetSelected("CardinalOffsets") && dropdown.GetValue() == "Cardinal offsets" && Read() == "5 N, 4 W",
+            "Changing the format updates readouts immediately");
+        Check(checkbox.Toggle() && Read() == "5 north, 4 west", "Direction checkbox changes the selected format independently");
+        format.BoxedValue = format.DefaultValue;
+        shorten.BoxedValue = shorten.DefaultValue;
+        Check(dropdown.GetValue() == "Compass and distance" && checkbox.IsChecked && Read().EndsWith(" NW"),
+            "Mounted settings and readouts reflect reset values");
     }
 
     static void CheckHazardSettings(ConfigFile config, Panel root, UIManager manager)
@@ -335,17 +362,17 @@ public static class SettingsChecks
         Check(modeChoice.GetValue() == "Disabled", "Category override wins shared mode");
         var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
         var enemySettings = Call(settings, "Find", "Enemies", true);
-        Check(Call(sonar, "CueFor", enemySettings) == null, "Disabled category silences scanner cue");
         var itemType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.ScanItem");
         var item = Activator.CreateInstance(itemType, true);
         ((List<string>)itemType.GetField("Nodes").GetValue(item)).Add("units.enemies");
+        Check(Call(sonar, "CueFor", enemySettings, item) == null, "Disabled category silences scanner cue");
         Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Disabled category excludes automatic pulses");
         Mode(global, "Disabled"); Mode(Entry(combat, "Mode"), "Always");
-        Check((string)Call(sonar, "CueFor", enemySettings) == "UnitsEnemy"
+        Check((string)Call(sonar, "CueFor", enemySettings, item) == "UnitsEnemy"
             && (bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Explicit Always overrides global Disabled for scanner and pulses");
         Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, false), "Enemy pulses are excluded outside combat");
         Mode(Entry(combat, "Mode"), "Inherit");
-        Check(Call(sonar, "CueFor", enemySettings) == null, "Inherited Disabled silences scanner cue");
+        Check(Call(sonar, "CueFor", enemySettings, item) == null, "Inherited Disabled silences scanner cue");
         Mode(Entry(combat, "Mode"), "Disabled"); Mode(global, "SelectedOnly");
         var volume = (Slider)enemy.Children[2];
         var range = (Slider)enemy.Children[3];

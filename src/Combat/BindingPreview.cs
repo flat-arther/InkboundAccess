@@ -343,7 +343,7 @@ namespace InkboundAccess.Combat
         internal static string PositionText()
         {
             string distance = _lastDistance, angle = _lastAngle;
-            try { return NavigationCursor.Aiming ? AimLine(true) : CursorPositionLine(); }
+            try { return CursorPositionLine(detailed: true); }
             finally { _lastDistance = distance; _lastAngle = angle; }
         }
 
@@ -393,7 +393,7 @@ namespace InkboundAccess.Combat
             string position = null;
             if (moved || repeat)
             {
-                position = aiming ? AimLine(repeat) : CursorPositionLine();
+                position = CursorPositionLine(detailed: repeat);
                 if (!repeat && !NavigationCursor.PolarMode && position == _lastPosition) position = null;
                 else if (!NavigationCursor.PolarMode) _lastPosition = position;
                 NavigationCursor.ConsumePolarReadout();
@@ -468,15 +468,11 @@ namespace InkboundAccess.Combat
             _pendingPreviewDetailed = false;
         }
 
-        private static string CursorPositionLine()
+        private static string CursorPositionLine(bool detailed)
         {
-            if (NavigationCursor.PolarMode) return PolarPositionLine(_readRequested || _firstPreview);
+            if (NavigationCursor.PolarMode) return PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed);
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
-            var position = Loc.T("binding.position", new
-            {
-                distance = Spatial.Meters(delta.GetMagnitude().ToFloat()),
-                direction = Spatial.Direction(delta.X.ToFloat(), delta.Y.ToFloat()),
-            });
+            var position = PositionReadout.Describe(delta);
             return Message.Join("\n", Message.Raw(position),
                 !NavigationCursor.Aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
@@ -494,7 +490,7 @@ namespace InkboundAccess.Combat
             int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
             string angle = Loc.T("binding.polar_angle", new
             {
-                bearing, direction = Spatial.Direction((float)Math.Sin(heading), (float)Math.Cos(heading)),
+                bearing, direction = PositionReadout.Direction(Math.Sin(heading), Math.Cos(heading)),
             });
             bool repeat = _readRequested || forceRepeat;
             string readDistance = (changed & 1) != 0 && (repeat || distance != _lastDistance) ? distance : null;
@@ -587,34 +583,6 @@ namespace InkboundAccess.Combat
             return Message.Join("\n", Message.Raw(Loc.T("binding.shape." + key, args)),
                 min > 0 ? Message.Raw(Loc.T("zone.minimum", new { min = min.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) })) : null).Resolve();
         }
-        private static string AimLine(bool detailed)
-        {
-            var targeting = WorldModel.Application.Targeting;
-            var info = targeting.GetTargetInfo();
-            var world = NavigationCursor.World;
-            TotemHelper.TryGetCasterOrTotemEntityHandle(info, NavigationCursor.Player, world.GetTotemDBRo(), out var caster);
-            if (caster.IsInvalid || !world.GetWorldBoardDBRo().GetHasEntity(caster))
-                return NavigationCursor.PolarMode ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed) : CursorPositionLine();
-            var origin = world.GetWorldBoardDBRo().GetEntityPosition(caster);
-            var effective = TargetSelector.FindTargetPosition(NavigationCursor.Player, info, targeting.GetPointerPos(),
-                world, world.GetWorldBoardDBRo(), world.GetTotemDBRo());
-            var delta = effective - origin;
-            var mode = info.GetRangeMode();
-            bool directed = mode == RangeMode.Cone || mode == RangeMode.StraightLine || mode == RangeMode.SkillShot
-                || mode == RangeMode.Bounce_PlayerOnly || mode == RangeMode.Spread_PlayerOnly
-                || mode == RangeMode.DynamicCone || mode == RangeMode.DynamicStraightLine
-                || mode == RangeMode.StraightLineVariableRange || mode == RangeMode.RuhnstoneStraightLineTargetLimit;
-            var cursorDelta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
-            int bearing = (int)Math.Round(Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat()) * 180 / Math.PI + 360) % 360;
-            string line = Loc.T(directed ? "binding.cursor_facing" : "binding.position", new
-            {
-                direction = Spatial.Direction(cursorDelta.X.ToFloat(), cursorDelta.Y.ToFloat()),
-                distance = Spatial.Meters(cursorDelta.GetMagnitude().ToFloat()), bearing,
-            });
-            if (NavigationCursor.PolarMode) line = PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed);
-            return line;
-        }
-
         internal static string TargetFailure()
         {
             var app = WorldModel.Application;

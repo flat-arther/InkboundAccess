@@ -49,6 +49,11 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
   on each scanner selection, including category/subcategory browsing and quick review, as with Home.
   While aiming, selected units receive the same aim tracking as Home; the character does not move.
+  Position readout defaults to Compass and distance. Cardinal offsets give separate distances
+  in meters, north or south first, then east or west. Shorten directions is on by default and
+  uses abbreviations such as N, W and NW. Turn it off for full direction names. The settings
+  apply to scanner targets, grid cursor positions, movement anchors, location pings and new
+  reinforcement notices. Polar aiming keeps distance and angle and uses the chosen direction labels.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
   Log only keeps it for manual review; Log and speech also reads new matching events. Category

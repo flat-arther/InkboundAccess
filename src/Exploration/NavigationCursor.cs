@@ -111,6 +111,7 @@ namespace InkboundAccess.Exploration
                 "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
             _followReviewCursor = config.Bind("Navigation", "FollowReviewCursor", false,
                 "Place the navigation cursor on each scanner selection, as with Home. While aiming, attach aim to selected units.");
+            PositionReadout.Initialize(config);
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
                 Role = "silent", Label = new Dynamic<string>(() => _announcement ?? Loc.T("nav.ready")),

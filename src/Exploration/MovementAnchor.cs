@@ -45,11 +45,7 @@ namespace InkboundAccess.Exploration
             var player = NavigationCursor.Player;
             if (!Available(world, player)) { NavigationCursor.Announce(Loc.T("movement.no_anchor")); return; }
             var delta = world.GetUnitCombatDBRo().GetLastWorldPositionInCombat(player) - world.GetWorldBoardDBRo().GetEntityPosition(player);
-            NavigationCursor.Announce(Loc.T("movement.anchor_position", new
-            {
-                distance = Spatial.Meters(delta.GetMagnitude().ToFloat()),
-                direction = Spatial.Direction(delta.X.ToFloat(), delta.Y.ToFloat())
-            }));
+            NavigationCursor.Announce(Loc.T("movement.anchor_position", new { position = PositionReadout.Describe(delta) }));
         }
 
         internal static void Return()

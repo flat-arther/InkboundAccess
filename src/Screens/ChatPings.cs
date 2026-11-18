@@ -25,17 +25,13 @@ namespace InkboundAccess.Screens
     {
         private sealed class PingLocation
         {
-            internal Vector3 Position;
-            internal string Context, AtReceipt;
+            internal Vector3 Position, ReceiptOrigin;
+            internal string Context;
             internal string Read()
             {
-                if (!WorldModel.Available || GameBufferSources.Context != Context) return AtReceipt;
-                var origin = NavigationCursor.ScannerOrigin();
-                return Loc.T("scanner.target_position", new
-                {
-                    direction = Spatial.Direction(Position.x - origin.x, Position.z - origin.z),
-                    distance = Spatial.Meters(Spatial.Distance(Position.x - origin.x, Position.z - origin.z)),
-                });
+                var origin = WorldModel.Available && GameBufferSources.Context == Context
+                    ? NavigationCursor.ScannerOrigin() : ReceiptOrigin;
+                return PositionReadout.Describe(Position.x - origin.x, Position.z - origin.z);
             }
         }
 
@@ -122,8 +118,8 @@ namespace InkboundAccess.Screens
             PingLocation location = null;
             if (position.HasValue)
             {
-                location = new PingLocation { Position = position.Value, Context = GameBufferSources.Context };
-                location.AtReceipt = location.Read();
+                location = new PingLocation { Position = position.Value, Context = GameBufferSources.Context,
+                    ReceiptOrigin = NavigationCursor.ScannerOrigin() };
             }
             Func<string> read = () => Message.Join("\n", Message.Raw(heading), Message.Raw(location?.Read())).Resolve();
             string text = read();

@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Cardinal offsets under F12 > Navigation > Position readout. It reads north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
 - Added Events entries stating whether a newly opened passage leads north or east.
 - Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
@@ -45,6 +46,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed grid aiming position readouts so only polar aiming reports an angle.
 - Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
 - Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.
 - Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
