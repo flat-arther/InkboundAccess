@@ -100,6 +100,9 @@ internal static class Program
         Equal(TextUtil.ForSpeech("\n \n"), "", "Empty speech remains empty");
         Equal(TextUtil.ForSpeech(null), null, "Null speech stays null");
         Equal(TextUtil.ForSpeech("No line break."), "No line break.", "Single-line speech is unchanged");
+        Equal(TextUtil.ForSpeech("+2 Max HP\nOn combat end, restore 2 HP and this Vestige gains 2 Max HP .\nSets:\nVerdant, 3 of 7"),
+            "+2 Max HP, On combat end, restore 2 HP and this Vestige gains 2 Max HP. Sets: Verdant, 3 of 7",
+            "Verdant Seed effect and set list are separated by the native period without stray spacing");
         Equal(Message.Join("\n", Message.Raw("First\nSecond"), Message.Raw("Third")).Resolve(),
             "First\nSecond\nThird", "Nested composed readouts preserve newlines");
         Equal(Loc.T("draft.set_threshold_earned", new { threshold = 2, description = "Gain 2 Shield" }),

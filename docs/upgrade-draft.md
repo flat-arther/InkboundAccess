@@ -52,12 +52,12 @@ It uses the shared widget defaults.
 | Escape, on key-down | Leave through the game button |
 
 Vestige/item drafts use the shared tree widget. Each outer row selects its native card with Enter
-or Space on key-down; its description contains the normal effect text followed by its set names.
+or Space on key-down; its description lists any set names under **Sets:** after the effect text.
 Expand the choice to find one child row per visible native set icon. Each set row is named after
-the set. Its UI description stays empty; use the item buffer for current count, all thresholds
-with their localized effect explanations, and Earned markers. These are current counts rather
-than a preview of selecting the vestige. Choices without sets are leaf rows. Enter and Space on a set row bubble
-to its parent choice and select that vestige, just as on the choice itself.
+the set and describes its earned set count and threshold bonuses. The review buffer gives each
+threshold its own entry and marks reached thresholds **Earned**. Counts reflect the current build.
+Choices without sets are leaf rows. Enter and Space on a set row bubble to its parent choice and
+select that vestige, just as on the choice itself.
 
 | Tree key | Action |
 | --- | --- |

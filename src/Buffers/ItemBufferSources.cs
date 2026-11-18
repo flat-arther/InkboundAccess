@@ -214,7 +214,7 @@ namespace InkboundAccess.Buffers
                     subject.Assets, subject.World, out var context))
                 {
                     if (!tooltip) setLines.Add(label);
-                    AddSet(setLines, keywords, subject.Set, subject, context, includeName: false);
+                    AddSet(setLines, keywords, subject.Set, subject, context, embedded: false);
                     AddKeywords(setLines, keywords, context, tooltip);
                 }
                 lines = setLines;
@@ -317,8 +317,13 @@ namespace InkboundAccess.Buffers
                 var keywords = (tooltip ? ItemKeywords.TooltipGraph(data.DescriptionKey, data.AdditionalHelperDatas, subject.Assets)
                     : ItemKeywords.Expand(data.DescriptionKey, data.AdditionalHelperDatas, subject.Assets,
                         stats.Select(s => s.data))).ToList();
-                foreach (var set in data.GetVestigeSetDatas().GroupBy(s => s.Guid).Select(g => g.First()))
-                    AddSet(lines, keywords, set, subject, context, tooltip);
+                var sets = data.GetVestigeSetDatas();
+                if (sets.Count > 0)
+                {
+                    if (tooltip) lines.Add(Loc.T("items.sets_header"));
+                    foreach (var set in sets.GroupBy(s => s.Guid).Select(g => g.First()))
+                        AddSet(lines, keywords, set, subject, context, tooltip);
+                }
                 AddKeywords(lines, keywords, context, tooltip);
             }
             if (!tooltip) lines.Add(Art(data.EquipmentType == EquipmentType.Usable || data.EquipmentType == EquipmentType.WorldItem
@@ -378,38 +383,42 @@ namespace InkboundAccess.Buffers
         }
 
         private static void AddSet(List<string> lines, List<ItemKeywords.Entry> keywords, Data.VestigeSetData set,
-            Subject subject, ILocalizationParameterContext context, bool tooltip = false, bool includeName = true)
+            Subject subject, ILocalizationParameterContext context, bool tooltip = false, bool embedded = true)
         {
             if (tooltip)
             {
                 lines.Add(GameText.Key(set.HelperData.NameKey));
                 return;
             }
-            if (!tooltip)
-            {
-                int count = 0;
-                if (LiveOwner(subject) && subject.World.GetUnitCombatDBRo().TryGetStatsRo(subject.Owner, out var stats))
-                    count = stats.GetSetBonusStatEntriesRo().Where(s => s.StatDataGuid == set.SetBonusStatGuid).Select(s => s.StatValue).FirstOrDefault();
-                lines.Add(includeName ? SetEntry(set, count, context) : SetDetails(set, count, context));
-            }
+            int count = 0;
+            if (LiveOwner(subject) && subject.World.GetUnitCombatDBRo().TryGetStatsRo(subject.Owner, out var stats))
+                count = stats.GetSetBonusStatEntriesRo().Where(s => s.StatDataGuid == set.SetBonusStatGuid).Select(s => s.StatValue).FirstOrDefault();
+            AddSetDetails(lines, set, count, context, embedded);
             foreach (var tier in set.SetTiers)
                 keywords.AddRange(ItemKeywords.Expand(tier.HelperData.FirstOrDefault()?.DescriptionKey,
                     tier.HelperData.Skip(1), subject.Assets));
         }
 
-        internal static string SetEntry(Data.VestigeSetData set, int count, ILocalizationParameterContext context)
-            => Message.Join("\n", Message.Raw(GameText.Key(set.HelperData.NameKey)), Message.Raw(SetDetails(set, count, context))).Resolve();
-
-        internal static string SetDetails(Data.VestigeSetData set, int count, ILocalizationParameterContext context)
+        private static void AddSetDetails(List<string> lines, Data.VestigeSetData set, int count,
+            ILocalizationParameterContext context, bool embedded)
         {
-            var parts = new List<Message> { Message.Raw(Loc.T("draft.set_count", new { count })) };
-            foreach (var tier in set.SetTiers)
+            var details = new List<string> { Loc.T("draft.set_count", new { count }) };
+            for (int i = 0; i < set.SetTiers.Count; i++)
             {
+                var tier = set.SetTiers[i];
                 string description = GameText.Format(tier.HelperData.FirstOrDefault()?.DescriptionKey, context);
-                parts.Add(Message.Raw(Loc.T(count >= tier.StatThreshold ? "draft.set_threshold_earned" : "draft.set_threshold",
-                    new { threshold = tier.StatThreshold, description })));
+                string bonus = Loc.T(count >= tier.StatThreshold ? "draft.set_threshold_earned" : "draft.set_threshold",
+                    new { threshold = tier.StatThreshold, description });
+                details.Add(i == 0
+                    ? Message.Join("\n", Message.Raw(Loc.T("items.set_bonuses_header")), Message.Raw(bonus)).Resolve()
+                    : bonus);
             }
-            return Message.Join("\n", parts.ToArray()).Resolve();
+            if (embedded)
+            {
+                details.Insert(0, GameText.Key(set.HelperData.NameKey));
+                lines.Add(Message.Join("\n", details.Select(text => Message.Raw(text)).ToArray()).Resolve());
+            }
+            else lines.AddRange(details);
         }
 
         private static void AddKeywords(List<string> lines, IEnumerable<ItemKeywords.Entry> keywords,

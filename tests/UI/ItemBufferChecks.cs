@@ -323,7 +323,9 @@ public static class ItemBufferChecks
         Check(setKeywords.Select(line => line.Split('\n')[0]).SequenceEqual(
             new[] { "Bleed", "Vigor", "Bleed Damage", "Attack Binding", "Physical Damage" }),
             "Suppressing tiers must preserve all nested statuses and basic definitions once, in order");
-        string fullSet = (string)source.GetMethod("SetEntry", Static).Invoke(null, new object[] { eviscerator, 2, null });
+        var addSetDetails = source.GetMethod("AddSetDetails", Static);
+        var fullSet = new List<string>();
+        addSetDetails.Invoke(null, new object[] { fullSet, eviscerator, 2, null, false });
         var setKeywordsList = Activator.CreateInstance(typeof(List<>).MakeGenericType(graphType.GetNestedType("Entry", BindingFlags.NonPublic)));
         var setSubjectForLines = Activator.CreateInstance(subjectType, true); Set(setSubjectForLines, "Assets", assets);
         var setTooltipLines = new List<string>();
@@ -333,34 +335,52 @@ public static class ItemBufferChecks
         setTooltipLines.Clear();
         source.GetMethod("AddSet", Static).Invoke(null, new object[] { setTooltipLines, setKeywordsList, eviscerator, setSubjectForLines, null, false, true });
         var setChildDefinitions = (IReadOnlyList<string>)graphType.GetMethod("TooltipEntries", Static).Invoke(null, new object[] { setKeywordsList, null });
-        Check(setTooltipLines.Single().Contains("+15 Bleed Damage") && setChildDefinitions.Any(line => line.StartsWith("Vigor\n")),
-            "Full set views must retain tier breakdowns and their status explanations");
+        Check(setTooltipLines.Count == 1 && setTooltipLines[0].StartsWith("Eviscerator\nEarned set count: 0\nSet bonuses:\n")
+            && setTooltipLines[0].Contains("+15 Bleed Damage") && setChildDefinitions.Any(line => line.StartsWith("Vigor\n")),
+            "An item buffer uses one entry per set and retains the tier breakdown and its status explanations");
         setTooltipLines.Clear();
         source.GetMethod("AddSet", Static).Invoke(null, new object[] { setTooltipLines, setKeywordsList, eviscerator, setSubjectForLines, null, false, false });
-        Check(setTooltipLines.Single().StartsWith("Current count:") && !setTooltipLines.Single().StartsWith("Eviscerator\n"),
+        Check(setTooltipLines.First() == "Earned set count: 0",
             "Set child tooltip must begin with count because the row label already names the set");
-        Check(fullSet.Contains("+5 Bleed Damage") && fullSet.Contains("+10 Bleed Damage") && fullSet.Contains("+15 Bleed Damage")
-            && fullSet.Contains("Vigor") && !fullSet.Contains("per stack after an enemy attacks"),
+        Check(fullSet.Count == 4 && fullSet[1].Contains("+5 Bleed Damage") && fullSet[2].Contains("+10 Bleed Damage")
+            && fullSet[3].Contains("+15 Bleed Damage") && fullSet[3].Contains("Vigor")
+            && !fullSet.Any(line => line.Contains("per stack after an enemy attacks")),
             "The breakdown must retain all tiers without merging secondary status definitions into the tier text");
         string setTooltip = GameText.WithKeywords("Trinket effect", evisceratorHelpers, null, sourceKey: "eviscerator.trinket", assets: assets);
         Check(!setTooltip.Contains("Eviscerator 2") && !setTooltip.Contains("+5 Bleed Damage") && setTooltip.Contains("Vigor"),
             "Shared tooltip explanations must omit tier breakdowns while retaining their keywords");
         Check(Loc.T("buffers.movement", new { remaining = "5", max = "8" }) == "Movement: 5 of 8 meters"
             && !Loc.Has("stats.movement_conversion"), "Movement reads remaining distance and allowance without obsolete conversion text");
-        string setEntry = (string)source.GetMethod("SetEntry", Static).Invoke(null, new object[] { set, 4, null });
-        Check(setEntry.StartsWith("Bastion\nCurrent count: 4"), "Set name/count missing");
-        Check(setEntry.Contains("+3 Shielding") && !setEntry.Contains("+1 maximum HP"),
-            "Tier text must match the native first-helper rule; secondary helpers belong to keyword explanations");
-        Check(setEntry.Split(new[] { "Earned" }, StringSplitOptions.None).Length == 4, "Earned thresholds incorrect");
+        var setEntries = new List<string>();
+        addSetDetails.Invoke(null, new object[] { setEntries, set, 4, null, false });
+        Check(setEntries.SequenceEqual(new[] { "Earned set count: 4", "Set bonuses:\n1: +1 Shielding\nEarned",
+            "2: +2 Shielding\nEarned", "3: +3 Shielding\nEarned", "5: +5 Shielding" }),
+            "Dedicated set review must have a count entry and one entry per tier with its own earned status and native tier text");
+        var embeddedSet = new List<string>();
+        addSetDetails.Invoke(null, new object[] { embeddedSet, set, 4, null, true });
+        Check(embeddedSet.Single() == "Bastion\n" + string.Join("\n", setEntries), "Embedded set bonuses share one entry");
+        var draftSets = assembly.GetType("InkboundAccess.Screens.UpgradeDraftScreen").GetMethods(Static)
+            .Single(method => method.Name == "ReadVestigeSets" && method.GetParameters().Length == 4);
+        var vestige = new TreeItem("vestige");
+        var state = new VestigeSetState(set, null);
+        var owner = EntityHandle.InvalidEntity;
+        Check((string)draftSets.Invoke(null, new object[] { vestige, new[] { state }, owner, null }) == "Sets:\nBastion",
+            "Vestige descriptions must introduce their set names with a header");
+        Check((string)draftSets.Invoke(null, new object[] { vestige, Array.Empty<VestigeSetState>(), owner, null }) == "",
+            "Vestiges without sets must omit the header");
         var collection = new BufferCollection();
-        var trinketBuffers = new[] {
-            new ReviewBuffer("trinket", "Trinket", () => new[] { "Art description: Artwork description unavailable", "Description", setEntry }),
+        var buffers = new[] {
+            new ReviewBuffer("set", "Bastion", () => new[] { "Bastion" }.Concat(setEntries).ToArray()),
+            new ReviewBuffer("trinket", "Trinket", () => new[] { "Trinket", "Description", embeddedSet[0] }),
             new ReviewBuffer("binding", "Runic Strike", () => lines) };
-        using (collection.Register(() => trinketBuffers, 0))
+        using (collection.Register(() => buffers, 0))
         {
-            Check(collection.Run(BufferCommand.FirstLine).Text == trinketBuffers[0].GetLines()[0], "Trinket entry priority");
+            Check(collection.Run(BufferCommand.FirstLine).Text == "Bastion", "Dedicated set buffer opens on its name");
+            foreach (string entry in setEntries)
+                Check(collection.Run(BufferCommand.NextLine).Text == entry, "Review moves through each threshold in the dedicated set buffer");
+            Check(collection.Run(BufferCommand.Next).Text == "Trinket", "Review steps into the trinket buffer");
             Check(collection.Run(BufferCommand.NextLine).Text == "Description", "Trinket description second");
-            Check(collection.Run(BufferCommand.NextLine).Text == setEntry, "Set stays in trinket buffer");
+            Check(collection.Run(BufferCommand.NextLine).Text == embeddedSet[0], "Embedded set takes one review step");
             Check(collection.Run(BufferCommand.Next).Label == "Runic Strike", "Related binding cycle order");
         }
         var bindingSubject = Activator.CreateInstance(subjectType, true); Set(bindingSubject, "Binding", binding);

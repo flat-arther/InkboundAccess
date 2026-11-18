@@ -32,6 +32,7 @@ namespace InkboundAccess
         private static readonly Regex RichTextTag = new Regex("<[^>]+>", RegexOptions.Compiled);
         private static readonly Regex LineBreak = new Regex(@"<br\s*/?>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex Whitespace = new Regex(@"[^\S\n]+", RegexOptions.Compiled);
+        private static readonly Regex SpaceBeforePeriod = new Regex(@"(?<=\S) +(?=\.(?:\s|$))", RegexOptions.Compiled);
 
         public static string StripRichText(string s)
         {
@@ -51,7 +52,9 @@ namespace InkboundAccess
         public static string ForSpeech(string text)
         {
             text = StripRichText(text);
-            if (string.IsNullOrEmpty(text) || text.IndexOf('\n') < 0) return text;
+            if (string.IsNullOrEmpty(text)) return text;
+            text = SpaceBeforePeriod.Replace(text, "");
+            if (text.IndexOf('\n') < 0) return text;
             var output = new StringBuilder();
             foreach (var rawLine in text.Split('\n'))
             {

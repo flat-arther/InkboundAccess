@@ -351,6 +351,7 @@ namespace InkboundAccess.Screens
                 index++;
             }
             while (item.Children.Count > index) item.Remove(item.Children[index], destroy: true);
+            if (names.Count > 0) names.Insert(0, Message.Raw(Loc.T("items.sets_header")));
             return Message.Join("\n", names.ToArray()).Resolve();
         }
 

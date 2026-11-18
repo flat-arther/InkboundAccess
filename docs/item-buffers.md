@@ -16,8 +16,9 @@ The ordinary Interface source remains available for other controls and empty slo
 Live refreshes of the focused item preserve the selected buffer and entry,
 including when reviewing a trinket's related binding buffers.
 
-Focused vestige set rows already announce the current count, thresholds and bonuses.
-Their review buffers include these details together with further keyword explanations.
+Focused vestige set rows announce the earned set count, then introduce the thresholds with
+**Set bonuses:**. Their review buffers give each threshold its own entry and include further
+keyword explanations. The first threshold carries the header in the same entry.
 ## Entry order
 
 Live charged bindings append **critical** immediately after the name in their first entry,
@@ -49,18 +50,18 @@ for all 17 Logbook consumables and four illustrated definitions outside that lis
 3. Description, including the combined primary/dynamic bonuses displayed by the
    native hover. Stat-only items still have this entry, such as
    `+20 Physical Damage` and `+1 Shielding` for Marbled Cuffs.
-4. Each distinct associated set as one entry: set name, current count and every
-   tier's native description. Each reached threshold is marked Earned. Counts
-   come from the relevant owner's native set stats; membership is deduplicated.
+4. One entry per distinct set containing its name, earned set count and the
+   thresholds under **Set bonuses:**. Each reached threshold is marked **Earned**.
+   Counts come from the relevant owner's native set stats.
 5. Status-effect explanations, including those referenced by set tiers.
 6. Basic keyword and stat explanations together, in encounter order, without
    repeating bonuses already read in the description.
 7. Artwork description.
 
 Augments have name, rarity where supplied, description, recursive keyword entries
-and finally artwork. A standalone set row has its name first, then its complete
-breakdown and keyword entries in its own buffer. Set children within an item
-inherit that item's buffer.
+and finally artwork. A focused set row with its own buffer has its name first,
+then its earned set count, individual thresholds and keyword entries. Other set
+children inherit the containing item's buffer.
 The [augment artwork audit](augment-artwork.md) covers all 380 definitions and
 their binding-image reuse. Cards follow the pending/assigned sprite, while build
 and Logbook children use their parent binding's preview illustration.
@@ -91,7 +92,8 @@ Trinkets:
 
 1. Native trinket name.
 2. Description.
-3. Any associated/referenced sets, with their breakdown in this trinket buffer.
+3. One entry per associated or referenced set with its name, earned set count
+   and thresholds under **Set bonuses:**.
 4. Status-effect explanations.
 5. Basic keyword/stat definitions in encounter order, without added character totals.
 6. Artwork description.
@@ -119,11 +121,10 @@ excludes native basic/stat helpers rather than requiring a visible status effect
 special helpers retain encounter order after statuses. Tooltip keyword roots
 must be referenced by the item's own description; supplemental helpers resolve
 those references but do not add unrelated explanations. Nested special/status
-definitions are still followed. Set names remain in vestige tooltips without
-their tier text or derived keywords, so a stat-only vestige does not announce Hex
-or Shatter solely because of a set bonus. Focused set children have their own
+definitions are still followed. Vestige tooltips introduce set names with **Sets:**.
+They list the names only. Focused set children have their own
 full breakdowns and status/special explanations. Their descriptions begin with
-the current count because the row label already supplies the set name; buffer
+the earned set count because the row label already supplies the set name; buffer
 entries retain the name. The item's buffer also retains
 full set details and their keyword explanations. Referenced trinket bindings
 form named sections using that same tooltip layout. Unlock costs remain available

@@ -35,6 +35,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
 - Changed item review buffers to start with the item's name and end with its artwork description.
+- Changed vestige descriptions to introduce their set names with **Sets:**. Set details read **Earned set count** and **Set bonuses:**, and dedicated set buffers give each threshold its own entry.
 - Changed symbol hotkeys to spoken names such as Backslash and Left bracket. Mod Settings lists each action's primary and secondary bindings together and uses those names throughout.
 - Removed redundant Close buttons from screens; Escape follows the screen's closure rules.
 - Moved the aspect tutorial restriction into the tree label and matched starter binding readouts to the equipment tree.
@@ -49,6 +50,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed stray spaces before sentence-ending periods in speech, including the Verdant Seed description.
 - Fixed turn-start Critical Charge announcements playing before the turn number.
 - Fixed grid aiming position readouts so only polar aiming reports an angle.
 - Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
