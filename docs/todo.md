@@ -1,3 +1,8 @@
+[x] Divide set bonuses in buffers
+[x]Report cursor changes when character moves while aiming
+[x] Blight pool is not named in damage events
+[x] Critical charge events are speaking before player turn starts
+[x]When interacting with entrances it says x chose unnamed object
 [x] maybe say the names of symbles instead of typing them directly for people with less verbocity
 [x] pressing alt + down on a binding skips the first item, I am assuming it is with all buffers but will see.
 [x] Leaping Strike, Type: Physical Binding, Physical Binding, 1 Will, 2 turn cooldown, Leap a long distance and deal 85 damage in a moderate area., 3 of 4, repeating
@@ -12,5 +17,9 @@ Have a way to check the tutorial's goal or repeat it
 beakon is too slow relative to your movement. you can walk a lot before the beakon beeps again to locate and follow it
 I could have missed this but the tutorial should probably speak about wall tones and the buffers before this.
 hair styles are not described
-pressing alt + r while in this dialog brings a red thing that is not accessible Before choosing an attack, find an enemy you want to target. Scanning an enemy lets you review it without spending Will or taking an action.
 tutorials are a bit of an info dump
+Explain where the cursor is ankered when aiming
+Double check the object sonar timer, it is not resettting properly
+Rework the quests in logbook
+scaling circles should be divided in to zones based on damage bands
+sea breach choices appear as objects. Check why
