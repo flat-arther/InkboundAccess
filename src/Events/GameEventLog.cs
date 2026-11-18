@@ -30,6 +30,7 @@ namespace InkboundAccess.Events
         private static WorldState.IReadonly _world;
         private static AssetLibrary _library;
         private static EntityHandle _local;
+        private static EntityHandle _chargeTurnStartZone = EntityHandle.InvalidEntity;
         private static readonly HashSet<int> SpawnAnnouncements = new HashSet<int>();
         private static string _spawnContext;
 
@@ -96,6 +97,12 @@ namespace InkboundAccess.Events
         {
             var entries = Journal.Flush();
             foreach (var entry in entries.Where(Spoken)) ScreenReader.Say(entry.Text);
+        }
+
+        internal static void ClearTurnStartCharges()
+        {
+            _chargeTurnStartZone = EntityHandle.InvalidEntity;
+            Journal.ClearTurnStartCharges();
         }
 
         internal static void Notification(string text, LogCategory category, LogPeople people = LogPeople.Self)
@@ -227,11 +234,18 @@ namespace InkboundAccess.Events
                     if (!finish.WasPlayedFromActionNode) Flush();
                     break;
                 case WorldStateChangeUnitRolledCritForAbility critical:
-                    if (!GameplayMessagesAllowed || critical.UnitHandle != _local) break;
-                    var charge = Fact("critical_charge", LogCategory.Binding, _local, _local);
-                    charge.Effect = GameText.Key(critical.AbilityData.NameKey);
-                    charge.Detail = AbilityDetails(critical.AbilityData, _local);
-                    Add(charge);
+                    var owner = critical.UnitHandle;
+                    if (!GameplayMessagesAllowed || !units.GetHasEntity(owner)
+                        || (owner != _local && (units.GetTeam(owner) != Team.Friendly || string.IsNullOrEmpty(units.GetPlayerId(owner))))) break;
+                    var charge = Fact("critical_charge", LogCategory.Binding, owner, owner);
+                    if (owner == _local)
+                    {
+                        charge.Effect = GameText.Key(critical.AbilityData.NameKey);
+                        charge.Detail = AbilityDetails(critical.AbilityData, owner);
+                    }
+                    if (_chargeTurnStartZone.IsValid && units.GetCombatZoneEntityHandle(owner) == _chargeTurnStartZone)
+                        Journal.HoldTurnStartCharge(charge);
+                    else Add(charge);
                     break;
                 case WorldStateChangeDamageUnit damage:
                     if (!Report(damage.UnitTeam, damage.IsInActiveCombat) || !units.GetHasEntity(damage.UnitEntityHandle)
@@ -311,11 +325,33 @@ namespace InkboundAccess.Events
                 case WorldStateChangeResumeTurnAction resumed:
                     Flush(); TurnStatus.Completed(resumed.UnitEntityHandle, true, _world, _local); break;
                 case WorldStateChangeAdvanceTurnPhase phase:
-                    Flush(); TurnStatus.Phase(phase, _world, _local); break;
+                    Flush();
+                    TurnStatus.Phase(phase, _world, _local);
+                    if (phase.CombatZoneEntityHandle != units.GetCombatZoneEntityHandle(_local)) break;
+                    // The native setup phase can span separate presentation batches.
+                    if (phase.NewTurnPhase == TurnPhase.StartPlayerTurn)
+                    {
+                        if (_chargeTurnStartZone != phase.CombatZoneEntityHandle) ClearTurnStartCharges();
+                        _chargeTurnStartZone = phase.CombatZoneEntityHandle;
+                    }
+                    else
+                    {
+                        if (phase.NewTurnPhase == TurnPhase.PlayerTurn && _chargeTurnStartZone == phase.CombatZoneEntityHandle)
+                        {
+                            Journal.ReleaseTurnStartCharges();
+                            Flush();
+                        }
+                        ClearTurnStartCharges();
+                    }
+                    break;
+                case WorldStateChangeUnitExitCombat exited when exited.UnitEntityHandle == _local:
+                    ClearTurnStartCharges(); break;
                 case WorldStateChangeCombatFinishedStartSequence _:
+                case WorldStateChangeStageChanged _:
+                    ClearTurnStartCharges();
+                    Flush(); break;
                 case WorldStateChangeQueuedCommandBegin _:
                 case WorldStateChangeQueuedCommandEnd _:
-                case WorldStateChangeStageChanged _:
                     Flush(); break;
             }
         }

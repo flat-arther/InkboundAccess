@@ -61,6 +61,39 @@ internal static class Program
         Check(rows[0].Category == LogCategory.Binding && rows[0].People == LogPeople.Self
             && rows[0].Detail == "Binding description", "Critical charge retains filters and panel description");
 
+        LogFact Charge(int owner, string name, string binding = null) => new LogFact
+        {
+            Kind = "critical_charge", Category = LogCategory.Binding, TargetId = owner, Target = name,
+            People = owner == 1 ? LogPeople.Self : LogPeople.Allies, Effect = binding,
+            Detail = binding == null ? null : binding + " details"
+        };
+        var charges = new EventJournal();
+        charges.HoldTurnStartCharge(Charge(1, "Alex", "Bonk"));
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.Add(Hit(4, "Enemy 1", 3));
+        Check(charges.Flush().Count == 1, "Other events can flush during turn setup");
+        charges.HoldTurnStartCharge(Charge(1, "Alex", "Smash"));
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.HoldTurnStartCharge(Charge(3, "Lee"));
+        Check(charges.Flush().Count == 0, "Held charge gains stay silent during setup");
+        charges.Add(new LogFact { Kind = "notification", Effect = "Turn 2", Category = LogCategory.Combat, People = LogPeople.Self });
+        Check(charges.Flush().Single().Text == "Turn 2", "Turn entry flushes before the held gains");
+        charges.ReleaseTurnStartCharges();
+        rows = charges.Flush();
+        Check(rows.Select(row => row.Text).SequenceEqual(new[] { "Bonk and Smash gained critical charge.",
+            "Sam gained 2 critical charges.", "Lee gained critical charge." }), "Held gains group per player across intervening flushes");
+        Check(rows[0].People == LogPeople.Self && rows[0].Detail == "Bonk details\nSmash details"
+            && rows[1].People == LogPeople.Allies && string.IsNullOrEmpty(rows[1].Detail), "Only local gains expose binding details");
+        charges.ReleaseTurnStartCharges();
+        Check(charges.Flush().Count == 0, "Held gains release once");
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.ClearTurnStartCharges();
+        charges.ReleaseTurnStartCharges();
+        Check(charges.Flush().Count == 0, "Abandoned turn setup drops stale gains");
+        charges.Add(Charge(2, "Sam"));
+        charges.Add(Charge(2, "Sam"));
+        Check(charges.Flush().Single().Text == "Sam gained 2 critical charges.", "In-action gains also group");
+
         var objectives = new EventJournal();
         const string instruction = "Try walking before committing movement\nPress R to check movement";
         objectives.Add(new LogFact { Kind = "instruction", Effect = instruction,

@@ -12,7 +12,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
 - Added Events entries stating whether a newly opened passage leads north or east.
 - Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Events report the exit's name even if it disappears immediately after the vote. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
-- Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge, and for local bindings gaining critical charges.
+- Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge.
+- Added grouped Critical Charge announcements in Events. Your entry names the charged bindings. A teammate's entry names the player and gives the count when they gain multiple charges together.
 - Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
 - Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.
 - Added detailed current-zone readouts on Space when no binding is being aimed, including sources, shapes, dimensions, directional bearings, damage or effect names, and affected units. Space retains the binding preview while aiming.
@@ -47,6 +48,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed turn-start Critical Charge announcements playing before the turn number.
 - Fixed grid aiming position readouts so only polar aiming reports an angle.
 - Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
 - Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.

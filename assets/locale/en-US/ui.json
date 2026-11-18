@@ -3463,6 +3463,8 @@
   "tutorial.hazard.no_bed": "The continuous inside-danger sound is switched off in your current settings. Entry and leave cues remain separate from directional guidance.",
   "binding.critical_name": "{name}, critical",
   "log.critical_charge": "{effect} gained critical charge.",
+  "log.ally_critical_charge": "{target} gained critical charge.",
+  "log.ally_critical_charges": "{target} gained {count} critical charges.",
   "tutorial.concept_heading.creepingblight": "Creeping Blight",
   "tutorial.explanation.creepingblight": "Creeping Blight spreads inward from the edge of an arena as the fight progresses, reducing the clear ground. Its boundary can change between turns.\nEntering Creeping Blight does not itself deal damage. While you stand in it, activating a binding can trigger damage during your turn. If you end your turn while standing in it, it can also damage you during the enemy phase. Check the binding preview for the consequences of a particular cast. The danger sounds warn of covered ground, not damage already dealt, and include Creeping Blight when ground-hazard audio is enabled.\n{hazards} scans Combat and hazards. Find Creeping Blight there and use its review buffer for details. {zones} reads effects covering the inspection cursor; {incoming} and {details} read the enemy-phase forecast at your character. A binding\u0027s {preview} readout separately includes predicted consequences of using it.",
   "tutorial.concept_heading.groundeffects": "Blight pools and other ground effects",

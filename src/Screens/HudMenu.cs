@@ -132,7 +132,10 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix, HarmonyPatch(typeof(EndTurnScreen), "HandleEventScreenWorldSync")]
         private static void SyncTurn(EndTurnScreen.Components comps) => Guard(() =>
-            TurnStatus.Synchronize(comps.worldStateRo, comps.networkRo.LocalEntityHandleInWorld));
+        {
+            Events.GameEventLog.ClearTurnStartCharges();
+            TurnStatus.Synchronize(comps.worldStateRo, comps.networkRo.LocalEntityHandleInWorld);
+        });
 
         [HarmonyPostfix, HarmonyPatch(typeof(EndTurnScreen), "HandleEventOnUnitExitCombat")]
         private static void ExitCombat(EventOnUnitExitCombat ev, EndTurnScreen.Components comps) => Guard(() =>

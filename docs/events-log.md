@@ -79,8 +79,10 @@ contain only short messages. The normal Interface buffer can still review the fo
   stack wording and Status/Self filters. Hidden counters qualify only when referenced by an
   active native aspect HUD icon. The native party icon does not expose that numeral, so these
   hidden counter changes are local only. Complete removal uses the usual status-loss wording.
-- Local bindings gaining a critical charge, for example **Bonk gained critical charge.**,
-  under Binding/Self. Teammate charges and charge consumption do not generate entries.
+- Critical Charge gains group by player within one resolution. Your Binding/Self entry names the
+  bindings, for example **Bonk and Smash gained critical charge.** Teammate gains use Binding/Allies
+  and name the player, for example **Sam gained critical charge.** or **Sam gained 2 critical charges.**
+  Gains during turn setup follow the player-turn entry. Spending a charge generates no entry.
 - Newly revealed incoming reinforcement markers, grouped by distinct native entity in a resolution
   batch under Combat/Enemies. Panel details retain their intended positions; automatic speech and
   the Events buffer use the count. Initial hidden waves, future wave definitions and resume snapshots

@@ -33,9 +33,18 @@ namespace InkboundAccess.Events
         internal const int Capacity = 1000;
         internal readonly List<LogEntry> Entries = new List<LogEntry>();
         private readonly List<LogFact> _pending = new List<LogFact>();
+        private readonly List<LogFact> _turnStartCharges = new List<LogFact>();
         private long _nextId;
         internal int Revision { get; private set; }
         internal void Add(LogFact fact) => _pending.Add(fact);
+        internal void HoldTurnStartCharge(LogFact fact) => _turnStartCharges.Add(fact);
+        internal void ClearTurnStartCharges() => _turnStartCharges.Clear();
+        internal void ReleaseTurnStartCharges()
+        {
+            _pending.AddRange(_turnStartCharges);
+            ClearTurnStartCharges();
+        }
+
         internal void AddConsumable(LogFact fact)
         {
             // Consumption is emitted after its native effects. Command boundaries flush
@@ -94,6 +103,7 @@ namespace InkboundAccess.Events
             if (a.Kind != b.Kind || a.Category != b.Category) return false;
             if (a.Kind == "death") return true;
             if (a.Kind == "incoming_spawn") return true;
+            if (a.Kind == "critical_charge") return a.TargetId == b.TargetId && a.People == b.People;
             return a.Kind == "damage" && a.SourceId == b.SourceId && a.EffectId == b.EffectId
                 && a.DamageType == b.DamageType && a.Critical == b.Critical;
         }
@@ -108,6 +118,17 @@ namespace InkboundAccess.Events
             var f = facts[0];
             if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
+            if (f.Kind == "critical_charge")
+            {
+                if (f.People == LogPeople.Allies)
+                    return Loc.T(facts.Count == 1 ? "log.ally_critical_charge" : "log.ally_critical_charges",
+                        new { target = f.Target, count = facts.Count });
+                var bindings = facts.Select(x => x.Effect).Distinct().Select(name => Message.Raw(name)).ToArray();
+                var effect = bindings.Length == 1 ? bindings[0] : Message.Localized(Loc.Table,
+                    bindings.Length == 2 ? "log.list_pair" : "log.list_last", new
+                    { head = Message.Join(", ", bindings.Take(bindings.Length - 1).ToArray()), tail = bindings.Last() });
+                return Loc.T("log.critical_charge", new { effect });
+            }
             if (f.Kind == "currency_gain" || f.Kind == "currency_loss")
             {
                 var currencies = facts.GroupBy(x => x.EffectId ?? x.Effect).Select(g => new
