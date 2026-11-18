@@ -9,7 +9,6 @@ namespace InkboundAccess.Exploration
         internal const double DistanceStep = 1;
         internal const double FineTurnStep = Math.PI / 36;
         internal const double FineDistanceStep = .5;
-        internal const double FineScale = .2;
         private double _heading;
         internal double X { get; private set; }
         internal double Z { get; private set; }

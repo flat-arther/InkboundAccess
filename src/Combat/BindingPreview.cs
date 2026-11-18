@@ -394,7 +394,8 @@ namespace InkboundAccess.Combat
             if (moved || repeat)
             {
                 position = CursorPositionLine(detailed: repeat);
-                if (!repeat && !NavigationCursor.PolarMode && position == _lastPosition) position = null;
+                if (!repeat && !NavigationCursor.PolarMode && !NavigationCursor.CursorPositionReadRequired
+                    && position == _lastPosition) position = null;
                 else if (!NavigationCursor.PolarMode) _lastPosition = position;
                 NavigationCursor.ConsumePolarReadout();
             }

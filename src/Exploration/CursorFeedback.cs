@@ -7,11 +7,13 @@ namespace InkboundAccess.Exploration
     {
         private FixVec2 _position;
         internal int Revision { get; private set; }
+        internal bool PositionReadRequired { get; private set; }
 
-        internal void MoveTo(FixVec2 position, bool force = false)
+        internal void MoveTo(FixVec2 position, bool force = false, bool positionReadRequired = false)
         {
             if (!force && position == _position) return;
             _position = position;
+            PositionReadRequired = positionReadRequired;
             Revision++;
         }
 

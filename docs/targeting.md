@@ -48,20 +48,21 @@ measurements to the character when turned off. Polar controls and native cast va
 use the actual casting point. Scanner distances and directions use the character by default;
 Navigation > Use cursor for scanner distance switches them to the cursor.
 
-Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
+Tap or hold arrows to step the combat cursor in grid or polar mode. Shift+P toggles the mode.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
 submit the native binding button, preserving native selection sounds and selection state. Tree
 activation silently returns focus to gameplay; augment-child activation bubbles to its binding.
 Polar Left/Right rotate around the native
 casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
-Shift reduces polar steps to 5 degrees and 0.5 metres; grid movement retains smooth fine control.
+Shift reduces polar steps to 5 degrees and 0.5 metres. Grid steps are 0.5 metres,
+or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
 Polar movement applies only while aiming. Arrow adjustments stay within the active binding's
 placement range; native unlimited targeting remains unrestricted. Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
 WASD remains compass-based. Optional `Navigation.AimRelativeWalking` enables the previous
 forward/backward/strafe behavior while polar aiming.
 Mode changes preserve the aim and announce the selected controls. Totem bindings retain their native
-casting origin. See [movement.md](movement.md) for steps, speeds and saved settings.
+casting origin. See [movement.md](movement.md) for step sizes, repeat timing and saved settings.
 
 Home and `/` (`ScannerMoveToTarget` / `ScannerJumpToTarget`) attach aim to a scanner-selected
 unit, resolving its current native position by stable ID as the character or unit moves. Scanner

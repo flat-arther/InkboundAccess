@@ -36,7 +36,7 @@ current suffix; idle players have none. See [World scanner](scanner.md).
 
 Enter confirms an interaction or cast on initial key-down; Escape cancels aiming on initial
 key-down. Holding either key does not repeat the action. WASD and cursor arrows still use
-both key-down and key-up to start/stop their continuous movement.
+key-down and key-up for movement and cursor holds.
 
 WASD moves the character continuously in fixed world compass directions: W north (+Z), S south, A west, and D east (+X).
 Camera angle does not change these directions; they match the scanner, wall tones, and navigation cursor.
@@ -46,8 +46,9 @@ forward/backward/strafe walking along the polar aim bearing for players who pref
 These are input directions: the game's collision and navmesh resolution can slide the character along
 an angled boundary, producing sideways movement when pressing into it. A nearby wall tone does not
 necessarily mean that all movement from that key will stop.
-Arrows move a separate exploration/aiming cursor, in and out of combat. Grid movement is continuous at 4 meters per second,
-with 60 ms exponential smoothing and no keyboard-repeat delay.
+Arrows move a separate exploration/aiming cursor, in and out of combat. Each grid arrow press
+moves 0.5 metres in its compass direction, or 0.1 metres with Shift. Holding an arrow repeats
+the step after a half-second delay, at most once every 0.125 seconds per direction.
 Regular arrow movement stops at native navigation walls and floor edges, in both grid and polar
 mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
 Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
@@ -70,9 +71,7 @@ ignore range remain unrestricted. At the center, moving outward uses the remembe
 (initially north). Scanner Home or `/` placement works in either mode without moving the character.
 Turning at the center changes the remembered heading and produces a settled bearing readout;
 moving outward then uses that heading. Walking uses it only with AimRelativeWalking enabled.
-Shift+arrows slow grid movement to one fifth speed. Releasing all arrows stops immediately;
-grid diagonal movement has the same speed as cardinal movement.
-After a long frame stall, motion advances by at most 100 ms to avoid an abrupt leap. The cursor keeps its
+Releasing an arrow stops its repeated steps immediately. The cursor keeps its
 world position after deliberate placement. An unused cursor follows the character silently until
 arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks
 or crosses rooms; there is no distance leash. C returns it to the character without a spoken confirmation and resumes
@@ -90,10 +89,11 @@ at its last position; no replacement is selected. Canceling or completing target
 unit and retains the point. Starting another binding preserves deliberate placement. Camera follow
 and grid/polar preference are independent of placement and target tracking.
 Cursor directions use the scanner's fixed world compass: Up is north (+Z), Right is east (+X).
-Releasing all arrows requests inspection. Direction/distance announces separately first. While
+Arrow repeats leave position speech for release. After the last arrow is released, the cursor
+reads the final position once if a grid step moved it, even when the rounded text is identical.
+Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
 results, hazards and the hovered object. Invalid aim and disabled prediction do not wait.
-Display-identical coordinates stay silent.
 Polar aiming speaks the changed coordinate only. Home and / always repeat the full destination
 inspection, without tracking-mode announcements, including when the destination is unchanged.
 K repeats cursor position/direction and the hovered object name, marker and current HP/shield. X repeats zones; Space repeats binding results. Regular movement and polling announce changes only.
@@ -130,8 +130,8 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Default key | Action ID | Action |
 | --- | --- | --- |
 | W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
-| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Move cursor anywhere: compass directions unless polar aiming is active |
-| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Polar: 0.5-metre / 5-degree steps; grid: one fifth speed |
+| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Grid 0.5-metre compass steps. Polar 1-metre or 30-degree steps. |
+| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Grid 0.1-metre compass steps. Polar 0.5-metre or 5-degree steps. |
 | Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |

@@ -21,6 +21,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed grid cursor arrows to move 0.5 meters per tap, or 0.1 meters with Shift. Holding an arrow repeats silently, and releasing the last arrow reads the final position once after movement.
 - Changed consecutive Kwillings and Glyphs gains for the same player to share one Events entry and announcement, with combined amounts and final balances.
 - Changed exits and open passages to use distinct sonar sounds.
 - Changed charged binding readouts in equipment, aiming and item review buffers to append "critical" immediately after the binding name, such as "Bonk, critical".

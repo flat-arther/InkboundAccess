@@ -57,36 +57,22 @@ internal static class Program
         CheckCursorAnchor();
         CheckPolarMotion();
         CheckZoneBoundaries();
-        var motion = new CursorMotion();
-        motion.Advance(1, 0, .02);
-        Equal(true, motion.X > 0 && motion.X < .08, "cursor responds within 20 ms with smoothed motion");
-        double stopped = motion.X;
-        motion.Advance(0, 0, 1);
-        Equal(stopped, motion.X, "release stops immediately without lerp drift");
-        var finalPositions = new List<double>();
-        foreach (int fps in new[] { 30, 60, 144 })
+        foreach (bool fine in new[] { false, true })
         {
-            var axis = new CursorMotion();
-            var diagonal = new CursorMotion();
-            for (int i = 0; i < fps * 2; i++)
+            float step = fine ? .1f : .5f;
+            var gridOffsets = new[] { (0f, step), (0f, -step), (-step, 0f), (step, 0f) };
+            for (int direction = 0; direction < gridOffsets.Length; direction++)
             {
-                axis.Advance(1, 0, 1.0 / fps);
-                diagonal.Advance(1, 1, 1.0 / fps);
+                CursorMotion.GridOffset(direction, fine, out float x, out float z);
+                Equal(gridOffsets[direction], (x, z), $"grid direction {direction} advances by {step} m");
             }
-            finalPositions.Add(axis.X);
-            Equal(true, Math.Abs(axis.X - Math.Sqrt(diagonal.X * diagonal.X + diagonal.Z * diagonal.Z)) < 1e-9,
-                "diagonal speed equals cardinal speed at " + fps + " fps");
         }
-        Equal(true, Math.Abs(finalPositions[0] - finalPositions[2]) < 1e-9, "same cursor trajectory at 30 and 144 fps");
         // Both endpoints miss a tiny object, but the segment crosses it, including a grazing pass.
         Equal(true, CursorMotion.CircleEntry(0, 0, .5, 0, .25, .009, .01, out var fraction), "sweep detects narrow object between endpoints");
         Equal(true, fraction > 0 && fraction < 1, "swept crossing lies inside travelled segment");
         Equal(false, CursorMotion.CircleEntry(0, 0, .5, 0, .25, .02, .01, out fraction), "sweep does not announce nearby non-overlapping object");
         Equal(false, CursorMotion.CircleEntry(0, 0, .5, 0, .7, 0, .01, out fraction), "sweep does not extend beyond endpoint");
         Equal(true, CursorMotion.CircleEntry(0, 0, .5, 0, 0, 0, .01, out fraction), "sweep handles starting inside object");
-        motion.Reset(12.5, -3);
-        Equal(12.5, motion.X, "scanner/reset placement discards old interpolation target");
-        Equal(-3.0, motion.Z, "reset preserves exact requested world position");
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
         var compass = new[] { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" };
         var shortened = new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -410,18 +396,17 @@ internal static class Program
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 2, 6, Math.PI / 2);
         Equal(true, Math.Abs(gridX - 12) < 1e-9 && Math.Abs(gridZ - 20) < 1e-9,
             "minimum range placement at origin follows remembered facing");
-        var grid = new CursorMotion();
-        grid.Reset(10, 25);
-        for (int i = 0; i < 600; i++)
+        gridX = 10; gridZ = 25;
+        for (int i = 0; i < 80; i++)
         {
-            grid.Advance(1, 1, 1.0 / 60);
-            gridX = grid.X; gridZ = grid.Z;
-            if (CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0)) grid.Reset(gridX, gridZ);
+            CursorMotion.GridOffset(3, false, out float x, out float z);
+            gridX += x; gridZ += z;
+            CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
             if (Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) > 6.000001)
                 throw new Exception("Grid aiming escaped placement radius during held movement");
         }
         Equal(true, Math.Abs(Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) - 6) < 1e-9,
-            "held grid aiming stays at ability limit for ten seconds");
+            "repeated grid steps stay at the ability limit");
         gridX = 100; gridZ = -80;
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
         Equal(true, Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) <= 6.000001,
