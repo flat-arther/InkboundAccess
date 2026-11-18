@@ -39,14 +39,16 @@ body without the native sender wrapper, in both history and incoming speech.
 Eligible player messages are buttons invoking the native chat player handler;
 other entries are static text. Player actions reuse the existing adapter, including Block/Unblock.
 
-The five output categories are Local, Party, NPC conversation, Pings and System messages.
+The six output categories are Local, Party, Voiced NPC conversation, Unvoiced NPC conversation,
+Pings and System messages.
 Pings include persistent world locations and focused-item review buffers; see [Multiplayer pings](pings.md)
 for J, Shift+J, Alt+J and Equipment Ctrl+Enter controls and location behavior.
 Each has Disabled, History only and History and speech choices, shared with F12 under
 Announcements > Chat. Disabled hides matching messages and suppresses incoming speech;
 History only keeps them for manual review; History and speech also announces new messages,
-including the local player's native send echo, without interruption. NPC conversation defaults to
-History only; other categories default to History and speech. Saved choices take precedence.
+including the local player's native send echo, without interruption. Voiced NPC conversation
+defaults to History only. Unvoiced NPC conversation and the other categories default to History
+and speech. The previous NPC conversation preference carries over to Voiced NPC conversation.
 Changes apply immediately and persist under `Chat announcements` in
 `BepInEx/config/inkbound.access.cfg`; Reset settings restores these defaults.
 Hidden messages remain in bounded history for later review. Reenabling a category restores its
@@ -59,8 +61,9 @@ activation and run-quest abandonment are routed to Events instead of accessible 
 chat speech. They follow Events output preferences independently of Chat preferences; native
 visual chat is unchanged. Invitations, party changes, command feedback and server alerts remain
 available in chat. The native NPC channel distinguishes conversation from draft
-upgrades, which share a filter enum bit. Native NPC text includes dialogue also handled by the
-conversation UI; selecting History only keeps that text reviewable without extra chat speech.
+upgrades, which share a filter enum bit. Unvoiced overhead lines, such as the Repository and
+Bindery responses, use Chat for their history and speech. When the conversation panel presents
+an unvoiced line, its focus announcement reads the line once and Chat keeps the history entry.
 
 New entries and filter changes reconcile only history rows, retaining the root, input draft, other
 controls and surviving message widgets. Focus restoration is scoped and silent; updates never take

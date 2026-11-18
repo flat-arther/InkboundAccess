@@ -43,6 +43,15 @@ internal static class Program
         using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
         Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
         var journal = new EventJournal();
+        journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Stats, Effect = "Max HP",
+            StatDelta = 5, People = LogPeople.Self });
+        journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Stats, Effect = "Max HP",
+            StatDelta = -3, People = LogPeople.Self });
+        var stats = journal.Flush();
+        Check(stats.Select(row => row.Text).SequenceEqual(new[] { "Gained 5 Max HP.", "Lost 3 Max HP." }),
+            "Stat gain and loss use the native stat name and omit the player name");
+        Check(stats.Count == 2 && stats.All(row => row.Category == LogCategory.Stats && row.People == LogPeople.Self),
+            "Stat changes retain their Events filters");
         journal.Add(new LogFact { Kind = "use", Source = "Alex", Effect = "Smash", Category = LogCategory.Binding,
             Detail = "Binding description\nKeyword explanation", People = LogPeople.Self });
         journal.Add(Hit(2, "Enemy 1", 12)); journal.Add(Hit(3, "Enemy 2", 12));

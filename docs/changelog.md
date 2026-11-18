@@ -20,6 +20,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
 - Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
 - Added a cursor position readout when you stop walking while aiming. Polar aim reads whichever coordinates changed, distance, bearing, or both. Grid aim uses your direction settings.
+- Added stat gain and loss entries for your character in Events, such as "Gained 5 Max HP."
+- Added separate Chat output settings for voiced and unvoiced NPC conversation. Voiced lines default to History only, and unvoiced lines default to History and speech, including replies from the Repository and Bindery.
 
 ### Changed
 
@@ -46,6 +48,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
 - Changed the cursor to return to the character and resume following when combat begins or ends.
 - Changed Follow cursor while aiming to off by default; saved preferences still apply.
+- Removed the generic "Interacting with" announcement from Enter. Failed interactions read the game's error when available, including when you cannot afford an augment.
 - Clarified that entering Creeping Blight, Blight Pools or lava puddles does not itself deal damage; binding use or the enemy phase can trigger it.
 - Simplified the opening tutorial's Continue instruction.
 

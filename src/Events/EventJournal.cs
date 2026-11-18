@@ -5,7 +5,7 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess.Events
 {
-    internal enum LogCategory { Combat, Status, Binding, Consumable, Equipment, Resources, Progression, Quests }
+    internal enum LogCategory { Combat, Status, Binding, Consumable, Equipment, Resources, Progression, Quests, Stats }
     [Flags] internal enum LogPeople { Self = 1, Allies = 2, Enemies = 4 }
 
     // Only copied values live here. No pooled events, Components, Unity viewers or live entities.
@@ -13,7 +13,7 @@ namespace InkboundAccess.Events
     {
         internal string Kind, Source, Target, Effect, OtherEffect, EffectId, Detail, DamageType;
         internal int SourceId, TargetId, Amount, HealthLoss, ShieldLoss;
-        internal long CurrencyAmount, Balance;
+        internal long CurrencyAmount, Balance, StatDelta;
         internal bool Critical;
         internal LogCategory Category;
         internal LogPeople People;
@@ -118,6 +118,9 @@ namespace InkboundAccess.Events
             var f = facts[0];
             if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
+            if (f.Kind == "stat")
+                return Loc.T(f.StatDelta > 0 ? "log.stat_gain" : "log.stat_loss",
+                    new { amount = Math.Abs(f.StatDelta), effect = f.Effect });
             if (f.Kind == "critical_charge")
             {
                 if (f.People == LogPeople.Allies)

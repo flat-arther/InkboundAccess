@@ -139,7 +139,7 @@
     `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
-    sender actions and five communication output dropdowns. Its `ChatSettings` partial owns saved
+    sender actions and six communication output dropdowns. Its `ChatSettings` partial owns saved
     history/speech levels and shares controls with F12, Announcements > Chat. Events settings appear
     alongside them under Announcements > Events. See [Chat](chat.md).
     `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped

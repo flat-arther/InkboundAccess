@@ -67,7 +67,6 @@ namespace InkboundAccess.Exploration
             if (item.In("items") && Screens.ModTutorialScreen.BlockCommit()) return;
             var entity = new EntityHandle(item.Id);
             WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, true));
-            NavigationCursor.Announce(Loc.T("nav.interacting", new { name = item.SpokenName }));
         }
 
         private static bool AllowedPoint(FixVec2 point, RunSimSystem.Components comps)

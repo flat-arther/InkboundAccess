@@ -92,6 +92,8 @@ contain only short messages. The normal Interface buffer can still review the fo
 - Native binding selections, upgrades and ascensions, plus vestige selections, pickups and drops.
   Opening a tuner/vault or browsing its choices does not generate a result. General consumable and
   consumable pickups are not added beyond the native reporting scope.
+- Confirmed gains and losses for your character when the game flags a stat change for
+  notification. Entries give the amount and stat, for example “Gained 5 Max HP.”
 - Kwillings and Glyphs gained or lost, with the actual signed native delta and resulting balance.
   Zero changes, enemy currency and other currency types are excluded. Consecutive gains for the
   same player in one presentation batch share one entry and announcement, with summed amounts
@@ -133,7 +135,7 @@ Enemy 1, Enemy 2, and Enemy 3 died.
 ## Filters and speech
 
 Output preferences cover combat outcomes, status changes, binding use, consumable use,
-equipment/upgrades, currency, quests, progression, and participants (you, allies, enemies).
+equipment/upgrades, currency, quests, progression, stat changes, and participants (you, allies, enemies).
 Each dropdown has three choices, shared between this panel and F12, Announcements > Events:
 
 - Disabled: exclude matching entries from the panel, Events buffer and automatic speech.

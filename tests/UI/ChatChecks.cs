@@ -12,6 +12,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares.Networking;
+using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
 
 // Exercises the installed adapter's real classifier, bounded history and widget reconciliation.
@@ -86,6 +87,26 @@ public static class ChatChecks
         Check(find.Invoke(null, new object[] { quoted, 0 }) == null, "Player-authored quoted notice was routed to Events");
     }
 
+    private static void CheckNpcRouting()
+    {
+        var receive = Adapter.GetNestedType("ReceiveNpcMessage", BindingFlags.NonPublic);
+        var send = Adapter.GetNestedType("SendChatter", BindingFlags.NonPublic);
+        var source = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(EventShowChatter));
+        var args = new[] { source, null };
+        var chatter = new WebSocketMessage.ChatMessageIncoming { channel = "npcchat" };
+        send.GetMethod("Prefix", Static).Invoke(null, args);
+        Call("CaptureNpcMessage", chatter);
+        send.GetMethod("Finalizer", Static).Invoke(null, new[] { args[1] });
+
+        var incoming = new object[] { chatter, null };
+        receive.GetMethod("Prefix", Static).Invoke(null, incoming);
+        Check(Classify("npcchat", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.NpcChat) == "NpcUnvoiced",
+            "Unvoiced chatter retains its setting after deferred native chat delivery");
+        receive.GetMethod("Finalizer", Static).Invoke(null, new[] { incoming[1] });
+        Check(Classify("npcchat", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.NpcChat) == "Npc",
+            "Chatter delivery cannot change the next NPC message's setting");
+    }
+
     public static string Run()
     {
         Message.LocalizationResolver = (table, key) => key == "chat.player_message" ? "{channel}, {sender}: {text}"
@@ -103,6 +124,7 @@ public static class ChatChecks
         Check(Classify("alert", WebSocketMessage.ChatMode.Alert, 0) == "System", "Alert classification");
         Check(Classify("server", WebSocketMessage.ChatMode.None, 0) == null, "Unknown mode should be omitted");
         CheckNotices();
+        CheckNpcRouting();
 
         foreach (var key in new[] { MsgLocKey.EquipmentUnlocked, MsgLocKey.CosmeticUnlocked,
             MsgLocKey.CosmeticBundleUnlocked, MsgLocKey.VaultDustObtained, MsgLocKey.VaultDustRefunded })
@@ -148,7 +170,7 @@ public static class ChatChecks
         string configPath = Path.Combine(Path.GetDirectoryName(typeof(ChatChecks).Assembly.Location), "chat-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(configPath, false);
         Call("InitializeSettings", config);
-        foreach (string category in new[] { "Local", "Party", "Npc", "Pings", "System" })
+        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "System" })
         {
             var setting = config[new ConfigDefinition("Chat announcements", category)];
             Check(setting.BoxedValue.ToString() == (category == "Npc" ? "HistoryOnly" : "HistoryAndSpeech"), "Default chat output: " + category);
@@ -242,7 +264,7 @@ public static class ChatChecks
             Check(input.AlwaysEdit && input.EnterToCommit && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
             Check(channel.Options.Count == 2 && channel.Options[0].Value.Equals(WebSocketMessage.ChatMode.Local)
                 && channel.Options[1].Value.Equals(WebSocketMessage.ChatMode.Party), "Send-channel choices");
-            Check(filters.Children.Count == 5, "Communication filters must have five entries");
+            Check(filters.Children.Count == 6, "Communication filters include independent voiced and unvoiced NPC settings");
             Call("RefreshHistory");
             manager.Add(root, announce: false, focusTarget: input);
             Check(manager.FocusedWidget == input, "Direct mount did not land on Message");
@@ -279,7 +301,7 @@ public static class ChatChecks
             Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
                 && settingsTree.Children[1].Id.EndsWith(":chat"), "F12 groups Events before Chat");
             var chatSettings = (Container)settingsTree.Children[1];
-            Check(chatSettings.Children.Count == 5 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes five chat dropdowns");
+            Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes six chat dropdowns");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
             Check(loaded.All(pair => exposed.Contains(pair.Value)), "Chat preferences participate in settings reset");
             var shared = (Dropdown)chatSettings.Children[0];

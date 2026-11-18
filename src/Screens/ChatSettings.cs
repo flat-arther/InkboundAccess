@@ -40,9 +40,7 @@ namespace InkboundAccess.Screens
             var dropdown = new Dropdown(id, Enum.GetValues(typeof(ChatOutput)).Cast<ChatOutput>().Select(mode => new DropdownOption {
                 Id = mode.ToString(), Value = mode, Label = new Dynamic<string>(() => Loc.T("chat.output." + mode)),
             })) {
-                Label = new Dynamic<string>(() => GameText.UI(category == Category.Local ? "UI_ChatScreen_CheckboxLobby"
-                    : category == Category.Party ? "UI_ChatScreen_CheckboxParty" : category == Category.Npc ? "UI_ChatScreen_CheckboxNpcChat"
-                    : category == Category.Pings ? "UI_ChatScreen_CheckboxPings" : "UI_ChatScreen_SystemHeader")),
+                Label = new Dynamic<string>(() => OutputLabel(category)),
                 Value = new Dynamic<string>(() => Loc.T("chat.output." + setting.Value)),
                 ValueSetter = value => setting.Value = (ChatOutput)value,
             };
@@ -51,6 +49,19 @@ namespace InkboundAccess.Screens
                 if (e.When == EventWhen.Before) dropdown.SetValue(setting.Value, silent: true);
             });
             return dropdown;
+        }
+
+        private static string OutputLabel(Category category)
+        {
+            switch (category)
+            {
+                case Category.Local: return GameText.UI("UI_ChatScreen_CheckboxLobby");
+                case Category.Party: return GameText.UI("UI_ChatScreen_CheckboxParty");
+                case Category.Npc: return Loc.T("chat.output.voiced_npc");
+                case Category.NpcUnvoiced: return Loc.T("chat.output.unvoiced_npc");
+                case Category.Pings: return GameText.UI("UI_ChatScreen_CheckboxPings");
+                default: return GameText.UI("UI_ChatScreen_SystemHeader");
+            }
         }
     }
 }

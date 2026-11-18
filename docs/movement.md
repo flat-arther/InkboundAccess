@@ -220,9 +220,12 @@ Cursor preference also requires native proximity range. The native candidate col
 object-specific distance overrides and proximity ranges; the mod does not increase them. Out-of-range
 sibling voting choices included by native cycling do not gain cursor/review preference. Current player and
 area identity guard scanner preferences. Enter resolves again on key-down and submits the native proximity
-interaction event. Movement, targeting, cinematic, modal and native controller locks remain in force;
-pickup costs and other requirements remain native. Backspace travel and scanner Home never queue an
-interaction; use Enter after arriving.
+interaction event. Rejected attempts read the game's error when available, including unaffordable
+augments. The Repository and Bindery send their overhead lines to [Chat](chat.md). A rejection
+without a game message, or a dialogue-only interaction with no conversation or overhead text,
+reads “Interaction unavailable.” Movement, targeting, cinematic, modal and
+native controller locks remain in force. Pickup costs and other requirements remain native.
+Backspace travel and scanner Home never queue an interaction. Use Enter after arriving.
 
 During ability targeting, arrows and scanner Home place the aim, Enter confirms a valid cast, and Escape
 cancels. Backspace travel is disabled until aiming is cancelled; WASD remains subject to the game's movement

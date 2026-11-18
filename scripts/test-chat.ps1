@@ -5,7 +5,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Add-Type -Path (Join-Path $GameDir 'BepInEx\core\Mono.Cecil.dll')
 $modPath = Join-Path $root 'src\bin\Debug\net472\InkboundAccess.dll'
-$mod = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($modPath)
+$resolver = New-Object Mono.Cecil.DefaultAssemblyResolver
+$resolver.AddSearchDirectory((Join-Path $GameDir 'BepInEx\core'))
+$reader = New-Object Mono.Cecil.ReaderParameters
+$reader.AssemblyResolver = $resolver
+$mod = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($modPath, $reader)
 $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GameDir 'Inkbound_Data\Managed\Assembly-CSharp.dll'))
 try {
     $adapter = $mod.MainModule.GetType('InkboundAccess.Screens.ChatScreen')
@@ -14,12 +18,15 @@ try {
         foreach ($attribute in @($patch.CustomAttributes | Where-Object { $_.AttributeType.Name -eq 'HarmonyPatch' })) {
             $arguments = $attribute.ConstructorArguments
             $type = $game.MainModule.GetType($arguments[0].Value.FullName)
-            $targets = @($type.Methods | Where-Object Name -CEQ $arguments[1].Value)
+            $methodName = if ($arguments[1].Type.FullName -eq 'HarmonyLib.MethodType') { '.ctor' } else { $arguments[1].Value }
+            $targets = @($type.Methods | Where-Object Name -CEQ $methodName)
             if ($targets.Count -ne 1) { throw "Missing or ambiguous declared target: $($patch.Name)" }
             $target = $targets[0]
             foreach ($parameter in $patch.Parameters) {
                 if ($parameter.Name -eq '__instance') {
                     if ($parameter.ParameterType.FullName -cne $target.DeclaringType.FullName) { throw "Wrong __instance: $($patch.Name)" }
+                } elseif ($parameter.Name -eq '__result') {
+                    if ($parameter.ParameterType.FullName -cne $target.ReturnType.FullName) { throw "Wrong __result: $($patch.Name)" }
                 } else {
                     $native = @($target.Parameters | Where-Object Name -CEQ $parameter.Name)
                     if ($native.Count -ne 1 -or $native[0].ParameterType.FullName -cne $parameter.ParameterType.FullName) {
@@ -35,6 +42,7 @@ try {
     $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\ChatScreen.cs')
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
+    $keys += @('chat.output.voiced_npc', 'chat.output.unvoiced_npc')
     $keys += @('chat.output_settings', 'modsettings.category.chat', 'modsettings.category.events', 'modsettings.chat', 'modsettings.events')
     $keys += @('ping.ground', 'ping.equipment', 'ping.no_equipment', 'ping.action.PingCharacter', 'ping.action.PingCursor', 'ping.action.PingScanner')
     foreach ($key in $keys | Select-Object -Unique) {

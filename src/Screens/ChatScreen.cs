@@ -21,7 +21,7 @@ namespace InkboundAccess.Screens
     [HarmonyPatch]
     internal static partial class ChatScreen
     {
-        private enum Category { Local, Party, Npc, Pings, System }
+        private enum Category { Local, Party, Npc, NpcUnvoiced, Pings, System }
         private sealed class Entry
         {
             internal long Id;
@@ -205,7 +205,8 @@ namespace InkboundAccess.Screens
             if (IsReward(entry.locText) || ChatNotices.Find(entry.locText) != null) return null;
             // NpcChat and DraftUpgrades share the same enum bit. Only the native NPC channel
             // identifies dialogue; upgrades carrying that bit must still be excluded.
-            if (entry.channel == "npcchat") return Category.Npc;
+            if (entry.channel == "npcchat")
+                return _incomingNpc == NpcPresentation.Voiced ? Category.Npc : Category.NpcUnvoiced;
             const ChatSystemFilterType combat = ChatSystemFilterType.CombatSelf | ChatSystemFilterType.CombatParty
                 | ChatSystemFilterType.CombatEnemy | ChatSystemFilterType.StatusSelf | ChatSystemFilterType.StatusParty
                 | ChatSystemFilterType.StatusEnemy | ChatSystemFilterType.DraftPicks | ChatSystemFilterType.DraftUpgrades;
@@ -229,7 +230,7 @@ namespace InkboundAccess.Screens
         {
             var body = entry.locText;
             bool player = (category == Category.Local || category == Category.Party) && !string.IsNullOrEmpty(entry.fromDisplayName);
-            bool npc = category == Category.Npc && !string.IsNullOrEmpty(entry.fromDisplayName);
+            bool npc = (category == Category.Npc || category == Category.NpcUnvoiced) && !string.IsNullOrEmpty(entry.fromDisplayName);
             if (player || npc)
             {
                 // Unwrap native sender/developer/no-parse presentation using structured arguments,
@@ -373,7 +374,9 @@ namespace InkboundAccess.Screens
             string text = FormatMessage(chatUiEntry, category.Value, body => localizationRo.Localize(body));
             if (string.IsNullOrWhiteSpace(text)) return;
             Record(category.Value, text, chatUiEntry);
-            if (Spoken(category.Value)) ScreenReader.Say(text);
+            // The conversation adapter already reads unvoiced panel text when it focuses the line.
+            if (Spoken(category.Value) && (category.Value != Category.NpcUnvoiced || _incomingNpc != NpcPresentation.UnvoicedPanel))
+                ScreenReader.Say(text);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

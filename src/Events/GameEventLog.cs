@@ -294,6 +294,14 @@ namespace InkboundAccess.Events
                         || resource.ResourceType != ResourceType.ManaPoints || resource.NewValue <= resource.PreviousValue) break;
                     var will = Fact("will", LogCategory.Combat, resource.UnitEntityHandle, resource.UnitEntityHandle);
                     will.Amount = resource.NewValue - resource.PreviousValue; Add(will); break;
+                case WorldStateChangeModifyStat stat:
+                    var player = stat.UnitEntityHandle;
+                    if (!stat.SendNotification || stat.NewValue == stat.OldValue || !player.IsValid || player != _local
+                        || !_library.TryGetData<Data.StatData>(stat.StatDataGuid, out var statData, false)) break;
+                    string statName = GameText.Key(statData.NameKey);
+                    if (string.IsNullOrWhiteSpace(statName)) break;
+                    Add(new LogFact { Kind = "stat", Category = LogCategory.Stats, People = LogPeople.Self,
+                        StatDelta = (long)stat.NewValue - stat.OldValue, Effect = statName }); break;
                 case WorldStateChangeUnitConsumedEquipment consumed:
                     if (!GameplayMessagesAllowed) break;
                     Equipment("use", consumed.PlayerUnitHandle, consumed.EquipmentData, LogCategory.Consumable); break;

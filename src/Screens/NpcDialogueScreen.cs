@@ -35,6 +35,7 @@ namespace InkboundAccess.Screens
         private static int _nextId;
         private static int _voiceScope;
         private static bool _voicePlayed;
+        internal static bool CurrentLineVoiced => _voiceScope > 0 && _voicePlayed;
 
         private static bool Usable(NpcDialogueScreenVisual visual) =>
             visual != null && visual.IsVisible() && visual.IsInteractable();
