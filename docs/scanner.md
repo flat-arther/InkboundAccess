@@ -70,7 +70,7 @@ Boss-choice entrances use their pending boss preview's localized name (such as A
 Shadow of Ruhnstone). Their ordinary hover names are intentionally empty. The description matches
 the native preview: boss flavor text, or the challenge buff's name and formatted effect when present.
 The shared world model supplies titles to scanner, cursor and nearby interaction readouts.
-The native description appears in both the Review cursor buffer for the scanner-selected object
+The native description appears in both the Scanner buffer for the scanner-selected object
 and the Navigation cursor buffer for the object under the cursor. Review it with the existing
 Alt buffer controls. Scanner browsing also reads it as part of the entry.
 
@@ -80,7 +80,7 @@ excluded even if their visual meshes remain.
 
 Objects with pending party votes append their current voters to the name, for example
 **The Proving Grounds, chosen by Player1, Player2, Player3**. This shared name appears in
-scanner entries, navigation cursor and nearby interaction readouts, and the Review cursor and
+scanner entries, navigation cursor and nearby interaction readouts, and the Scanner and
 Navigation cursor buffers. Names come from the players' display names, including your own.
 The suffix follows confirmed game state: moving to cancel, changing choices, completing the
 vote or leaving the party removes the corresponding pending voters. Unrelated hub players

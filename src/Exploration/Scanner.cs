@@ -215,7 +215,7 @@ namespace InkboundAccess.Exploration
         {
             string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.Raw(TargetPosition(item)),
                 Message.Raw(Describe(item)), Message.Raw(Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count }))).Resolve();
-            if (NavigationCursor.FollowReviewCursor) NavigationCursor.ScannerTarget(item);
+            if (NavigationCursor.FollowScanner) NavigationCursor.ScannerTarget(item);
             SonarSystem.Review(item);
             return text;
         }

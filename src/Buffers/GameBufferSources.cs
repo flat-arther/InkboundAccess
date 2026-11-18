@@ -20,7 +20,7 @@ namespace InkboundAccess.Buffers
         internal static WorldState.IReadonly World => NavigationCursor.World;
         internal static EntityHandle Player => NavigationCursor.Player;
         internal static string Context => World.GetWorldGenerationDBRo().GetStageGuid() + ":" + Player.Handle + ":";
-        internal static string ReviewKey(int id) => Context + "review:" + id;
+        internal static string ScannerKey(int id) => Context + "scanner:" + id;
         internal static string NavKey(int id) => Context + "nav:" + id;
 
         internal static IEnumerable<ReviewBuffer> PlayerBuffers()
@@ -92,14 +92,14 @@ namespace InkboundAccess.Buffers
             });
         }
 
-        internal static IEnumerable<ReviewBuffer> ReviewCursorBuffers()
+        internal static IEnumerable<ReviewBuffer> ScannerBuffers()
         {
             if (!Available || !Scanner.SelectedId.HasValue) yield break;
             int id = Scanner.SelectedId.Value;
             var item = WorldModel.Collect(out var unused, includeTelegraphs: true).Find(i => i.Id == id);
             if (item == null) yield break;
             string context = Context;
-            yield return new ReviewBuffer(ReviewKey(id), Loc.T("buffers.review_cursor", new { name = item.Name }), () =>
+            yield return new ReviewBuffer(ScannerKey(id), Loc.T("buffers.scanner", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || Scanner.SelectedId != id) return Array.Empty<string>();
                 var current = WorldModel.Collect(out var origin, includeTelegraphs: true).Find(i => i.Id == id);

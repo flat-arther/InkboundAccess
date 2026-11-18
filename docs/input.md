@@ -107,7 +107,7 @@ typing/paste, Enter to redeem, Tab between controls and Escape to close while ed
 
 [Review buffers](buffers.md) use global Alt+Left/Right to cycle buffers, Alt+Up/Down to review
 entries, and Alt+Home/End for the first/last entry. They work through trapped dialogs without
-moving focus. Sources are Interface, Player, Review cursor (scanner selection), Navigation cursor,
+moving focus. Sources are Interface, Player, Scanner, Navigation cursor,
 individual hazards/auras and Run details. Movement appears only in Player, remaining before total.
 
 Speech readouts always queue without requesting interruption. Shared input dispatch silences the screen

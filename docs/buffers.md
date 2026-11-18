@@ -47,7 +47,7 @@ they do not add a buffer announcement to normal focus speech. Refreshing the sam
 focused control, including replacement by an equivalent focus key within the same
 root, preserves the selected buffer and line so Alt navigation can continue.
 
-Entrance objects include the native entrance panel's description in both the Review cursor
+Entrance objects include the native entrance panel's description in both the Scanner
 and Navigation cursor buffers. For example, Binding Empowerment includes its explanation of
 the free Binding Augment and optional purchase. The buffer title identifies the entrance;
 the description is a review entry, available through the existing Alt controls without X.
@@ -78,7 +78,7 @@ Gameplay adds these sources after Interface, in this cycle order:
    the native functional Movement stat converted to meters (10 Movement per meter).
    Movement committed by a binding reduces the current radius, without shrinking the maximum. God mode
    reads unlimited. Outside combat movement is unrestricted, so the combat meter is omitted.
-2. Review cursor: the scanner-selected object, re-resolved by stable ID against current visible
+2. Scanner: the scanner-selected object, re-resolved by stable ID against current visible
    scanner state. The first entry is the object's name, followed by description, health/shield
    and visible effects/mechanics where applicable. **No distance, direction, list position or
    interaction state is added.** Scanner browsing includes its own concise description between
@@ -159,8 +159,8 @@ automatic selection. Keys must be unique and stable for each subject. Collection
 sources and logs errors. Callbacks run synchronously on Unity's thread via UI dispatch.
 
 The ticker silently updates preference when scanner selection or the settled navigation cursor's
-object changes. Scanner selection prefers Review cursor; navigation-object changes prefer Navigation
-cursor. Menu focus prefers Interface. Otherwise the default priority is Interface, Review cursor,
+object changes. Scanner selection prefers Scanner; navigation-object changes prefer Navigation
+cursor. Menu focus prefers Interface. Otherwise the default priority is Interface, Scanner,
 Navigation cursor, Hazards, Player, Run details. Manual buffer cycling is retained while those
 subjects stay unchanged. Collection/read callbacks resolve current state on Unity's thread without
 retaining pooled callback components. Gameplay sources detach outside World.

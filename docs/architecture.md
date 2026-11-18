@@ -64,7 +64,7 @@
     `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
     run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
-    UI manager. Sources cover Interface, Player, scanner review, navigation objects, individual hazards
+    UI manager. Sources cover Interface, Player, Scanner, Navigation cursor, individual hazards
     and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.

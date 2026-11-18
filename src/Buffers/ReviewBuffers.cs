@@ -20,7 +20,7 @@ namespace InkboundAccess.Buffers
         private readonly UIManager _manager;
         private readonly IDisposable _focusSubscription;
         private string _context;
-        private int? _review, _navigation;
+        private int? _scanner, _navigation;
         private float _nextCheck;
         public BufferCollection Collection { get; }
 
@@ -31,7 +31,7 @@ namespace InkboundAccess.Buffers
             Collection.Register(() => ItemBufferSources.Collect(_manager.FocusedWidget), 0);
             Collection.Register(CollectInterface, 1);
             Collection.Register(GameBufferSources.PlayerBuffers, 6);
-            Collection.Register(GameBufferSources.ReviewCursorBuffers, 2);
+            Collection.Register(GameBufferSources.ScannerBuffers, 2);
             Collection.Register(GameBufferSources.NavigationCursorBuffers, 3);
             Collection.Register(HazardBuffers.Collect, 4);
             Collection.Register(GameBufferSources.RunBuffers, 10);
@@ -87,16 +87,16 @@ namespace InkboundAccess.Buffers
             if (!GameBufferSources.Available)
             {
                 if (_context != null) Collection.AutoSelect();
-                _context = null; _review = _navigation = null;
+                _context = null; _scanner = _navigation = null;
                 return;
             }
             string context = GameBufferSources.Context;
-            int? review = Scanner.SelectedId;
+            int? scanner = Scanner.SelectedId;
             int? navigation = NavigationCursor.InitializedForWorld && NavigationCursor.CursorSettled ? NavigationCursor.Hit()?.Id : _navigation;
-            bool changed = context != _context || review != _review || navigation != _navigation;
-            string preferred = review != _review && review.HasValue ? GameBufferSources.ReviewKey(review.Value)
+            bool changed = context != _context || scanner != _scanner || navigation != _navigation;
+            string preferred = scanner != _scanner && scanner.HasValue ? GameBufferSources.ScannerKey(scanner.Value)
                 : navigation != _navigation && navigation.HasValue ? GameBufferSources.NavKey(navigation.Value) : null;
-            _context = context; _review = review; _navigation = navigation;
+            _context = context; _scanner = scanner; _navigation = navigation;
             // Menus retain their Interface preference. Polling is silent and does not move accessible focus.
             if (changed && GameViewScreen.View?.HasFocus == true) Collection.AutoSelect(preferred);
         }
