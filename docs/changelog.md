@@ -41,6 +41,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Moved the aspect tutorial restriction into the tree label and matched starter binding readouts to the equipment tree.
 - Changed scanner distances and directions to use the character by default; Navigation > Use cursor for scanner distance switches distances, sorting and zone coverage to the cursor.
 - Changed scanner browsing to read the label, distance and direction, description, then list position. Unit descriptions include HP, shield, status stacks, aspect counters and upcoming boss phase thresholds. Object descriptions include available rewards, book details and interaction prices. Power Orbs read remaining turns before their effect. Shift+X is reserved for future visual descriptions.
+- Removed Sea Breach choice objects from the scanner, navigation cursor and object sonar. The scanner still finds the Sea Breach interaction, and its dialog presents the choices.
 - Changed hazard scanner labels to match cursor shape names, with dimensions and affected units in the description. Creeping Blight uses its localized name, and all ring details read both radii, such as “Radius: 9 meters inner, 11 meters outer.” Incoming spawn descriptions are shorter.
 - Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
 - Changed the cursor to return to the character and resume following when combat begins or ends.

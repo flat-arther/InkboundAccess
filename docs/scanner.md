@@ -49,10 +49,9 @@ barrels, pottery, training dummies and training targets have specific labels. Ot
 breakable variants use "Breakable object" rather than guessing their appearance from internal
 asset names. Two unnamed narrator-only Sea Breach characters use "Sea Breach character".
 
-Sea Breach choice objects with empty hover names use their native localized choice titles.
-Each world collection resolves the current event's choice states and instance handles through
-`SeaBreachHelper`, preserving its chunk and duplicate-instance matching. Choice labels are not
-inferred from nearby positions or asset names; naming does not change availability or interaction.
+Use the scanner to find the Sea Breach event interaction. Its choices appear in the event dialog
+with their costs and consequences. The scanner, navigation cursor and object sonar skip the
+world objects used exclusively by the dialog.
 
 Totem entries resolve data through `TotemDB.TryGetTotemDataGuid`. The Clairvoyant's shardglobe
 has an unlocalized development name in its totem definition; when that cannot be localized,

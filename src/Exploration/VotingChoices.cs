@@ -57,7 +57,7 @@ namespace InkboundAccess.Exploration
         {
             if (!IsPartyPlayer(vote.PlayerHandle, local, world.GetUnitCombatDBRo())) return;
             if (!Names.TryGetValue(vote, out string name))
-                name = WorldModel.InteractableName(vote.InteractableHandle, vote.PlayerHandle, world, library, localization, vote);
+                name = WorldModel.InteractableName(vote.InteractableHandle, world, library, localization, vote);
             if (string.IsNullOrWhiteSpace(name)) name = Loc.T("scanner.unnamed");
             GameEventLog.Notification(Loc.T("log.vote_choice", new
             {

@@ -64,7 +64,6 @@ namespace InkboundAccess.Exploration
                 comparisonOrigin.HasValue ? new FixVec2(origin.x.ToFix(), origin.z.ToFix()) : board.GetEntityPosition(local), contacts);
             var items = new List<ScanItem>();
             var markers = QuestMarkers.Collect(app, world);
-            Dictionary<int, string> choiceNames = null;
             foreach (var handle in board.GetEntityInWorlds())
             {
                 if (handle == local && !includeLocal) continue;
@@ -96,12 +95,6 @@ namespace InkboundAccess.Exploration
                             new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()),
                             world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
                         item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
-                    }
-                    if (type == EntityType.Interactable && string.IsNullOrWhiteSpace(item.Name))
-                    {
-                        if (choiceNames == null) choiceNames = WorldObjectNames.SeaBreachChoices(world, local,
-                            app.GetWorldClientRo().GetWorldEngineRo(), library);
-                        if (choiceNames.TryGetValue(handle.Handle, out var choiceName)) item.Name = choiceName;
                     }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
                     if (type == EntityType.Interactable)
@@ -194,6 +187,10 @@ namespace InkboundAccess.Exploration
                     break;
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
+                    // Check all authored states so a Sea Breach choice stays hidden after it is used.
+                    if (interactable.TryGetInteractionStateMachine(out var interaction, false)
+                        && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
+                        && !interaction.GetStates().Exists(entry => entry.CanInteract())) return null;
                     if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
                     // Resolve native per-player state, rather than treating a retained mesh as
                     // an available interaction. Open passages are handled separately above.
@@ -290,7 +287,7 @@ namespace InkboundAccess.Exploration
             return amounts.Count == 0 ? null : Loc.T("scanner.cost", new { cost = Message.Join("\n", amounts.ToArray()) });
         }
 
-        internal static string InteractableName(EntityHandle handle, EntityHandle player, WorldState.IReadonly world,
+        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world,
             AssetLibrary library, LocalizationSystem.State.IReadonly localization, WorldStateChangeChannelingStarted vote = null)
         {
             if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data))
@@ -303,12 +300,6 @@ namespace InkboundAccess.Exploration
             ReadInteractableText(handle, data, world, library, localization, item, vote);
             if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(data.Guid, out var key))
                 item.Name = Loc.T(key);
-            if (string.IsNullOrWhiteSpace(item.Name) && Application != null)
-            {
-                var choices = WorldObjectNames.SeaBreachChoices(world, player,
-                    Application.GetWorldClientRo().GetWorldEngineRo(), library);
-                choices.TryGetValue(handle.Handle, out item.Name);
-            }
             if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote?.Stage?.NameKey);
             return item.Name;
         }

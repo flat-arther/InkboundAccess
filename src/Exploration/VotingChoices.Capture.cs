@@ -34,7 +34,7 @@ namespace InkboundAccess.Exploration
                         var localization = app.GetLocalizationRo();
                         GameText.Localization = localization;
                         __state = (worldStateChanges.WorldStateChangesListRo.Count,
-                            WorldModel.InteractableName(entityInteractable, entityInstigator, worldState, assetLibrary, localization));
+                            WorldModel.InteractableName(entityInteractable, worldState, assetLibrary, localization));
                         break;
                     }
                 }
