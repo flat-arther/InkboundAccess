@@ -135,17 +135,17 @@ namespace InkboundAccess.Screens
                 dropdown.SetValue(hazardMode.Value, silent: true);
                 dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(hazardMode.Value, silent: true); });
             }
-            else if (entry is ConfigEntry<PositionReadoutFormat> positionFormat)
+            else if (entry is ConfigEntry<CardinalDirectionsMode> cardinalDirections)
             {
-                Dynamic<string> ModeLabel(PositionReadoutFormat mode) => L("position_format." + mode);
-                var options = Enum.GetValues(typeof(PositionReadoutFormat)).Cast<PositionReadoutFormat>()
+                Dynamic<string> ModeLabel(CardinalDirectionsMode mode) => L("cardinal_directions." + mode);
+                var options = Enum.GetValues(typeof(CardinalDirectionsMode)).Cast<CardinalDirectionsMode>()
                     .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode, Label = ModeLabel(mode) });
                 var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
                     Description = L("help." + key),
-                    Value = new Dynamic<string>(() => ModeLabel(positionFormat.Value).Get()),
-                    ValueSetter = value => positionFormat.Value = (PositionReadoutFormat)value });
-                dropdown.SetValue(positionFormat.Value, silent: true);
-                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(positionFormat.Value, silent: true); });
+                    Value = new Dynamic<string>(() => ModeLabel(cardinalDirections.Value).Get()),
+                    ValueSetter = value => cardinalDirections.Value = (CardinalDirectionsMode)value });
+                dropdown.SetValue(cardinalDirections.Value, silent: true);
+                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(cardinalDirections.Value, silent: true); });
             }
             else if (entry is ConfigEntry<bool> boolean)
             {

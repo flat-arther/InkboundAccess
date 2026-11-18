@@ -214,22 +214,27 @@ public static class SettingsChecks
         var screen = assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
         Call(settings, "Initialize", config);
         var tree = root.Add(new Tree("position-settings-checks"));
-        var format = config[new ConfigDefinition("Navigation", "PositionReadoutFormat")];
+        var cardinal = config[new ConfigDefinition("Navigation", "CardinalDirections")];
         var shorten = config[new ConfigDefinition("Navigation", "ShortenDirections")];
-        Call(screen, "AddEntry", tree, format);
+        Call(screen, "AddEntry", tree, cardinal);
         Call(screen, "AddEntry", tree, shorten);
         var dropdown = (Dropdown)tree.Children[0];
         var checkbox = (Checkbox)tree.Children[1];
-        var describe = settings.GetMethod("Describe", Static, null, new[] { typeof(double), typeof(double) }, null);
-        string Read() => (string)describe.Invoke(null, new object[] { -4d, 5d });
-        Check(dropdown.GetValue() == "Compass and distance" && checkbox.IsChecked && Read().EndsWith(" NW"),
-            "Compass readout and shortened directions are selected initially");
-        Check(dropdown.SetSelected("CardinalOffsets") && dropdown.GetValue() == "Cardinal offsets" && Read() == "5 N, 4 W",
-            "Changing the format updates readouts immediately");
-        Check(checkbox.Toggle() && Read() == "5 north, 4 west", "Direction checkbox changes the selected format independently");
-        format.BoxedValue = format.DefaultValue;
+        var describe = settings.GetMethod("Describe", Static, null, new[] { typeof(double), typeof(double), typeof(bool) }, null);
+        string Read(bool gridAiming = false) => (string)describe.Invoke(null, new object[] { -4d, 5d, gridAiming });
+        Check(dropdown.GetLabel() == "Cardinal directions"
+            && dropdown.Options.Select(option => option.Id).SequenceEqual(new[] { "Off", "GridAimingOnly", "Always" }),
+            "Cardinal directions offers the three modes in order");
+        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "5 N, 4 W",
+            "Cardinal offsets initially apply only to grid aiming");
+        Check(dropdown.SetSelected("Off") && dropdown.GetValue() == "Off" && Read().EndsWith(" NW") && Read(true).EndsWith(" NW"),
+            "Off uses compass and distance in both contexts");
+        Check(dropdown.SetSelected("Always") && dropdown.GetValue() == "Always" && Read() == "5 N, 4 W" && Read(true) == "5 N, 4 W",
+            "Always uses cardinal offsets in both contexts");
+        Check(checkbox.Toggle() && Read() == "5 north, 4 west", "Direction checkbox changes the selected mode independently");
+        cardinal.BoxedValue = cardinal.DefaultValue;
         shorten.BoxedValue = shorten.DefaultValue;
-        Check(dropdown.GetValue() == "Compass and distance" && checkbox.IsChecked && Read().EndsWith(" NW"),
+        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "5 N, 4 W",
             "Mounted settings and readouts reflect reset values");
     }
 

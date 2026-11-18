@@ -4,8 +4,6 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess.Exploration
 {
-    internal enum PositionReadoutFormat { Compass, CardinalOffsets }
-
     // WorldEngine uses a horizontal FixVec2 in meters. Its Y maps to Unity Z without scaling.
     // Forward (+Z) is north; right (+X) is east, independent of camera or character rotation.
     internal static class Spatial
@@ -25,11 +23,11 @@ namespace InkboundAccess.Exploration
         private static string DirectionName(int octant, bool shortened) =>
             Loc.T((shortened ? "scanner.direction_short." : "scanner.direction.") + Directions[octant]);
 
-        internal static string RelativePosition(double dx, double dz, PositionReadoutFormat format, bool shortened)
+        internal static string RelativePosition(double dx, double dz, bool cardinalOffsets, bool shortened)
         {
             double distance = Distance(dx, dz);
             if (distance < 0.05) return Loc.T("scanner.here");
-            if (format == PositionReadoutFormat.Compass)
+            if (!cardinalOffsets)
                 return Loc.T("scanner.target_position", new { distance = Meters(distance), direction = Direction(dx, dz, shortened) });
 
             string northSouth = AxisOffset(dz, 0, 4, shortened);

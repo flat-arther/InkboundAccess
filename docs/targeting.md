@@ -84,9 +84,10 @@ Automatic polar readouts speak only the adjusted coordinate: distance after radi
 compass direction and angle after rotation, or both coordinates when both were adjusted.
 Target and damage feedback still follows.
 The first binding preview, scanner placement, and K read both coordinates; polar distance is
-measured from the casting origin. Grid aiming reads the cursor position in the format chosen
-under F12 > Navigation > Position readout. Only polar aiming includes an angle in the position
-readout. Shorten directions controls compass abbreviations for both.
+measured from the casting origin. Grid aiming reads cardinal offsets by default. Set
+F12 > Navigation > Cardinal directions to Off for straight-line distance and compass direction
+during grid aiming, or Always to also use offsets for other relative positions. Polar aiming
+includes an angle in the position readout. Shorten directions controls compass abbreviations for both.
 
 Releasing all cursor arrows requests inspection immediately. Display-identical coordinates stay
 silent. Polar movement reads the adjusted coordinate only; Home and K inspect both coordinates.

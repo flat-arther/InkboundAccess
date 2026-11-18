@@ -89,15 +89,15 @@ internal static class Program
         Equal("0.5 meters", Spatial.Meters(0.5), "retain half-meter distance");
         Equal("less than 0.1 meters", Spatial.Meters(0.049), "positive nearby distance must not read zero");
         Equal("1.0 meters", Spatial.Meters(1), "meters have no WotR feet conversion");
-        var offsets = PositionReadoutFormat.CardinalOffsets;
+        const bool offsets = true;
         Equal("5 north, 4 west", Spatial.RelativePosition(-4, 5, offsets, false), "offsets have a comma separator and omit trailing zeros");
         Equal("5.3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "shortened offsets retain tenths");
         Equal("1.2 S, 3 E", Spatial.RelativePosition(3, -1.2, offsets, true), "southern and eastern offsets");
         Equal("4 W", Spatial.RelativePosition(-4, .04, offsets, true), "omit north-south axis rounded to zero");
         Equal("0.1 N", Spatial.RelativePosition(0, .05, offsets, true), "round a half-tenth away from zero");
         Equal("here", Spatial.RelativePosition(.04, -.04, offsets, true), "both axes round to zero");
-        Equal("5.0 meters NE", Spatial.RelativePosition(3, 4, PositionReadoutFormat.Compass, true), "short compass readout");
-        Equal("5.0 meters northeast", Spatial.RelativePosition(3, 4, PositionReadoutFormat.Compass, false), "full compass readout");
+        Equal("5.0 meters NE", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: true), "short compass readout");
+        Equal("5.0 meters northeast", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: false), "full compass readout");
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
         Equal("0,5 meters", Spatial.Meters(0.5), "locale decimal formatting");
         Equal("5,3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "locale decimal formatting for offsets");

@@ -195,7 +195,7 @@ Distances are horizontal straight-line distances in meters, measured to object p
 boundary, not walking route lengths. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-F12 > Navigation > Position readout offers Cardinal offsets, such as "5.3 N, 4 W".
+Set F12 > Navigation > Cardinal directions to Always for scanner offsets such as "5.3 N, 4 W".
 Offsets are in meters, with up to one decimal place and any axis that rounds to zero omitted.
 Shorten directions is enabled by default. Turn it off to hear "5.3 north, 4 west" or full compass names.
 
