@@ -39,7 +39,7 @@ namespace InkboundAccess.Combat
                 return string.IsNullOrWhiteSpace(name) ? IncomingThreats.SourceName(zone.Owner, world) : name;
             }
             return Loc.T("zones.source_shape", new { name = IncomingThreats.SourceName(zone.Owner, world),
-                shape = ZoneShapeText.Name(zone.Intent.Ability.GetTargetInfo()) });
+                shape = ZoneShapeText.ResolvedName(zone.Shape, zone.Intent.Ability.GetTargetInfo()) });
         }
 
         internal static bool Covers(Zone zone, WorldState.IReadonly world, EntityHandle local, FixVec2 position)

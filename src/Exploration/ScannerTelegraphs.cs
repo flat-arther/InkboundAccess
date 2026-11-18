@@ -52,14 +52,14 @@ namespace InkboundAccess.Exploration
                     Vector3 position;
                     bool isHere = false;
                     if (threat.TeamWide) position = world.GetWorldBoardDBRo().GetEntityPosition(owner).FixVec2ToVector3();
-                    else if (comparisonOrigin.HasValue)
+                    else
                     {
                         var edge = threat.Shape.Nearest(point);
                         position = new Vector3((float)edge.X, 0, (float)edge.Z);
-                        isHere = ThreatZones.Covers(threat, world, local,
-                            new FixVec2(origin.x.ToFix(), origin.z.ToFix()));
+                        isHere = comparisonOrigin.HasValue
+                            ? ThreatZones.Covers(threat, world, local, new FixVec2(origin.x.ToFix(), origin.z.ToFix()))
+                            : AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, threat.Target);
                     }
-                    else if (!TelegraphBoundary.TryNearest(world, owner, local, info, threat.Target, out position, out isHere)) continue;
                     // Turn and ability distinguish a new attack from a previous selection; position can move freely.
                     string key = zone.Handle + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn()
                         + ":" + owner.Handle + ":" + ability.Guid;

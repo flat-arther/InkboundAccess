@@ -106,6 +106,21 @@ public static class InkboundProbe
                 null, null, null, null, GameplayChangeContext.DamageResolution));
             Flush(); Check(entries.Count == count + 1 && Text(count).Contains("5 damage"), "Event self-damage logged outside combat without a popup duplicate");
             count = entries.Count;
+            var pool = new EntityHandle(87004);
+            world.GetUnitCombatDB().RegisterEntity(pool);
+            world.GetUnitCombatDB().SetTeam(pool, Team.Enemy);
+            world.GetScriptableObjectDB().RegisterEntity(pool);
+            world.GetScriptableObjectDB().SetGuid(pool, "fixture:blight-pool");
+            var reaction = new Data.StatusEffectData();
+            Set(reaction, "id", "fixture:blight-reaction");
+            Set(reaction, "helperData", new Data.HelperData());
+            Capture(new WorldStateChangeDamageUnit(pool, Alex, Team.Friendly, true, 2,
+                new HpEnergyShield { hp = 50, maxHp = 50 }, new HpEnergyShield { hp = 48, maxHp = 50 }, false, false, false,
+                null, null, reaction, null, GameplayChangeContext.DamageResolution));
+            Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Blight Pool dealt 2 damage to Alex.",
+                "An unnamed reaction status keeps the ground hazard's name");
+            count = entries.Count;
             var hp = new HpEnergyShield { hp = 50, maxHp = 100 };
             var heal = new WorldStateChangeHealUnit(EntityType.Unit, Alex, Alex, Team.Friendly, true, 6, hp,
                 null, null, null, potion, null, GameplayChangeContext.DamageResolution, WorldStateChangeId.Invalid);
@@ -283,7 +298,13 @@ public static class InkboundProbe
             var icon = new Data.StatusEffectData(); Set(icon, "id", "fixture:aspect"); Set(icon, "maxStacks", 1);
             Set(icon, "visualizeInUILocation", VisualizeInUILocation.ClassPassiveHudIcon);
             Set(icon, "classPassiveStatusEffectNumeralReferenceGuid", "fixture:burn");
+            var pool = new Data.UnitData();
+            Set(pool, "id", "fixture:blight-pool");
+            Set(pool, "unitName", "Blight Pool");
+            Set(pool, "isGroundGunk", true);
             return new AssetLibraryManifest { entries = new List<AssetLibraryManifest.Entry> {
+                new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:blight-pool"), name = "events-fixture:blight-pool",
+                    dataId = pool.Guid, className = typeof(Data.UnitData).FullName, classType = typeof(Data.UnitData), asset = pool },
                 new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:aspect"), name = "events-fixture:aspect",
                     dataId = "fixture:aspect", className = typeof(Data.StatusEffectData).FullName, classType = typeof(Data.StatusEffectData), asset = icon },
                 new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:action"), name = "events-fixture:action",

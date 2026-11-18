@@ -93,7 +93,7 @@ public static class InkboundProbe
             set("Outer", 5.0);
             Check(read() == "Circle\nRadius 5 meters", "Circle radius, not diameter");
             set("Kind", Enum.Parse(kindType, "Ring")); set("Inner", 2.0);
-            Check(read() == "Ring\nRadius 2 to 5 meters", "Ring dimensions");
+            Check(read() == "Ring\nRadius: 2 meters inner, 5 meters outer", "Ring dimensions");
             set("Kind", Enum.Parse(kindType, "Rectangle")); set("Center", point(0, 0)); set("End", point(0, 6)); set("Width", 2.0);
             Check(read().Contains("Length 6, width 2 meters") && read().EndsWith("north 0 degrees"), "North rectangle dimensions/facing");
             set("End", point(6, 0));

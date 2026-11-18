@@ -1,6 +1,5 @@
 ﻿using FixedPointy;
 using ShinyShoe.Ares;
-using UnityEngine;
 using Data = ShinyShoe.Ares.SharedSOs;
 using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
 
@@ -24,18 +23,6 @@ namespace InkboundAccess.Exploration
             shape = new HazardShape { Kind = HazardShape.ShapeKind.Ring,
                 Center = PointOf(world.GetWorldBoardDBRo().GetEntityPosition(caster)),
                 Inner = info.GetRangeRo().GetMinRange().ToFloat(), Outer = info.GetRangeRo().GetMaxRange().ToFloat() };
-            return true;
-        }
-
-        internal static bool TryNearest(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
-            Data.TargetInfo.IReadonly info, FixVec2 target, out Vector3 position, out bool isHere)
-        {
-            position = default; isHere = false;
-            if (!TryShape(world, owner, info, target, out var shape)) return false;
-            var player = PointOf(world.GetWorldBoardDBRo().GetEntityPosition(local));
-            isHere = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target);
-            var edge = shape.Nearest(player);
-            position = new Vector3((float)edge.X, 0, (float)edge.Z);
             return true;
         }
 

@@ -253,7 +253,8 @@ namespace InkboundAccess.Events
                     var hit = Fact(damage.WasDodged ? "dodge" : "damage", LogCategory.Combat, damage.UnitEntityHandle, damage.SourceEntityHandle);
                     hit.Amount = damage.DamageAmount; hit.Critical = damage.IsCriticalHit;
                     hit.EffectId = damage.LootableData?.Guid ?? damage.StatusEffectData?.Guid ?? damage.AbilityData?.Guid ?? "";
-                    hit.Source = damage.LootableData == null && damage.StatusEffectData != null ? GameText.Key(damage.StatusEffectData.NameKey) : hit.Source;
+                    string statusName = damage.LootableData == null ? GameText.Key(damage.StatusEffectData?.NameKey) : null;
+                    if (!string.IsNullOrWhiteSpace(statusName)) hit.Source = statusName;
                     if (damage.ActionData != null && ActionHelper.TryGetDamageTagName(damage.ActionData.GetActionTags(), _library.GetOrLoadGlobalGameData(), out var tag))
                         hit.DamageType = GameText.Key(tag);
                     hit.Detail = EffectDetails(damage.StatusEffectData, damage.AbilityData, damage.LootableData as Data.EquipmentData, damage.SourceEntityHandle, damage.UnitEntityHandle);

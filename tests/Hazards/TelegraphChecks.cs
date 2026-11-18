@@ -187,6 +187,33 @@ internal static class TelegraphChecks
             Check(circle == "Aura\nRadius 3 meters", "Full aura description retains its shape name");
             Check((string)dimensions.Invoke(null, new object[] { shape, null, true }) == "Radius 3 meters",
                 "Scanner aura dimensions omit the shape name");
+            var resolvedName = describe.DeclaringType.GetMethod("ResolvedName", BindingFlags.Static | BindingFlags.NonPublic);
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Ring"));
+            foreach (int inner in new[] { 0, 1 })
+            {
+                var pool = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(inner), F(3)), RangeMode.DirectUnit,
+                    Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+                Set(shape, "Inner", (double)inner);
+                string expectedName = inner == 0 ? "Circle" : "Ring";
+                string expectedSize = inner == 0 ? "Radius 3 meters" : "Radius: 1 meters inner, 3 meters outer";
+                Check((string)resolvedName.Invoke(null, new object[] { shape, pool, false }) == expectedName,
+                    "Pool label uses the resolved footprint");
+                Check((string)describe.Invoke(null, new object[] { shape, pool, false, true }) == expectedName + "\n" + expectedSize,
+                    "Pool details state the shape and radius");
+            }
+            var blightInfo = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(0)), RangeMode.DynamicTorus,
+                Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+            Set(shape, "Outer", 11d);
+            foreach (int inner in new[] { 11, 9, 0, 15 })
+            {
+                Set(shape, "Inner", (double)inner);
+                string expected = "Radius: " + inner + " meters inner, 11 meters outer";
+                Check((string)dimensions.Invoke(null, new object[] { shape, blightInfo, true }) == expected,
+                    "Blight dimensions report both native radii");
+                Check((string)describe.Invoke(null, new object[] { shape, blightInfo, false, true }) == "Ring\n" + expected,
+                    "Blight details preserve the ring shape");
+            }
+            Set(shape, "Inner", 0d);
             kind.SetValue(shape, Enum.Parse(kind.FieldType, "Sector"));
             Set(shape, "End", point(1, 1)); Set(shape, "Width", 60d);
             string cone = (string)describe.Invoke(null, new object[] { shape, null, false, true });

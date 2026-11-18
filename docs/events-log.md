@@ -109,6 +109,10 @@ being summed across targets. An opposite status change is an aggregation barrier
 such as lost Controlled Weaving, gained Controlled Weaving, then lost Controlled Weaving again.
 Deaths in the same resolution combine.
 
+Damage attributed to an unnamed internal status uses the native source unit's name. This
+keeps the hazard name in reactive damage announcements such as “Blight Pool dealt 2 damage
+to FlatArther.”
+
 Short event messages use past-tense sentences, spaces within sentences, and localized lists with
 commas and "and". This is the user's exception to the general newline composition rule. Panel-only
 descriptions and keyword explanations remain separated with newlines.
@@ -196,6 +200,6 @@ and friendly units retain the existing visibility rules. Death and damage events
 
 The 2026-10-29 Steam-launched Weaver encounter verified native single-/multi-target damage,
 critical damage, grouped deaths and Threaded losses, Will gains, actual enemy damage, and Ctrl+L
-focus restoration. A remaining defect omitted the source name from Blight Pool reactive damage
-("dealt 2 damage to FlatArther."). Live multiplayer ordering and audible pacing remain unverified;
-speech output was suppressed during the encounter while request history remained enabled.
+focus restoration. That session also recorded the missing source name for Blight Pool reactive
+damage. Live multiplayer ordering and audible pacing remain unverified. Speech output was
+suppressed during the encounter while request history remained enabled.

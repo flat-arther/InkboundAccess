@@ -9,6 +9,15 @@ unit visibility checks. Regular intents remain eligible with any presentation fl
 the native area renderer does not use that flag as a visibility gate. Native coverage and dynamic
 geometry remain authoritative.
 
+Blight Pools are local circles. Lava puddles are separate local hazards whose footprints
+depend on the variant, including circles and lines. Creeping Blight spreads inward from the
+arena boundary and shrinks the clear ground. Pool readouts use the resolved footprint to
+report the shape and dimensions.
+
+Every ring, including Creeping Blight, reads its inner and outer radii, for example
+“Radius: 9 meters inner, 11 meters outer.” Both distances are measured from the center.
+Equal radii mark a single boundary.
+
 Character coverage uses the same native geometry as cursor inspection. Temporary-zone arrivals
 and departures announce in grouped On/Off readouts, including overlapping area attacks, pools,
 shrinking danger, helpful/hostile auras and spawn markers. Off retains the source/shape identity

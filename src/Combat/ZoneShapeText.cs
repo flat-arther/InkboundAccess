@@ -39,22 +39,28 @@ namespace InkboundAccess.Combat
             return Loc.T("zone.name." + key);
         }
 
-        internal static string Describe(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool aura = false, bool facing = true)
+        internal static string ResolvedName(HazardShape shape, Data.TargetInfo.IReadonly info, bool aura = false)
         {
-            string name = IsRing(shape) ? Loc.T("zone.name.ring")
-                : aura ? Name(null, aura: true) : info != null ? Name(info)
-                : Loc.T("zone.name." + (shape.Kind == HazardShape.ShapeKind.Rectangle ? "line"
-                    : shape.Kind == HazardShape.ShapeKind.Sector ? (shape.Width >= 360 ? "aura" : "cone") : "circle"));
-            return Message.Join("\n", Message.Raw(name), Message.Raw(Dimensions(shape, info, facing))).Resolve();
+            if (shape != null && IsRing(shape, info)) return Loc.T("zone.name.ring");
+            if (aura || shape == null) return Name(info, aura);
+            if (info?.GetRangeMode() == RangeMode.DirectUnit) return Loc.T("zone.name.circle");
+            if (info != null) return Name(info);
+            return Loc.T("zone.name." + (shape.Kind == HazardShape.ShapeKind.Rectangle ? "line"
+                : shape.Kind == HazardShape.ShapeKind.Sector ? (shape.Width >= 360 ? "aura" : "cone") : "circle"));
         }
 
-        private static bool IsRing(HazardShape shape) => shape.Kind == HazardShape.ShapeKind.Ring
+        internal static string Describe(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool aura = false, bool facing = true)
+            => Message.Join("\n", Message.Raw(ResolvedName(shape, info, aura)), Message.Raw(Dimensions(shape, info, facing))).Resolve();
+
+        // A DirectUnit ground footprint uses the ring geometry even when its center is covered.
+        private static bool IsRing(HazardShape shape, Data.TargetInfo.IReadonly info)
+            => (shape.Kind == HazardShape.ShapeKind.Ring && (shape.Inner > 0 || info?.GetRangeMode() != RangeMode.DirectUnit))
             || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width >= 360 && shape.Inner > 0);
 
         internal static string Dimensions(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool facing = true)
         {
             var parts = new List<Message>();
-            bool ring = IsRing(shape);
+            bool ring = IsRing(shape, info);
             if (ring)
                 parts.Add(Message.Raw(Loc.T("zone.ring", new { inner = Number(shape.Inner), outer = Number(shape.Outer) })));
             else if (shape.Kind == HazardShape.ShapeKind.Rectangle)

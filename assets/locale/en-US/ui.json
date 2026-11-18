@@ -487,7 +487,7 @@
   "zone.name.projectile": "Projectile",
   "zone.name.area": "Area",
   "zone.circle": "Radius {radius} meters",
-  "zone.ring": "Radius {inner} to {outer} meters",
+  "zone.ring": "Radius: {inner} meters inner, {outer} meters outer",
   "zone.line": "Length {length}, width {width} meters",
   "zone.cone": "{angle} degrees\nReach {reach} meters",
   "zone.minimum": "Minimum {min} meters",
