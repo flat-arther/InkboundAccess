@@ -290,14 +290,14 @@ namespace InkboundAccess.Exploration
             return amounts.Count == 0 ? null : Loc.T("scanner.cost", new { cost = Message.Join("\n", amounts.ToArray()) });
         }
 
-        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library,
-            LocalizationSystem.State.IReadonly localization, WorldStateChangeChannelingStarted vote)
+        internal static string InteractableName(EntityHandle handle, EntityHandle player, WorldState.IReadonly world,
+            AssetLibrary library, LocalizationSystem.State.IReadonly localization, WorldStateChangeChannelingStarted vote = null)
         {
             if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data))
             {
-                string fallback = GameText.Key(vote.VillainData?.NameKey);
-                if (string.IsNullOrWhiteSpace(fallback)) fallback = GameText.Key(vote.Chunk?.interactableNameLeadingToChunkOverride);
-                return string.IsNullOrWhiteSpace(fallback) ? GameText.Key(vote.Stage?.NameKey) : fallback;
+                string fallback = GameText.Key(vote?.VillainData?.NameKey);
+                if (string.IsNullOrWhiteSpace(fallback)) fallback = GameText.Key(vote?.Chunk?.interactableNameLeadingToChunkOverride);
+                return string.IsNullOrWhiteSpace(fallback) ? GameText.Key(vote?.Stage?.NameKey) : fallback;
             }
             var item = new ScanItem();
             ReadInteractableText(handle, data, world, library, localization, item, vote);
@@ -305,11 +305,11 @@ namespace InkboundAccess.Exploration
                 item.Name = Loc.T(key);
             if (string.IsNullOrWhiteSpace(item.Name) && Application != null)
             {
-                var choices = WorldObjectNames.SeaBreachChoices(world, vote.PlayerHandle,
+                var choices = WorldObjectNames.SeaBreachChoices(world, player,
                     Application.GetWorldClientRo().GetWorldEngineRo(), library);
                 choices.TryGetValue(handle.Handle, out item.Name);
             }
-            if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote.Stage?.NameKey);
+            if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote?.Stage?.NameKey);
             return item.Name;
         }
 

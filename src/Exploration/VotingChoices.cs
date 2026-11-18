@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using InkboundAccess.Combat;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
@@ -9,9 +10,17 @@ using ShinyShoe.SharedDataLoader;
 
 namespace InkboundAccess.Exploration
 {
-    // Read current votes from the confirmed world; never retain players or choices across scenes.
-    internal static class VotingChoices
+    internal static partial class VotingChoices
     {
+        // Keep the copied name with the native event, even if the vote immediately removes the exit.
+        private static readonly ConditionalWeakTable<WorldStateChangeChannelingStarted, string> Names
+            = new ConditionalWeakTable<WorldStateChangeChannelingStarted, string>();
+
+        internal static void RememberName(WorldStateChangeChannelingStarted vote, string name)
+        {
+            if (!string.IsNullOrWhiteSpace(name)) Names.GetValue(vote, _ => name);
+        }
+
         internal static void Stopped(WorldStateChangeChannelingStopped vote, EntityHandle local)
         {
             if (vote.PlayerHandle == local && vote.Reason == PlayerVotingHelper.EndVoteReason.PlayerMoved)
@@ -47,7 +56,8 @@ namespace InkboundAccess.Exploration
             EntityHandle local, AssetLibrary library, LocalizationSystem.State.IReadonly localization)
         {
             if (!IsPartyPlayer(vote.PlayerHandle, local, world.GetUnitCombatDBRo())) return;
-            string name = WorldModel.InteractableName(vote.InteractableHandle, world, library, localization, vote);
+            if (!Names.TryGetValue(vote, out string name))
+                name = WorldModel.InteractableName(vote.InteractableHandle, vote.PlayerHandle, world, library, localization, vote);
             if (string.IsNullOrWhiteSpace(name)) name = Loc.T("scanner.unnamed");
             GameEventLog.Notification(Loc.T("log.vote_choice", new
             {

@@ -11,7 +11,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
 - Added Events entries stating whether a newly opened passage leads north or east.
-- Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
+- Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Events report the exit's name even if it disappears immediately after the vote. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
 - Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge, and for local bindings gaining critical charges.
 - Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
 - Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.

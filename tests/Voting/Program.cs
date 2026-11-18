@@ -82,7 +82,7 @@ namespace InkboundAccess.Exploration
     internal static class WorldModel
     {
         internal static string Name = "The Proving Grounds";
-        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world,
+        internal static string InteractableName(EntityHandle handle, EntityHandle player, WorldState.IReadonly world,
             ShinyShoe.SharedDataLoader.AssetLibrary library, ShinyShoe.LocalizationSystem.State.IReadonly localization,
             WorldStateChangeChannelingStarted vote) => Name;
     }
@@ -176,6 +176,20 @@ internal static class Program
         Stop(local, PlayerVotingHelper.EndVoteReason.PlayerPartyChanged);
         Check(InkboundAccess.Speech.ScreenReader.Spoken.Count == 1, "Other players, completion and party changes stay silent");
         Check(GameEventLog.Entries.Count == 2, "Cancellation feedback never adds an event entry");
+
+        world.Players[local] = ("one", "party");
+        world.Players[ally] = ("two", "party");
+        var confirmedVote = new WorldStateChangeChannelingStarted { PlayerHandle = ally, InteractableHandle = choice };
+        VotingChoices.RememberName(confirmedVote, WorldModel.Name);
+        WorldModel.Name = null;
+        Check(GameEventLog.Entries.Count == 2, "Capturing a name does not announce before presentation");
+        VotingChoices.Read(confirmedVote, world, local, null, null);
+        Check(GameEventLog.Entries[2] == ("Player2 chose The Proving Grounds.", LogCategory.Progression, LogPeople.Allies),
+            "Confirmed vote keeps the exit name after removal");
+        WorldModel.Name = "A different exit";
+        Read(ally);
+        Check(GameEventLog.Entries[3].Text == "Player2 chose A different exit.",
+            "Another event with the same handles uses its own name");
         Console.WriteLine("PASS: " + checks + " voting checks");
     }
 }

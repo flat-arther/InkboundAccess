@@ -153,9 +153,10 @@ Changing modes refreshes mounted views in place, preserving focus and unrelated 
 `Exploration/VotingChoices.cs` reads native `WorldStateChangeChannelingStarted` changes through
 the same ordered presentation collector. It copies player/object text into normal notification
 entries and shares current party-voter annotations with world readouts. Object names use the
-scanner's native title rules; the vote payload preserves boss and route titles after pending
-choices clear. No initial-sync vote events are synthesized. `scripts/test-voting.ps1` checks vote
-routing, player filters and current annotations using isolated API doubles without launching Unity.
+scanner's native title rules. The mod saves the localized name before the confirmed vote command
+can remove the choice and attaches it to that vote's presentation event. Native vote payloads
+provide fallback names. No initial-sync vote events are synthesized. `scripts/test-voting.ps1` checks
+name preservation, vote routing, player filters and current annotations without launching Unity.
 
 `Events/ChatNotices.cs` identifies those four native message keys, including nested localized
 messages, as they reach the native chat presentation callback. It copies text/category/participant
