@@ -34,6 +34,46 @@ namespace InkboundAccess.Combat
         private static bool _pendingOutcomeDetailed;
         private static bool _firstPreview;
         private static string _castWarning;
+        private static AimCoordinates? _walkBaseline;
+        private static bool _walkPending;
+
+        private readonly struct AimCoordinates
+        {
+            internal readonly bool Polar;
+            private readonly FixVec2 _delta;
+            private readonly double _zeroHeading;
+
+            internal AimCoordinates(FixVec2 delta, double heading, bool polar)
+            {
+                _delta = delta;
+                _zeroHeading = polar && delta == FixVec2.Zero ? heading : 0;
+                Polar = polar;
+            }
+
+            internal string ReadWalkChanges(AimCoordinates before)
+            {
+                if (_delta == before._delta && _zeroHeading == before._zeroHeading) return null;
+                if (!Polar)
+                {
+                    _lastPosition = PositionReadout.Describe(_delta, gridAiming: true);
+                    return _lastPosition == PositionReadout.Describe(before._delta, gridAiming: true) ? null : _lastPosition;
+                }
+                before.ReadPolar(out var distance, out var angle);
+                ReadPolar(out _lastDistance, out _lastAngle);
+                return Join(_lastDistance != distance ? _lastDistance : null, _lastAngle != angle ? _lastAngle : null);
+            }
+
+            internal void ReadPolar(out string distance, out string angle)
+            {
+                distance = Loc.T("binding.polar_distance", new { distance = Spatial.Meters(_delta.GetMagnitude().ToFloat()) });
+                double heading = _delta == FixVec2.Zero ? _zeroHeading : Math.Atan2(_delta.X.ToFloat(), _delta.Y.ToFloat());
+                int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
+                angle = Loc.T("binding.polar_angle", new
+                {
+                    bearing, direction = PositionReadout.Direction(Math.Sin(heading), Math.Cos(heading)),
+                });
+            }
+        }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
         private static void Activated() { _announcedAbility = null; _previewRequested = null; Invalidate(); }
@@ -357,7 +397,7 @@ namespace InkboundAccess.Combat
                 CursorZones.Reset();
                 return;
             }
-            if (!NavigationCursor.Active) return;
+            if (!NavigationCursor.Active) { ResetWalkReadout(); return; }
             var app = WorldModel.Application;
             var targeting = app.Targeting;
             GameText.Localization = app.GetLocalizationRo();
@@ -374,6 +414,18 @@ namespace InkboundAccess.Combat
                 if (aiming) NavigationCursor.Announce(Describe());
             }
             if (!aiming) Invalidate();
+            var aimPosition = aiming ? new AimCoordinates(NavigationCursor.Position - NavigationCursor.DistanceOrigin,
+                NavigationCursor.PolarHeading, NavigationCursor.PolarMode) : default;
+            bool walking = aiming && NavigationCursor.World.GetWorldBoardDBRo().GetEntityIsMoving(NavigationCursor.Player);
+            if (aiming)
+            {
+                // Preserve the last resting coordinates while the native board reports movement.
+                if (!_walkBaseline.HasValue || _walkBaseline.Value.Polar != aimPosition.Polar)
+                    _walkBaseline = aimPosition;
+                _walkPending |= walking;
+                if (!_walkPending) _walkBaseline = aimPosition;
+            }
+            bool walkStopped = aiming && _walkPending && !walking;
             if (!NavigationCursor.CursorSettled) return;
             if (aiming && targeting.GetPointerPos() != NavigationCursor.Position) return;
             bool moved = _spokenRevision != NavigationCursor.CursorRevision;
@@ -385,19 +437,30 @@ namespace InkboundAccess.Combat
                 _pendingOutcomeDetailed = _pendingHoverDetailed = false;
                 _pendingPreviewDetailed = false;
             }
-            if (!moved && !repeat && !previewRepeat && Time.unscaledTime < _nextRead) return;
+            if (!moved && !repeat && !previewRepeat && !walkStopped && Time.unscaledTime < _nextRead) return;
             _previewRequested = null;
             _pendingPreviewDetailed |= previewRepeat;
             _nextRead = Time.unscaledTime + .15f;
             _spokenRevision = NavigationCursor.CursorRevision;
             string position = null;
-            if (moved || repeat)
+            if (walkStopped && !repeat)
+            {
+                position = aimPosition.ReadWalkChanges(_walkBaseline.Value);
+                NavigationCursor.ConsumePolarReadout();
+            }
+            else if (moved || repeat)
             {
                 position = CursorPositionLine(detailed: repeat);
                 if (!repeat && !NavigationCursor.PolarMode && !NavigationCursor.CursorPositionReadRequired
                     && position == _lastPosition) position = null;
                 else if (!NavigationCursor.PolarMode) _lastPosition = position;
                 NavigationCursor.ConsumePolarReadout();
+                if (walking) _walkBaseline = aimPosition;
+            }
+            if (walkStopped)
+            {
+                _walkBaseline = aimPosition;
+                _walkPending = false;
             }
             _readRequested = false;
             // Orientation is independent of simulation readiness and always queues first.
@@ -464,9 +527,16 @@ namespace InkboundAccess.Combat
 
         private static void ResetPosition()
         {
+            ResetWalkReadout();
             _lastPosition = _lastDistance = _lastAngle = _lastValidity = null;
             _pendingOutcomeDetailed = _pendingHoverDetailed = false;
             _pendingPreviewDetailed = false;
+        }
+
+        internal static void ResetWalkReadout()
+        {
+            _walkBaseline = null;
+            _walkPending = false;
         }
 
         private static string CursorPositionLine(bool detailed)
@@ -487,13 +557,7 @@ namespace InkboundAccess.Combat
             // Turning around a remote caster can change both coordinates relative to the character.
             int changed = full || NavigationCursor.PolarReadout == 0 || origin != NavigationCursor.CastingOrigin
                 ? 3 : NavigationCursor.PolarReadout;
-            string distance = Loc.T("binding.polar_distance", new { distance = Spatial.Meters(delta.GetMagnitude().ToFloat()) });
-            double heading = delta == FixVec2.Zero ? NavigationCursor.PolarHeading : Math.Atan2(delta.X.ToFloat(), delta.Y.ToFloat());
-            int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
-            string angle = Loc.T("binding.polar_angle", new
-            {
-                bearing, direction = PositionReadout.Direction(Math.Sin(heading), Math.Cos(heading)),
-            });
+            new AimCoordinates(delta, NavigationCursor.PolarHeading, polar: true).ReadPolar(out var distance, out var angle);
             bool repeat = _readRequested || forceRepeat;
             string readDistance = (changed & 1) != 0 && (repeat || distance != _lastDistance) ? distance : null;
             string readAngle = (changed & 2) != 0 && (repeat || angle != _lastAngle) ? angle : null;

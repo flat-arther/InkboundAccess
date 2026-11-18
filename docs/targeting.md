@@ -59,6 +59,10 @@ or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
 Polar movement applies only while aiming. Arrow adjustments stay within the active binding's
 placement range; native unlimited targeting remains unrestricted. Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
+After the character stops walking while aiming, changed cursor coordinates are announced once.
+Polar aim reads the new distance, bearing, or both, depending on what changed. Grid aim reads the
+updated position using your direction settings. If the displayed coordinates stay the same,
+walking adds no position announcement.
 WASD remains compass-based. Optional `Navigation.AimRelativeWalking` enables the previous
 forward/backward/strafe behavior while polar aiming.
 Mode changes preserve the aim and announce the selected controls. Totem bindings retain their native

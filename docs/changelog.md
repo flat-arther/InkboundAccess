@@ -19,6 +19,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added detailed current-zone readouts on Space when no binding is being aimed, including sources, shapes, dimensions, directional bearings, damage or effect names, and affected units. Space retains the binding preview while aiming.
 - Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
 - Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
+- Added a cursor position readout when you stop walking while aiming. Polar aim reads whichever coordinates changed, distance, bearing, or both. Grid aim uses your direction settings.
 
 ### Changed
 

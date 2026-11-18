@@ -317,6 +317,7 @@ namespace InkboundAccess.Exploration
             {
                 _wasInCombat = inCombat;
                 ClearMotion();
+                BindingPreview.ResetWalkReadout();
                 _travelZoneId = null;
                 Anchor.Reset();
                 ResetHoveredObject();
@@ -349,7 +350,12 @@ namespace InkboundAccess.Exploration
 
         private static void FollowPlayer()
         {
-            if (_teleported) { Anchor.Reset(); _travelZoneId = null; }
+            if (_teleported)
+            {
+                Anchor.Reset();
+                _travelZoneId = null;
+                BindingPreview.ResetWalkReadout();
+            }
             _teleported = false;
             var next = Position;
             if (Anchor.TargetId.HasValue && Aiming)
