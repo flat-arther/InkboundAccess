@@ -157,9 +157,14 @@ namespace InkboundAccess.Screens
                     if (_tree.GetChildIndex(runDetails) != index) _tree.ReorderChild(runDetails, index);
                     foreach (bool cancel in new[] { false, true })
                     {
-                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () => {
+                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () =>
+                        {
                             string label = GameText.Label(Utility(cancel));
-                            return label.Length > 0 ? label : GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty"); });
+                            if (label.Length == 0)
+                                label = GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty");
+                            // Native action captions can stack words for layout.
+                            return label.Replace('\n', ' ');
+                        });
                         keep.Add(row.Id);
                         row.Hidden = new Dynamic<bool>(() => Utility(cancel) == null);
                         row.Enabled = new Dynamic<bool>(() => Utility(cancel)?.CanBeActivated() == true);

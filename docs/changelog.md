@@ -62,6 +62,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
 - Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.
 - Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
+- Fixed the Party tree reading Find Party with a pause between words.
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
 - Fixed widget navigation so Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
 - Fixed sonar timers restarting after brief playback interruptions; movement updates retain pending pulses.
