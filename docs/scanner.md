@@ -1,5 +1,8 @@
 # World scanner
 
+During combat, the scanner and navigation cursor only report objects whose world positions are
+inside or on the current combat fence. Exploration objects become available again when combat ends.
+
 Scanner distances, compass directions, nearest-first ordering and "here" checks use the character
 as their origin by default, independently of camera follow. F12 > Navigation > Use cursor for scanner
 distance switches the origin to the navigation cursor. Zone boundary destinations use the selected

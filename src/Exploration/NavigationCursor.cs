@@ -394,13 +394,16 @@ namespace InkboundAccess.Exploration
             if (Anchor.TargetId.HasValue && Aiming)
             {
                 var handle = new EntityHandle(Anchor.TargetId.Value);
-                var units = World.GetUnitCombatDBRo();
-                if (World.GetEntityDBRo().GetHasEntity(handle) && units.GetUnits().Contains(handle)
+                var world = World;
+                var units = world.GetUnitCombatDBRo();
+                var board = world.GetWorldBoardDBRo();
+                if (world.GetEntityDBRo().GetHasEntity(handle) && board.GetHasEntity(handle) && units.GetUnits().Contains(handle)
                     && !units.GetIsDead(handle) && !units.GetIsDespawned(handle) && !units.IsPreSpawned(handle)
                     && !units.GetIsUnitSuspended(handle) && UnitCombatDBHelper.GetUnitIsVisible(handle, units)
+                    && CombatArea.ForPlayer(world, Player).Allows(board.GetEntityPosition(handle))
                     && WorldModel.Application.GetAppViewersDBRo().TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual)
                     && WorldModel.IsVisible(visual))
-                    next = World.GetWorldBoardDBRo().GetEntityPosition(handle);
+                    next = board.GetEntityPosition(handle);
                 else
                 {
                     Anchor.Place();
@@ -591,26 +594,30 @@ namespace InkboundAccess.Exploration
 
         internal static ScanItem Hit()
         {
-            return HitAt(Position, Objects());
+            return HitAt(Position, Objects(), CombatArea.ForPlayer(World, Player));
         }
 
-        internal static ScanItem HitAt(FixVec2 position, IEnumerable<ScanItem> objects)
+        internal static ScanItem HitAt(FixVec2 position, IEnumerable<ScanItem> objects, CombatArea area = default)
         {
+            var world = World;
+            var board = world.GetWorldBoardDBRo();
             var contacts = new List<EntityHandle>();
-            World.GetPhysicsRo().OverlapPointCollision2D(position, contacts);
+            world.GetPhysicsRo().OverlapPointCollision2D(position, contacts);
             ScanItem best = null;
             float distance = float.MaxValue;
             foreach (var item in objects)
             {
                 if (item.IsZone) continue;
                 var handle = new EntityHandle(item.Id);
-                if (!World.GetEntityDBRo().GetHasEntity(handle)) continue;
-                var type = World.GetEntityDBRo().GetEntityType(handle);
+                if (!world.GetEntityDBRo().GetHasEntity(handle)) continue;
+                // Cached candidates can cross the fence before the next object refresh.
+                if (area.Active && (!board.GetHasEntity(handle) || !area.Allows(board.GetEntityPosition(handle)))) continue;
+                var type = world.GetEntityDBRo().GetEntityType(handle);
                 // Zones and ground hazards are deliberately left for the zone navigation work.
                 if (type == EntityType.CombatZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 var point = new Vector2(item.Position.x, item.Position.z);
                 float d = (point - position.ToVector2()).sqrMagnitude;
-                float radius = type == EntityType.Unit ? World.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
+                float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
                 if (!contacts.Contains(handle) && d > radius * radius) continue;
                 if (d < distance) { best = item; distance = d; }
             }

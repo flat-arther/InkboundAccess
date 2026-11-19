@@ -138,7 +138,7 @@ namespace InkboundAccess.Screens
 
         private static void RecordLocationPing(EntityHandle source, Vector3 position, int? target = null)
         {
-            var items = WorldModel.Collect(out var unused, includeLocal: true);
+            var items = WorldModel.Collect(out var unused, includeLocal: true, limitToCombatArea: false);
             ScanItem item;
             if (target.HasValue) item = items.Find(x => x.Id == target.Value);
             else

@@ -103,6 +103,18 @@ static class HazardNavigationChecks
         Check(Allowed(2, 0), "Actual player may start at native boundary and move inward");
         Check(!Allowed(2, 1), "Boundary exemption does not admit hypothetical out-of-budget cursor positions");
         Check(body.Position == V(2, 0) && body.LinearVelocity == FixVec2.Zero, "Queries preserve native body position and velocity");
+
+        var combatArea = mod.GetType("InkboundAccess.Exploration.CombatArea", true);
+        var forPlayer = combatArea.GetMethod("ForPlayer", BindingFlags.Static | BindingFlags.NonPublic);
+        var allows = combatArea.GetMethod("Allows", Fields);
+        bool IsVisibleAt(double x, double z) => (bool)allows.Invoke(forPlayer.Invoke(null, new object[] { world, player }),
+            new object[] { V(x, z) });
+        world.GetWorldBoardDB().SetEntityPosition(arena, V(3, 2));
+        Check(IsVisibleAt(10, 2), "Combat object visibility uses the native arena center");
+        Check(IsVisibleAt(11, 2), "Objects on the combat fence are visible");
+        Check(!IsVisibleAt(11.01, 2) && !IsVisibleAt(9, 8), "Objects outside the circular fence are hidden");
+        world.GetUnitCombatDB().SetCombatZoneEntityHandle(player, EntityHandle.InvalidEntity);
+        Check(IsVisibleAt(11.01, 2), "Combat object filtering ends when the player leaves combat");
         Console.WriteLine("Hazard navigation checks passed: " + checks);
     }
 }

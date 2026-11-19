@@ -54,6 +54,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed the world scanner, navigation cursor and object sonar reporting objects beyond the current combat fence. Exploration objects become available again after combat.
+
 - Fixed stray spaces before sentence-ending periods in speech, including the Verdant Seed description.
 - Fixed turn-start Critical Charge announcements playing before the turn number.
 - Fixed grid aiming position readouts so only polar aiming reports an angle.
