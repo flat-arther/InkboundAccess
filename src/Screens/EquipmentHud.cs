@@ -177,12 +177,12 @@ namespace InkboundAccess.Screens
             if (GameButtons.Click(ui.GetGameUIButton())) UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
         }
 
-        private static void DropConsumable(int slot, string identity)
+        private static void DropItem(int slot, bool consumable, string identity)
         {
-            if (!InventoryReady || identity == "" || identity != ItemIdentity(Consumable(slot))) return;
-            var ui = Consumable(slot);
-            if (!CurrentItem(ui)) return;
-            // The native drop command validates combat, CanDrop, and ForceCannotDrop restrictions.
+            if (!InventoryReady || identity == "") return;
+            var ui = consumable ? Consumable(slot) : Vestige(slot);
+            if (identity != ItemIdentity(ui) || !CurrentItem(ui)) return;
+            // The native drop command validates combat, item restrictions, and vestige status effects.
             ui.GetGameUIButton().PlaySelectAudio();
             _inventoryHand.OnItemGamepadDropped?.Invoke(ui);
         }
@@ -325,6 +325,15 @@ namespace InkboundAccess.Screens
             var row = Row(consumable ? _consumables : _vestiges, "equipment:" + (consumable ? "consumable:" : "vestige:") + slot,
                 identity, consumable ? (Action)(() => UseConsumable(slot, identity)) : null, item =>
                 {
+                    if (identity != "")
+                    {
+                        item.Bind(new InputBinding
+                        {
+                            Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
+                            When = e => item.IsFocused,
+                            Action = e => { e.Prevent(); Guard(() => DropItem(slot, consumable, identity)); },
+                        });
+                    }
                     if (!consumable) return;
                     foreach (int direction in new[] { -1, 1 })
                     {
@@ -336,11 +345,6 @@ namespace InkboundAccess.Screens
                             Action = e => { e.Prevent(); Guard(() => MoveConsumable(slot, movement, identity)); },
                         });
                     }
-                    item.Bind(new InputBinding
-                    {
-                        Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
-                        Action = e => { e.Prevent(); Guard(() => DropConsumable(slot, identity)); },
-                    });
                 });
             row.SetFocusSound(() => (consumable ? Consumable(slot) : Vestige(slot))?.GetGameUIButton().PlayHoverAudio());
             ItemBufferSources.Inventory(row, () => consumable ? Consumable(slot) : Vestige(slot), () => Player);

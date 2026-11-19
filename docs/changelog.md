@@ -54,6 +54,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Delete in Equipment so it drops the focused vestige when the game allows it.
 - Fixed the world scanner, navigation cursor and object sonar reporting objects beyond the current combat fence. Exploration objects become available again after combat.
 
 - Fixed stray spaces before sentence-ending periods in speech, including the Verdant Seed description.

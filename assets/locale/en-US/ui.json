@@ -583,7 +583,7 @@
   "hud.move_up": "Move consumable to previous slot",
   "hud.move_down": "Move consumable to next slot",
   "hud.move_empty": "Moving requires an item in both consumable slots.",
-  "hud.drop": "Drop consumable",
+  "hud.drop": "Drop item",
   "draft.rerolling": "Rerolling",
   "draft.set_count": "Earned set count: {count}",
   "items.sets_header": "Sets:",

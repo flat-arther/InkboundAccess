@@ -22,7 +22,7 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
   action buttons.
 - Vestiges: seven slots, with name, rarity, combined primary/dynamic attribute totals and effect
   descriptions. Expand a vestige for its set names; use its custom buffer for current counts
-  and all threshold breakdowns, as in draft and replacement buffers. Vestiges and their set rows have no activation handler.
+  and all threshold breakdowns, as in draft and replacement buffers. Focus a vestige slot to drop it with Delete.
 - Trinket: equipped trinket name, with a live description and the native referenced counter where
   supplied, or No trinket. This is read-only and resolves current state on each read.
 
@@ -34,7 +34,7 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Enter / Space | Select a binding (including from an augment child), or use a consumable |
 | Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`) |
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
-| Delete on a consumable | Drop through the native inventory handler |
+| Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
 | 6 / 7 in gameplay | Use consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
@@ -52,7 +52,7 @@ Consumable movement uses the same `WorldCommandSwapInventorySlots` as native dra
 requires two valid occupied inventory slots, so it exchanges two carried items; it cannot move an
 item into an empty slot. At an outer boundary, movement does nothing. After the native inventory
 reflects a swap, focus follows the moved item to its destination slot. Drop uses
-`OnItemGamepadDropped`; the game remains authoritative about combat and item drop restrictions.
+`OnItemGamepadDropped`. Combat, protected items and certain status effects can block a drop.
 Use follows the native selection handler, including combat-only consumable checks.
 
 Native hand data/swap updates refresh rows on Unity's thread. There is no periodic rebuild timer.
