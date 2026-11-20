@@ -259,6 +259,24 @@ namespace InkboundAccess.Combat
             catch (Exception e) { Plugin.Log.LogError($"[incoming:individual] {e}"); return Loc.T("incoming.unavailable"); }
         }
 
+        internal static string Compact(int id)
+        {
+            if (!NavigationCursor.InCombat) return null;
+            try
+            {
+                var app = WorldModel.Application;
+                var world = NavigationCursor.World;
+                var owner = new EntityHandle(id);
+                var units = world.GetUnitCombatDBRo();
+                if (!units.GetHasEntity(owner) || !units.GetTeam(owner).HasFlag(Team.Enemy)
+                    || !app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer)
+                    || !WorldModel.IsVisible(viewer)) return null;
+                GameText.Localization = app.GetLocalizationRo();
+                return EnemyIntentReadout.Read(owner, world);
+            }
+            catch (Exception error) { Plugin.Log.LogError($"[incoming:compact] {error}"); return null; }
+        }
+
         private static string IntentLine(Intent intent, WorldState.IReadonly world)
         {
             string ability = GameText.Key(intent.Ability.NameKey);

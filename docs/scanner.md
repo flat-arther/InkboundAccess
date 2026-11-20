@@ -136,7 +136,10 @@ that field reads "here".
 For units, the description includes current and maximum HP, any shield, and visible status
 effects with stack counts, for example "3 Poison". Players also report their native aspect
 counter, for example "3 Heat". Bosses report upcoming phase thresholds, for example
-"Phase Shift at 50% HP". For objects, the description reads available details such
+"Phase Shift at 50% HP". Outside aiming, enemies also include compact displayed intent: the direct
+target's name and estimated damage/status applications, or the area shape, with effects only when
+the area affects your character. Repeated status applications aggregate. Full native attack wording,
+geometry and other details remain in review buffers. For objects, the description reads available details such
 as exit rewards, book descriptions, the active interaction price for shop purchases and Binding
 Empowerment, and temporary unavailability or turns remaining. Power Orbs read their remaining
 turns before their effect. Prices follow the state shown by
@@ -149,8 +152,13 @@ K inspects the hovered object, including its current marker, in exploration and 
 See [Tracked quests and quest markers](objectives.md).
 Objects use the game's collision point contacts with the same targeting-radius/point fallback as object
 inspection. Zone containment uses the current zone geometry; a ring's hole is outside the zone.
-Home and / always inspect the destination in full, even when it has not changed. The readout orders
-direction/distance separately first, then binding results, hazards and object details. During a
+Home and / repeat the destination, even when it has not changed. The readout orders
+direction/distance separately first, then binding results, changed hazards and object details.
+Aiming results identify affected enemies once; their separate hover health/intent block is omitted.
+Unchanged room and clear-ground information does not repeat on Home. With Navigation cursor follows
+scanner enabled, browsing feeds the placement readout instead of also speaking a separate scanner
+description: normal placement retains the scanner entry; aiming reads position/results and the list
+index, with an object fallback when the hovered object is not affected. During a
 pending enabled preview, the latter details wait for its matching result. These jumps update the change-tracking
 baseline; regular movement and polling announce changes only. K repeats position/direction and the hovered object; X repeats zones and Space repeats binding results.
 

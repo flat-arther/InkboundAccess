@@ -195,12 +195,12 @@ public static class InkboundProbe
                 TargetFilterMode.Closest, false, false, 7, 7, 0, 0, true, false);
             var attackGeometry = sources.GetMethod("AttackGeometry", Static);
             var directText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, true });
-            Check(directText == "Direct attack\nRange: 7 meters", "Native direct-attack range");
+            Check(directText == "Direct attack", "Direct attack omits routine range");
             fixture.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn, AIActionIntentTargetOnHitBehavior.Fixed,
                 AIActionIntentType.AlwaysOn, "buffer-fixture:area", FixVec2.Zero, false, false);
             targetInfo.SetRangeMode(RangeMode.EnemyRadialDistance); targetInfo.SetWidth(4);
             var areaText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, false });
-            Check(areaText == "Area attack\nCircle\nRadius 4 meters", "Native AOE dimensions");
+            Check(areaText == "Circle\nRadius 4 meters", "Native AOE dimensions without generic heading");
             targetInfo.SetRangeMode(RangeMode.Cone); targetInfo.SetWidth(60); targetInfo.SetRange(new ShinyShoe.Ares.Range(0, 6));
             fixture.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn, AIActionIntentTargetOnHitBehavior.Fixed,
                 AIActionIntentType.ShowOnHover, "buffer-fixture:cone", new FixVec2(6, 0), false, false);

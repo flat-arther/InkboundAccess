@@ -185,35 +185,30 @@ namespace InkboundAccess.Buffers
             var library = WorldModel.Application.AssetLibrary;
             var intent = IncomingThreats.GetIntent(owner, world, library, Player);
             if (intent == null) return Loc.T("buffers.no_attack_shown");
-            var parts = new List<Message>
-            {
-                Message.Raw(Loc.T("buffers.attack", new { name = GameText.Key(intent.Ability.NameKey) })),
-                Message.Raw(AttackGeometry(owner, world, intent.Ability.GetTargetInfo(), intent.Direct)),
-            };
+            string directTarget = null, timing = null;
             var state = world.GetAIActionIntentDBRo().GetAIActionIntentState(owner);
             if (state.TryGetDirectAttackIntentState(out var direct, out var unused))
             {
-                parts.Add(Message.Raw(Loc.T("buffers.attack_next_turn")));
                 var target = world.GetUnitCombatDBRo().GetDirectTargetEntityHandle(owner);
                 if (target.IsValid && world.GetUnitCombatDBRo().GetHasEntity(target))
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_target", new { name = PartyName(target, world) })));
+                    directTarget = UnitNames.Get(target, world, library);
             }
             else if (state.TryGetRegularIntentState(out var regular, out var unused2))
             {
-                if (regular.ActionTiming == AIActionTimingType.OnNextTurn || regular.ActionTiming == AIActionTimingType.OnNextTurnDirectAttack)
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_next_turn")));
-                else if (regular.ActionTiming == AIActionTimingType.Immediate)
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_immediate")));
+                if (regular.ActionTiming == AIActionTimingType.Immediate) timing = Loc.T("buffers.attack_immediate");
             }
             var targets = Party(world).Select(target => new { Target = target,
-                Intent = IncomingThreats.GetIntent(owner, world, library, target) }).Where(target => target.Intent?.Hits == true).ToList();
-            parts.Add(Message.Raw(targets.Count == 0 ? Loc.T("buffers.affects_none") : Loc.T("buffers.affects", new
-            { names = Message.Join("\n", targets.Select(target => Message.Raw(PartyName(target.Target, world))).ToArray()) })));
-            foreach (var target in targets)
-                parts.Add(Message.Raw(Loc.T("buffers.target_effect", new { name = PartyName(target.Target, world),
-                    effect = Loc.T("buffers.damage", new { amount = Math.Max(0, target.Intent.Damage) }) })));
-            parts.Add(Message.Raw(AbilityDescription(intent.Ability, owner, world)));
-            return Message.Join("\n", parts.ToArray()).Resolve();
+                Intent = IncomingThreats.GetIntent(owner, world, library, target) })
+                .Where(target => target.Intent?.Hits == true && target.Intent.Ability.GetActionDataWrappers()
+                    .Any(wrapper => TeamThreats.ActionEligible(owner, target.Target, wrapper, world))).ToList();
+            var results = targets.Select(target => new PreviewReadout.Target { Id = target.Target.Handle,
+                Name = UnitNames.Get(target.Target, world, library),
+                Result = EnemyIntentReadout.Effects(target.Intent, target.Target, world, library) }).ToList();
+            foreach (var result in results)
+                if (string.IsNullOrWhiteSpace(result.Result)) result.Result = Loc.T("zones.affected");
+            return EnemyAttackReadout.Build(intent.Direct, directTarget, results,
+                intent.Direct ? null : AttackGeometry(owner, world, intent.Ability.GetTargetInfo(), false), timing,
+                GameText.Key(intent.Ability.NameKey), AbilityDescription(intent.Ability, owner, world));
         }
 
         internal static string AttackGeometry(EntityHandle owner, WorldState.IReadonly world, Data.TargetInfo.IReadonly info, bool direct)
@@ -221,20 +216,13 @@ namespace InkboundAccess.Buffers
             if (!direct && info.GetRangeMode() == RangeMode.TeamImmediate)
                 return Loc.T("threat.team_wide");
             var state = world.GetAIActionIntentDBRo().GetAIActionIntentState(owner);
-            if (direct)
-            {
-                string range = null;
-                if (state != null && state.TryGetDirectAttackIntentState(out var attack, out var unused))
-                    range = Loc.T("buffers.attack_range", new { range = BufferValues.Number(attack.MaxAbilityDistance.ToFloat()) });
-                else range = BindingPreview.ShapeForOwner(info, world.GetUnitCombatDBRo().GetDynamicTargetingIndex(owner), world, owner, default);
-                return Message.Join("\n", Message.Raw(Loc.T("buffers.attack_direct")), Message.Raw(range)).Resolve();
-            }
+            if (direct) return Loc.T("buffers.attack_direct");
             string geometry;
             if (state != null && state.TryGetRegularIntentState(out var regular, out var unused2)
                 && TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out var shape))
                 geometry = HazardBuffers.Geometry(shape, info);
             else geometry = BindingPreview.ShapeForOwner(info, world.GetUnitCombatDBRo().GetDynamicTargetingIndex(owner), world, owner, default);
-            return Message.Join("\n", Message.Raw(Loc.T("buffers.attack_area")), Message.Raw(geometry)).Resolve();
+            return geometry;
         }
 
         internal static void AddHealth(EntityHandle handle, WorldState.IReadonly world, List<string> lines, bool showZeroShield)

@@ -213,10 +213,15 @@ namespace InkboundAccess.Exploration
 
         private static string ItemLine(ScanItem item, int index)
         {
+            string position = Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count });
             string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.Raw(TargetPosition(item)),
-                Message.Raw(Describe(item)), Message.Raw(Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count }))).Resolve();
-            if (NavigationCursor.FollowScanner) NavigationCursor.ScannerTarget(item);
+                Message.Raw(Describe(item)), Message.Raw(position)).Resolve();
             SonarSystem.Review(item);
+            if (NavigationCursor.FollowScanner)
+            {
+                NavigationCursor.ScannerTarget(item, text, position);
+                return null;
+            }
             return text;
         }
 
@@ -232,6 +237,7 @@ namespace InkboundAccess.Exploration
                 GameBufferSources.AddStatuses(handle, world, details, !string.IsNullOrEmpty(units.GetPlayerId(handle)),
                     detailed: false);
                 GameBufferSources.AddBossPhases(handle, world, details, upcomingOnly: true);
+                if (!NavigationCursor.Aiming) details.Add(IncomingThreats.Compact(target.Id));
             }
             bool powerOrb = target.In("items.orbs");
             if (powerOrb) details.Add(target.State);
@@ -282,6 +288,7 @@ namespace InkboundAccess.Exploration
 
         private static void Announce(string text)
         {
+            if (string.IsNullOrWhiteSpace(text)) return;
             _announcement = text;
             _widget.Focus(announce: false);
             _widget.Announce();

@@ -106,11 +106,13 @@ Position uses the native casting origin, including casting totems, by default.
 Direction/distance queues as its own announcement first, independently of preview readiness.
 Validity changes also announce immediately. While valid aim awaits an enabled native simulation,
 the remaining inspection waits for the matching completed preview, then reads grouped binding
-results, hazards and hovered-object details in that order. Within changed binding results,
+results, changed hazards and hovered-object details in that order. A hovered object already named
+by a binding result has no second name/current-health/intent block. Within changed binding results,
 targets out precede targets in, followed by changed
 outcomes for retained targets. Telegraphs, ground hazards and aura zones never join target membership;
-zone disappearance produces no named in/out announcement. Home and / always repeat a full destination
-inspection, even on an unchanged destination, and establish the next polling baseline. K repeats
+zone disappearance produces no named in/out announcement. Home and / repeat position and results
+even on an unchanged destination, while unchanged room/clear-ground text stays silent, and establish
+the next polling baseline. K repeats
 position/direction and the hovered object's name, marker and current HP/shield. Space repeats binding
 results with damage, resulting HP/shield and status amounts; X repeats covering zones.
 Ordinary movement and polling announce changes only. Shift+K is unbound.
@@ -165,10 +167,13 @@ Space adds surviving targets' remaining HP/shield and groups identical complete 
     Inkling 3 and Inkling 4: 40 damage and lethal
 
 Different remaining HP splits the Space groups but leaves automatic damage grouping intact.
-Lethal results omit zero remaining HP. Automatic aiming hover omits HP/shield and avoids duplicating
-the grouped outgoing results; K retains current hovered-object HP/shield. Automatic hover omits
-enemy intent. A pending Space outcome request survives only
-for the same aim. Scanner browsing and R retain their short name/direction/distance/index reads.
+Lethal results omit zero remaining HP. Automatic aiming hover skips objects already identified by
+the grouped outgoing results; an unaffected hovered object retains its identity and current health.
+K retains current hovered-object HP/shield. Automatic aiming hover omits
+enemy intent. K repeats the object and never expands attack information; full enemy details remain
+in review buffers. A pending Space outcome request survives only
+for the same aim. Scanner browsing retains its independent readout when cursor following is off;
+when following is on, it supplies the coordinated cursor readout and list index instead.
 
 Home and / share automatic change tracking without “Aim following” announcements; arrows release
 tracking without “Ground aim”. Object transition sounds play during movement while speech waits for

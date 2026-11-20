@@ -26,7 +26,7 @@ namespace InkboundAccess.Exploration
         private static string _announcement, _stage;
         private static int _hoveredId = -1;
         private static int _soundObjectId = -1;
-        private static string _hoveredText, _hoveredHealth, _hoveredPreview;
+        private static string _hoveredText, _hoveredHealth, _hoveredIntent;
         private static int _player = -1;
         private static bool _initialized;
         private static float _nextHover;
@@ -519,7 +519,7 @@ namespace InkboundAccess.Exploration
             if (Active) UpdateObjectSounds();
         }
 
-        public static void ScannerTarget(ScanItem target)
+        public static void ScannerTarget(ScanItem target, string scannerReadout = null, string scannerIndex = null)
         {
             var destination = new FixVec2(target.Position.x.ToFix(), target.Position.z.ToFix());
             // A deliberate scanner jump inspects the destination even when it has not changed.
@@ -532,7 +532,7 @@ namespace InkboundAccess.Exploration
             {
                 Anchor.Place(target.Id);
             }
-            BindingPreview.RequestRead();
+            BindingPreview.RequestRead(scannerReadout, scannerIndex, scannerReadout == null ? (int?)null : target.Id);
         }
 
         private static FixVec2 ClipToMap(FixVec2 start, FixVec2 end)
@@ -624,7 +624,7 @@ namespace InkboundAccess.Exploration
             return best;
         }
 
-        internal static void ResetHoveredObject() { _hoveredId = -1; _hoveredText = _hoveredHealth = _hoveredPreview = null; }
+        internal static void ResetHoveredObject() { _hoveredId = -1; _hoveredText = _hoveredHealth = _hoveredIntent = null; }
 
         private static void UpdateObjectSounds()
         {
@@ -656,18 +656,20 @@ namespace InkboundAccess.Exploration
             var fresh = WorldModel.Collect(out var unused).Find(current => current.Id == item.Id);
             if (fresh == null) { ResetHoveredObject(); return null; }
             bool newObject = _hoveredId != fresh.Id || _hoveredText != fresh.SpokenName;
-            string health = Aiming ? null : BindingPreview.HoverHealth(fresh.Id, false);
-            string preview = groupedPreview ? null : BindingPreview.HoverPreview(fresh.Id, false);
-            bool ready = !Aiming || BindingPreview.Ready;
+            string health = BindingPreview.HoverHealth(fresh.Id, true);
+            string intent = Aiming ? null : IncomingThreats.Compact(fresh.Id);
             bool healthChanged = newObject || _hoveredHealth != health;
-            bool previewChanged = ready && (newObject || _hoveredPreview != preview);
+            bool intentChanged = newObject || _hoveredIntent != intent;
             _hoveredId = fresh.Id; _hoveredText = fresh.SpokenName; _hoveredHealth = health;
-            if (newObject || ready) _hoveredPreview = preview;
-            if (repeat) return BindingPreview.AppendHovered(fresh.SpokenName, fresh.Id, detailed: true, includeOutcome: !groupedPreview);
-            if (!newObject && !healthChanged && !previewChanged) return null;
-            if (!newObject && !healthChanged && string.IsNullOrEmpty(preview)) return null;
+            _hoveredIntent = intent;
+            // The grouped result already identifies every affected object. Still update the hover
+            // baseline so a later idle tick cannot append the same name and current health.
+            if (groupedPreview && BindingPreview.IncludesTarget(fresh.Id)) return null;
+            if (!repeat && !newObject && !healthChanged && !intentChanged) return null;
+            if (!repeat && !newObject && !healthChanged && string.IsNullOrEmpty(intent)) return null;
             return Message.Join("\n", Message.Raw(fresh.SpokenName),
-                Message.Raw(healthChanged ? health : null), Message.Raw(previewChanged ? preview : null)).Resolve();
+                Message.Raw((repeat || healthChanged) ? health : null),
+                Message.Raw((repeat || intentChanged) ? intent : null)).Resolve();
         }
 
         private static void Travel()
@@ -713,7 +715,8 @@ namespace InkboundAccess.Exploration
             var item = Hit();
             Announce(Message.Join("\n", Message.Raw(BindingPreview.PositionText()),
                 Message.Raw(item == null ? Loc.T("preview.empty") : item.SpokenName),
-                Message.Raw(item == null ? null : BindingPreview.HoverHealth(item.Id, true))).Resolve());
+                Message.Raw(item == null ? null : BindingPreview.HoverHealth(item.Id, true)),
+                Message.Raw(item == null || Aiming ? null : IncomingThreats.Compact(item.Id))).Resolve());
         }
 
         internal static FixVec2 AudioCenter => FollowCursor ? Position : PlayerPosition;

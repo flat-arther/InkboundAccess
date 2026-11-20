@@ -25,6 +25,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed enemy inspection to compact target/shape readouts, with damage and aggregated status applications on separate lines. Enemy attack buffers name each target once, group matching area results, retain area geometry, and omit routine direct range and enemy-turn reminders.
+- Changed aiming readouts to omit duplicate hovered-target descriptions. Scanner following shares the placement readout, and Home skips unchanged room and clear-ground text. K repeats compact object information without expanding details.
 - Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
 - Changed grid cursor arrows to move 0.5 meters per tap, or 0.1 meters with Shift. Holding an arrow repeats silently, and releasing the last arrow reads the final position once after movement.
 - Changed consecutive Kwillings and Glyphs gains for the same player to share one Events entry and announcement, with combined amounts and final balances.

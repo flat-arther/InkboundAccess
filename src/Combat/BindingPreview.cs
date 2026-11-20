@@ -29,6 +29,8 @@ namespace InkboundAccess.Combat
         private static string _announcedAbility;
         private static int _spokenRevision = -1, _pendingOutcomeRevision = -1;
         private static bool _readRequested;
+        private static string _scannerReadout, _scannerIndex;
+        private static int? _scannerTargetId;
         private static AimStamp _previewRequested;
         private static bool _pendingPreviewDetailed;
         private static bool _pendingOutcomeDetailed;
@@ -356,7 +358,21 @@ namespace InkboundAccess.Combat
         internal static string Append(string text, int id) => Message.Join("\n", Message.Raw(text),
             Message.Raw(HoverHealth(id, true)), Message.Raw(HoverPreview(id, true))).Resolve();
 
-        internal static void RequestRead() { _readRequested = true; }
+        internal static void RequestRead(string scannerReadout = null, string scannerIndex = null, int? scannerTargetId = null)
+        {
+            _readRequested = true;
+            _scannerReadout = scannerReadout;
+            _scannerIndex = scannerIndex;
+            _scannerTargetId = scannerTargetId;
+        }
+
+        internal static bool IncludesTarget(int id)
+        {
+            var targeting = WorldModel.Application.Targeting;
+            return (Ready && Outcomes.ContainsKey(id))
+                || targeting.GetTargetUnitHandles().Any(handle => handle.Handle == id)
+                || targeting.GetTargetUnitsAffectedByAurasHandles().Any(handle => handle.Handle == id);
+        }
         internal static void SilenceCursorRelocation(bool reset = false)
         {
             if (reset) { Readout.Reset(); ResetPosition(); _announcedAbility = null; }
@@ -366,6 +382,8 @@ namespace InkboundAccess.Combat
             _pendingOutcomeDetailed = _pendingHoverDetailed = false;
             _pendingPreviewDetailed = false;
             _previewRequested = null;
+            _scannerReadout = _scannerIndex = null;
+            _scannerTargetId = null;
         }
         internal static bool CursorReadPending => _readRequested || _spokenRevision != NavigationCursor.CursorRevision
             || _pendingOutcomeRevision == NavigationCursor.CursorRevision;
@@ -430,6 +448,7 @@ namespace InkboundAccess.Combat
             if (aiming && targeting.GetPointerPos() != NavigationCursor.Position) return;
             bool moved = _spokenRevision != NavigationCursor.CursorRevision;
             bool repeat = _readRequested;
+            if (moved && !repeat) { _scannerReadout = _scannerIndex = null; _scannerTargetId = null; }
             bool previewRepeat = _previewRequested != null && aiming
                 && _previewRequested.Matches(targeting, NavigationCursor.World);
             if (moved && _pendingOutcomeRevision != NavigationCursor.CursorRevision)
@@ -464,7 +483,8 @@ namespace InkboundAccess.Combat
             }
             _readRequested = false;
             // Orientation is independent of simulation readiness and always queues first.
-            NavigationCursor.Announce(position);
+            bool scannerBrowsing = _scannerReadout != null;
+            NavigationCursor.Announce(scannerBrowsing && !aiming ? _scannerReadout : position);
             string validity = aiming && !targeting.TargetIsValid
                 ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
             string validityReadout = null;
@@ -517,12 +537,18 @@ namespace InkboundAccess.Combat
                 _pendingPreviewDetailed = false;
             }
             string zones = (NavigationCursor.Inspecting && NavigationCursor.Position != NavigationCursor.PlayerPosition) || fullInspection
-                ? CursorZones.Read(fullInspection, force: moved || fullInspection) : null;
+                ? CursorZones.Read(false, force: moved || fullInspection) : null;
             string hover = moved || fullInspection || NavigationCursor.Inspecting
-                ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && Ready) : null;
+                ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && targeting.TargetIsValid) : null;
+            bool scannerFallback = scannerBrowsing && aiming
+                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || !IncludesTarget(_scannerTargetId.Value));
+            if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == _scannerTargetId) hover = null;
             _pendingHoverDetailed = false;
             NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
-                Message.Raw(zones), Message.Raw(hover)).Resolve());
+                Message.Raw(zones), Message.Raw(scannerFallback ? _scannerReadout : null), Message.Raw(hover),
+                Message.Raw(aiming && !scannerFallback ? _scannerIndex : null)).Resolve());
+            _scannerReadout = _scannerIndex = null;
+            _scannerTargetId = null;
         }
 
         private static void ResetPosition()
@@ -531,6 +557,8 @@ namespace InkboundAccess.Combat
             _lastPosition = _lastDistance = _lastAngle = _lastValidity = null;
             _pendingOutcomeDetailed = _pendingHoverDetailed = false;
             _pendingPreviewDetailed = false;
+            _scannerReadout = _scannerIndex = null;
+            _scannerTargetId = null;
         }
 
         internal static void ResetWalkReadout()

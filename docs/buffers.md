@@ -107,11 +107,17 @@ World item descriptions use the native equipment localization context before ent
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Both object buffers include the currently exposed enemy attack's name, formatted effect text,
-affected allies and native damage estimate. Enemy entry one groups HP and shield. Entry two is
-one complete upcoming-attack readout: direct/area attack, native range or dimensions/facing,
-exposed timing, direct target where available, currently affected allies, native damage and effect
-description. If no intent is exposed, entry two says No upcoming attack shown. Visible effects
+Both object buffers include the currently exposed enemy attack. Enemy entry one groups HP and
+shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with
+`Attacking hamada: 3 damage`, without separate Target/Affects lists, routine range or a Next enemy
+turn reminder. Status applications follow damage on a new line, for example `applies 2 Poison and
+1 Vulnerable`; repeated additions aggregate and status lists retain localized commas/and.
+Area attacks lead with the shape, then group affected party members with identical damage/status
+results, followed by dimensions/facing. Target names occur once per result group. An explicit
+Immediate timing remains when exposed. A meaningful native attack name and additional native
+effect text follow, omitting generic headings and exact repeated text. No affected party members
+is stated without promising damage to an out-of-range direct target.
+If no intent is exposed, entry two says No upcoming attack shown. Visible effects
 and other mechanics follow the attack, so shield/status counts cannot push it to a later entry.
 Visible enemy challenge buffs and status tooltips
 provide mechanics such as death effects when the game exposes them. The objective boss also

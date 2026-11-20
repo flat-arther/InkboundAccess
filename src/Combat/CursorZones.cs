@@ -94,16 +94,13 @@ namespace InkboundAccess.Combat
                 string damage = DamageAtCursor(intent, world, local);
                 string name = ThreatZones.Label(zone, world);
                 string speech = zone.Unit?.IsCombatZoneBlight == true
-                    ? Message.Join("\n", Message.Raw(name), Message.Raw(damage)).Resolve() : Loc.T("cursor.zone", new
-                {
-                    name = IncomingThreats.SourceName(owner, world),
-                    shape = IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()),
-                    damage,
-                });
+                    ? Message.Join("\n", Message.Raw(name), Message.Raw(damage)).Resolve()
+                    : AttackAreaText(IncomingThreats.SourceName(owner, world),
+                        IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()), damage, zone.Ground, concise);
                 // Zone changes belong to hazard inspection, never the binding's in/out list.
                 // Disappearing telegraphs do not imply that an entity left targeting range.
                 zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid, Name = name,
-                    Damage = damage, Speech = speech, Danger = true });
+                    Damage = zone.Ground || concise ? damage : null, Speech = speech, Danger = true });
             }
             AddAuras(world, local, position, zones, concise);
             var spawnPosition = position;
@@ -114,6 +111,9 @@ namespace InkboundAccess.Combat
 
             return zones;
         }
+
+        internal static string AttackAreaText(string name, string shape, string damage, bool ground, bool character)
+            => Loc.T(ground || character ? "cursor.zone" : "cursor.attack_area", new { name, shape, damage });
 
         internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local, bool affectedFallback = false)
         {

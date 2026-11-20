@@ -96,10 +96,20 @@ Arrow repeats leave position speech for release. After the last arrow is release
 reads the final position once if a grid step moved it, even when the rounded text is identical.
 Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
-results, hazards and the hovered object. Invalid aim and disabled prediction do not wait.
-Polar aiming speaks the changed coordinate only. Home and / always repeat the full destination
-inspection, without tracking-mode announcements, including when the destination is unchanged.
-K repeats cursor position/direction and the hovered object name, marker and current HP/shield. X repeats zones; Space repeats binding results. Regular movement and polling announce changes only.
+results, changed hazards and any hovered object not already identified by those results. Affected
+targets do not get a second name/health/intent block. Invalid aim and disabled prediction do not wait.
+Polar aiming speaks the changed coordinate only. Home and / repeat position and binding results
+or the compact object description, including on an unchanged destination; unchanged room and ground
+information stays silent. Ordinary enemy inspection reads name, current/max HP, shield and compact
+displayed intent. Direct intent says `Attacking Alex: 12 damage`, followed on a new line by
+`applies 2 Poison` when applicable. Damage and applications are separate, while status lists use
+commas/and. Area intent says its shape, adding `affecting you` and effects only when it affects the character. Repeated status
+applications aggregate, with localized commas/and. No displayed intent adds no filler line.
+Automatic aiming omits enemy intent. Intent changes under an idle inspection cursor read the changed
+intent without repeating unchanged health. Enemy attack-area entry identifies the cursor explicitly.
+K repeats cursor position/direction and the object name, marker and current HP/shield, plus compact
+intent outside aiming. It does not expand information. X repeats zones; Space repeats binding results.
+Regular movement and polling announce changes only.
 
 K and automatic cursor distance/direction readouts use the character as origin outside aiming.
 F12 > Navigation > Use casting point for cursor distance is on by default

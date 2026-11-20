@@ -9,6 +9,19 @@ unit visibility checks. Regular intents remain eligible with any presentation fl
 the native area renderer does not use that flag as a visibility gate. Native coverage and dynamic
 geometry remain authoritative.
 
+Compact enemy inspection (scanner, cursor placement and K outside aiming) reads direct intent as
+`Attacking Alex: 12 damage`, then `applies 2 Poison` on a separate line. Area intent reads only its
+shape when it does not affect the character, or `Aura affecting you: 12 damage`, followed by any
+status applications, when it does. Damage and applications never join with "and"; multiple status
+applications retain their localized comma/and list. Native
+wrapper eligibility, conditional graph exits and directly applied visible statuses supply these
+estimates; duplicate applications combine by status identity and respect stack/instance limits.
+They describe the currently displayed attack, not future status-triggered procs. Full native attack
+descriptions and geometry remain in review buffers. Automatic aiming omits this intent block.
+Cursor entry into an enemy attack area explicitly says `Cursor in ...`; it does not claim the
+character is in that area. Home repeats its target/results while unchanged ground and room text
+stays silent; X remains the explicit covering-zone repeat.
+
 Hazard review buffers list eligible affected enemies alongside allies, including sparring
 dummies affected by an attack's friendly-team action. Native geometry, team alignment,
 target status requirements and caster unlocks determine inclusion. The same entries are
