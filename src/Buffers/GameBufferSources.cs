@@ -130,6 +130,19 @@ namespace InkboundAccess.Buffers
             var world = World;
             var handle = new EntityHandle(item.Id);
             var lines = new List<string> { item.Name };
+            bool equipment = false;
+            var loot = world.GetLootDBRo();
+            var assets = WorldModel.Application.AssetLibrary;
+            if (item.Id >= 0 && loot.GetHasEntity(handle)
+                && assets.TryGetData<Data.IItemable>(loot.GetItemDataId(handle), out var data, false)
+                && data is Data.EquipmentData equipmentData)
+            {
+                var subject = ItemBufferSources.Live(Player, world, assets);
+                subject.Equipment = equipmentData;
+                subject.Item = handle;
+                lines = ItemBufferSources.EquipmentLines(subject, artwork: false).ToList();
+                equipment = true;
+            }
             // Deliberately omit scanner position and interaction state.
             var units = world.GetUnitCombatDBRo();
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
@@ -137,7 +150,7 @@ namespace InkboundAccess.Buffers
             if (unit && !enemy && !string.IsNullOrEmpty(units.GetPlayerId(handle)))
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
-            if (!string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
+            if (!equipment && !string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
             if (unit)
             {
                 if (!enemy) AddHealth(handle, world, lines, false);

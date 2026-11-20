@@ -58,6 +58,11 @@ for all 17 Logbook consumables and four illustrated definitions outside that lis
    repeating bonuses already read in the description.
 7. Artwork description.
 
+Ground vestiges and consumables use this same entry order in the Scanner and
+Navigation cursor buffers, omitting only the artwork entry. They resolve the current
+loot entity on each review gesture, including its dynamic bonuses and the local
+player's earned set counts. Stat-only items retain their bonus description.
+
 Augments have name, rarity where supplied, description, recursive keyword entries
 and finally artwork. A focused set row with its own buffer has its name first,
 then its earned set count, individual thresholds and keyword entries. Other set

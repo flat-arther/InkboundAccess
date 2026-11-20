@@ -284,7 +284,7 @@ namespace InkboundAccess.Buffers
             return Loc.T("items.art", new { text = Loc.T(Loc.Has(key) ? key : "artwork.unavailable") });
         }
 
-        private static IReadOnlyList<string> EquipmentLines(Subject subject, bool tooltip = false)
+        internal static IReadOnlyList<string> EquipmentLines(Subject subject, bool tooltip = false, bool artwork = true)
         {
             var data = subject.Equipment;
             var lines = new List<string>();
@@ -326,7 +326,7 @@ namespace InkboundAccess.Buffers
                 }
                 AddKeywords(lines, keywords, context, tooltip);
             }
-            if (!tooltip) lines.Add(Art(data.EquipmentType == EquipmentType.Usable || data.EquipmentType == EquipmentType.WorldItem
+            if (!tooltip && artwork) lines.Add(Art(data.EquipmentType == EquipmentType.Usable || data.EquipmentType == EquipmentType.WorldItem
                 ? "consumable" : "vestige", data.Guid));
             return lines;
         }
