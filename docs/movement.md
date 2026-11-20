@@ -15,9 +15,12 @@ these announcements. Ordinary cursor-follow movement does not duplicate the zone
 independent cursor inspection and explicit K/X reads retain their existing descriptions.
 
 Space (`BindingReadPreview`) reads details of every temporary zone covering the character when
-no binding is being aimed: source, native shape/dimensions, direct compass bearing for directional
-shapes (for example east 90 degrees or northeast 45 degrees), conditional damage or aura effect
-name, and currently eligible visible affected unit names. Harmful zones precede helpful ones.
+no binding is being aimed: source, native shape/dimensions and direct compass bearing for directional
+shapes (for example east 90 degrees or northeast 45 degrees) first, then affected targets grouped
+by identical estimated results, followed by the native effect description once. This shares the
+hazard buffer layout without cursor estimates. Allies and enemies are included when native
+coverage and action eligibility apply. Targets without positive estimated damage read Affected;
+future activations are not inferred. Harmful zones precede helpful ones.
 Bearings increase clockwise from north 0 degrees; circles, rings and auras omit them. Spawn
 markers have footprint details but no affected-unit claim. No coverage says No active zones.
 This explicit read does not move the cursor or consume automatic transitions. While aiming,

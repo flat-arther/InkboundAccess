@@ -115,13 +115,13 @@ namespace InkboundAccess.Combat
             return zones;
         }
 
-        internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local)
+        internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local, bool affectedFallback = false)
         {
             var previous = _damageWorld;
             try
             {
                 _damageWorld = world;
-                return CollectDamage(intent, world, local);
+                return CollectDamage(intent, world, local, affectedFallback);
             }
             finally { _damageWorld = previous; }
         }
@@ -142,7 +142,7 @@ namespace InkboundAccess.Combat
             finally { _damageWorld = previous; }
         }
 
-        private static string CollectDamage(IncomingThreats.Intent intent, WorldState.IReadonly world, EntityHandle local)
+        private static string CollectDamage(IncomingThreats.Intent intent, WorldState.IReadonly world, EntityHandle local, bool affectedFallback)
         {
             var library = WorldModel.Application.AssetLibrary;
             var units = world.GetUnitCombatDBRo();
@@ -151,6 +151,7 @@ namespace InkboundAccess.Combat
             foreach (var wrapper in intent.Ability.GetActionDataWrappers())
             {
                 if (wrapper.GetSelfOnly() ? intent.Owner != local : (wrapper.GetTeamAlignment() & alignment) == 0) continue;
+                if (affectedFallback && !TeamThreats.ActionEligible(intent.Owner, local, wrapper, world)) continue;
                 var action = wrapper.GetAction();
                 AIIntentUISystemHelper.CalculatePredictedDamageFromAction(intent.Owner, EntityHandle.InvalidEntity, local,
                     action, 0, intent.Ability, Handle<AbilityInUse>.Invalid, null, Handle<StatusEffect>.Invalid,
@@ -160,6 +161,7 @@ namespace InkboundAccess.Combat
                     ? GameText.Key(key) : null;
                 amounts.Add(new IncomingThreats.DamageSource { Damage = damage, DamageType = type });
             }
+            if (amounts.Count == 0 && affectedFallback) return Loc.T("zones.affected");
             if (amounts.Count == 0) amounts.Add(new IncomingThreats.DamageSource { Damage = 0 });
             return IncomingThreats.DamageText(amounts);
         }

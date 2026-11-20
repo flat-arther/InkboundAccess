@@ -110,23 +110,32 @@ namespace InkboundAccess.Buffers
         internal static IEnumerable<ReviewBuffer> NavigationCursorBuffers()
         {
             if (!Available || !NavigationCursor.InitializedForWorld) yield break;
-            var item = NavigationCursor.Hit();
+            var item = NavigationSubject();
             if (item == null) yield break;
             int id = item.Id;
-            if (!WorldModel.Collect(out var unused).Exists(i => i.Id == id)) yield break;
             string context = Context;
             yield return new ReviewBuffer(NavKey(id), Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || !NavigationCursor.InitializedForWorld) return Array.Empty<string>();
-                var current = NavigationCursor.Hit();
-                var live = WorldModel.Collect(out var origin).Find(i => i.Id == id);
-                return current?.Id == id && live != null ? ObjectLines(live, true) : Array.Empty<string>();
+                var current = NavigationSubject();
+                return current?.Id == id ? ObjectLines(current, true) : Array.Empty<string>();
             });
+        }
+
+        // Ordinary objects retain hover priority; zones are review-only subjects.
+        internal static ScanItem NavigationSubject()
+        {
+            var items = WorldModel.Collect(out var unused, includeTelegraphs: true,
+                comparisonOrigin: NavigationCursor.Position.FixVec2ToVector3());
+            var hit = NavigationCursor.Hit();
+            return hit != null ? items.Find(item => item.Id == hit.Id)
+                : items.Find(item => item.HazardKey != null && item.IsHere);
         }
 
         internal static IReadOnlyList<string> ObjectLines(ScanItem item, bool navigation)
         {
             GameText.Localization = WorldModel.Application.GetLocalizationRo();
+            if (item.HazardKey != null) return HazardBuffers.ObjectLines(item);
             var world = World;
             var handle = new EntityHandle(item.Id);
             var lines = new List<string> { item.Name };

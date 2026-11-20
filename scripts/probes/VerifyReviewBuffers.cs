@@ -140,10 +140,19 @@ public static class InkboundProbe
             fixture.GetWorldBoardDB().SetEntityPosition(ally, new FixVec2(0, 8));
             var hazardType = assembly.GetType("InkboundAccess.Buffers.HazardBuffers").GetNestedType("Hazard", BindingFlags.NonPublic);
             var hazard = Activator.CreateInstance(hazardType, true);
+            foreach (var target in new[] { player, ally, owner })
+                fixture.GetUnitCombatDB().SetStat(target, "nJj1wHLS", 100);
             var ability = new Data.AbilityData();
             var targetInfo = new Data.TargetInfo(); targetInfo.SetRangeMode(RangeMode.EnemyRadialDistance); targetInfo.SetWidth(4);
             typeof(Data.TargetInfo).GetField("teamAlignment", Instance).SetValue(targetInfo, TeamAlignment.Opponent);
             typeof(Data.AbilityData).GetField("targetInfo", Instance).SetValue(ability, targetInfo);
+            object wrapper = new Data.ActionDataWrapper();
+            typeof(Data.ActionDataWrapper).GetField("teamAlignment", Instance).SetValue(wrapper, TeamAlignment.Opponent);
+            var action = new Data.ActionData();
+            typeof(Data.ActionData).GetField("actionGraph", Instance).SetValue(action, new Data.ActionGraph());
+            typeof(Data.ActionDataWrapper).GetField("actionData", Instance).SetValue(wrapper, action);
+            typeof(Data.AbilityData).GetField("actionDataWrappers", Instance).SetValue(ability,
+                new Data.GenericSerializedListData<Data.ActionDataWrapper>(new List<Data.ActionDataWrapper> { (Data.ActionDataWrapper)wrapper }));
             hazardType.GetField("Owner", Instance).SetValue(hazard, owner);
             hazardType.GetField("Ability", Instance).SetValue(hazard, ability);
             hazardType.GetField("Target", Instance).SetValue(hazard, FixVec2.Zero);

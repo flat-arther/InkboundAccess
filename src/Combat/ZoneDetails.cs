@@ -30,17 +30,14 @@ namespace InkboundAccess.Combat
                 if (threat.TeamWide || !ThreatZones.Covers(threat, world, local, position)) continue;
                 harmful.Add(Message.Join("\n",
                     Message.Raw(IncomingThreats.SourceName(threat.Owner, world)),
-                    Message.Raw(ZoneShapeText.Describe(threat.Shape, threat.Intent.Ability.GetTargetInfo())),
-                    Message.Raw(CursorZones.DamageAtCursor(threat.Intent, world, local)),
-                    Message.Raw(Affecting(world, target => TeamThreats.Affects(threat, target, world, out _)))));
+                    Message.Join("\n", HazardBuffers.ThreatLines(threat, world).Select(text => Message.Raw(text)).ToArray())));
             }
             foreach (var aura in AuraZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle).ThenBy(zone => zone.Aura.Guid))
             {
                 if (!AuraZones.Covers(aura, local, world, position)) continue;
                 var block = Message.Join("\n", Message.Raw(WorldObjectNames.Totem(aura.Data)),
-                    Message.Raw(ZoneShapeText.Describe(aura.Shape, aura: true)),
                     Message.Raw(GameText.Key(aura.Aura.NameKey)),
-                    Message.Raw(Affecting(world, target => AuraZones.Affects(aura, target, world))));
+                    Message.Join("\n", HazardBuffers.AuraLines(aura, world).Select(text => Message.Raw(text)).ToArray()));
                 (aura.Hostile ? harmful : helpful).Add(block);
             }
             var point = new ZoneBoundary.Point(position.X.ToFloat(), position.Y.ToFloat());

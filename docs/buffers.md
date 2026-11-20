@@ -125,19 +125,36 @@ buffers above. There is no turn-forecast buffer; existing I/Alt+I controls are u
 
 The title is `Hazard: {name}`. It is not repeated as a content entry.
 
+Focused hazards in Scanner and Navigation cursor use the same entries below, without
+an extra name or generic description entry. Scanner inspection works even outside the
+selected hazard. Navigation cursor reviews a covering hazard when no ordinary object
+is under the cursor; overlapping hazards remain individually available in the hazard buffers.
+
 1. Geometry and facing use the [shared shape catalog](targeting.md): Aura/Circle radius, Ring
    inner-to-outer radius, Line/Projectile length and width, or Cone angle and reach. Positive
    minimum reach is included; zero minimums are omitted. One facing phrase includes compass
    direction and clockwise degrees from north. Fully circular shapes have no facing. Scaling circles
    include their authored/equal native damage-band boundaries. Dynamic shapes use the current
    targeting index and native arc resolution rather than generic ability dimensions.
-2. Affected allies: You first when affected, followed by affected living friendly units in the
-   same combat zone. This uses **actual positions**, native target coverage and team filters.
-   It explicitly says when no party members are affected.
-3. Effects: the native formatted ability/aura description, then native per-target damage with
-   damage-type wording for affected allies. If the player is outside the hazard, an explicitly
-   labeled `At cursor` entry estimates damage to the player there, independently of the actual
-   affected-allies list. Damage calculations use copied worlds and retain native scaling.
+2. Grouped results use the aiming readout's formatter, with one entry per distinct result:
+   `You and Ally: 20 damage`, then `Sparring Dummy 1 and Sparring Dummy 2: Affected`, for example.
+   There is no separate affected-unit list. Equal results group; different damage amounts/types
+   stay separate. Eligible targets without positive estimated damage read `Affected`; this does
+   not claim a future activation. Auras group their eligible targets under `Affected` as well.
+   The local player's group comes first, followed by other groups in ally/enemy order.
+   Target checks use **actual positions**, native coverage, team filters, action status requirements
+   and caster unlock gates. Dead, pending-spawn, despawned, suspended and other-arena units are
+   excluded. No eligible targets says `Affects no units`.
+3. `At cursor` appears only when the player is eligible at the cursor position and that result
+   differs from their actual-position result (including being unaffected there). It is omitted
+   for team-wide effects. Estimates use copied worlds and retain native distance scaling.
+4. The native formatted ability/aura description appears once, last. Team-wide effects retain
+   a separate timing/target-selection entry without repeating geometry, target names or description.
+
+Space outside aiming uses these same geometry-first entries for each zone covering the character,
+with its source identifying the block. It omits cursor estimates and keeps harmful zones before
+helpful ones. Space while aiming retains the binding preview. Spawn markers use geometry and
+their explanation, without affected-unit claims.
 
 Overlapping hazards remain separate buffers. Hazard sources are available during the active
 player turn; direct attacks belong to the source object's buffer. Telegraph keys include their
@@ -146,7 +163,7 @@ Ground hazards use the same shared zone filter as sounds and cursor readouts, in
 blight/lava controllers whose ordinary unit viewer is hidden. Cursor coverage still uses native
 targeting rather than the unit's center.
 
-Team-wide effects use a non-geometric buffer with native timing, eligible allies, effect and
+Team-wide effects use a non-geometric buffer with native timing, eligible units, effect and
 conditional damage. They have no invented local boundary. Aura buffers now share `AuraZones`
 eligibility with scanner and audio, including native removal, active/unlock and team gates.
 
@@ -170,6 +187,9 @@ retaining pooled callback components. Gameplay sources detach outside World.
 `scripts/test-buffers.ps1` (or `dotnet run --project tests/Buffers/BufferChecks.csproj`) checks live refresh, cycle/wrap order,
 priority and silent selection, bounds, empty/vanished sources, registration disposal and callback
 failure recovery, remaining movement, bearings and cursor preferences.
+`tests/Buffers/test-hazards.ps1` runs the installed hazard target collector against isolated native
+world fixtures, checking mixed-team/status-gated targeting, coverage and unit lifecycle filters
+without launching the game.
 `scripts/probes/VerifyReviewBuffers.cs` additionally exercises isolated Unity-thread UI and native
 model fixtures: trapped-input global gestures, live Interface text, focus preservation, vanished-source
 fallback, initial-press speech silencing, lifecycle, shape dimensions/facing, movement from native stats,

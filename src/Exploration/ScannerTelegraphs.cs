@@ -37,6 +37,7 @@ namespace InkboundAccess.Exploration
                 string key = zone.Handle + ":" + spawn.Key;
                 if (!Ids.TryGetValue(key, out int id)) Ids.Add(key, id = _nextId++);
                 var item = new ScanItem { Id = id, IsZone = true, IsHere = spawn.Shape.Contains(point),
+                    HazardKey = spawn.Key,
                     Name = IncomingSpawns.Name(spawn.Owner, world, local), Description = Loc.T("spawns.description"),
                     Position = new Vector3((float)edge.X, 0, (float)edge.Z) };
                 item.Nodes.Add("combat.spawns");
@@ -67,6 +68,7 @@ namespace InkboundAccess.Exploration
                     var item = new ScanItem
                     {
                         Id = id,
+                        HazardKey = "hazard:" + owner.Handle + ":" + ability.Guid + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn(),
                         IsZone = true,
                         IsHere = isHere,
                         Name = ThreatZones.Label(threat, world),
@@ -98,6 +100,7 @@ namespace InkboundAccess.Exploration
                     DamagePreviewType.TotemAuraState, world, app.AssetLibrary, out var context))
                     description = GameText.Format(aura.Aura.DescriptionKey, context);
                 var item = new ScanItem { Id = id, IsZone = true,
+                    HazardKey = aura.Key,
                     IsHere = comparisonOrigin.HasValue ? AuraZones.Covers(aura, local, world,
                         new FixVec2(origin.x.ToFix(), origin.z.ToFix())) : AuraZones.Affects(aura, local, world),
                     Name = Loc.T("zones.source_shape", new { name = WorldObjectNames.Totem(aura.Data),

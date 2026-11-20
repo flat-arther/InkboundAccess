@@ -9,6 +9,12 @@ unit visibility checks. Regular intents remain eligible with any presentation fl
 the native area renderer does not use that flag as a visibility gate. Native coverage and dynamic
 geometry remain authoritative.
 
+Hazard review buffers list eligible affected enemies alongside allies, including sparring
+dummies affected by an attack's friendly-team action. Native geometry, team alignment,
+target status requirements and caster unlocks determine inclusion. The same entries are
+used when reviewing a focused hazard in Scanner or Navigation cursor. These are current
+targeting checks, not simulations of future activations or other conditional effects.
+
 Blight Pools are local circles. Lava puddles are separate local hazards whose footprints
 depend on the variant, including circles and lines. Creeping Blight spreads inward from the
 arena boundary and shrinks the clear ground. Pool readouts use the resolved footprint to
@@ -26,7 +32,10 @@ Unchanged membership and damage changes alone stay silent. Room/passage location
 single current environment with no On/Off wording; there is no temporary clear-ground zone.
 Loading establishes the initial membership silently. Audio settings and cursor placement do not
 disable speech. Space (`BindingReadPreview`) while not aiming reads all character-covered zones
-with source, shape, dimensions, directional bearing, damage/effect and visible affected units.
+with source, shape, dimensions and directional bearing first, then grouped target results and
+the native effect description once. Equal results share names as in aiming; eligible targets
+without positive estimated damage read Affected. The same layout is used in hazard buffers,
+which can additionally show a distinct applicable At cursor estimate.
 This is current native eligibility/coverage, not a future guarantee or proc simulation. See
 [Movement](movement.md) for control details; X continues to inspect the cursor.
 

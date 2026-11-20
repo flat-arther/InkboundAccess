@@ -24,6 +24,19 @@ internal static class PreviewChecks
         Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
         Equal("", Message.Raw(null).Resolve());
         Equal("24 damage", Message.Join("\n", Message.Raw(null), Message.Raw("24 damage")).Resolve());
+        var hazardTargets = new List<PreviewReadout.Target>
+        {
+            new PreviewReadout.Target { Id = 1, Name = "You", Result = "20 damage" },
+            new PreviewReadout.Target { Id = 2, Name = "Ally", Result = "20 damage" },
+            new PreviewReadout.Target { Id = 3, Name = "Dummy 1", Result = "Affected" },
+            new PreviewReadout.Target { Id = 4, Name = "Dummy 2", Result = "Affected" },
+            new PreviewReadout.Target { Id = 5, Name = "Enemy", Result = "10 damage" },
+        };
+        var hazardEntries = new PreviewReadout().Entries(hazardTargets, repeat: true);
+        Equal("3", hazardEntries.Count.ToString());
+        Equal("You and Ally: 20 damage", hazardEntries[0]);
+        Equal("Dummy 1 and Dummy 2: Affected", hazardEntries[1]);
+        Equal("Enemy: 10 damage", hazardEntries[2]);
         var readout = new PreviewReadout();
         var targets = new List<PreviewReadout.Target> { Target(1, "lethal"), Target(2, "lethal"), Target(3, "24 damage"), Target(4, "Burn") };
         Equal("Inkling 1 and Inkling 2: lethal\nInkling 3: 24 damage\nInkling 4: Burn", readout.Read(targets, false));

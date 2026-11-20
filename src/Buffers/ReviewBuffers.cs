@@ -21,6 +21,7 @@ namespace InkboundAccess.Buffers
         private readonly IDisposable _focusSubscription;
         private string _context;
         private int? _scanner, _navigation;
+        private int _cursorRevision = -1;
         private float _nextCheck;
         public BufferCollection Collection { get; }
 
@@ -49,7 +50,7 @@ namespace InkboundAccess.Buffers
                     string preferred = null;
                     if (GameBufferSources.Available && e.FocusedWidget?.Id == "navigation" && NavigationCursor.InitializedForWorld)
                     {
-                        var item = NavigationCursor.Hit();
+                        var item = GameBufferSources.NavigationSubject();
                         if (item != null) preferred = GameBufferSources.NavKey(item.Id);
                     }
                     Collection.AutoSelect(preferred);
@@ -88,11 +89,21 @@ namespace InkboundAccess.Buffers
             {
                 if (_context != null) Collection.AutoSelect();
                 _context = null; _scanner = _navigation = null;
+                _cursorRevision = -1;
                 return;
             }
             string context = GameBufferSources.Context;
             int? scanner = Scanner.SelectedId;
-            int? navigation = NavigationCursor.InitializedForWorld && NavigationCursor.CursorSettled ? NavigationCursor.Hit()?.Id : _navigation;
+            bool inspectCursor = force || context != _context || _cursorRevision != NavigationCursor.CursorRevision;
+            int? navigation = _navigation;
+            if (NavigationCursor.InitializedForWorld && NavigationCursor.CursorSettled)
+            {
+                var hit = NavigationCursor.Hit();
+                navigation = hit?.Id;
+                if (hit == null)
+                    navigation = inspectCursor || _navigation >= 0 ? GameBufferSources.NavigationSubject()?.Id : _navigation;
+            }
+            if (NavigationCursor.CursorSettled) _cursorRevision = NavigationCursor.CursorRevision;
             bool changed = context != _context || scanner != _scanner || navigation != _navigation;
             string preferred = scanner != _scanner && scanner.HasValue ? GameBufferSources.ScannerKey(scanner.Value)
                 : navigation != _navigation && navigation.HasValue ? GameBufferSources.NavKey(navigation.Value) : null;

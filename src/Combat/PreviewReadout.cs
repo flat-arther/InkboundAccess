@@ -18,6 +18,9 @@ namespace InkboundAccess.Combat
         internal void Reset() => _previous = null;
 
         internal string Read(IList<Target> targets, bool repeat)
+            => Message.Join("\n", Entries(targets, repeat).Select(text => Message.Raw(text)).ToArray()).Resolve();
+
+        internal IReadOnlyList<string> Entries(IList<Target> targets, bool repeat)
         {
             var lines = new List<Message>();
             if (!repeat && _previous != null)
@@ -49,7 +52,7 @@ namespace InkboundAccess.Combat
                 lines.Add(Message.Localized(Loc.Table, "binding.no_targets"));
             _previous = targets.ToDictionary(t => t.Id,
                 t => new Target { Id = t.Id, Name = t.Name, Result = t.Result });
-            return Message.Join("\n", lines.ToArray()).Resolve();
+            return lines.Select(line => line.Resolve()).ToArray();
         }
     }
 }

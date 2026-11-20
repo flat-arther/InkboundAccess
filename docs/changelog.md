@@ -16,7 +16,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added grouped Critical Charge announcements in Events. Your entry names the charged bindings. A teammate's entry names the player and gives the count when they gain multiple charges together.
 - Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
 - Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.
-- Added detailed current-zone readouts on Space when no binding is being aimed, including sources, shapes, dimensions, directional bearings, damage or effect names, and affected units. Space retains the binding preview while aiming.
+- Added detailed current-zone readouts on Space when no binding is being aimed: geometry first, targets grouped by matching results, and the effect description once. Space retains the binding preview while aiming.
 - Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
 - Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
 - Added a cursor position readout when you stop walking while aiming. Polar aim reads whichever coordinates changed, distance, bearing, or both. Grid aim uses your direction settings.
@@ -25,6 +25,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
 - Changed grid cursor arrows to move 0.5 meters per tap, or 0.1 meters with Shift. Holding an arrow repeats silently, and releasing the last arrow reads the final position once after movement.
 - Changed consecutive Kwillings and Glyphs gains for the same player to share one Events entry and announcement, with combined amounts and final balances.
 - Changed exits and open passages to use distinct sonar sounds.
@@ -54,6 +55,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed hazard readouts omitting affected enemies, including eligible sparring dummies. Native team, status and unlock requirements determine which targets and damage actions apply.
 - Fixed ground vestige and consumable buffers in the scanner and navigation cursor so they include the same rarity, bonuses, sets and keyword explanations as item buffers, omitting only artwork descriptions.
 - Fixed co-op binding controls so you can select and aim while a teammate's binding resolves. Enter keeps the cast pending until resolution and a current preview are ready, preserving damage warnings; changing aim or canceling discards the pending cast.
 - Fixed Delete in Equipment so it drops the focused vestige when the game allows it.
