@@ -1,5 +1,10 @@
 # Turns and ending/resuming
 
+Teammate binding resolution does not add a mod lock to End turn or Resume turn. These use the
+native button's current availability. Incoming forecast requests remain pending while the game
+temporarily disables simulation during action resolution, then compute from current state.
+Turn, player, equipment and scanner inspection do not require that execution lock to clear.
+
 | Key | Action ID | Readout or action |
 | --- | --- | --- |
 | T | `ReadTurn` | Current native turn number, then names of players still taking their turn in your arena; during the enemy phase, the number followed by Enemies' turn |

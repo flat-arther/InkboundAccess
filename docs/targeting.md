@@ -1,5 +1,11 @@
 # Binding targeting and combat previews
 
+In co-op, a teammate resolving a binding does not block selecting or aiming your own binding.
+Pressing Enter during that brief native execution lock says Cast pending until the current
+action finishes. The confirmation waits for the lock to clear and a current damage preview;
+any damage warning still requires another Enter. Changing aim or binding, canceling, changing
+turn, or leaving gameplay cancels the pending confirmation. Execution never bypasses native locks.
+
 When a completed native cast preview predicts damage to you from a hazard or another external
 source, or a visible status addition from an opposing source, Enter first readies the cast and
 announces the source, effect and damage or status stack count. Enter again

@@ -50,7 +50,9 @@ namespace InkboundAccess.Combat
             if (app.Targeting.CinematicIsPlaying) return Loc.T("binding.cinematic");
             if (!NavigationCursor.Active || app.GamepadUIContextSystem.Mode.BlocksWorldInputs())
                 return Loc.T("binding.input_blocked");
-            if (app.Targeting.IsTargetingBeginLocked || app.Targeting.IsTargetingFinalizeLocked)
+            // Finalize locks also cover teammates resolving bindings. Native controls still
+            // allow selection/aiming then; only execution and simulation must wait.
+            if (app.Targeting.IsTargetingBeginLocked)
                 return Loc.T("binding.action_locked");
             return ResourceFailure(world, player, ability, app.AssetLibrary);
         }

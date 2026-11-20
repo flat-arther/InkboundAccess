@@ -1268,6 +1268,7 @@
   "binding.cinematic": "Wait for the cinematic to finish",
   "binding.input_blocked": "Close the current screen before casting",
   "binding.action_locked": "Wait for the current action to finish",
+  "binding.cast_queued": "Cast pending until the current action finishes",
   "binding.totem_missing": "Requires {name}. No casting totem is present",
   "binding.totem_unavailable": "Cannot cast from {name} in this combat",
   "binding.unwalkable_target": "Cannot cast at that location. Choose walkable ground",
