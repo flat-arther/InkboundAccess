@@ -452,9 +452,9 @@ public static class SettingsChecks
         ConfigEntryBase Person(string key) => config[new ConfigDefinition("Events log participants", key)];
         void Set(ConfigEntryBase entry, string mode) => entry.BoxedValue = Enum.Parse(entry.DefaultValue.GetType(), mode);
         Check(Category("Combat").BoxedValue.ToString() == "LogOnly", "Legacy speech-off migrates enabled categories to log only");
-        Check(Category("Binding").BoxedValue.ToString() == "Disabled", "Legacy disabled category stays disabled");
+        Check(Category("Actions").BoxedValue.ToString() == "Disabled", "Legacy disabled category stays disabled");
         Check(Person("Enemies").BoxedValue.ToString() == "Disabled", "Legacy disabled participant stays disabled");
-        Check(Category("Binding").DefaultValue.ToString() == "LogAndSpeech", "Reset defaults independent of migrated saved values");
+        Check(Category("Actions").DefaultValue.ToString() == "LogAndSpeech", "Reset defaults independent of migrated saved values");
         Check(!config.Any(p => p.Key.Section == "Events log"), "Legacy booleans retired");
         var entryType = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.LogEntry");
         var entry = Activator.CreateInstance(entryType, true);
@@ -488,6 +488,51 @@ public static class SettingsChecks
         var loaded = new ConfigFile(prefix + ".cfg", false);
         Call(log, "InitializeSettings", loaded);
         Check(loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue.ToString() == "LogAndSpeech"
-            && loaded[new ConfigDefinition("Events log categories", "Binding")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart without remigration");
+            && loaded[new ConfigDefinition("Events log categories", "Actions")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart without remigration");
+        Check(loaded.Count(p => p.Key.Section == "Events log categories") == 10
+            && !loaded.Any(p => p.Key.Section == "Events log categories" && new[] { "Binding", "Consumable", "Equipment", "Status", "Quests", "Stats" }.Contains(p.Key.Key)),
+            "Migration removes retired event types and exposes the agreed ten types");
+        var screen = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.EventLogScreen");
+        var journal = log.GetField("Journal", Static).GetValue(null);
+        var history = (System.Collections.IList)journal.GetType().GetField("Entries", fields).GetValue(journal);
+        var saved = history.Cast<object>().ToArray(); history.Clear();
+        object Row(long id, string type, string text)
+        {
+            var row = Activator.CreateInstance(entryType, true);
+            entryType.GetField("Id", fields).SetValue(row, id);
+            entryType.GetField("Text", fields).SetValue(row, text);
+            categoryField.SetValue(row, Enum.Parse(categoryField.FieldType, type));
+            peopleField.SetValue(row, Enum.Parse(peopleField.FieldType, "Self"));
+            return row;
+        }
+        try
+        {
+            history.Add(Row(500, "Combat", "Recorded combat")); history.Add(Row(501, "Actions", "Recorded action"));
+            Call(screen, "Open");
+            var eventRoot = manager.Get("events");
+            var actionRow = manager.Get("events:entry:501");
+            var checkbox = (Checkbox)manager.Get("events:filter:Combat");
+            Check(checkbox.IsChecked && manager.Get("events:filter:Currency") is Checkbox,
+                "Event review exposes type checkboxes rather than delivery dropdowns");
+            var outputChoice = loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue;
+            manager.SetFocus(checkbox, announce: false);
+            checkbox.SetChecked(false, announce: false); Call(screen, "Tick");
+            Check(manager.Get("events:entry:500") == null && manager.Get("events:entry:501") == actionRow,
+                "Review checkbox hides only matching rows and retains unaffected widgets");
+            Check(manager.FocusedWidget == checkbox && manager.Get("events") == eventRoot,
+                "Review filtering retains its root and checkbox focus");
+            Check(loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue.Equals(outputChoice)
+                && history.Count == 2, "UI filtering neither writes output settings nor deletes history");
+            checkbox.SetChecked(true, announce: false); Call(screen, "Tick");
+            Check(manager.Get("events:entry:500") != null && manager.FocusedWidget == checkbox,
+                "Rechecking restores recorded rows without moving focus");
+            Set(loaded[new ConfigDefinition("Events log categories", "Combat")], "Disabled"); Call(screen, "Tick");
+            Check(checkbox.IsChecked && manager.Get("events:entry:500") != null,
+                "Mod delivery changes do not alter review checkboxes or hide retained history");
+        }
+        finally
+        {
+            Call(screen, "Close"); history.Clear(); foreach (var row in saved) history.Add(row);
+        }
     }
 }

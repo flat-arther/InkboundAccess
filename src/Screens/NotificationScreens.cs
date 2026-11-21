@@ -138,7 +138,7 @@ namespace InkboundAccess.Screens
         {
             var visual = presentation.Banner;
             string title, primary = "", secondary = "";
-            var category = LogCategory.Quests;
+            var category = LogCategory.Progression;
             switch (presentation.Type)
             {
                 case NotificationType.LevelUp:

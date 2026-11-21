@@ -5,7 +5,7 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess.Events
 {
-    internal enum LogCategory { Combat, Status, Binding, Consumable, Equipment, Resources, Progression, Quests, Stats }
+    internal enum LogCategory { Combat, Turns, Actions, Effects, Resources, Currency, Items, Upgrades, Progression, Exploration }
     [Flags] internal enum LogPeople { Self = 1, Allies = 2, Enemies = 4 }
 
     // Only copied values live here. No pooled events, Components, Unity viewers or live entities.
@@ -14,7 +14,11 @@ namespace InkboundAccess.Events
         internal string Kind, Source, Target, Effect, OtherEffect, EffectId, Detail, DamageType;
         internal int SourceId, TargetId, Amount, HealthLoss, ShieldLoss;
         internal long CurrencyAmount, Balance, StatDelta;
-        internal bool Critical;
+        internal bool Critical, Counter;
+        internal int PreviousStacks, NewStacks;
+        internal int[] ReadUnits;
+        internal string Cause;
+        internal bool AdditiveDamage;
         internal LogCategory Category;
         internal LogPeople People;
     }
@@ -33,10 +37,53 @@ namespace InkboundAccess.Events
         internal const int Capacity = 1000;
         internal readonly List<LogEntry> Entries = new List<LogEntry>();
         private readonly List<LogFact> _pending = new List<LogFact>();
+        private readonly List<LogFact> _currencyPending = new List<LogFact>();
         private readonly List<LogFact> _turnStartCharges = new List<LogFact>();
         private long _nextId;
         internal int Revision { get; private set; }
-        internal void Add(LogFact fact) => _pending.Add(fact);
+        internal bool HasCurrencyGains => _currencyPending.Count > 0;
+        internal void ReleaseCurrency(int? target = null)
+        {
+            var gains = _currencyPending.Where(f => !target.HasValue || f.TargetId == target.Value).ToList();
+            _pending.AddRange(gains);
+            foreach (var gain in gains) _currencyPending.Remove(gain);
+        }
+        internal void Add(LogFact fact)
+        {
+            if (fact.Kind == "currency_gain") { _currencyPending.Add(fact); return; }
+            // Finish this recipient's gains before spending. Other players can keep
+            // collecting their own rewards, and later gains never net against this loss.
+            if (fact.Kind == "currency_loss") ReleaseCurrency(fact.TargetId);
+            // A HUD counter's remove/recreate pair is a recalculation. Ordinary
+            // statuses retain real consumption and reapplication events.
+            if (fact.Counter && fact.Kind == "gain")
+            {
+                int index = _pending.FindLastIndex(f => f.Counter && f.TargetId == fact.TargetId
+                    && f.SourceId == fact.SourceId && f.EffectId == fact.EffectId);
+                if (index >= 0)
+                {
+                    var loss = _pending[index];
+                    if (loss.Kind == "loss" && loss.NewStacks == 0 && fact.PreviousStacks == 0)
+                    {
+                        int delta = fact.NewStacks - loss.PreviousStacks;
+                        if (delta == 0) _pending.RemoveAt(index);
+                        else
+                        {
+                            loss.Kind = delta > 0 ? "gain" : "loss";
+                            loss.Amount = Math.Abs(delta);
+                            loss.NewStacks = fact.NewStacks;
+                            loss.Detail = fact.Detail;
+                            loss.ReadUnits = loss.ReadUnits == null || fact.ReadUnits == null ? null
+                                : loss.ReadUnits.Concat(fact.ReadUnits).Distinct().ToArray();
+                            _pending.RemoveAt(index);
+                            _pending.Add(loss);
+                        }
+                        return;
+                    }
+                }
+            }
+            _pending.Add(fact);
+        }
         internal void HoldTurnStartCharge(LogFact fact) => _turnStartCharges.Add(fact);
         internal void ClearTurnStartCharges() => _turnStartCharges.Clear();
         internal void ReleaseTurnStartCharges()
@@ -54,8 +101,11 @@ namespace InkboundAccess.Events
             _pending.Insert(first < 0 ? 0 : first, fact);
         }
 
-        internal List<LogEntry> Flush()
+        internal List<LogEntry> Flush() => FlushCore(includeCurrency: true);
+        internal List<LogEntry> FlushImmediate() => FlushCore(includeCurrency: false);
+        private List<LogEntry> FlushCore(bool includeCurrency)
         {
+            if (includeCurrency) ReleaseCurrency();
             var result = new List<LogEntry>();
             while (_pending.Count > 0)
             {
@@ -63,22 +113,30 @@ namespace InkboundAccess.Events
                 List<LogFact> group;
                 if (first.Kind == "currency_gain")
                 {
-                    // Only consecutive gains for this player share a reward readout.
-                    // Spending and intervening events must retain their chronological position.
-                    group = _pending.TakeWhile(f => f.Kind == first.Kind && f.TargetId == first.TargetId
-                        && f.Category == first.Category && f.People == first.People).ToList();
+                    group = _pending.TakeWhile(f => !(f.Kind == "currency_loss" && f.TargetId == first.TargetId))
+                        .Where(f => f.Kind == first.Kind && f.TargetId == first.TargetId
+                            && f.Category == first.Category && f.People == first.People).ToList();
                 }
                 else if (first.Kind == "gain" || first.Kind == "loss")
                 {
-                    // An opposite status change is a chronological barrier. Within that
-                    // window combine subjects only when their complete effect sets match.
-                    var subjects = _pending.TakeWhile(f => !(first.Kind == "gain" && f.Kind == "loss"
-                        || first.Kind == "loss" && f.Kind == "gain"))
-                        .Where(f => f.Kind == first.Kind).GroupBy(f => f.TargetId).ToArray();
-                    string signature = StatusSignature(subjects.First());
-                    group = subjects.Where(g => StatusSignature(g) == signature).SelectMany(g => g).ToList();
+                    var candidates = EventOrder.Select(_pending, f => f.Kind == first.Kind && f.Cause == first.Cause);
+                    while (true)
+                    {
+                        var subjects = candidates.GroupBy(f => f.TargetId).ToArray();
+                        string signature = StatusSignature(subjects.First());
+                        var matching = new HashSet<LogFact>(subjects.Where(g => StatusSignature(g) == signature).SelectMany(g => g));
+                        // Removing a nonmatching subject can expose dependencies and
+                        // shorten another subject's set. Reconcile to a stable set before
+                        // formatting one shared effect list for all selected subjects.
+                        group = EventOrder.Select(_pending, matching.Contains);
+                        if (group.Count == candidates.Count) break;
+                        candidates = group;
+                    }
                 }
-                else group = _pending.Where(f => Compatible(first, f)).ToList();
+                else
+                {
+                    group = EventOrder.Select(_pending, f => Compatible(first, f));
+                }
                 foreach (var fact in group) _pending.Remove(fact);
                 var entry = new LogEntry { Id = ++_nextId, Text = Format(group),
                     Detail = Message.Join("\n", group.Select(f => f.Detail).Where(s => !string.IsNullOrWhiteSpace(s))
@@ -101,9 +159,11 @@ namespace InkboundAccess.Events
         {
             if (ReferenceEquals(a, b)) return true;
             if (a.Kind != b.Kind || a.Category != b.Category) return false;
+            if (a.Cause != b.Cause) return false;
             if (a.Kind == "death") return true;
             if (a.Kind == "incoming_spawn") return true;
             if (a.Kind == "critical_charge") return a.TargetId == b.TargetId && a.People == b.People;
+            if (a.Kind == "shield") return a.TargetId == b.TargetId && a.SourceId == b.SourceId && a.EffectId == b.EffectId;
             return a.Kind == "damage" && a.SourceId == b.SourceId && a.EffectId == b.EffectId
                 && a.DamageType == b.DamageType && a.Critical == b.Critical;
         }
@@ -118,6 +178,8 @@ namespace InkboundAccess.Events
             var f = facts[0];
             if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
+            if (f.Kind == "order_barrier") return "";
+            if (f.Kind == "shield") return Loc.T("log.shield", new { target = f.Target, amount = facts.Sum(x => x.Amount) });
             if (f.Kind == "stat")
                 return Loc.T(f.StatDelta > 0 ? "log.stat_gain" : "log.stat_loss",
                     new { amount = Math.Abs(f.StatDelta), effect = f.Effect });

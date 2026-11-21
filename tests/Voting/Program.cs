@@ -82,14 +82,14 @@ namespace InkboundAccess.Exploration
     internal static class WorldModel
     {
         internal static string Name = "The Proving Grounds";
-        internal static string InteractableName(EntityHandle handle, EntityHandle player, WorldState.IReadonly world,
+        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world,
             ShinyShoe.SharedDataLoader.AssetLibrary library, ShinyShoe.LocalizationSystem.State.IReadonly localization,
             WorldStateChangeChannelingStarted vote) => Name;
     }
 }
 namespace InkboundAccess.Events
 {
-    internal enum LogCategory { Progression }
+    internal enum LogCategory { Exploration }
     internal enum LogPeople { Self, Allies }
     internal static class GameEventLog
     {
@@ -154,8 +154,8 @@ internal static class Program
         void Read(EntityHandle player) => VotingChoices.Read(new() { PlayerHandle = player, InteractableHandle = choice }, world, local, null, null);
         Read(local); Read(ally); Read(outsider); Read(npc); Read(new EntityHandle(99));
         Check(GameEventLog.Entries.Count == 2, "Only party player vote events are logged");
-        Check(GameEventLog.Entries[0] == ("Player1 chose The Proving Grounds.", LogCategory.Progression, LogPeople.Self), "Self log uses actual display name and Progression/Self");
-        Check(GameEventLog.Entries[1] == ("Player2 chose The Proving Grounds.", LogCategory.Progression, LogPeople.Allies), "Ally log uses object base name without chosen-by suffix");
+        Check(GameEventLog.Entries[0] == ("Player1 chose The Proving Grounds.", LogCategory.Exploration, LogPeople.Self), "Self log uses actual display name and Progression/Self");
+        Check(GameEventLog.Entries[1] == ("Player2 chose The Proving Grounds.", LogCategory.Exploration, LogPeople.Allies), "Ally log uses object base name without chosen-by suffix");
         world.Players[local] = ("one", "");
         world.Players[ally] = ("two", "");
         world.Votes[ally] = choice;
@@ -184,7 +184,7 @@ internal static class Program
         WorldModel.Name = null;
         Check(GameEventLog.Entries.Count == 2, "Capturing a name does not announce before presentation");
         VotingChoices.Read(confirmedVote, world, local, null, null);
-        Check(GameEventLog.Entries[2] == ("Player2 chose The Proving Grounds.", LogCategory.Progression, LogPeople.Allies),
+        Check(GameEventLog.Entries[2] == ("Player2 chose The Proving Grounds.", LogCategory.Exploration, LogPeople.Allies),
             "Confirmed vote keeps the exit name after removal");
         WorldModel.Name = "A different exit";
         Read(ally);

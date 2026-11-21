@@ -31,7 +31,8 @@ namespace InkboundAccess.Combat
             }
             var phase = WorldEngineHelper.GetTurnPhase(world, local);
             Announcements.Seed(Identity(world, local), phase == TurnPhase.PlayerTurn,
-                phase?.IsEnemyTurn() == true, world.GetUnitCombatDBRo().GetHasEndedTurnState(local));
+                phase?.IsEnemyTurn() == true, world.GetUnitCombatDBRo().GetHasEndedTurnState(local),
+                starting: phase == TurnPhase.StartPlayerTurn);
         }
 
         internal static void Phase(WorldStateChangeAdvanceTurnPhase change, WorldState.IReadonly world, EntityHandle local)
@@ -40,13 +41,16 @@ namespace InkboundAccess.Combat
             if (!zone.IsValid || change.CombatZoneEntityHandle != zone) return;
             string identity = Identity(world, local);
             if (identity == null) return;
-            if (change.NewTurnPhase == TurnPhase.PlayerTurn && Announcements.Player(identity))
+            bool announce = change.NewTurnPhase == TurnPhase.StartPlayerTurn
+                ? Announcements.StartPlayer(identity)
+                : change.NewTurnPhase == TurnPhase.PlayerTurn && Announcements.Player(identity);
+            if (announce)
             {
-                GameEventLog.Notification(Number(world, local), LogCategory.Combat);
+                GameEventLog.Notification(Number(world, local), LogCategory.Turns);
             }
             else if (change.NewTurnPhase == TurnPhase.StartEnemyTurn && Announcements.Enemy(identity))
             {
-                GameEventLog.Notification(Loc.T("turn.enemies"), LogCategory.Combat, LogPeople.Enemies);
+                GameEventLog.Notification(Loc.T("turn.enemies"), LogCategory.Turns, LogPeople.Enemies);
             }
         }
 

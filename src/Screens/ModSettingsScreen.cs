@@ -119,7 +119,8 @@ namespace InkboundAccess.Screens
             string key = entry.Definition.Key;
             var label = L("key." + key);
             if (entry is ConfigEntry<EventOutput> output)
-                parent.Add(EventOutputControls.Create(Id(entry), output, label));
+                parent.Add(EventOutputControls.Create(Id(entry), output,
+                    new Dynamic<string>(() => Loc.T("log.filter." + entry.Definition.Key))));
             else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
             {
                 string ModeLabel(HazardAudioMode mode) => Loc.T(key == "InsideMode" && mode == HazardAudioMode.Pulse

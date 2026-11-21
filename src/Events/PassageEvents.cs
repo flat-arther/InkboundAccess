@@ -28,7 +28,7 @@ namespace InkboundAccess.Events
             string direction = passage.Direction == ChunkStitch.ChunkStitchDirection.North
                 ? "scanner.direction.north" : "scanner.direction.east";
             GameEventLog.Notification(Loc.T("log.passage_opened", new { direction = Loc.T(direction) }),
-                LogCategory.Progression);
+                LogCategory.Exploration);
         }
 
         [HarmonyPatch(typeof(WorldGenerationHelper), "UnlockChunk")]

@@ -62,7 +62,7 @@ namespace InkboundAccess.Exploration
             GameEventLog.Notification(Loc.T("log.vote_choice", new
             {
                 player = UnitNames.Get(vote.PlayerHandle, world, library), name,
-            }), LogCategory.Progression, vote.PlayerHandle == local ? LogPeople.Self : LogPeople.Allies);
+            }), LogCategory.Exploration, vote.PlayerHandle == local ? LogPeople.Self : LogPeople.Allies);
         }
     }
 }

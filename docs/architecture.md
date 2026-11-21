@@ -56,11 +56,13 @@
     `Screens/ScreenSceneCleanup` holds named menu-scene unloads until native screen destruction
     finishes, then reissues the unload through the ticker; see the same document for teardown order.
   - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
-    `GameEventLog` separately captures the native ordered presentation stream; `EventJournal` aggregates
+    `GameEventLog` separately captures the native ordered queue before presentation scheduling; `EventJournal` aggregates
     copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
     filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
-    `EventDelivery` combines category and participant output levels; `EventOutputControls` shares
-    their dropdowns between F12 and the Events panel. Log-only delivery does not enter automatic speech.
+    `EventTypes` supplies the shared category catalog. `EventDelivery` combines category and
+    participant output levels; `EventOutputControls` builds F12 delivery dropdowns. The Events
+    panel uses independent checkboxes backed by session-only `EventViewFilters`. Log-only delivery
+    does not enter automatic speech.
     `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
     run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each

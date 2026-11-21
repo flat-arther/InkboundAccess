@@ -3,22 +3,30 @@ namespace InkboundAccess.Combat
     // Copied arena/player/round identities only. Synchronization establishes a silent baseline.
     internal sealed class TurnAnnouncementState
     {
-        private string _player, _enemy, _completion;
+        private string _player, _ready, _enemy, _completion;
         private bool _ended;
 
-        internal void Seed(string identity, bool player, bool enemy, bool ended)
+        internal void Seed(string identity, bool player, bool enemy, bool ended, bool starting = false)
         {
-            _player = player ? identity : null;
+            _player = player || starting ? identity : null;
+            _ready = player ? identity : null;
             _enemy = enemy ? identity : null;
             _completion = identity; _ended = ended;
         }
 
-        internal bool ForecastReady(string identity) => identity != null && _player == identity;
+        internal bool ForecastReady(string identity) => identity != null && _player == identity && _ready == identity;
 
-        internal bool Player(string identity)
+        internal bool StartPlayer(string identity)
         {
             if (identity == null || _player == identity) return false;
             _player = identity; return true;
+        }
+
+        internal bool Player(string identity)
+        {
+            _ready = identity;
+            // Fallback for a resumed stream that did not include the setup phase.
+            return StartPlayer(identity);
         }
 
         internal bool Enemy(string identity)

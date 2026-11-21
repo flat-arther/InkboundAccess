@@ -8,6 +8,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Events entries when players pick up or drop consumables, with native item names and descriptions.
+- Added Events entries stating when an enemy is immune or is no longer immune.
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
 - Added Events entries stating whether a newly opened passage leads north or east.
@@ -29,7 +31,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed aiming readouts to omit duplicate hovered-target descriptions. Scanner following shares the placement readout, and Home skips unchanged room and clear-ground text. K repeats compact object information without expanding details.
 - Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
 - Changed grid cursor arrows to move 0.5 meters per tap, or 0.1 meters with Shift. Holding an arrow repeats silently, and releasing the last arrow reads the final position once after movement.
-- Changed consecutive Kwillings and Glyphs gains for the same player to share one Events entry and announcement, with combined amounts and final balances.
+- Changed Kwillings and Glyphs reward bursts to share one Events entry per player, with combined amounts and final balances, even when co-op recipients alternate or quest notices appear between gains.
+- Changed Events types to Combat, Turns, Actions, Effects, Resources, Currency, Items, Upgrades, Progression and Exploration, with the same labels in the panel and Mod Settings. Existing output preferences migrate to the new types.
 - Changed exits and open passages to use distinct sonar sounds.
 - Changed charged binding readouts in equipment, aiming and item review buffers to append "critical" immediately after the binding name, such as "Bonk, critical".
 - Changed directional zone descriptions to read the compass direction and degrees directly, such as east 90 degrees.
@@ -57,6 +60,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Events-panel filters to use visibility checkboxes independently of saved output settings, preserving history and focus when entries are hidden or restored.
+- Fixed combat Events ordering and grouping across damage, on-hit effects, deaths and immunity changes. Matching independent outcomes group while dependent effects keep their order.
+- Fixed recalculated aspect counters announcing temporary losses and regains; unchanged totals are silent and changed totals report the net stack change.
+- Fixed matching status losses and reapplications on multiple enemies appearing one by one, including sparring dummies' Stunned changes.
 - Fixed hazard readouts omitting affected enemies, including eligible sparring dummies. Native team, status and unlock requirements determine which targets and damage actions apply.
 - Fixed ground vestige and consumable buffers in the scanner and navigation cursor so they include the same rarity, bonuses, sets and keyword explanations as item buffers, omitting only artwork descriptions.
 - Fixed co-op binding controls so you can select and aim while a teammate's binding resolves. Enter keeps the cast pending until resolution and a current preview are ready, preserving damage warnings; changing aim or canceling discards the pending cast.
@@ -64,7 +71,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed the world scanner, navigation cursor and object sonar reporting objects beyond the current combat fence. Exploration objects become available again after combat.
 
 - Fixed stray spaces before sentence-ending periods in speech, including the Verdant Seed description.
-- Fixed turn-start Critical Charge announcements playing before the turn number.
+- Fixed turn-start damage, status and resource announcements appearing before the turn number, including Smite and Critical Charges.
 - Fixed grid aiming position readouts so only polar aiming reports an angle.
 - Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
 - Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.

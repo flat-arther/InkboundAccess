@@ -57,9 +57,11 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   such as N, W and NW. Turn it off for full direction names. Polar aiming keeps distance and
   angle and uses the chosen direction labels.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
-  Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
-  Log only keeps it for manual review; Log and speech also reads new matching events. Category
-  and participant preferences both apply. See [Events log](events-log.md) for mixed-participant rules.
+  Log and speech. Disabled excludes it from the Events review buffer and automatic speech;
+  Log only keeps it in the buffer; Log and speech also reads new matching events. Category
+  and participant preferences both apply. The Events panel uses the same type labels with separate
+  visibility checkboxes; those do not edit these settings and can show retained disabled entries.
+  See [Events log](events-log.md) for the catalog and mixed-participant rules.
 - Announcements > Chat: Local, Party, NPC conversation, Pings and System messages each have
   Disabled, History only and History and speech choices. They share saved preferences with the
   chat panel's Message output dropdowns. Disabled hides matching messages and suppresses incoming

@@ -65,7 +65,7 @@ public static class ChatChecks
             var fact = describe.Invoke(null, new object[] { body, "Local player", localize });
             object Field(string name) => fact.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fact);
             Check((string)Field("Effect") == "Native notice", "Preserve native notice wording: " + key);
-            Check(Field("Category").ToString() == (key == MsgLocKey.RunQuestAbandoned ? "Quests" : "Progression"), "Events category: " + key);
+            Check(Field("Category").ToString() == (key == MsgLocKey.MutatorActivated ? "Exploration" : "Progression"), "Events category: " + key);
             Check(Field("People").ToString() == (key == MsgLocKey.LeveledUp ? "Allies" : "Self"), "Events participant: " + key);
             if (key == MsgLocKey.LeveledUp)
             {
