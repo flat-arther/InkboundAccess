@@ -9,7 +9,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 ### Added
 
 - Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
-- Added Events entries when players pick up or drop consumables, with native item names and descriptions.
+- Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
 - Added Events entries stating when an enemy is immune or is no longer immune.
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.

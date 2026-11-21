@@ -417,7 +417,7 @@ namespace InkboundAccess.Events
                     {
                         if (loot.EquipmentType == EquipmentType.Accessory)
                             Equipment(pickup.NotifyAsDraft ? "draft_vestige" : "pickup", pickup.PlayerEntHandle, loot, LogCategory.Items, pickup.LootEntHandle);
-                        else if (loot.EquipmentType == EquipmentType.Usable)
+                        else if (IsConsumable(loot))
                             ConsumableTransfer("pickup_consumable", pickup.PlayerEntHandle, loot);
                     }
                     break;
@@ -426,7 +426,7 @@ namespace InkboundAccess.Events
                     {
                         if (droppedEquipment.EquipmentType == EquipmentType.Accessory)
                             Equipment("drop", dropped.DroppedByUnitHandle, droppedEquipment, LogCategory.Items, dropped.LootHandle);
-                        else if (droppedEquipment.EquipmentType == EquipmentType.Usable)
+                        else if (IsConsumable(droppedEquipment))
                             ConsumableTransfer("drop_consumable", dropped.DroppedByUnitHandle, droppedEquipment);
                     }
                     break;
@@ -512,6 +512,11 @@ namespace InkboundAccess.Events
             fact.Effect = GameText.Key(data.NameKey); fact.Detail = AbilityDetails(data, owner);
             if (add) Add(fact); return fact;
         }
+        // Match InventoryDBHelper.NumConsumablesOwned: potions and fish occupy
+        // WorldItem slots; CanConsume distinguishes them from keys and quest items.
+        internal static bool IsConsumable(Data.EquipmentData data)
+            => data.EquipmentType == EquipmentType.WorldItem && data.CanConsume;
+
         private static void ConsumableTransfer(string kind, EntityHandle owner, Data.EquipmentData data)
         {
             var units = _world.GetUnitCombatDBRo();

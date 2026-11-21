@@ -245,10 +245,10 @@ public static class InkboundProbe
             Capture(new WorldStateChangeLootDropped(EntityHandle.InvalidEntity, transferHandle, transferConsumable));
             Capture(new WorldStateChangePickUpLootError(Alex, transferHandle)); Flush();
             Check(entries.Count == count, "Enemy drops, unknown owners and failed pickups do not announce player consumable transfers");
-            Set(transferConsumable, "equipmentType", EquipmentType.WorldItem);
+            Set(transferConsumable, "canConsume", false);
             Capture(new WorldStateChangeLootDropped(Sam, transferHandle, transferConsumable)); Flush();
             Check(entries.Count == count, "Quest/world items are not mislabeled as slotted consumables");
-            Set(transferConsumable, "equipmentType", EquipmentType.Usable);
+            Set(transferConsumable, "canConsume", true);
             Capture(new WorldStateChangePickUpLootComplete(Sam, transferHandle, transferConsumable.Guid, true, WorldStateChangeId.Invalid)); Flush();
             Check(Text(entries.Count - 1) == "Sam picked up consumable Healing Potion.", "Draft-flagged consumable pickups do not use vestige selection wording");
             var augment = new Data.AbilityUpgradeData(); Set(augment, "statusEffect", status);
@@ -377,7 +377,8 @@ public static class InkboundProbe
             Set(pool, "unitName", "Blight Pool");
             Set(pool, "isGroundGunk", true);
             var consumable = new Data.EquipmentData(); Set(consumable, "id", "fixture:transfer-consumable");
-            Set(consumable, "equipmentName", "Healing Potion"); Set(consumable, "equipmentType", EquipmentType.Usable);
+            Set(consumable, "equipmentName", "Healing Potion"); Set(consumable, "equipmentType", EquipmentType.WorldItem);
+            Set(consumable, "canConsume", true);
             Set(consumable, "description", "fixture:consumable-param");
             return new AssetLibraryManifest { entries = new List<AssetLibraryManifest.Entry> {
                 new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:transfer-consumable"), name = "events-fixture:transfer-consumable",

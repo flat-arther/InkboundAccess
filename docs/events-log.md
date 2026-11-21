@@ -104,8 +104,9 @@ contain only short messages. The normal Interface buffer can still review the fo
   category with the usual You/Allies filters: **Alex picked up consumable Healing Potion.** and
   **Sam dropped consumable Healing Potion.** Native item names and descriptions are retained.
   Pickup predictions, rollbacks, failed attempts, enemy drops and unknown owners do not produce
-  these entries. Only native `Usable` equipment qualifies; quest/world items are not labeled as
-  slotted consumables. A pickup flagged for draft-style presentation still uses pickup wording.
+  these entries. Native `WorldItem` equipment with `CanConsume` qualifies, matching the game's
+  consumable count; nonconsumable keys and quest items are excluded. A pickup flagged for
+  draft-style presentation still uses pickup wording.
   Transfers keep their native chronological position; only actual use moves before its effects.
 - Confirmed gains and losses for your character when the game flags a stat change for
   notification. Entries give the amount and stat, for example “Gained 5 Max HP.”

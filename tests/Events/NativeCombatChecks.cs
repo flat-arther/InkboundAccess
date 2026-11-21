@@ -98,6 +98,25 @@ internal static class NativeCombatChecks
         var strings = (Dictionary<string, object>)Json.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
         Message.LocalizationResolver = (table, key) => (string)strings[key];
         var assembly = typeof(Plugin).Assembly;
+        var consumableCheck = assembly.GetType("InkboundAccess.Events.GameEventLog").GetMethod("IsConsumable", All);
+        // Use extracted definitions, so invented fixture types cannot conceal a mismatch
+        // between the event gate and the actual potions/fish in the installed game.
+        int consumables = 0, worldItems = 0;
+        foreach (var file in Directory.GetFiles("decompiled/assets/definitions/EquipmentData", "*.json"))
+        {
+            var definition = (Dictionary<string, object>)Json.Parse(File.ReadAllText(file));
+            var fields = (Dictionary<string, object>)definition["fields"];
+            var equipment = new Data.EquipmentData();
+            int equipmentType = Convert.ToInt32(((Dictionary<string, object>)fields["equipmentType"])["$enum"]);
+            bool canConsume = Convert.ToBoolean(fields["canConsume"]);
+            Set(equipment, "equipmentType", (EquipmentType)equipmentType);
+            Set(equipment, "canConsume", canConsume);
+            bool accepted = (bool)consumableCheck.Invoke(null, new object[] { equipment });
+            Check(accepted == (equipmentType == 7 && canConsume), "Native consumable definition: " + definition["dataId"]);
+            if (accepted) consumables++;
+            if (equipmentType == 7 && !canConsume) worldItems++;
+        }
+        Check(consumables >= 17 && worldItems > 0, "Actual potions/fish accepted and nonconsumable world items excluded");
         var context = assembly.GetType("InkboundAccess.Events.EventActionContext", true);
         {
             var world = new WorldState();
