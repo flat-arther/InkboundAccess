@@ -28,7 +28,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
-- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then immune enemies. Space repeats the complete short preview.
+- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then invulnerable enemies. Space repeats the complete short preview.
+- Changed chance-based status predictions to read percentages such as "30% Marked chance", including when the preview's random roll fails, rather than presenting a rolled result as guaranteed.
+- Changed invulnerable enemy inspection and previews to read "invulnerable" without health, shielding, statuses or attack details, including bosses.
+- Changed every other player's current and predicted HP to whole percentages such as "55% HP left" in Party, scanner, cursor, buffers and previews. Your HP and enemy HP retain numeric readouts.
 - Changed enemy inspection to compact target/shape readouts, with damage and aggregated status applications on separate lines. Enemy attack buffers name each target once, group matching area results, retain area geometry, and omit routine direct range and enemy-turn reminders.
 - Changed aiming readouts to omit duplicate hovered-target descriptions. Scanner following shares the placement readout, and Home skips unchanged room and clear-ground text. K repeats compact object information without expanding details.
 - Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
@@ -62,6 +65,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed enemy direct-attack estimates in co-op to include party-size and rank/challenge scaling before rounding and damage reductions.
 - Fixed Enter's cast warning to include harmful consequences to teammates, including when only a teammate is affected.
 - Fixed immune enemies at 1 HP falsely reporting lethal and unrelated near-death enemies appearing in binding previews.
 - Fixed single-enemy in/out announcements across invalid aim. Departures precede Requires target, and returning to valid aim omits the redundant Valid target announcement.

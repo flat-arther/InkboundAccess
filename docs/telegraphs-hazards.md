@@ -137,6 +137,12 @@ separate Telegraph zones entries under Combat and hazards expose active area int
 and category browsing. See [scanner.md](scanner.md) for review controls and nearest-edge jumps.
 Outgoing binding previews remain separate.
 
+Direct-attack estimates in enemy buffers, cursor readouts and native attack descriptions
+include the same party-size and rank/challenge multiplier as combat resolution. The correction
+runs before native rounding and damage reductions. Direct-attack damage does not scale with
+distance; distance affects reach. These estimates still inspect current state: I/Alt+I simulate
+the turn, so earlier attacks, status changes and other turn effects can change the final result.
+
 A native cone with a 360-degree width and no inner exclusion is announced as Aura by all shape
 readouts: it surrounds the attacking unit. An inner exclusion makes it Ring. Totem-centered effects
 are Aura. Placed circular

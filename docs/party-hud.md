@@ -20,8 +20,12 @@ Taking turn or Turn ended indicators. Dead is distinct from the native turn-ende
 which also covers dead players. Turn indicators appear during the player's combat phase.
 The tooltip starts with aspect, level and rank together (`Mosscloak`, `Level 14`,
 `Rank 10`), then one combined Kwillings/Glyphs entry (`75 Kwillings`, `2 Glyphs`),
-one combined current/max HP and shield entry, Will (`4 of 4 Will`) and combat
+one combined HP and shield entry, Will (`4 of 4 Will`) and combat
 movement, followed by active effects. Components within an entry use newlines.
+Your HP uses current/max numbers. Every other player's HP reads a whole percentage, such
+as `55% HP left`, in the Party tree, scanner/cursor inspection, buffers and previews.
+The native Party panel uses visual bars without numeric HP/shield labels; native Party
+Details does not add a numeric current-health readout. Shield readouts retain their existing format.
 Effects use Player-buffer count-first formatting (`3 Heat`) and descriptions.
 Missing world characters expose their
 name and an unavailable-information tooltip rather than retained run stats.

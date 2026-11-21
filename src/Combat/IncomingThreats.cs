@@ -251,6 +251,7 @@ namespace InkboundAccess.Combat
                 var owner = new EntityHandle(id);
                 var units = world.GetUnitCombatDBRo();
                 if (!units.GetHasEntity(owner) || !units.GetTeam(owner).HasFlag(Team.Enemy)) return null;
+                if (InkboundAccess.Buffers.GameBufferSources.InvulnerableEnemy(owner, world)) return Loc.T("preview.immune");
                 if (!app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer) || !WorldModel.IsVisible(viewer)) return null;
                 GameText.Localization = app.GetLocalizationRo();
                 var intent = GetIntent(owner, world, app.AssetLibrary, NavigationCursor.Player);
@@ -364,9 +365,9 @@ namespace InkboundAccess.Combat
             }
             if (!any) parts.Add(Loc.T("incoming.none"));
             foreach (var source in TriggeredEffects.Statuses(current, simulated, changes, local))
-                parts.Add(Loc.T("threat.status_source", new { name = SourceName(source.Owner,
+                parts.Add(Loc.T(source.Chance < 100 ? "preview.external_status_chance" : "threat.status_source", new { name = SourceName(source.Owner,
                     current.GetUnitCombatDBRo().GetHasEntity(source.Owner) ? current : simulated),
-                    effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks }));
+                    effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks, chance = source.Chance }));
             if (!details)
             {
                 if (shieldLoss > 0) parts.Add(Loc.T("incoming.shield_loss", new { amount = shieldLoss }));

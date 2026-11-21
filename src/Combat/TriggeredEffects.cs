@@ -5,8 +5,8 @@ using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Combat
 {
-    // Consume actual simulation changes, not inferred status/proc descriptions. A new bomb or
-    // pool is subsequently discovered through its own native entity/intent lifetime.
+    // Combine actual simulation changes with eligible native status chances. A new bomb
+    // or pool is subsequently discovered through its own native entity/intent lifetime.
     internal static class TriggeredEffects
     {
         internal sealed class StatusSource
@@ -14,6 +14,7 @@ namespace InkboundAccess.Combat
             internal EntityHandle Owner;
             internal Data.StatusEffectData Status;
             internal int Stacks;
+            internal int Chance = 100;
         }
 
         internal static bool ExternalHostile(EntityHandle owner, EntityHandle local,
@@ -31,6 +32,7 @@ namespace InkboundAccess.Combat
             WorldStateChanges.IReadonly changes, EntityHandle local)
         {
             var result = new List<StatusSource>();
+            var random = ChanceStatusPreview.RandomChanges(changes);
             foreach (var change in changes.WorldStateChangesListRo)
             {
                 if (!(change is WorldStateChangeUnitAddStatusEffectStacks gain) || gain.TargetUnitEntityHandle != local
@@ -38,9 +40,18 @@ namespace InkboundAccess.Combat
                     || gain.StatusEffectData.HideNotification
                     || !GameBufferSources.StatusVisible(gain.StatusEffectData.GetVisualizeInUILocation(), true, false)
                     || !ExternalHostile(gain.CasterUnitEntityHandle, local, current, simulated)) continue;
-                var source = result.Find(s => s.Owner == gain.CasterUnitEntityHandle && s.Status.Guid == gain.StatusEffectData.Guid);
-                if (source == null) result.Add(source = new StatusSource { Owner = gain.CasterUnitEntityHandle, Status = gain.StatusEffectData });
+                int chance = random.TryGetValue(change, out var rate) ? rate : 100;
+                var source = result.Find(s => s.Owner == gain.CasterUnitEntityHandle && s.Status.Guid == gain.StatusEffectData.Guid && s.Chance == chance);
+                if (source == null) result.Add(source = new StatusSource { Owner = gain.CasterUnitEntityHandle, Status = gain.StatusEffectData, Chance = chance });
                 source.Stacks += gain.StacksAdded;
+            }
+            foreach (var candidate in ChanceStatusPreview.Read(simulated))
+            {
+                var owner = new EntityHandle(candidate.Source);
+                if (candidate.Target != local.Handle || candidate.Effect.Removed || !ExternalHostile(owner, local, current, simulated)) continue;
+                if (!result.Exists(s => s.Owner == owner && s.Status.Guid == candidate.Id && s.Chance == candidate.Effect.Chance))
+                    result.Add(new StatusSource { Owner = owner, Status = candidate.Status, Stacks = candidate.Effect.Amount,
+                        Chance = candidate.Effect.Chance });
             }
             return result;
         }

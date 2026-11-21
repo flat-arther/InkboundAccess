@@ -4,24 +4,32 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess.Combat
 {
-    // Copied simulation facts only. No Unity objects or mutable native state.
+    // Copied simulation facts and eligible status chances. No mutable native state.
     internal sealed class PreviewStatus
     {
         internal string Name;
         internal int Amount;
         internal bool Removed;
+        internal int Chance = 100;
+
+        internal Message Describe() => Chance < 100
+            ? Message.Localized(Loc.Table, Removed ? "preview.status_loss_chance" : "preview.status_chance",
+                new { chance = Chance, name = Message.Raw(Name) })
+            : Message.Localized(Loc.Table, Removed ? "preview.status_loss" : "preview.status_gain",
+                new { amount = Amount, name = Message.Raw(Name) });
     }
 
     internal sealed class PreviewOutcome
     {
         public int Damage, Hp, Shield, MaxHp, Healing, ShieldGain;
-        public bool Hit, Kills, Despawns, Dodges, Immune, HealingAttempt, ShieldChanged;
+        public bool Hit, Kills, Despawns, Dodges, Immune, HealingAttempt, ShieldChanged, PercentHealth;
         public readonly SortedDictionary<string, PreviewStatus> Effects = new SortedDictionary<string, PreviewStatus>();
         public readonly SortedDictionary<string, string> Consequences = new SortedDictionary<string, string>();
         internal bool HasBindingEffect => Hit || Dodges || HealingAttempt || ShieldGain > 0 || Effects.Count > 0;
 
         internal string Describe(bool detailed = false, bool includeConsequences = true)
         {
+            if (Immune) return Loc.T("preview.immune");
             var parts = includeConsequences ? Consequences.Values.Select(text => Message.Raw(text)).ToList() : new List<Message>();
             if ((!Immune || Damage > 0) && (Hit || (Kills && Damage > 0)))
                 parts.Add(Message.Localized(Loc.Table, "preview.damage", new { amount = Damage }));
@@ -36,16 +44,14 @@ namespace InkboundAccess.Combat
                     parts.Add(Message.Localized(Loc.Table, "preview.full_hp"));
                 if (ShieldGain > 0) parts.Add(Message.Localized(Loc.Table, "preview.shield", new { amount = ShieldGain }));
                 if (detailed && MaxHp > 0)
-                    parts.Add(Message.Localized(Loc.Table, "preview.hp_after", new { hp = Hp }));
+                    parts.Add(HealthReadout.Remaining(Hp, MaxHp, PercentHealth));
                 if (detailed && (Shield > 0 || ShieldGain > 0 || ShieldChanged))
                     parts.Add(Message.Localized(Loc.Table, "preview.shield_after", new { amount = Shield }));
             }
             if (detailed || (!Kills && !Despawns))
                 foreach (var effect in Effects.Values)
                 {
-                    parts.Add(Message.Localized(Loc.Table,
-                        effect.Removed ? "preview.status_loss" : "preview.status_gain",
-                        new { amount = effect.Amount, name = Message.Raw(effect.Name) }));
+                    parts.Add(effect.Describe());
                 }
             if (parts.Count == 0) return Loc.T("preview.affects");
             return (parts.Count < 2 ? Message.Join("", parts.ToArray()) : Message.Localized(Loc.Table,
@@ -56,7 +62,7 @@ namespace InkboundAccess.Combat
         internal string DescribeConsequences(bool detailed = false)
         {
             var result = new PreviewOutcome { Hp = Hp, MaxHp = MaxHp, Shield = Shield,
-                ShieldChanged = ShieldChanged, Kills = Kills, Despawns = Despawns };
+                ShieldChanged = ShieldChanged, Kills = Kills, Despawns = Despawns, PercentHealth = PercentHealth };
             foreach (var consequence in Consequences) result.Consequences.Add(consequence.Key, consequence.Value);
             return result.Describe(detailed);
         }

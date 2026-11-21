@@ -131,7 +131,7 @@ enemies last. For example:
 
     You and Hamada: 4 retaliation damage from Razorshade Counter Stance
     Inkling 1: 12 damage and lethal
-    Inkling 2: immune
+    Inkling 2: invulnerable
 
 In/out transitions retain their ordering: departures, arrivals, then changed retained outcomes.
 Retaliation consequences have separate identities and do not count as binding-target arrivals or departures.
@@ -156,7 +156,7 @@ Subsequent completed previews announce changes only:
     Inkling 2: 24 damage
 
 Existing targets receive their complete new short outcome. There is no separate announcement for
-effects absent from that replacement preview. Status changes always include signed stack amounts:
+effects absent from that replacement preview. Guaranteed status changes include signed stack amounts:
 `+1 Threaded`, `+2 Burn`, `-1 Frostbite`. A loss reports the native number of stacks lost, even
 when other stacks remain; it never implies that the whole effect disappeared.
 target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
@@ -165,11 +165,23 @@ reads “No targets”. A new binding resets the summary.
 Damage sums non-dodged damage events per target; zero damage stays explicit. Status-only recipients use
 native status names. Status additions/removals come from native simulation records, including indirect
 recipients outside the selected area. Hidden/internal effects use the existing status visibility
-filter. Both automatic and explicit reads include signed amounts for single stacks too.
+filter. Guaranteed changes include signed amounts for single stacks too.
+Chance-based status effects instead read their native trigger percentage, for example
+`30% Marked chance`, whether the preview's random roll succeeds or fails. Removal chances
+read `30% Marked removal chance`. Percentages describe each eligible trigger, rather than
+claiming that a simulated roll guarantees the effect. Native proc eligibility, limits,
+conditional action branches and status visibility still apply. Incoming and retaliation
+status predictions use the same chance wording. Actual Events and current status inspection
+continue to report what really happened and the stacks actually present.
 Lethal retains damage and omits statuses from automatic summaries. Despawns remain distinct.
 Dodge requires a simulated WasDodged event; immunity uses the native invulnerability flag, never
 an inference from zero damage. Native primary/secondary selection, bounce, spread, mutations,
 projectiles, totems and aura membership remain authoritative.
+
+Invulnerable enemies read `invulnerable` in hover, buffers and binding previews, including
+detailed inspection. Their HP, shields, statuses and attack details are omitted while they
+remain invulnerable. This also applies to bosses; normal inspection resumes when the native
+invulnerability flag clears.
 
 Healing reports the native effective amount after HP caps. Shield grants remain separate from final
 shield totals. Equal amounts group and unequal amounts remain distinct. A zero-gain healing attempt
@@ -184,6 +196,11 @@ and groups identical complete results. For example:
     Inkling 3 and Inkling 4: 40 damage and lethal
 
 Different remaining HP splits the Shift+Space groups but leaves short-preview damage grouping intact.
+Other players' remaining HP uses whole percentages, for example `55% HP left`, including
+retaliation details and hover inspection. Your own HP and enemy HP retain numeric readouts.
+Percentages round to the nearest whole number; a living injured player stays between 1% and
+99%, with 0% for no HP and 100% for full HP. Current and predicted percentages use their
+corresponding maximum HP, and unknown maximum HP does not produce a percentage.
 Lethal results omit zero remaining HP. Automatic aiming hover skips objects already identified by
 the grouped outgoing results; an unaffected hovered object retains its identity and current health.
 K retains current hovered-object HP/shield. Automatic aiming hover omits

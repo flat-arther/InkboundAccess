@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using InkboundAccess;
 using InkboundAccess.Localization;
 using ShinyShoe.Ares;
+using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.Ares.SharedSOs.ActionNodes;
 using ShinyShoe.Ares.SharedSOs.ConstantNodes;
 using ShinyShoe.Ares.SharedSOs.FlowNodes;
@@ -93,8 +94,235 @@ internal static class EnemyReadoutChecks
         Check((string)areaText.Invoke(null, new object[] { "Pool", "Circle", "3 damage", true, false }) == "Pool Circle 3 damage",
             "Ground-hazard cursor inspection retains damage");
         NativeApplications(type, assembly);
+        DirectAttackScaling(assembly);
+        ChanceStatuses(assembly);
+        PlayerHealthPolicy(assembly);
         Console.WriteLine("PASS: " + checks + " enemy readout checks");
     }
+    sealed class DamageLibrary : AssetLibrary
+    {
+        public readonly Data.GlobalGameData Global = new Data.GlobalGameData();
+        public readonly Data.RankBalanceMultipliers Rank = new Data.RankBalanceMultipliers();
+        public readonly Data.RankBalanceMultipliers ChallengeRank = new Data.RankBalanceMultipliers();
+        public readonly Data.ChallengeRunData Challenge = new Data.ChallengeRunData();
+        public DamageLibrary() : base(true)
+        {
+            var counts = new Data.PlayerCountBalanceData();
+            var entries = new List<Data.PlayerCountBalanceData.PlayerCountBalanceDataEntry>();
+            var data = (Dictionary<string, object>)Json.Parse(File.ReadAllText(
+                Directory.GetFiles("decompiled/assets/definitions/PlayerCountBalanceData", "PlayerCountBalanceData_Base_*.json")[0]));
+            var fields = (Dictionary<string, object>)data["fields"];
+            foreach (Dictionary<string, object> entry in (IEnumerable)fields["balanceAdjustmentData"])
+            {
+                var multipliers = (Dictionary<string, object>)entry["difficultyBalanceMultipliers"];
+                var raw = (Dictionary<string, object>)multipliers["enemyDirectAttackMultiplier"];
+                var balance = new Data.DifficultyBalanceMultipliers();
+                balance.enemyDirectAttackMultiplier = new FixWrapper(
+                    FixedPointy.Fix.Ratio(Convert.ToInt32(raw["fixedRaw"]), 4096));
+                var count = new Data.PlayerCountBalanceData.PlayerCountBalanceDataEntry();
+                Set(count, "playerCount", Convert.ToInt32(entry["playerCount"]));
+                Set(count, "difficultyBalanceMultipliers", balance); entries.Add(count);
+            }
+            Set(counts, "balanceAdjustmentData", entries);
+            var tier = new Data.DifficultyTierData();
+            Set(tier, "playerCountBalanceData", counts); Set(tier, "rankBalanceMultipliers", Rank);
+            var difficulty = new Data.DifficultyData();
+            Set(difficulty, "difficultyLevelData", new List<Data.DifficultyTierData> { tier });
+            Set(Global, "rankedDifficultyData", difficulty);
+            Set(Global, "statTagData", new Data.StatTagData());
+            Set(Global, "globalStatusDamageBonusesData", new Data.StatusDamageBonusesData());
+            Set(Global, "healthOrbData", new Data.HealthOrbData());
+            Set(Challenge, "id", "fixture:challenge"); Set(Challenge, "rankBalanceMultipliers", ChallengeRank);
+            Initialize();
+        }
+        protected override AssetLibraryManifest CreateManifest() => new AssetLibraryManifest {
+            entries = new List<AssetLibraryManifest.Entry> {
+                new AssetLibraryManifest.Entry { name = "GlobalTuning/GlobalGameData", asset = Global,
+                    classType = typeof(Data.GlobalGameData), className = typeof(Data.GlobalGameData).FullName,
+                    assetID = new AssetID(11400000, "preview-global"), dataId = "preview-global" },
+                new AssetLibraryManifest.Entry { name = "FixtureChallenge", asset = Challenge,
+                    classType = typeof(Data.ChallengeRunData), className = typeof(Data.ChallengeRunData).FullName,
+                    assetID = new AssetID(11400000, "preview-challenge"), dataId = Challenge.Guid }
+            }
+        };
+        protected override YamlTextResult LoadYamlTextOrBinary(AssetLibraryManifest.Entry entry) => throw new NotSupportedException();
+    }
+    static void DirectAttackScaling(Assembly assembly)
+    {
+        var correct = assembly.GetType("InkboundAccess.Combat.EnemyDirectAttackPreview", true).GetMethod("Correct", Members);
+        var native = typeof(DamageHelper).GetMethod("CalculateDirectAttackMultiplier", Members);
+        var library = new DamageLibrary();
+        var world = new WorldState(); var units = world.GetUnitCombatDB();
+        var owner = new EntityHandle(20); var zone = new EntityHandle(99);
+        units.RegisterEntity(owner); units.SetTeam(owner, Team.Enemy); units.SetCombatZoneEntityHandle(owner, zone);
+        var ability = new Data.AbilityData(); var info = new Data.TargetInfo();
+        info.SetRangeMode(RangeMode.DirectUnit); Set(ability, "targetInfo", info);
+        var parameters = new DamageHelper.Params { ownerEntityHandle = owner, abilityData = ability,
+            worldStateRo = world, assetLibrary = library };
+        DamageBreakdown Native(DamageHelper.Params p) => (DamageBreakdown)native.Invoke(null,
+            new object[] { p, library.Global, new DamageBreakdown { HasOwner = true }, units });
+        DamageBreakdown Correct(DamageHelper.Params p, DamageBreakdown value)
+        {
+            var args = new object[] { p, library.Global, units, value };
+            correct.Invoke(null, args); return (DamageBreakdown)args[3];
+        }
+        for (int count = 1; count <= 4; count++)
+        {
+            var player = new EntityHandle(count);
+            units.RegisterEntity(player); units.SetTeam(player, Team.Friendly); units.SetCombatZoneEntityHandle(player, zone);
+            var raw = Native(parameters);
+            Check(raw.DirectAttackMultiplier == 100, "Native read-only estimate omits co-op scaling for " + count + " players");
+            var fixedValue = Correct(parameters, raw);
+            var simulation = parameters; simulation.worldState = world;
+            var expected = Native(simulation);
+            Check(fixedValue.DirectAttackMultiplier == expected.DirectAttackMultiplier
+                && fixedValue.NumFriendlyPlayers == count, "Preview matches native simulation for " + count + " players");
+            Check(fixedValue.DirectAttackMultiplier == new[] { 100, 130, 160, 200 }[count - 1],
+                "Extracted player-count tuning supplies the expected multiplier");
+            Check(Correct(simulation, expected).DirectAttackMultiplier == expected.DirectAttackMultiplier,
+                "Actual resolution/simulation is not scaled twice");
+        }
+        var outsider = new EntityHandle(5); units.RegisterEntity(outsider); units.SetTeam(outsider, Team.Friendly);
+        units.SetCombatZoneEntityHandle(outsider, new EntityHandle(100));
+        Check(Correct(parameters, Native(parameters)).NumFriendlyPlayers == 4, "Other arenas do not increase the multiplier");
+        world.GetWorldGenerationDB().SetRunDifficultyLevel(1234); world.GetWorldGenerationDB().SetIsRanked(true);
+        library.Rank.DifficultyBalanceMultipliers.enemyDirectAttackMultiplier = new FixWrapper(0.8f);
+        var ranked = Correct(parameters, Native(parameters));
+        var actual = parameters; actual.worldState = world;
+        Check(ranked.DirectAttackMultiplier == Native(actual).DirectAttackMultiplier && ranked.RunDifficultyLevel == 1234
+            && ranked.IsRanked, "Rank scaling and context match native resolution");
+        world.GetWorldGenerationDB().SetChallengeRunDataGuid(library.Challenge.Guid);
+        library.ChallengeRank.DifficultyBalanceMultipliers.enemyDirectAttackMultiplier = new FixWrapper(0.7f);
+        Check(Correct(parameters, Native(parameters)).DirectAttackMultiplier == Native(actual).DirectAttackMultiplier,
+            "Challenge override matches native resolution");
+        foreach (var mode in new[] { RangeMode.DirectUnitIgnoreRange, RangeMode.RadialDistance, RangeMode.ScaledRadialDistance })
+        {
+            info.SetRangeMode(mode);
+            Check(Correct(parameters, Native(parameters)).DirectAttackMultiplier == Native(actual).DirectAttackMultiplier,
+                "Preview preserves native mode eligibility: " + mode);
+        }
+        info.SetRangeMode(RangeMode.DirectUnit); units.SetTeam(owner, Team.Friendly);
+        Check(Correct(parameters, Native(parameters)).DirectAttackMultiplier == 100, "Friendly ability previews stay unchanged");
+        Check(units.GetNumFriendlyPlayersInCombatZone(zone) == 5, "Inspection never changes party membership");
+    }
+    static void ChanceStatuses(Assembly assembly)
+    {
+        var preview = assembly.GetType("InkboundAccess.Combat.ChanceStatusPreview", true);
+        var world = new WorldState(); var source = new EntityHandle(1); var target = new EntityHandle(2);
+        foreach (var unit in new[] { source, target })
+        {
+            world.GetUnitCombatDB().RegisterEntity(unit);
+            world.GetUnitCombatDB().SetTeam(unit, unit == source ? Team.Friendly : Team.Enemy);
+            world.GetStatusEffectDB().RegisterEntity(unit); world.GetAbilityDB().RegisterEntity(unit);
+        }
+        var parent = new Data.StatusEffectData(); Set(parent, "id", "fixture:chance-parent");
+        var marked = new Data.StatusEffectData(); Set(marked, "id", "fixture:marked");
+        Set(marked, "helperData", new Data.HelperData()); Set(marked, "maxStacks", 1);
+        var graph = new Data.ActionGraph(); var entry = Node<ActionNodeEntry>(graph);
+        var context = Node<ActionNodeStatusEffectParams>(graph);
+        var branch = Node<BoolFlowControlNode>(graph); var enabled = Node<BoolConstantNode>(graph); Set(enabled, "value", true);
+        var add = Node<AddStatusActionNode>(graph); var count = Node<IntegerConstantNode>(graph); Set(count, "value", 1);
+        var statusId = Node<StatusEffectIdConstantNode>(graph); Set(statusId, "value", marked.Guid);
+        Connect(entry, "exit", branch, "enter"); Connect(enabled, "output", branch, "input");
+        Connect(branch, "exitTrue", add, "enter"); Connect(context, "contextTargetEntityHandle", add, "unitEntityHandle");
+        Connect(context, "statusSourceEntityHandle", add, "sourceUnitEntityHandle");
+        Connect(count, "output", add, "amount"); Connect(statusId, "output", add, "statusId");
+        var action = new Data.ActionData(); Set(action, "id", "fixture:apply-marked"); Set(action, "actionGraph", graph);
+        var proc = new Data.StatusEffectData.ProcEffect(); Set(proc, "chanceToProc", 30); Set(proc, "procType", ProcType.OnHitting);
+        Set(proc, "actionDataList", new List<Data.ActionData> { action });
+        var state = new StatusEffectState(parent.Guid, 1, 0, EntityHandle.InvalidEntity,
+            ShinyShoe.Ares.WorldHandle.Handle<StatusEffect>.Invalid, source, false, false, 0, false, false, false, false);
+        state.SetContextTargetUnit(target);
+        var library = new Library();
+        Set(library, "_dataIdToEntry", new Dictionary<string, AssetLibraryManifest.Entry> {
+            { marked.Guid, new AssetLibraryManifest.Entry { asset = marked, dataId = marked.Guid } }
+        });
+        var engine = new WorldEngine(ShinyShoe.OfflineType.OfflineMode, null, true);
+        var read = preview.GetMethod("Read", Members);
+        IList Observe(bool rolled, bool combatPreview = true)
+        {
+            preview.GetMethod("Begin", Members).Invoke(null, new object[] { world });
+            preview.GetMethod("Observe", Members).Invoke(null, new object[] { source, parent, ProcType.OnHitting,
+                proc, 0, state, new List<Data.ActionTagData>(), null, null, null, world, library,
+                combatPreview ? engine : new WorldEngine(ShinyShoe.OfflineType.OfflineMode, null, false), null, false, rolled });
+            return (IList)read.Invoke(null, new object[] { world });
+        }
+        var expectedRng = new RNG(0); world.GetRNG().CopyTo(expectedRng);
+        Check(Observe(false).Count == 1, "Failed random roll still reports the eligible Marked chance");
+        var first = Observe(true);
+        Check(first.Count == 1, "Successful roll reports the same candidate count");
+        var effect = first[0].GetType().GetField("Effect", Members).GetValue(first[0]);
+        Check((int)effect.GetType().GetField("Chance", Members).GetValue(effect) == 30, "Readout uses the native 30 percent chance");
+        Check(world.GetStatusEffectDBRo().GetNumStacks(target, marked.Guid) == 0, "Chance inspection never applies a status");
+        Check(world.GetRNG().Range(0, 100000) == expectedRng.Range(0, 100000), "Chance inspection does not consume world RNG");
+        Check(Observe(false, false).Count == 0, "Actual gameplay never collects speculative chances");
+        Set(proc, "disallowDuringCombatPreview", true);
+        Check(Observe(false).Count == 0, "Native preview exclusion remains enforced");
+        Set(proc, "disallowDuringCombatPreview", false); Set(enabled, "value", false);
+        Check(Observe(false).Count == 0, "Conditional action branch excludes an ineligible status");
+        Set(enabled, "value", true); Set(marked, "hideNotification", true);
+        Check(Observe(false).Count == 0, "Hidden status stays hidden in chance readouts");
+        Set(marked, "hideNotification", false); Set(proc, "chanceToProc", 0);
+        Check(Observe(false).Count == 0, "Zero-chance effects are omitted");
+        Set(proc, "chanceToProc", 100);
+        Check(Observe(true).Count == 0, "Guaranteed status retains ordinary prediction handling");
+        Set(proc, "chanceToProc", 30); world.GetUnitCombatDB().SetInvulnerable(target, true);
+        Check(Observe(false).Count == 0, "Invulnerable enemy does not expose a status prediction");
+        var buffers = assembly.GetType("InkboundAccess.Buffers.GameBufferSources", true);
+        var overview = (IReadOnlyList<string>)buffers.GetMethod("EnemyOverview", Members).Invoke(null,
+            new object[] { target, world, "Secret attack stats" });
+        Check(overview.Count == 1 && overview[0] == "invulnerable", "Invulnerable buffer omits health and attack stats");
+        var health = new List<string>();
+        buffers.GetMethod("AddHealth", Members).Invoke(null, new object[] { target, world, health, true });
+        Check(health.Count == 1 && health[0] == "invulnerable", "Invulnerable health helper omits numbers and shielding");
+        var changes = new WorldStateChanges();
+        var actionState = ActionState.CreateCollectDamageForStatusEffect(source, source, state, parent, action,
+            DamagePreviewType.StatusEffectState);
+        var randomGain = new WorldStateChangeUnitAddStatusEffectStacks(target, source, Team.Enemy, true,
+            new Handle<StatusEffect>(1), marked, 1, 1);
+        var ordinaryGain = new WorldStateChangeUnitAddStatusEffectStacks(target, source, Team.Enemy, true,
+            new Handle<StatusEffect>(1), marked, 1, 1);
+        changes.Add(new WorldStateChangeUnitStatusEffectAction(source, target, parent, ProcType.OnHitting, false, proc));
+        changes.Add(new WorldStateChangeActionBegin(action, actionState)); changes.Add(randomGain);
+        changes.Add(new WorldStateChangeActionEnd(action));
+        changes.Add(new WorldStateChangeUnitFinishStatusEffectAction(source, source, Team.Friendly, parent, false,
+            StatusEffectProcPauseType.None));
+        changes.Add(new WorldStateChangeActionBegin(action, actionState)); changes.Add(ordinaryGain);
+        changes.Add(new WorldStateChangeActionEnd(action));
+        var random = (IDictionary)preview.GetMethod("RandomChanges", Members).Invoke(null, new object[] { changes });
+        Check(random.Contains(randomGain) && (int)random[randomGain] == 30, "Rolled status delta retains its proc chance");
+        Check(!random.Contains(ordinaryGain), "Same-status guaranteed delta is not mislabeled after proc completion");
+        var triggered = (IList)assembly.GetType("InkboundAccess.Combat.TriggeredEffects", true).GetMethod("Statuses", Members)
+            .Invoke(null, new object[] { world, world, changes, target });
+        Check(triggered.Count == 2, "Chance and guaranteed applications from the same source remain distinct");
+        Check((int)triggered[0].GetType().GetField("Chance", Members).GetValue(triggered[0]) == 30
+            && (int)triggered[1].GetType().GetField("Chance", Members).GetValue(triggered[1]) == 100,
+            "Incoming and retaliation status sources retain their individual chance rates");
+        preview.GetMethod("EndAbility", Members).Invoke(null, null);
+    }
+
+    static void PlayerHealthPolicy(Assembly assembly)
+    {
+        var world = new WorldState(); var units = world.GetUnitCombatDB();
+        var local = new EntityHandle(1); var teammate = new EntityHandle(2);
+        var stranger = new EntityHandle(3); var summon = new EntityHandle(4); var enemy = new EntityHandle(5);
+        foreach (var unit in new[] { local, teammate, stranger, summon, enemy })
+        {
+            units.RegisterEntity(unit); units.SetTeam(unit, unit == enemy ? Team.Enemy : Team.Friendly);
+        }
+        units.SetPlayerIdCharacterId(local, "local", "local-character");
+        units.SetPlayerIdCharacterId(teammate, "teammate", "teammate-character");
+        units.SetPlayerIdCharacterId(stranger, "stranger", "stranger-character");
+        var policy = assembly.GetType("InkboundAccess.Buffers.GameBufferSources", true).GetMethod("UsePercentHealth", Members);
+        bool Percent(EntityHandle unit) => (bool)policy.Invoke(null, new object[] { unit, local, world });
+        Check(!Percent(local), "Local player's current and preview HP stay exact");
+        Check(Percent(teammate), "Other loaded player's current and preview HP use percentages");
+        Check(Percent(stranger), "Other players use percentages outside the party too");
+        Check(!Percent(summon), "Friendly non-player unit does not inherit the player percentage rule");
+        Check(!Percent(enemy), "Enemy health stays exact");
+        Check(!Percent(new EntityHandle(999)), "Missing unit is not classified as another player");
+    }
+
     static void BufferEntries(Assembly assembly)
     {
         var targetType = assembly.GetType("InkboundAccess.Combat.PreviewReadout+Target", true);

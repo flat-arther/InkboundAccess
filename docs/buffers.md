@@ -66,7 +66,10 @@ Gameplay adds these sources after Interface, in this cycle order:
    Party summaries and scanner/navigation review of loaded players use the same
    aspect/level/rank first entry. Rank follows the native best solo/party rank's
    localized tier label, including special labels such as Unranked. Missing aspect
-   data is omitted. Party summaries use the same combined currency/health and Will formatting.
+   data is omitted. Party summaries use the same combined currency/health and Will formatting,
+   with HP expressed as `55% HP left` for anyone other than the local player. Scanner and
+   Navigation cursor buffers apply that same rule to all other players, including players
+   outside the party. Your own HP and enemy HP retain numeric readouts.
    Stackable effects read count before name (`3 Heat`), even
    when it is one and the visual UI hides that numeral. Aspect passives use the native HUD's
    referenced counter status when present (for example Shuriken), including zero when absent.
@@ -107,7 +110,9 @@ World item descriptions use the native equipment localization context before ent
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Both object buffers include the currently exposed enemy attack. Enemy entry one groups HP and
+Invulnerable enemies expose their name and `invulnerable`, without HP, shielding, statuses
+or attack details, including bosses. Normal entries return when invulnerability clears.
+Both object buffers otherwise include the currently exposed enemy attack. Enemy entry one groups HP and
 shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with
 `Attacking hamada: 3 damage`, without separate Target/Affects lists, routine range or a Next enemy
 turn reminder. Status applications follow damage on a new line, for example `applies 2 Poison and

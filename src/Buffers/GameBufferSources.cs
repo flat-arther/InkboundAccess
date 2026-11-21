@@ -156,6 +156,8 @@ namespace InkboundAccess.Buffers
             var units = world.GetUnitCombatDBRo();
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
+            if (enemy && InvulnerableEnemy(handle, world))
+                return new[] { item.Name, Loc.T("preview.immune") };
             if (unit && !enemy && !string.IsNullOrEmpty(units.GetPlayerId(handle)))
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
@@ -174,6 +176,7 @@ namespace InkboundAccess.Buffers
         // Shield and HP share the first entry so the attack always occupies entry two.
         internal static IReadOnlyList<string> EnemyOverview(EntityHandle handle, WorldState.IReadonly world, string attack)
         {
+            if (InvulnerableEnemy(handle, world)) return new[] { Loc.T("preview.immune") };
             var health = new List<string>();
             AddHealth(handle, world, health, false);
             return new[] { health.Count == 0 ? Loc.T("buffers.health_unavailable")
@@ -227,15 +230,17 @@ namespace InkboundAccess.Buffers
 
         internal static void AddHealth(EntityHandle handle, WorldState.IReadonly world, List<string> lines, bool showZeroShield)
         {
+            if (InvulnerableEnemy(handle, world)) { lines.Add(Loc.T("preview.immune")); return; }
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, world.GetUnitCombatDBRo());
             var text = Message.Join("\n",
-                Message.Raw(health.maxHp > 0 ? Loc.T("binding.hp", new { hp = health.hp, max = health.maxHp }) : ""),
+                HealthReadout.Current(health.hp, health.maxHp, UsePercentHealth(handle, Player, world), true),
                 Message.Raw(showZeroShield || health.energyShield > 0 ? Loc.T("binding.shield", new { amount = health.energyShield }) : "")).Resolve();
             if (!string.IsNullOrWhiteSpace(text)) lines.Add(text);
         }
 
         internal static void AddStatuses(EntityHandle handle, WorldState.IReadonly world, List<string> lines, bool player, bool detailed = true)
         {
+            if (InvulnerableEnemy(handle, world)) return;
             var app = WorldModel.Application;
             if (!app.EventOrchestration.ClientUnitStateRo.TryGetUnitStatusEffects(handle, out var statuses, false)) return;
             foreach (var state in statuses)
@@ -280,6 +285,15 @@ namespace InkboundAccess.Buffers
             || (!player && location == VisualizeInUILocation.EnemyChallengeBuff)
             || (player && location == VisualizeInUILocation.ClassPassiveHudIcon);
 
+        internal static bool InvulnerableEnemy(EntityHandle handle, WorldState.IReadonly world)
+        {
+            var units = world.GetUnitCombatDBRo();
+            return units.GetHasEntity(handle) && units.GetTeam(handle).HasFlag(Team.Enemy) && units.GetInvulnerable(handle);
+        }
+
+        internal static bool UsePercentHealth(EntityHandle handle, EntityHandle local, WorldState.IReadonly world)
+            => handle != local && UnitCombatDBHelper.GetUnitIsPlayer(world.GetUnitCombatDBRo(), handle);
+
         internal static string AbilityDescription(Data.AbilityData ability, EntityHandle owner, WorldState.IReadonly world)
         {
             var app = WorldModel.Application;
@@ -304,6 +318,7 @@ namespace InkboundAccess.Buffers
         internal static void AddBossPhases(EntityHandle handle, WorldState.IReadonly world, List<string> lines,
             bool upcomingOnly = false)
         {
+            if (InvulnerableEnemy(handle, world)) return;
             if (!CombatZoneDBHelper.TryGetObjectiveUnitEntityHandle(Player, world.GetUnitCombatDBRo(), world.GetCombatZoneDBRo(), out var boss)
                 || boss != handle || !world.GetScriptableObjectDBRo().TryGetGuid(handle, out var id)
                 || !WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return;

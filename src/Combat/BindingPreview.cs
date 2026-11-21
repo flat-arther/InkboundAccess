@@ -193,6 +193,7 @@ namespace InkboundAccess.Combat
                 var damage = new Dictionary<int, int>();
                 var effects = new Dictionary<int, Outcome>();
                 var local = comps.targetingSystemRo.GetEntityHandle();
+                var randomChanges = ChanceStatusPreview.RandomChanges(comps.combatPrediction.AbilitySimulatedWorldStateChanges);
                 bool finishesCombat = comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo
                     .Any(change => change is WorldStateChangeCombatFinishedStartSequence);
                 var warningTargets = new List<PreviewReadout.Target>();
@@ -211,11 +212,11 @@ namespace InkboundAccess.Combat
                     foreach (var source in TriggeredEffects.Statuses(comps.predictedWorldStateRo,
                         comps.combatPrediction.SimulatedAbilityWorldStateCopy,
                         comps.combatPrediction.AbilitySimulatedWorldStateChanges, recipient))
-                        reaction.Consequences[source.Owner.Handle + ":status:" + source.Status.Guid] =
-                            Loc.T("preview.external_status", new
+                        reaction.Consequences[source.Owner.Handle + ":status:" + source.Status.Guid + ":" + source.Chance] =
+                            Loc.T(source.Chance < 100 ? "preview.external_status_chance" : "preview.external_status", new
                             { name = IncomingThreats.SourceName(source.Owner, current.GetHasEntity(source.Owner)
                                 ? comps.predictedWorldStateRo : comps.combatPrediction.SimulatedAbilityWorldStateCopy),
-                                effect = GameText.Key(source.Status.NameKey), amount = source.Stacks });
+                                effect = GameText.Key(source.Status.NameKey), amount = source.Stacks, chance = source.Chance });
                     if (reaction.Consequences.Count == 0) continue;
                     reaction.Kills = NewlyDefeated(recipient, current, predicted);
                     effects[recipient.Handle] = reaction;
@@ -236,19 +237,21 @@ namespace InkboundAccess.Combat
                         Result(effects, shield.UnitEntityHandle.Handle).ShieldGain += shield.AddEnergyShield;
                     else if (change is WorldStateChangeUnitAddStatusEffectStacks gain)
                     {
+                        randomChanges.TryGetValue(change, out int chance);
                         // Party reactions are attributed separately from outgoing binding effects.
                         if (!ExternalPartyEffect(gain.TargetUnitEntityHandle, gain.CasterUnitEntityHandle, local,
                             comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy))
                             CaptureStatus(effects, gain.TargetUnitEntityHandle.Handle, gain.CasterUnitEntityHandle.Handle,
-                                gain.StatusEffectData, gain.StacksAdded, false, current);
+                                gain.StatusEffectData, gain.StacksAdded, false, current, chance == 0 ? 100 : chance);
                     }
                     else if (change is WorldStateChangeUnitRemoveStatusEffectStacks loss)
                     {
+                        randomChanges.TryGetValue(change, out int chance);
                         // Ending the encounter retires Weaver's combat statuses before the
                         // formal finish event too. These are not another target of the cast.
                         if (!finishesCombat || loss.TargetUnitEntityHandle != local)
                             CaptureStatus(effects, loss.TargetUnitEntityHandle.Handle, loss.CasterUnitEntityHandle.Handle,
-                                loss.StatusEffectData, loss.StacksRemoved, true, current);
+                                loss.StatusEffectData, loss.StacksRemoved, true, current, chance == 0 ? 100 : chance);
                     }
                     if (!(change is WorldStateChangeDamageUnit hit)) continue;
                     if (current.GetTeam(hit.TargetUnitHandle) == Team.Friendly && hit.SourceEntityHandle != local) continue;
@@ -256,6 +259,13 @@ namespace InkboundAccess.Combat
                     if (hit.WasDodged) { result.Dodges = true; continue; }
                     damage.TryGetValue(hit.TargetUnitHandle.Handle, out int amount);
                     damage[hit.TargetUnitHandle.Handle] = amount + Math.Max(0, hit.DamageAmount);
+                }
+                foreach (var candidate in ChanceStatusPreview.Read(comps.combatPrediction.SimulatedAbilityWorldStateCopy))
+                {
+                    if (ExternalPartyEffect(new EntityHandle(candidate.Target), new EntityHandle(candidate.Source), local,
+                        comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy)) continue;
+                    Result(effects, candidate.Target).Effects[candidate.Id + ":chance:" + candidate.Effect.Removed + ":" + candidate.Effect.Chance]
+                        = candidate.Effect;
                 }
                 foreach (var handle in current.GetUnits())
                 {
@@ -274,6 +284,7 @@ namespace InkboundAccess.Combat
                     result.Damage = damageAmount;
                     result.Hp = Math.Max(0, after.hp);
                     result.MaxHp = after.maxHp;
+                    result.PercentHealth = GameBufferSources.UsePercentHealth(handle, local, comps.predictedWorldStateRo);
                     result.Shield = Math.Max(0, after.energyShield);
                     result.ShieldChanged = before.energyShield != after.energyShield;
                     result.Hit = hitTarget;
@@ -340,17 +351,17 @@ namespace InkboundAccess.Combat
         }
 
         private static void CaptureStatus(Dictionary<int, Outcome> results, int targetId, int casterId,
-            Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units)
+            Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units, int chance = 100)
         {
             var target = new EntityHandle(targetId);
             if (data == null || data.HideNotification || amount <= 0 || !units.GetHasEntity(target)
                 || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(), units.GetTeam(target) == Team.Friendly,
                     casterId == NavigationCursor.Player.Handle)) return;
             var result = Result(results, targetId);
-            string key = data.Guid + (removed ? ":loss" : ":gain");
+            string key = chance < 100 ? data.Guid + ":chance:" + removed + ":" + chance : data.Guid + (removed ? ":loss" : ":gain");
             if (!result.Effects.TryGetValue(key, out var effect))
             {
-                effect = new StatusOutcome { Name = GameText.Key(data.NameKey), Removed = removed };
+                effect = new StatusOutcome { Name = GameText.Key(data.NameKey), Removed = removed, Chance = chance };
                 result.Effects.Add(key, effect);
             }
             effect.Amount += amount;
@@ -360,12 +371,15 @@ namespace InkboundAccess.Combat
 
         private static Outcome CurrentOutcome(int id)
         {
+            if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World))
+                return new Outcome { Immune = true };
             if (Ready && Outcomes.TryGetValue(id, out var result)) return result;
             var units = NavigationCursor.World.GetUnitCombatDBRo();
             var handle = new EntityHandle(id);
             if (!units.GetHasEntity(handle)) return null;
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
             return new Outcome { Hp = health.hp, MaxHp = health.maxHp, Shield = health.energyShield,
+                PercentHealth = GameBufferSources.UsePercentHealth(handle, NavigationCursor.Player, NavigationCursor.World),
                 Immune = units.GetInvulnerable(handle) };
         }
 
@@ -381,17 +395,19 @@ namespace InkboundAccess.Combat
             var units = NavigationCursor.World.GetUnitCombatDBRo();
             var handle = new EntityHandle(id);
             if (!units.GetHasEntity(handle)) return null;
+            if (GameBufferSources.InvulnerableEnemy(handle, NavigationCursor.World)) return Loc.T("preview.immune");
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
             var parts = new List<Message>();
             if (units.GetInvulnerable(handle)) parts.Add(Message.Localized(Loc.Table, "preview.immune"));
-            if (health.maxHp > 0) parts.Add(Message.Localized(Loc.Table, detailed ? "binding.hp" : "preview.hp",
-                new { hp = health.hp, max = health.maxHp }));
+            if (health.maxHp > 0) parts.Add(HealthReadout.Current(health.hp, health.maxHp,
+                GameBufferSources.UsePercentHealth(handle, NavigationCursor.Player, NavigationCursor.World), detailed));
             if (health.energyShield > 0) parts.Add(Message.Localized(Loc.Table, "binding.shield", new { amount = health.energyShield }));
             return Message.Join("\n", parts.ToArray()).Resolve();
         }
 
         internal static string HoverPreview(int id, bool detailed, bool includeOutcome = true)
         {
+            if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World)) return null;
             if (!includeOutcome || !Ready || !Outcomes.TryGetValue(id, out var result)) return null;
             return Details(result, detailed);
         }
@@ -403,6 +419,8 @@ namespace InkboundAccess.Combat
 
         internal static string AppendHovered(string text, int id, bool detailed, bool includeOutcome = true)
         {
+            if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World))
+                return Message.Join("\n", Message.Raw(text), Message.Raw(Loc.T("preview.immune"))).Resolve();
             string intent = detailed ? IncomingThreats.Individual(id) : null;
             return Message.Join("\n", Message.Raw(text), Message.Raw(HoverHealth(id, detailed)),
                 Message.Raw(HoverPreview(id, detailed, includeOutcome)), Message.Raw(intent)).Resolve();
