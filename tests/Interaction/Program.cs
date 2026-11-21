@@ -36,11 +36,11 @@ internal static class Program
         Scanner.SelectedId = 2;
         Target(2, "eligible reviewed pickup preferred to nearest");
         app.World.Physics.physicsSystemImpl.Contacts.Add(new EntityHandle(1));
-        Target(1, "cursor takes precedence over review");
+        Target(2, "review takes precedence regardless of cursor contacts");
         app.World.Physics.physicsSystemImpl.Contacts.Add(new EntityHandle(2));
-        Target(2, "overlapping cursor hits use native mouse priority");
+        Target(2, "overlapping cursor contacts do not change review preference");
         WorldEngineHelper.InRange.Remove(2);
-        Target(1, "out-of-range cursor and review are rejected");
+        Target(3, "out-of-range review falls back to nearest despite eligible cursor contact");
         app.World.Physics.physicsSystemImpl.Contacts.Clear();
         Target(3, "out-of-range review falls back to native nearest");
         Scanner.SelectedId = 4;
@@ -199,7 +199,6 @@ namespace InkboundAccess.Exploration
     {
         public static bool Active = true, Aiming;
         public static EntityHandle Player => new EntityHandle(0);
-        public static Point Position;
         public static World World => WorldModel.Application.World;
     }
     internal static class Scanner { public static int? SelectedId; }

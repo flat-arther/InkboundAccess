@@ -226,13 +226,12 @@ The route can still cross hazards; these checks concern arrival, not safe-route 
 Enter is the only mod interaction key; F and the former `InteractHere` action are unbound. Enter never
 moves the character to reach an object. Target preference is:
 
-1. An eligible object under the navigation cursor, using native mouse selection shapes and overlap priorities.
-2. The scanner's reviewed object, if currently eligible and within native proximity interaction range.
-3. The native nearest eligible object, ranked by separation distance, including collision radii where applicable.
+1. The scanner's reviewed object, if currently eligible and within native proximity interaction range.
+2. The native nearest eligible object, ranked by separation distance, including collision radii where applicable.
 
-Cursor preference also requires native proximity range. The native candidate collector owns eligibility,
+The navigation cursor does not affect interaction priority. The native candidate collector owns eligibility,
 object-specific distance overrides and proximity ranges; the mod does not increase them. Out-of-range
-sibling voting choices included by native cycling do not gain cursor/review preference. Current player and
+sibling voting choices included by native cycling do not gain scanner preference. Current player and
 area identity guard scanner preferences. Enter resolves again on key-down and submits the native proximity
 interaction event. Rejected attempts read the game's error when available, including unaffordable
 augments. The Repository and Bindery send their overhead lines to [Chat](chat.md). A rejection

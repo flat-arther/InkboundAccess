@@ -121,9 +121,9 @@ Ctrl+F3/Ctrl+F4 toggles and separate scanner-sound settings have been retired.
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
 world registries. Browsing reads the current area. Home or `/` places the cursor on the selected object in
 exploration and combat without moving the character; Backspace then moves toward it without interacting.
-Enter prefers the reviewed object when it is eligible and in native proximity range, unless an eligible
-in-range object under the navigation cursor takes precedence. Otherwise native nearest-object selection
-applies. Automatic interaction speech names that same target. F no longer interacts. While aiming, Home or `/`
+Enter prefers the reviewed object when it is eligible and in native proximity range.
+Otherwise native nearest-object selection applies. Automatic interaction speech names that same target.
+F no longer interacts. While aiming, Home or `/`
 attaches aim to a selected unit without moving the character. Aim follows its native position until
 an arrow adjustment, targeting ends or the unit becomes unavailable. Ground/zone placement remains
 fixed in the world. Nearby currency and health retain the game's automatic collection behavior.
