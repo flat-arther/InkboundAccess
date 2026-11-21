@@ -31,14 +31,13 @@ namespace InkboundAccess.Combat
         {
             if (Immune) return Loc.T("preview.immune");
             var parts = includeConsequences ? Consequences.Values.Select(text => Message.Raw(text)).ToList() : new List<Message>();
-            if ((!Immune || Damage > 0) && (Hit || (Kills && Damage > 0)))
+            if (Hit || (Kills && Damage > 0))
                 parts.Add(Message.Localized(Loc.Table, "preview.damage", new { amount = Damage }));
             if (Despawns) parts.Add(Message.Localized(Loc.Table, "preview.despawns"));
             else if (Kills) parts.Add(Message.Localized(Loc.Table, "preview.lethal"));
             else
             {
-                if (Immune) parts.Add(Message.Localized(Loc.Table, "preview.immune"));
-                else if (Dodges && !Hit) parts.Add(Message.Localized(Loc.Table, "preview.dodges"));
+                if (Dodges && !Hit) parts.Add(Message.Localized(Loc.Table, "preview.dodges"));
                 if (Healing > 0) parts.Add(Message.Localized(Loc.Table, "preview.heal", new { amount = Healing }));
                 else if (HealingAttempt && Hp >= MaxHp)
                     parts.Add(Message.Localized(Loc.Table, "preview.full_hp"));

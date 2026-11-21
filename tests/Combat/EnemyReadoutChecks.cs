@@ -97,6 +97,7 @@ internal static class EnemyReadoutChecks
         DirectAttackScaling(assembly);
         ChanceStatuses(assembly);
         PlayerHealthPolicy(assembly);
+        NativePatches(assembly);
         Console.WriteLine("PASS: " + checks + " enemy readout checks");
     }
     sealed class DamageLibrary : AssetLibrary
@@ -321,6 +322,57 @@ internal static class EnemyReadoutChecks
         Check(!Percent(summon), "Friendly non-player unit does not inherit the player percentage rule");
         Check(!Percent(enemy), "Enemy health stays exact");
         Check(!Percent(new EntityHandle(999)), "Missing unit is not classified as another player");
+    }
+
+    static void NativePatches(Assembly assembly)
+    {
+        foreach (string name in new[] { "EnemyDirectAttackPreview", "ChanceStatusPreview" })
+        {
+            var type = assembly.GetType("InkboundAccess.Combat." + name, true);
+            foreach (var patch in type.GetMethods(Members))
+            {
+                var attributes = CustomAttributeData.GetCustomAttributes(patch);
+                bool patched = false;
+                foreach (var attribute in attributes)
+                    if (attribute.AttributeType.FullName == "HarmonyLib.HarmonyPrefix"
+                        || attribute.AttributeType.FullName == "HarmonyLib.HarmonyPostfix"
+                        || attribute.AttributeType.FullName == "HarmonyLib.HarmonyFinalizer") patched = true;
+                if (!patched) continue;
+                Type targetType = null; string methodName = null;
+                foreach (var attribute in CustomAttributeData.GetCustomAttributes(type))
+                    ReadTarget(attribute, ref targetType, ref methodName);
+                foreach (var attribute in attributes) ReadTarget(attribute, ref targetType, ref methodName);
+                var targets = new List<MethodInfo>();
+                foreach (var method in targetType.GetMethods(Members | BindingFlags.DeclaredOnly))
+                    if (method.Name == methodName) targets.Add(method);
+                Check(targets.Count == 1, "Unique declared native target: " + name + "." + patch.Name);
+                var target = targets[0];
+                foreach (var parameter in patch.GetParameters())
+                {
+                    if (parameter.Name == "__state") continue;
+                    var parameterType = parameter.ParameterType;
+                    if (parameterType.IsByRef) parameterType = parameterType.GetElementType();
+                    if (parameter.Name == "__result")
+                        Check(parameterType == target.ReturnType, "Correct native result injection: " + name + "." + patch.Name);
+                    else
+                    {
+                        ParameterInfo match = null;
+                        foreach (var native in target.GetParameters()) if (native.Name == parameter.Name) match = native;
+                        Check(match != null && match.ParameterType == parameterType,
+                            "Correct native argument injection: " + name + "." + patch.Name + ":" + parameter.Name);
+                    }
+                }
+            }
+        }
+    }
+    static void ReadTarget(CustomAttributeData attribute, ref Type type, ref string method)
+    {
+        if (attribute.AttributeType.FullName != "HarmonyLib.HarmonyPatch") return;
+        foreach (var arg in attribute.ConstructorArguments)
+        {
+            if (arg.Value is Type targetType) type = targetType;
+            if (arg.Value is string targetMethod) method = targetMethod;
+        }
     }
 
     static void BufferEntries(Assembly assembly)
