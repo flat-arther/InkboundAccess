@@ -224,6 +224,9 @@ namespace InkboundAccess.Events
             if (fact.Kind == "currency_gain") CurrencyClock.Gain(Time.unscaledTime, Journal.HasCurrencyGains);
             Journal.Add(fact); _lastEvent = Time.unscaledTime;
         }
+        private static void Barrier(EntityHandle target)
+            => Add(new LogFact { Kind = "order_barrier", TargetId = target.Handle,
+                ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
         // Native SendLocalGameplayMessage suppresses combat/resource/status chatter in the hub.
         // General notices and draft/equipment results use a separate native path and remain available.
         private static bool GameplayMessagesAllowed => !WorldGenerationHelper.IsCurrentWorldHub(_world.GetWorldGenerationDBRo());
@@ -235,10 +238,10 @@ namespace InkboundAccess.Events
             var units = _world.GetUnitCombatDBRo();
             switch (change)
             {
-                case WorldStateChangeAiStateChanged _:
+                case WorldStateChangeAiStateChanged ai:
                     // AI/phase changes may have no visible status message. They still
                     // divide additive summaries so later damage cannot cross a threshold.
-                    Add(new LogFact { Kind = "order_barrier" });
+                    Barrier(ai.UnitHandle);
                     break;
                 case WorldStateChangeActionStackBegin _:
                     ActionReads.Clear(); _actionReads = Array.Empty<int>();
@@ -337,7 +340,7 @@ namespace InkboundAccess.Events
                     Add(hit);
                     break;
                 case WorldStateChangeHealUnit heal:
-                    if (heal.HealAmount > 0) Add(new LogFact { Kind = "order_barrier" });
+                    if (heal.HealAmount > 0) Barrier(heal.UnitEntityHandle);
                     if (!Report(heal.UnitTeam, heal.IsInActiveCombat) || heal.SuppressNotification || heal.HealAmount <= 0) break;
                     if (heal.AbilityData == null && heal.LootableData == null && heal.StatusEffectData == null && heal.InteractableData == null
                         && (heal.GameplayContext == GameplayChangeContext.Initialization || heal.GameplayContext == GameplayChangeContext.Respawn
@@ -362,7 +365,7 @@ namespace InkboundAccess.Events
                     Status(loss.StatusEffectData, loss.TargetUnitEntityHandle, loss.TargetUnitTeam, loss.IsInActiveCombat,
                         loss.CasterUnitEntityHandle, loss.StacksRemoved, loss.NewStacksValue, true, loss.NewStacksValue == 0); break;
                 case WorldStateChangeUnitInteractabilityStateChanged interactability:
-                    Add(new LogFact { Kind = "order_barrier" });
+                    Barrier(interactability.UnitHandle);
                     if (!ImmunityTransitions.TryRead(interactability, out var immune)
                         || !units.GetHasEntity(interactability.UnitHandle)
                         || units.GetIsDead(interactability.UnitHandle)
@@ -380,7 +383,7 @@ namespace InkboundAccess.Events
                     var will = Fact("will", LogCategory.Resources, resource.UnitEntityHandle, resource.UnitEntityHandle);
                     will.Amount = resource.NewValue - resource.PreviousValue; Add(will); break;
                 case WorldStateChangeModifyStat stat:
-                    if (stat.NewValue != stat.OldValue) Add(new LogFact { Kind = "order_barrier" });
+                    if (stat.NewValue != stat.OldValue) Barrier(stat.UnitEntityHandle);
                     var player = stat.UnitEntityHandle;
                     if (!stat.SendNotification || stat.NewValue == stat.OldValue || !player.IsValid || player != _local
                         || !_library.TryGetData<Data.StatData>(stat.StatDataGuid, out var statData, false)) break;

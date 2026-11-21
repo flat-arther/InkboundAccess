@@ -69,7 +69,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed Events-panel filters to use visibility checkboxes independently of saved output settings, preserving history and focus when entries are hidden or restored.
 - Fixed combat Events ordering and grouping across damage, on-hit effects, deaths and immunity changes. Matching independent outcomes group while dependent effects keep their order.
 - Fixed recalculated aspect counters announcing temporary losses and regains; unchanged totals are silent and changed totals report the net stack change.
-- Fixed matching status losses and reapplications on multiple enemies appearing one by one, including sparring dummies' Stunned changes.
+- Fixed matching status gains, losses and reapplications appearing one enemy at a time when separate reactions or unrelated hidden state updates intervene, including Stunned, Marked, Dazed and Dormant. Each enemy's dependent changes retain their order.
 - Fixed hazard readouts omitting affected enemies, including eligible sparring dummies. Native team, status and unlock requirements determine which targets and damage actions apply.
 - Fixed ground vestige and consumable buffers in the scanner and navigation cursor so they include the same rarity, bonuses, sets and keyword explanations as item buffers, omitting only artwork descriptions.
 - Fixed co-op binding controls so you can select and aim while a teammate's binding resolves. Enter keeps the cast pending until resolution and a current preview are ready, preserving damage warnings; changing aim or canceling discards the pending cast.

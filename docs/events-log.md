@@ -144,6 +144,13 @@ every named target actually receives the complete displayed effect list. Indepen
 can share one damage entry followed by one death entry. Consecutive matching shield gains sum;
 an intervening hit on that recipient separates shield gains before and after consumption.
 
+Equivalent status changes on different recipients can group even when their native proc cause
+paths differ. Cause stages remain separate on the same recipient. Silent per-unit AI, stat,
+healing and interactability boundaries constrain status grouping only when the affected unit
+is the recipient or one of the action's read participants. Independent silent boundaries can
+precede the grouped statuses; real healing, damage, opposite changes and unknown dependencies
+still preserve their order. Damage aggregation retains its global boundary rules.
+
 Damage attributed to an unnamed internal status uses the native source unit's name. This
 keeps the hazard name in reactive damage announcements such as “Blight Pool dealt 2 damage
 to FlatArther.”

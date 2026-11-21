@@ -10,14 +10,24 @@ namespace InkboundAccess.Events
     {
         internal static bool Depends(LogFact earlier, LogFact later)
         {
+            // Native per-unit bookkeeping is a global fence for damage, but
+            // independent status summaries may cross it. Retain the affected
+            // unit and action participants so real status dependencies survive.
+            if (earlier.ScopedBarrier && IsStatus(later) || later.ScopedBarrier && IsStatus(earlier))
+                return earlier.ReadUnits == null || later.ReadUnits == null || Overlaps(earlier, later);
             if (earlier.ReadUnits == null || later.ReadUnits == null
                 || Fence(earlier) || Fence(later)) return true;
             if (earlier.Kind == "damage" && later.Kind == "damage" && earlier.TargetId == later.TargetId
                 && earlier.AdditiveDamage && later.AdditiveDamage && SiblingCauses(earlier.Cause, later.Cause)) return false;
-            return earlier.TargetId == later.TargetId
+            return Overlaps(earlier, later);
+        }
+
+        private static bool IsStatus(LogFact fact) => fact.Kind == "gain" || fact.Kind == "loss";
+
+        private static bool Overlaps(LogFact earlier, LogFact later)
+            => earlier.TargetId == later.TargetId
                 || later.ReadUnits.Contains(earlier.TargetId)
                 || earlier.ReadUnits.Contains(later.TargetId);
-        }
 
         private static bool SiblingCauses(string a, string b)
         {
@@ -39,6 +49,13 @@ namespace InkboundAccess.Events
             foreach (var fact in pending)
             {
                 if (compatible(fact) && !skipped.Any(previous => Depends(previous, fact))) selected.Add(fact);
+                else if (fact.ScopedBarrier && selected.Count > 0 && selected.All(IsStatus)
+                    && !selected.Any(previous => Depends(previous, fact)))
+                {
+                    // This silent boundary can precede the selected independent
+                    // statuses. It must not then block its own following status
+                    // from joining them. Other skipped outcomes still constrain it.
+                }
                 else skipped.Add(fact);
             }
             return selected;

@@ -401,6 +401,72 @@ internal static class Program
             "Dummy 1, Dummy 2, and Dummy 3 lost Stunned.",
             "Dummy 1, Dummy 2, and Dummy 3 gained +1 Stunned." }),
             "Per-dummy loss/reapplication groups across other dummies without netting Stunned");
+        for (int dummy = 6; dummy >= 3; dummy--)
+        {
+            var removed = Status("loss", dummy, "Dummy " + dummy, "Stunned", 0);
+            removed.Cause = "turn/expiry-" + dummy;
+            removed.ReadUnits = new[] { dummy };
+            ordered.Add(removed);
+            ordered.Add(new LogFact { Kind = "order_barrier", TargetId = dummy,
+                ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+            var applied = Status("gain", dummy, "Dummy " + dummy, "Stunned", 1);
+            applied.Cause = "turn/reapply-" + dummy;
+            applied.ReadUnits = new[] { dummy };
+            ordered.Add(applied);
+        }
+        rows = ordered.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 lost Stunned.",
+            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 gained +1 Stunned." }),
+            "Per-recipient causes and native scoped bookkeeping retain grouped Stunned stages");
+        foreach (string effectName in new[] { "Marked", "Dazed", "Dormant" })
+        {
+            foreach (string kind in new[] { "gain", "loss" })
+            {
+                for (int dummy = 2; dummy <= 3; dummy++)
+                {
+                    var status = Status(kind, dummy, "Dummy " + dummy, effectName, kind == "gain" ? 1 : 0);
+                    status.Cause = "turn/proc-" + dummy;
+                    ordered.Add(status);
+                    ordered.Add(new LogFact { Kind = "order_barrier", TargetId = dummy,
+                        ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+                }
+                rows = ordered.Flush();
+                Check(rows.Count == 1 && rows[0].Text.StartsWith("Dummy 2 and Dummy 3 "),
+                    effectName + " " + kind + " groups across independent native bookkeeping");
+            }
+        }
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 2,
+            ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        Check(ordered.Flush().Count == 2, "Scoped bookkeeping still separates changes on its own recipient");
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 2,
+            ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+        var scopedDependentStatus = Status("gain", 3, "Dummy 3", "Marked", 1);
+        scopedDependentStatus.ReadUnits = new[] { 2 };
+        ordered.Add(scopedDependentStatus);
+        Check(ordered.Flush().Count == 2, "Status cannot cross bookkeeping of a participant its action reads");
+        var firstStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
+        firstStatusStage.Cause = "cast/onhit";
+        var secondStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
+        secondStatusStage.Cause = "cast/retaliation";
+        ordered.Add(firstStatusStage); ordered.Add(secondStatusStage);
+        Check(ordered.Flush().Count == 2, "Distinct causes on the same recipient retain separate status stages");
+        ordered.Add(Status("loss", 6, "Dummy 6", "Stunned", 0));
+        ordered.Add(Status("gain", 6, "Dummy 6", "Stunned", 1));
+        ordered.Add(Status("loss", 5, "Dummy 5", "Stunned", 0));
+        ordered.Add(Status("gain", 5, "Dummy 5", "Stunned", 1));
+        ordered.Add(Status("loss", 4, "Dummy 4", "Marked", 0));
+        ordered.Add(Status("loss", 4, "Dummy 4", "Stunned", 0));
+        ordered.Add(Status("gain", 4, "Dummy 4", "Stunned", 1));
+        ordered.Add(Status("loss", 3, "Dummy 3", "Stunned", 0));
+        ordered.Add(Status("gain", 3, "Dummy 3", "Stunned", 1));
+        rows = ordered.Flush();
+        Check(rows.Any(e => e.Text == "Dummy 6, Dummy 5, and Dummy 3 lost Stunned.")
+            && rows.Any(e => e.Text == "Dummy 4 lost Marked and Stunned."),
+            "An extra Marked loss preserves accurate effect sets without splitting other dummies");
         LogFact Counter(string kind, int before, int after)
         {
             var fact = Status(kind, 1, "FlatArther", "Thread Count", kind == "loss" && after == 0 ? 0 : Math.Abs(after - before));

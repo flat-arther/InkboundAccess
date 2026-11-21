@@ -19,6 +19,7 @@ namespace InkboundAccess.Events
         internal int[] ReadUnits;
         internal string Cause;
         internal bool AdditiveDamage;
+        internal bool ScopedBarrier;
         internal LogCategory Category;
         internal LogPeople People;
     }
@@ -119,7 +120,13 @@ namespace InkboundAccess.Events
                 }
                 else if (first.Kind == "gain" || first.Kind == "loss")
                 {
-                    var candidates = EventOrder.Select(_pending, f => f.Kind == first.Kind && f.Cause == first.Cause);
+                    // Different recipients can reach equivalent status changes through
+                    // different proc paths. Keep cause stages within each recipient,
+                    // rather than requiring every recipient to share one path.
+                    var causes = _pending.Where(f => f.Kind == first.Kind).GroupBy(f => f.TargetId)
+                        .ToDictionary(g => g.Key, g => g.First().Cause);
+                    var candidates = EventOrder.Select(_pending, f => f.Kind == first.Kind
+                        && f.Cause == causes[f.TargetId]);
                     while (true)
                     {
                         var subjects = candidates.GroupBy(f => f.TargetId).ToArray();
