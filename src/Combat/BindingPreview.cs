@@ -25,6 +25,8 @@ namespace InkboundAccess.Combat
         private static float _nextRead;
         private static bool _pendingHoverDetailed;
         private static readonly Dictionary<int, Outcome> Outcomes = new Dictionary<int, Outcome>();
+        private static readonly HashSet<int> ImmuneTargets = new HashSet<int>();
+        private static AimStamp _immuneAim;
         private static AimStamp _simulationAim;
         private static string _announcedAbility;
         private static int _spokenRevision = -1, _pendingOutcomeRevision = -1;
@@ -33,6 +35,7 @@ namespace InkboundAccess.Combat
         private static int? _scannerTargetId;
         private static AimStamp _previewRequested;
         private static bool _pendingPreviewDetailed;
+        private static bool _previewDetailed;
         private static bool _pendingOutcomeDetailed;
         private static bool _firstPreview;
         private static string _castWarning;
@@ -78,7 +81,7 @@ namespace InkboundAccess.Combat
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
-        private static void Activated() { _announcedAbility = null; _previewRequested = null; Invalidate(); }
+        private static void Activated() { _announcedAbility = null; _previewRequested = null; _immuneAim = null; Invalidate(); }
 
         private sealed class AimStamp
         {
@@ -128,7 +131,16 @@ namespace InkboundAccess.Combat
             try
             {
                 var targeting = comps.targetingSystemRo;
-                if (!targeting.GetIsTargeting() || !targeting.TargetIsValid) { Invalidate(); return; }
+                if (!targeting.GetIsTargeting()) { _immuneAim = null; ImmuneTargets.Clear(); Invalidate(); return; }
+                if (NavigationCursor.CursorSettled
+                    && (_immuneAim == null || !_immuneAim.Matches(targeting, comps.predictedWorldStateRo)))
+                {
+                    ImmuneTargets.Clear();
+                    foreach (var handle in FindImmuneTargets(targeting.GetEntityHandle(), targeting.GetTargetInfo(),
+                        targeting.GetPointerPos(), comps.predictedWorldStateRo)) ImmuneTargets.Add(handle.Handle);
+                    _immuneAim = new AimStamp(targeting, comps.predictedWorldStateRo);
+                }
+                if (!targeting.TargetIsValid) { Invalidate(); return; }
                 if (_simulationAim != null && _simulationAim.Matches(targeting, comps.predictedWorldStateRo)) return;
                 // Do not restart the native debounce timer on every cursor frame: that starves held-arrow previews.
                 comps.combatPrediction.TriggerAbilitySimulationUpdate = true;
@@ -137,7 +149,29 @@ namespace InkboundAccess.Combat
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "TriggerAbilityUpdate")]
-        private static void NativeDirty() => Invalidate();
+        private static void NativeDirty() { _immuneAim = null; Invalidate(); }
+
+        internal static IEnumerable<EntityHandle> FindImmuneTargets(EntityHandle player, Data.TargetInfo.IReadonly info,
+            FixVec2 pointer, WorldState.IReadonly world)
+        {
+            var units = world.GetUnitCombatDBRo();
+            var immune = units.GetUnitsOnTeam(Team.Enemy).Where(unit => units.GetInvulnerable(unit)
+                && !units.GetIsDead(unit) && !units.IsPreSpawned(unit) && !units.GetIsDespawned(unit)
+                && !units.GetIsUnitSuspended(unit) && UnitCombatDBHelper.GetUnitIsVisible(unit, units)).ToList();
+            if (immune.Count == 0) return Array.Empty<EntityHandle>();
+            // Informational coverage only. Native selection runs in an independent copy;
+            // immune units never become valid cast targets or simulated damage recipients.
+            var copy = world.CopyTo(new WorldState());
+            foreach (var unit in immune)
+            {
+                copy.GetUnitCombatDB().SetInvulnerable(unit, false);
+                copy.GetUnitCombatDB().SetStat(unit, "frNtAO1z", 0);
+            }
+            var probe = new TargetingSystem.State { EntityHandle = player, TargetInfo = info };
+            TargetingSystem.FindAndAddTargets(probe, pointer, copy, copy.GetWorldBoardDBRo());
+            return immune.Where(unit => probe.GetTargetUnitHandles().Any(target => target == unit)
+                || probe.GetTargetUnitsAffectedByAurasHandles().Any(target => target == unit)).ToArray();
+        }
 
         private static void Invalidate()
         {
@@ -161,26 +195,34 @@ namespace InkboundAccess.Combat
                 var local = comps.targetingSystemRo.GetEntityHandle();
                 bool finishesCombat = comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo
                     .Any(change => change is WorldStateChangeCombatFinishedStartSequence);
-                var consequences = IncomingThreats.Sources(comps.predictedWorldStateRo,
-                    comps.combatPrediction.AbilitySimulatedWorldStateChanges, local, comps.assetLibrary);
-                var warnings = new List<Message>();
-                foreach (var source in consequences)
-                    if (source.Owner != local.Handle && (source.Damage > 0 || source.HpLoss > 0 || source.ShieldLoss > 0))
-                        warnings.Add(Message.Raw(Loc.T("binding.cast_damage_source", new
-                        {
-                            name = source.Name, effect = source.Effect,
-                            damage = IncomingThreats.DamageText(new List<IncomingThreats.DamageSource> { source }),
-                        })));
-                foreach (var source in TriggeredEffects.Statuses(comps.predictedWorldStateRo,
-                    comps.combatPrediction.SimulatedAbilityWorldStateCopy, comps.combatPrediction.AbilitySimulatedWorldStateChanges, local))
-                    warnings.Add(Message.Raw(Loc.T("threat.status_source", new
-                    { name = IncomingThreats.SourceName(source.Owner, current.GetHasEntity(source.Owner)
-                            ? comps.predictedWorldStateRo : comps.combatPrediction.SimulatedAbilityWorldStateCopy),
-                        effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks })));
-                if (warnings.Count > 0 && (predicted.GetIsDead(local) || predicted.GetIsNearDeath(local)
-                    || UnitCombatDBHelper.GetHpEnergyShieldStats(local, predicted).hp <= 0))
-                    warnings.Add(Message.Raw(Loc.T("incoming.lethal")));
-                _castWarning = warnings.Count == 0 ? null : Message.Join("\n", warnings.ToArray()).Resolve();
+                var warningTargets = new List<PreviewReadout.Target>();
+                foreach (var recipient in GameBufferSources.Party(comps.predictedWorldStateRo))
+                {
+                    var reaction = new Outcome();
+                    foreach (var source in IncomingThreats.Sources(comps.predictedWorldStateRo,
+                        comps.combatPrediction.AbilitySimulatedWorldStateChanges, recipient, comps.assetLibrary))
+                    {
+                        if (source.Owner == local.Handle || (source.Damage <= 0 && source.HpLoss <= 0 && source.ShieldLoss <= 0)) continue;
+                        string key = source.Kind == "other" ? "preview.retaliation" : "preview.external_damage";
+                        if (!string.IsNullOrWhiteSpace(source.DamageType)) key += "_typed";
+                        reaction.Consequences[source.Owner + ":" + source.EffectId + ":" + source.DamageType] =
+                            Loc.T(key, new { amount = source.Damage, type = source.DamageType, name = source.Name, effect = source.Effect });
+                    }
+                    foreach (var source in TriggeredEffects.Statuses(comps.predictedWorldStateRo,
+                        comps.combatPrediction.SimulatedAbilityWorldStateCopy,
+                        comps.combatPrediction.AbilitySimulatedWorldStateChanges, recipient))
+                        reaction.Consequences[source.Owner.Handle + ":status:" + source.Status.Guid] =
+                            Loc.T("preview.external_status", new
+                            { name = IncomingThreats.SourceName(source.Owner, current.GetHasEntity(source.Owner)
+                                ? comps.predictedWorldStateRo : comps.combatPrediction.SimulatedAbilityWorldStateCopy),
+                                effect = GameText.Key(source.Status.NameKey), amount = source.Stacks });
+                    if (reaction.Consequences.Count == 0) continue;
+                    reaction.Kills = NewlyDefeated(recipient, current, predicted);
+                    effects[recipient.Handle] = reaction;
+                    warningTargets.Add(new PreviewReadout.Target { Id = recipient.Handle,
+                        Name = GameBufferSources.PartyName(recipient, comps.predictedWorldStateRo), Result = reaction.Describe() });
+                }
+                _castWarning = warningTargets.Count == 0 ? null : new PreviewReadout().Read(warningTargets, true);
                 foreach (var change in comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo)
                 {
                     if (change is WorldStateChangeCombatFinishedStartSequence) break;
@@ -194,9 +236,9 @@ namespace InkboundAccess.Combat
                         Result(effects, shield.UnitEntityHandle.Handle).ShieldGain += shield.AddEnergyShield;
                     else if (change is WorldStateChangeUnitAddStatusEffectStacks gain)
                     {
-                        // Hostile reactions on the caster are already in the confirmation above.
-                        if (gain.TargetUnitEntityHandle != local || !TriggeredEffects.ExternalHostile(gain.CasterUnitEntityHandle,
-                            local, comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy))
+                        // Party reactions are attributed separately from outgoing binding effects.
+                        if (!ExternalPartyEffect(gain.TargetUnitEntityHandle, gain.CasterUnitEntityHandle, local,
+                            comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy))
                             CaptureStatus(effects, gain.TargetUnitEntityHandle.Handle, gain.CasterUnitEntityHandle.Handle,
                                 gain.StatusEffectData, gain.StacksAdded, false, current);
                     }
@@ -209,8 +251,7 @@ namespace InkboundAccess.Combat
                                 loss.StatusEffectData, loss.StacksRemoved, true, current);
                     }
                     if (!(change is WorldStateChangeDamageUnit hit)) continue;
-                    // External reactive damage to the caster belongs to cast confirmation.
-                    if (hit.TargetUnitHandle == local && hit.SourceEntityHandle != local) continue;
+                    if (current.GetTeam(hit.TargetUnitHandle) == Team.Friendly && hit.SourceEntityHandle != local) continue;
                     var result = Result(effects, hit.TargetUnitHandle.Handle);
                     if (hit.WasDodged) { result.Dodges = true; continue; }
                     damage.TryGetValue(hit.TargetUnitHandle.Handle, out int amount);
@@ -222,17 +263,16 @@ namespace InkboundAccess.Combat
                     var before = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current);
                     var after = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted);
                     bool despawns = predicted.GetIsDespawned(handle);
-                    bool kills = !despawns && (predicted.GetIsNearDeath(handle) || predicted.GetIsDead(handle) || after.hp <= 0);
+                    bool kills = !despawns && NewlyDefeated(handle, current, predicted);
                     damage.TryGetValue(handle.Handle, out int damageAmount);
                     bool hitTarget = damage.ContainsKey(handle.Handle);
                     effects.TryGetValue(handle.Handle, out var result);
-                    // Reactive damage to the caster is announced by cast confirmation, not
-                    // as an outgoing effect. Keep actual self-healing/shield/status results.
+                    // Keep attributed reactions alongside actual self-healing/shield/status results.
                     if (handle == local && !hitTarget && result == null) continue;
                     if (before == after && !kills && !despawns && !hitTarget && result == null) continue;
                     result = result ?? new Outcome();
                     result.Damage = damageAmount;
-                    result.Hp = Math.Max(0, kills ? 0 : after.hp);
+                    result.Hp = Math.Max(0, after.hp);
                     result.MaxHp = after.maxHp;
                     result.Shield = Math.Max(0, after.energyShield);
                     result.ShieldChanged = before.energyShield != after.energyShield;
@@ -246,6 +286,19 @@ namespace InkboundAccess.Combat
             }
             catch (Exception e) { Invalidate(); Plugin.Log.LogError($"[binding:capture] {e}"); }
         }
+
+        internal static bool NewlyDefeated(EntityHandle handle, UnitCombatDB.IReadonly current, UnitCombatDB.IReadonly predicted)
+        {
+            return !current.GetIsDead(handle) && !current.GetIsNearDeath(handle)
+                && UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current).hp > 0
+                && (predicted.GetIsDead(handle) || predicted.GetIsNearDeath(handle)
+                    || UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted).hp <= 0);
+        }
+
+        private static bool ExternalPartyEffect(EntityHandle target, EntityHandle source, EntityHandle caster,
+            WorldState.IReadonly current, WorldState.IReadonly predicted) => source != caster
+            && current.GetUnitCombatDBRo().GetTeam(target) == Team.Friendly
+            && TriggeredEffects.ExternalHostile(source, target, current, predicted);
 
         internal static bool Ready => WorldModel.Available && NavigationCursor.Aiming
             && WorldModel.Application.Targeting.GetPointerPos() == NavigationCursor.Position
@@ -370,6 +423,7 @@ namespace InkboundAccess.Combat
         {
             var targeting = WorldModel.Application.Targeting;
             return (Ready && Outcomes.ContainsKey(id))
+                || (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World) && ImmuneTargets.Contains(id))
                 || targeting.GetTargetUnitHandles().Any(handle => handle.Handle == id)
                 || targeting.GetTargetUnitsAffectedByAurasHandles().Any(handle => handle.Handle == id);
         }
@@ -388,7 +442,7 @@ namespace InkboundAccess.Combat
         internal static bool CursorReadPending => _readRequested || _spokenRevision != NavigationCursor.CursorRevision
             || _pendingOutcomeRevision == NavigationCursor.CursorRevision;
 
-        internal static void RequestPreview()
+        internal static void RequestPreview(bool detailed = false)
         {
             if (!NavigationCursor.Aiming)
             {
@@ -396,6 +450,7 @@ namespace InkboundAccess.Combat
                 return;
             }
             _previewRequested = new AimStamp(WorldModel.Application.Targeting, NavigationCursor.World);
+            _previewDetailed = detailed;
         }
 
         internal static string PositionText()
@@ -409,6 +464,7 @@ namespace InkboundAccess.Combat
         {
             if (!WorldModel.Available)
             {
+                _immuneAim = null; ImmuneTargets.Clear();
                 Invalidate(); _announcedAbility = null; _readRequested = false; _previewRequested = null;
                 Readout.Reset(); ResetPosition();
                 _spokenRevision = _pendingOutcomeRevision = -1;
@@ -458,7 +514,7 @@ namespace InkboundAccess.Combat
             }
             if (!moved && !repeat && !previewRepeat && !walkStopped && Time.unscaledTime < _nextRead) return;
             _previewRequested = null;
-            _pendingPreviewDetailed |= previewRepeat;
+            if (previewRepeat) _pendingPreviewDetailed = _previewDetailed;
             _nextRead = Time.unscaledTime + .15f;
             _spokenRevision = NavigationCursor.CursorRevision;
             string position = null;
@@ -489,9 +545,8 @@ namespace InkboundAccess.Combat
                 ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
             string validityReadout = null;
             if (repeat || previewRepeat || validity != _lastValidity)
-                validityReadout = validity ?? (_lastValidity != null && aiming ? Loc.T("preview.valid") : null);
+                validityReadout = validity;
             _lastValidity = validity;
-            NavigationCursor.Announce(validityReadout);
             string targets = null;
             // Preserve explicit inspection of zones as well as targets while the native preview runs.
             bool fullInspection = repeat || _pendingHoverDetailed;
@@ -531,7 +586,11 @@ namespace InkboundAccess.Combat
             }
             else if (aiming)
             {
-                Readout.Reset();
+                targets = Readout.Read(TargetResults(false)
+                    .Where(target => ImmuneTargets.Contains(target.Id)).ToList(), contentRepeat);
+                if (_pendingPreviewDetailed)
+                    targets = new PreviewReadout().Read(TargetResults(false, detailed: true)
+                        .Where(target => ImmuneTargets.Contains(target.Id)).ToList(), true);
                 _pendingOutcomeRevision = -1;
                 _pendingOutcomeDetailed = _pendingHoverDetailed = false;
                 _pendingPreviewDetailed = false;
@@ -545,7 +604,7 @@ namespace InkboundAccess.Combat
             if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == _scannerTargetId) hover = null;
             _pendingHoverDetailed = false;
             NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
-                Message.Raw(zones), Message.Raw(scannerFallback ? _scannerReadout : null), Message.Raw(hover),
+                Message.Raw(validityReadout), Message.Raw(zones), Message.Raw(scannerFallback ? _scannerReadout : null), Message.Raw(hover),
                 Message.Raw(aiming && !scannerFallback ? _scannerIndex : null)).Resolve());
             _scannerReadout = _scannerIndex = null;
             _scannerTargetId = null;
@@ -715,38 +774,47 @@ namespace InkboundAccess.Combat
             return Loc.T("binding.invalid");
         }
 
-        private static List<PreviewReadout.Target> TargetResults(bool available)
+        private static List<PreviewReadout.Target> TargetResults(bool available, bool detailed = false)
         {
             var targeting = WorldModel.Application.Targeting;
             var ids = new HashSet<int>(targeting.GetTargetUnitHandles().Select(h => h.Handle));
             foreach (var handle in targeting.GetTargetUnitsAffectedByAurasHandles()) ids.Add(handle.Handle);
+            var nativeIds = new HashSet<int>(ids);
+            if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
             if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
             var result = new List<PreviewReadout.Target>();
             foreach (var item in WorldModel.Collect(out var unused).OrderBy(i => i.Id))
             {
                 if (item.IsZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 if (!ids.Contains(item.Id)) continue;
-                result.Add(new PreviewReadout.Target { Id = item.Id, Name = item.Name,
-                    Result = available ? OutcomeText(CurrentOutcome(item.Id) ?? new Outcome()) : Loc.T("preview.unavailable") });
+                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id));
             }
             int local = NavigationCursor.Player.Handle;
             if (ids.Contains(local) && !result.Any(t => t.Id == local))
-                result.Add(new PreviewReadout.Target { Id = local, Name = Loc.T("binding.you"),
-                    Result = available ? OutcomeText(CurrentOutcome(local)) : Loc.T("preview.unavailable") });
+                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local));
             return result;
+        }
+
+        private static void AddTargetResult(List<PreviewReadout.Target> targets, int id, string name,
+            bool available, bool detailed, bool nativeTarget)
+        {
+            var outcome = CurrentOutcome(id) ?? new Outcome();
+            if (available && outcome.Consequences.Count > 0)
+            {
+                targets.Add(new PreviewReadout.Target { Id = id, Key = "reaction:" + id,
+                    Name = name, Membership = false, Priority = -1, Result = outcome.DescribeConsequences(detailed) });
+                if (!nativeTarget && !outcome.HasBindingEffect) return;
+            }
+            targets.Add(new PreviewReadout.Target { Id = id, Name = name, Priority = outcome.Immune ? 1 : 0,
+                Result = available || (outcome.Immune && ImmuneTargets.Contains(id))
+                    ? outcome.Describe(detailed, includeConsequences: false) : Loc.T("preview.unavailable") });
         }
 
         private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);
         private static string FullTargets()
         {
-            var targets = TargetResults(true);
-            foreach (var target in targets)
-            {
-                var outcome = CurrentOutcome(target.Id);
-                if (outcome != null) target.Result = Details(outcome, true);
-            }
             // Detailed inspection must not replace the automatic short-outcome baseline.
-            return new PreviewReadout().Read(targets, true);
+            return new PreviewReadout().Read(TargetResults(true, detailed: true), true);
         }
         private static string UnavailableTargets(bool detailed) => Readout.Read(TargetResults(false), detailed);
 

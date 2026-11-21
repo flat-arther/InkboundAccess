@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
 - Added Events entries when players pick up or drop consumables, with native item names and descriptions.
 - Added Events entries stating when an enemy is immune or is no longer immune.
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
@@ -27,6 +28,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then immune enemies. Space repeats the complete short preview.
 - Changed enemy inspection to compact target/shape readouts, with damage and aggregated status applications on separate lines. Enemy attack buffers name each target once, group matching area results, retain area geometry, and omit routine direct range and enemy-turn reminders.
 - Changed aiming readouts to omit duplicate hovered-target descriptions. Scanner following shares the placement readout, and Home skips unchanged room and clear-ground text. K repeats compact object information without expanding details.
 - Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
@@ -60,6 +62,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Enter's cast warning to include harmful consequences to teammates, including when only a teammate is affected.
+- Fixed immune enemies at 1 HP falsely reporting lethal and unrelated near-death enemies appearing in binding previews.
+- Fixed single-enemy in/out announcements across invalid aim. Departures precede Requires target, and returning to valid aim omits the redundant Valid target announcement.
+- Fixed Counter Stance's enemy-buffer damage description to calculate damage against the inspecting player.
 - Fixed Events-panel filters to use visibility checkboxes independently of saved output settings, preserving history and focus when entries are hidden or restored.
 - Fixed combat Events ordering and grouping across damage, on-hit effects, deaths and immunity changes. Matching independent outcomes group while dependent effects keep their order.
 - Fixed recalculated aspect counters announcing temporary losses and regains; unchanged totals are silent and changed totals report the net stack change.

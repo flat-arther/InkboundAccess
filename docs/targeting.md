@@ -6,13 +6,15 @@ action finishes. The confirmation waits for the lock to clear and a current dama
 any damage warning still requires another Enter. Changing aim or binding, canceling, changing
 turn, or leaving gameplay cancels the pending confirmation. Execution never bypasses native locks.
 
-When a completed native cast preview predicts damage to you from a hazard or another external
+When a completed native cast preview predicts damage to a party member from a hazard or another external
 source, or a visible status addition from an opposing source, Enter first readies the cast and
 announces the source, effect and damage or status stack count. Enter again
 casts. Escape cancels and disarms confirmation; selecting another binding, changing aim or turn,
 or changing predicted consequences requires a fresh confirmation. External reactive damage and
-hostile status additions are excluded from the binding's outgoing target summary. Actual effects
-caused by the binding itself remain there. Hidden status notifications retain the existing filter.
+hostile status additions are attributed to their source in the preview, ahead of ordinary binding
+outcomes. Equal consequences group party members; different sources or amounts stay distinct.
+Source names and native effect labels have no appended possessive suffix. Actual effects caused
+by the binding itself retain their damage/healing/shield/status results. Hidden status notifications retain the existing filter.
 Safe casts need one Enter. While the native preview is updating, Enter reports that it is updating
 and does not cast. If the game disables simulation, harmful ground still requires two presses,
 with an explicit warning that the damage estimate is unavailable.
@@ -114,7 +116,7 @@ zone disappearance produces no named in/out announcement. Home and / repeat posi
 even on an unchanged destination, while unchanged room/clear-ground text stays silent, and establish
 the next polling baseline. K repeats
 position/direction and the hovered object's name, marker and current HP/shield. Space repeats binding
-results with damage, resulting HP/shield and status amounts; X repeats covering zones.
+results with damage and status amounts; Shift+Space adds resulting HP/shield. X repeats covering zones.
 Ordinary movement and polling announce changes only. Shift+K is unbound.
 Binding selection describes geometry and starts a fresh result summary even without cursor
 movement. A new cursor revision or binding discards the previous pending inspection. Invalid aim
@@ -123,8 +125,22 @@ Completed outcomes follow without repeating position. Automatic incoming forecas
 the pending cursor inspection. Stationary inspection checks every 150 ms; stationary hazard estimation
 retains its 250 ms limit. Menus and app focus loss suspend automatic feedback.
 
-Completed previews group targets with identical spoken outcomes. Names and outcomes use the Events
-log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
+Completed previews group targets with identical spoken outcomes.
+Retaliation comes first, ordinary binding outcomes next, and immune
+enemies last. For example:
+
+    You and Hamada: 4 retaliation damage from Razorshade Counter Stance
+    Inkling 1: 12 damage and lethal
+    Inkling 2: immune
+
+In/out transitions retain their ordering: departures, arrivals, then changed retained outcomes.
+Retaliation consequences have separate identities and do not count as binding-target arrivals or departures.
+Single enemies use the same in/out messages. Losing the last eligible target announces its departure
+before the binding's native Requires target message. Returning to valid aim announces arrivals without
+a redundant Valid target line. Immune coverage is informational: native selection runs in a copied
+world with immunity removed for inspection only; cast eligibility and simulation stay unchanged.
+
+Names and outcomes use the Events log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
 A colon separates subjects from outcomes:
 
     Inkling 1 and Inkling 2: 40 damage and lethal
@@ -161,17 +177,18 @@ at full HP reports Full HP. Mixed damage, healing, shielding and statuses retain
 Disabled native simulation reports Preview unavailable for selected recipients.
 
 Automatic aim outcomes include damage and signed status changes without predicted remaining HP/shield.
-Space adds surviving targets' remaining HP/shield and groups identical complete results. For example:
+Space repeats the complete short preview. Shift+Space adds surviving targets' remaining HP/shield
+and groups identical complete results. For example:
 
     Inkling 1 and Inkling 2: 24 damage, 16 HP remaining, +1 Threaded, +2 Burn, and -1 Frostbite
     Inkling 3 and Inkling 4: 40 damage and lethal
 
-Different remaining HP splits the Space groups but leaves automatic damage grouping intact.
+Different remaining HP splits the Shift+Space groups but leaves short-preview damage grouping intact.
 Lethal results omit zero remaining HP. Automatic aiming hover skips objects already identified by
 the grouped outgoing results; an unaffected hovered object retains its identity and current health.
 K retains current hovered-object HP/shield. Automatic aiming hover omits
 enemy intent. K repeats the object and never expands attack information; full enemy details remain
-in review buffers. A pending Space outcome request survives only
+in review buffers. A pending Space or Shift+Space outcome request survives only
 for the same aim. Scanner browsing retains its independent readout when cursor following is off;
 when following is on, it supplies the coordinated cursor readout and list index instead.
 
@@ -182,7 +199,8 @@ release. See [movement](movement.md) for sounds and controls.
 | Key | Action ID | While targeting |
 | --- | --- | --- |
 | K | `CursorReadPosition` | Read aim position/direction and hovered object name, marker and current HP/shield |
-| Space | `BindingReadPreview` | Repeat the complete affected list and binding outcomes |
+| Space | `BindingReadPreview` | Repeat the complete short binding preview |
+| Shift+Space | `BindingReadDetailedPreview` | Repeat detailed results with predicted remaining HP/shield |
 | X | `CursorReadZones` | Repeat zones covering the aim point |
 | Ctrl+Space | `WorldEndTurn` | End the player turn |
 | Enter | `WorldConfirm` | Submit the cast through native validation |
@@ -197,7 +215,8 @@ degrees from north, such as east 90 degrees or northeast 45 degrees.
 `src/Combat/BindingPreview.cs` copies the completed ability simulation from
 `CombatPreviewSystem.UpdateTargetingSimulation`. Damage totals come from its
 `WorldStateChangeDamageUnit` records; remaining HP and shields come from its simulated world.
-Near-death, dead, zero-HP, and despawn outcomes follow the distinction used by the game's overhead UI.
+Lethal requires a new transition to near-death, dead or zero HP; an unchanged immune enemy already
+at its near-death threshold is not a predicted kill. Despawns remain distinct.
 These are predictions for the selected binding, separate from the end-of-turn simulation.
 
 Snapshots match the exact fixed-point aim, binding handle/data, targeting info, casting origin,
@@ -252,6 +271,9 @@ Scanner direct review keys are documented in [scanner.md](scanner.md); B/Shift+B
 enemy area-intent entries, with current native shape dimensions.
 
 Enemy intent and attack details remain available in the scanner and review buffers.
+Counter Stance's enemy-buffer description evaluates its damage against the inspecting player,
+correcting the native placeholder's default of using the attached enemy as the recipient.
+Other status damage placeholders and explicit native recipient contexts retain their meaning.
 
 ### Live cursor verification, 2026-11-07
 

@@ -259,14 +259,16 @@ namespace InkboundAccess.Buffers
                 StatusEffectStateLocalizationContext context;
                 using (StatusEffectStateLocalizationContext.GetFromPool(data, Player, handle, world, app.AssetLibrary, out context))
                 {
+                    ILocalizationParameterContext descriptionContext = world.GetUnitCombatDBRo().GetTeam(handle) == Team.Enemy
+                        ? new EnemyStatusContext(context) : (ILocalizationParameterContext)context;
                     var parts = new List<Message> { Message.Raw(heading) };
                     if (state.numeratorCount.HasValue)
                         parts.Add(Message.Raw(state.denominatorCount.HasValue
                             ? Loc.T("buffers.effect_progress", new { current = state.numeratorCount, total = state.denominatorCount })
                             : Loc.T("buffers.effect_count", new { count = state.numeratorCount })));
-                    parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, context)));
+                    parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, descriptionContext)));
                     foreach (var helper in data.GetAdditionalHelperDatas())
-                        parts.Add(Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)), Message.Raw(GameText.Format(helper.DescriptionKey, context))));
+                        parts.Add(Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)), Message.Raw(GameText.Format(helper.DescriptionKey, descriptionContext))));
                     lines.Add(Message.Join("\n", parts.ToArray()).Resolve());
                 }
             }

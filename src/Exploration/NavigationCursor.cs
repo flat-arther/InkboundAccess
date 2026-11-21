@@ -237,6 +237,7 @@ namespace InkboundAccess.Exploration
                 if (Aiming) BindingPreview.RequestPreview();
                 else Announce(ZoneDetails.Read());
             });
+            Bind("BindingReadDetailedPreview", Key.Space, () => BindingPreview.RequestPreview(detailed: true), shift: true);
             var keys = new[] { Key.W, Key.S, Key.A, Key.D };
             var ids = new[] { "MoveNorth", "MoveSouth", "MoveWest", "MoveEast" };
             for (int i = 0; i < keys.Length; i++)

@@ -11,10 +11,14 @@ namespace InkboundAccess.Combat
         internal sealed class Target
         {
             internal int Id;
+            internal int Priority;
             internal string Name, Result;
+            internal string Key;
+            internal bool Membership = true;
+            internal string Identity => Key ?? Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private Dictionary<int, Target> _previous;
+        private Dictionary<string, Target> _previous;
         internal void Reset() => _previous = null;
 
         internal string Read(IList<Target> targets, bool repeat)
@@ -25,8 +29,8 @@ namespace InkboundAccess.Combat
             var lines = new List<Message>();
             if (!repeat && _previous != null)
             {
-                var ids = new HashSet<int>(targets.Select(t => t.Id));
-                var names = _previous.Values.Where(t => !ids.Contains(t.Id)).Select(t => Message.Raw(t.Name)).ToArray();
+                var ids = new HashSet<string>(targets.Select(t => t.Identity));
+                var names = _previous.Values.Where(t => t.Membership && !ids.Contains(t.Identity)).Select(t => Message.Raw(t.Name)).ToArray();
                 if (names.Length > 0)
                 {
                     var list = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
@@ -36,10 +40,11 @@ namespace InkboundAccess.Combat
                 }
             }
             var changed = targets.Where(t => repeat || _previous == null
-                || !_previous.TryGetValue(t.Id, out var old) || old.Name != t.Name || old.Result != t.Result);
-            foreach (var group in changed.GroupBy(t => new { t.Result,
-                Entered = !repeat && _previous != null && !_previous.ContainsKey(t.Id) })
-                .OrderByDescending(group => group.Key.Entered))
+                || !_previous.TryGetValue(t.Identity, out var old) || old.Name != t.Name || old.Result != t.Result);
+            foreach (var group in changed.GroupBy(t => new { t.Result, t.Priority,
+                Entered = t.Membership && !repeat && _previous != null && !_previous.ContainsKey(t.Identity) })
+                .OrderByDescending(group => group.Key.Entered)
+                .ThenBy(group => group.Key.Entered ? 0 : group.Key.Priority))
             {
                 var names = group.Select(t => Message.Raw(t.Name)).ToArray();
                 var list = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
@@ -50,8 +55,9 @@ namespace InkboundAccess.Combat
             }
             if (targets.Count == 0 && (repeat || _previous == null))
                 lines.Add(Message.Localized(Loc.Table, "binding.no_targets"));
-            _previous = targets.ToDictionary(t => t.Id,
-                t => new Target { Id = t.Id, Name = t.Name, Result = t.Result });
+            _previous = targets.ToDictionary(t => t.Identity,
+                t => new Target { Id = t.Id, Name = t.Name, Result = t.Result, Priority = t.Priority,
+                    Key = t.Key, Membership = t.Membership });
             return lines.Select(line => line.Resolve()).ToArray();
         }
     }

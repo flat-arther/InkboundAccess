@@ -83,6 +83,8 @@ internal static class EnemyReadoutChecks
         Check(format(false, false, "Line", null) == "Line", "Area outside player reads shape only");
         Check(format(true, false, "Alex", null) == "Attacking Alex", "Out-of-range direct target has no promised effects");
         BufferEntries(assembly);
+        PreviewDefeat(assembly);
+        CounterContext(assembly);
         var areaText = assembly.GetType("InkboundAccess.Combat.CursorZones", true).GetMethod("AttackAreaText", Members);
         Check((string)areaText.Invoke(null, new object[] { "Enemy", "Circle", "3 damage", false, false }) == "Cursor in Enemy's Circle",
             "Enemy-area cursor warning identifies the cursor without unspoken damage");
@@ -127,6 +129,72 @@ internal static class EnemyReadoutChecks
         Check(entry(true, "hamada", null, null, null, null) == "Attacking hamada\nAffects no party members",
             "Direct target outside current coverage is not promised damage");
     }
+    static void PreviewDefeat(Assembly assembly)
+    {
+        var before = new WorldState();
+        var unit = new EntityHandle(99);
+        var units = before.GetUnitCombatDB();
+        units.RegisterEntity(unit);
+        units.SetStat(unit, "nJj1wHLS", 1);
+        units.SetStat(unit, "frNtAO1z", 1);
+        units.SetInvulnerable(unit, true);
+        var after = new WorldState(); before.CopyTo(after);
+        var method = assembly.GetType("InkboundAccess.Combat.BindingPreview", true).GetMethod("NewlyDefeated", Members);
+        Func<bool> defeated = () => (bool)method.Invoke(null,
+            new object[] { unit, before.GetUnitCombatDBRo(), after.GetUnitCombatDBRo() });
+        Check(!defeated(), "Unchanged immune unit at 1 HP is not lethal");
+        units.SetInvulnerable(unit, false);
+        Check(!defeated(), "Existing near-death unit is not a new kill or unrelated preview recipient");
+        units.SetStat(unit, "nJj1wHLS", 20);
+        Check(defeated(), "New native near-death transition remains a defeat prediction");
+        after.GetUnitCombatDB().SetStat(unit, "nJj1wHLS", 0);
+        Check(defeated(), "New zero HP outcome is lethal");
+        after.GetUnitCombatDB().SetStat(unit, "nJj1wHLS", 8);
+        Check(!defeated(), "Surviving target is not lethal");
+        units.SetTeam(unit, Team.Enemy);
+        units.SetInvulnerable(unit, true);
+        units.SetStat(unit, "nJj1wHLS", 1);
+        var player = new EntityHandle(100);
+        units.RegisterEntity(player); units.SetTeam(player, Team.Friendly);
+        before.GetWorldBoardDB().RegisterEntity(player);
+        before.GetWorldBoardDB().RegisterEntity(unit);
+        var info = new Data.TargetInfo();
+        info.SetRangeMode(RangeMode.RadialDistance);
+        Set(info, "teamAlignment", TeamAlignment.Opponent);
+        info.SetRange(new ShinyShoe.Ares.Range(0, 10)); info.SetWidth(6);
+        var coverage = assembly.GetType("InkboundAccess.Combat.BindingPreview", true).GetMethod("FindImmuneTargets", Members);
+        var covered = (IEnumerable<EntityHandle>)coverage.Invoke(null,
+            new object[] { player, info, FixedPointy.FixVec2.Zero, before });
+        Check(new List<EntityHandle>(covered).Contains(unit), "Native area coverage includes an immune 1 HP enemy for inspection");
+        Check(units.GetInvulnerable(unit) && units.GetIsNearDeath(unit), "Informational coverage never changes live immunity or near-death state");
+        covered = (IEnumerable<EntityHandle>)coverage.Invoke(null,
+            new object[] { player, info, new FixedPointy.FixVec2(100, 100), before });
+        Check(new List<EntityHandle>(covered).Count == 0, "Unrelated immune enemies outside the aimed area are omitted");
+    }
+
+    sealed class ParameterContext : ShinyShoe.ILocalizationParameterContext
+    {
+        public string Last;
+        public bool TryGetLocalizationParameterReplacementText(string parameter, out string value)
+        { Last = parameter; value = parameter; return true; }
+        public bool TryGetLocalizationParameterPluralAmount(string parameter, out int amount)
+        { Last = parameter; amount = 4; return true; }
+    }
+    static void CounterContext(Assembly assembly)
+    {
+        var native = new ParameterContext();
+        var context = (ShinyShoe.ILocalizationParameterContext)Activator.CreateInstance(
+            assembly.GetType("InkboundAccess.Buffers.EnemyStatusContext", true), Members, null, new object[] { native }, null);
+        context.TryGetLocalizationParameterReplacementText("action.6PwlkAGM.damage", out var text);
+        Check(text == "action.6PwlkAGM.damage.context.attacker", "Counter description calculates damage against the inspecting player");
+        context.TryGetLocalizationParameterPluralAmount("action.6PwlkAGM.damage", out var amount);
+        Check(amount == 4 && native.Last.EndsWith(".context.attacker"), "Plural formatting uses the same damage context");
+        context.TryGetLocalizationParameterReplacementText("action.poison.damage", out text);
+        Check(text == "action.poison.damage", "Other native status damage keeps its original recipient context");
+        context.TryGetLocalizationParameterReplacementText("action.6PwlkAGM.damage.context.attached", out text);
+        Check(text.EndsWith(".context.attached"), "Explicit native damage context stays authoritative");
+    }
+
     static T Node<T>(Data.ActionGraph graph) where T : Data.ActionNodeBase, new()
     {
         var node = new T(); node.graph = graph; graph.nodes.Add(node); node.UpdatePorts(); return node;

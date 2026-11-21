@@ -126,7 +126,7 @@ range despite a long distance from the character. No warning is added while aimi
 active combat. It checks movement range, not route length, obstacles or danger zones.
 
 Exploration hover reads current HP/shield. Grouped aim outcomes read damage and signed status
-changes without HP; Space adds predicted remaining HP/shield for surviving targets. K retains
+changes without HP; Space repeats that short preview. Shift+Space adds predicted remaining HP/shield for surviving targets. K retains
 current hovered-object HP/shield while aiming.
 Object identity, health and preview have independent change tracking. A stationary placed cursor
 also notices updates. Leaving an object says Empty once; K on empty ground says Empty.
@@ -155,6 +155,7 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
 | X | `CursorReadZones` | Repeat all zones covering the cursor |
 | Space | `BindingReadPreview` | Repeat selected binding results and cast failure, if any |
+| Shift+Space | `BindingReadDetailedPreview` | Repeat detailed binding results, including predicted remaining HP/shield |
 | Shift+C | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
 | 1–5 | `AimAbility1`–`AimAbility5` | Select an available ability to aim with the cursor |
 | Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn toggle, including the remaining-Will warning |

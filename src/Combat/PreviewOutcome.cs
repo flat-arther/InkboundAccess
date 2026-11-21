@@ -17,11 +17,13 @@ namespace InkboundAccess.Combat
         public int Damage, Hp, Shield, MaxHp, Healing, ShieldGain;
         public bool Hit, Kills, Despawns, Dodges, Immune, HealingAttempt, ShieldChanged;
         public readonly SortedDictionary<string, PreviewStatus> Effects = new SortedDictionary<string, PreviewStatus>();
+        public readonly SortedDictionary<string, string> Consequences = new SortedDictionary<string, string>();
+        internal bool HasBindingEffect => Hit || Dodges || HealingAttempt || ShieldGain > 0 || Effects.Count > 0;
 
-        internal string Describe(bool detailed = false)
+        internal string Describe(bool detailed = false, bool includeConsequences = true)
         {
-            var parts = new List<Message>();
-            if (Hit || (Kills && Damage > 0))
+            var parts = includeConsequences ? Consequences.Values.Select(text => Message.Raw(text)).ToList() : new List<Message>();
+            if ((!Immune || Damage > 0) && (Hit || (Kills && Damage > 0)))
                 parts.Add(Message.Localized(Loc.Table, "preview.damage", new { amount = Damage }));
             if (Despawns) parts.Add(Message.Localized(Loc.Table, "preview.despawns"));
             else if (Kills) parts.Add(Message.Localized(Loc.Table, "preview.lethal"));
@@ -49,6 +51,14 @@ namespace InkboundAccess.Combat
             return (parts.Count < 2 ? Message.Join("", parts.ToArray()) : Message.Localized(Loc.Table,
                 parts.Count == 2 ? "log.list_pair" : "log.list_last", new
                 { head = Message.Join(", ", parts.Take(parts.Count - 1).ToArray()), tail = parts.Last() })).Resolve();
+        }
+
+        internal string DescribeConsequences(bool detailed = false)
+        {
+            var result = new PreviewOutcome { Hp = Hp, MaxHp = MaxHp, Shield = Shield,
+                ShieldChanged = ShieldChanged, Kills = Kills, Despawns = Despawns };
+            foreach (var consequence in Consequences) result.Consequences.Add(consequence.Key, consequence.Value);
+            return result.Describe(detailed);
         }
 
     }

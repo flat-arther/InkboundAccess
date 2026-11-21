@@ -134,6 +134,46 @@ internal static class PreviewChecks
         second.Hp = first.Hp;
         Equal("Inkling 1 and Inkling 2: 24 damage, 16 HP remaining, +2 Burn, and -1 Frostbite",
             new PreviewReadout().Read(new[] { Target(1, first.Describe(true)), Target(2, second.Describe(true)) }, true));
-        Console.WriteLine($"PASS: {_checks} preview checks covering grouping, in/out, outcome changes, repeat, reset, statuses, lethal, immunity, dodge, healing and shielding.");
+        // Retaliation first, ordinary results next, immunity last. Entrants keep
+        // transition ordering even when immune; a lone departing enemy says out.
+        var immune = Target(1, "immune"); immune.Priority = 1;
+        var reaction = Target(3, "4 retaliation damage from Razorshade Counter Stance"); reaction.Priority = -1;
+        var allyReaction = Target(4, reaction.Result); allyReaction.Priority = -1;
+        readout.Reset();
+        Equal("Inkling 3 and Inkling 4: 4 retaliation damage from Razorshade Counter Stance\nInkling 2: 8 damage\nInkling 1: immune",
+            readout.Read(new[] { immune, Target(2, "8 damage"), reaction, allyReaction }, true));
+        var entering = Target(5, "immune"); entering.Priority = 1;
+        reaction.Result = "2 retaliation damage from Razorshade Counter Stance";
+        Equal("Inkling 1 out\nInkling 5 in: immune\nInkling 3: 2 retaliation damage from Razorshade Counter Stance",
+            readout.Read(new[] { Target(2, "8 damage"), reaction, allyReaction, entering }, false));
+        readout.Reset();
+        Equal("Inkling 1: immune", readout.Read(new[] { immune }, false));
+        Equal("Inkling 1 out", readout.Read(Array.Empty<PreviewReadout.Target>(), false));
+        Equal("Inkling 1 in: immune", readout.Read(new[] { immune }, false));
+        var protectedEnemy = new PreviewOutcome { Hit = true, Immune = true, Hp = 1, MaxHp = 100 };
+        Equal("immune", protectedEnemy.Describe());
+        Equal("immune and 1 HP remaining", protectedEnemy.Describe(true));
+        var retaliation = new PreviewOutcome { Hp = 16, MaxHp = 40 };
+        retaliation.Consequences.Add("razor:counter", Loc.T("preview.retaliation", new { amount = 4, name = "Razorshade", effect = "Counter Stance" }));
+        Equal("4 retaliation damage from Razorshade Counter Stance", retaliation.Describe());
+        Equal("4 retaliation damage from Razorshade Counter Stance and 16 HP remaining", retaliation.Describe(true));
+        retaliation.Consequences.Add("razor2:counter", Loc.T("preview.retaliation", new { amount = 2, name = "Razorshade 2", effect = "Counter Stance" }));
+        Equal("4 retaliation damage from Razorshade Counter Stance and 2 retaliation damage from Razorshade 2 Counter Stance", retaliation.Describe());
+        // Separate reaction identities let equal retaliation group even when one
+        // recipient also receives healing from the binding.
+        retaliation.Consequences.Remove("razor2:counter");
+        retaliation.HealingAttempt = true; retaliation.Healing = 12;
+        Equal("heal 12", retaliation.Describe(includeConsequences: false));
+        Equal("4 retaliation damage from Razorshade Counter Stance", retaliation.DescribeConsequences());
+        var you = new PreviewReadout.Target { Id = 1, Key = "reaction:1", Name = "You", Membership = false,
+            Priority = -1, Result = retaliation.DescribeConsequences() };
+        var ally = new PreviewReadout.Target { Id = 2, Key = "reaction:2", Name = "Hamada", Membership = false,
+            Priority = -1, Result = retaliation.DescribeConsequences() };
+        var healing = new PreviewReadout.Target { Id = 1, Name = "You", Result = retaliation.Describe(includeConsequences: false) };
+        readout.Reset();
+        Equal("You and Hamada: 4 retaliation damage from Razorshade Counter Stance\nYou: heal 12",
+            readout.Read(new[] { healing, you, ally }, true));
+        Equal("", readout.Read(new[] { healing }, false));
+        Console.WriteLine($"PASS: {_checks} preview checks covering grouping, in/out, outcome changes, repeat, reset, statuses, lethal, immunity, dodge, healing, shielding and retaliation.");
     }
 }
