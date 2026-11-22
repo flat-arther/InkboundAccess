@@ -11,6 +11,12 @@ casting point while aiming when F12 > Navigation > Use casting point for cursor 
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
 
+End or apostrophe (`'`) reads the selected scanner item's distance and direction from the
+configured origin. Shift+End or Shift+apostrophe reads it from the other origin: your character
+when cursor distances are enabled, or the cursor when they are disabled. This does not change
+the setting, selection or cursor position. Footprint coverage and zone boundary destinations
+are recalculated from the readout's origin. Both actions can be rebound under F12 > Controls.
+
 F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 Page-key item, category and subcategory browsing and quick review keys place the navigation cursor
 on the selected object or zone, using the same placement and inspection as Home. While aiming,
@@ -131,7 +137,7 @@ an arrow adjustment, targeting ends or the unit becomes unavailable. Ground/zone
 fixed in the world. Nearby currency and health retain the game's automatic collection behavior.
 Browsing reads the label (including any player activity and quest/dialogue marker),
 distance/direction, description, then list position. For example, "Jabber", "8 meters NE",
-"32 of 40 HP", "2 of 12". End refreshes just the
+"32 of 40 HP", "2 of 12". End or apostrophe refreshes just the
 distance/direction field. When the scanner origin is on an object's footprint or inside/on a zone,
 that field reads "here".
 

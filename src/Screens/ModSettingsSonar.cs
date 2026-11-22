@@ -23,7 +23,7 @@ namespace InkboundAccess.Screens
         {
             Exposed.AddRange(SonarSettings.Entries);
             var options = Enum.GetValues(typeof(SonarProfile)).Cast<SonarProfile>().Select(profile => new DropdownOption {
-                Id = profile.ToString(), Value = profile, Label = SL("profile." + profile) });
+                Id = profile.ToString(), Value = profile, Label = SL("profile." + profile), Description = SL("profile_help." + profile) });
             var selector = parent.Add(new Dropdown("modsettings:sonar:profile", options) { Label = SL("profile"), Description = SL("profile_help") });
             selector.SetValue(_sonarProfile, silent: true);
             selector.ValueSetter = value =>
@@ -57,8 +57,8 @@ namespace InkboundAccess.Screens
                 var sounds = AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First())
                     .Select(sound => new DropdownOption { Id = sound.Id, Value = sound.Id,
                         Label = new Dynamic<string>(() => Loc.T(sound.Name)), Description = new Dynamic<string>(() => Loc.T(sound.Description)) }).ToList();
-                if (inherit) sounds.Insert(0, new DropdownOption { Id = "inherit", Value = "", Label = SL("switch.Inherit") });
-                sounds.Add(new DropdownOption { Id = "silent", Value = "silent", Label = L("silent") });
+                if (inherit) sounds.Insert(0, new DropdownOption { Id = "inherit", Value = "", Label = SL("switch.Inherit"), Description = SL("switch_help.Inherit") });
+                sounds.Add(new DropdownOption { Id = "silent", Value = "silent", Label = L("silent"), Description = SL("sound_help.silent") });
                 var choice = group.Add(new Dropdown(Id(category.Sound), sounds) { Label = L("key.Sound"), Description = L("help.sound"),
                     Value = new Dynamic<string>(() => {
                         string cue = SonarSystem.ResolveCue(category.Name, category.EffectiveSound);
@@ -86,7 +86,7 @@ namespace InkboundAccess.Screens
                 return;
             }
             var options = Enum.GetValues(typeof(SonarSwitch)).Cast<SonarSwitch>().Select(value => new DropdownOption {
-                Id = value.ToString(), Value = value, Label = SL("switch." + value) });
+                Id = value.ToString(), Value = value, Label = SL("switch." + value), Description = SL("switch_help." + value) });
             var choice = parent.Add(new Dropdown(Id(entry), options) { Label = SL("key." + entry.Definition.Key), Description = SL("help." + entry.Definition.Key),
                 Value = new Dynamic<string>(() => entry.Value == SonarSwitch.Inherit
                     ? Loc.T("sonar.inherit", new { value = Loc.T("sonar.switch." + (effective() ? "On" : "Off")) }) : Loc.T("sonar.switch." + entry.Value)),

@@ -90,9 +90,9 @@ namespace InkboundAccess.Exploration
         }
         internal static FixVec2 DistanceOrigin => _useCastingOriginForCursorDistance.Value ? CastingOrigin : PlayerPosition;
 
-        internal static Vector3 ScannerOrigin()
+        internal static Vector3 ScannerOrigin(bool alternate = false)
         {
-            if (!_useCursorOriginForScannerDistance.Value) return PlayerPosition.FixVec2ToVector3();
+            if (_useCursorOriginForScannerDistance.Value == alternate) return PlayerPosition.FixVec2ToVector3();
             Ensure();
             return Position.FixVec2ToVector3();
         }

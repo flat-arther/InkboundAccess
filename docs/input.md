@@ -56,6 +56,11 @@ report that no anchor is available. R reports unlimited movement outside combat.
 Scanner item review uses M/Shift+M; the old R scanner-repeat action is removed.
 All of these gameplay actions use the existing GameActions remapping mechanism.
 
+End or apostrophe (`'`) reads the scanner selection's distance and direction
+(`ScannerTargetPosition`). Shift+End or Shift+apostrophe uses the other distance origin
+(`ScannerAlternateTargetPosition`): character when scanner distances use the cursor,
+cursor when they use the character. Both binding slots are remappable. See [Scanner](scanner.md).
+
 F8 opens or closes the online [Feedback form](feedback.md). The editor uses Enter
 for newlines and Tab/Shift+Tab to reach replay, Submit and Cancel; Escape cancels.
 F8 follows the native default and is a fixed global mod gesture, outside GameActions.

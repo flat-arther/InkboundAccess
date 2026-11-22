@@ -21,6 +21,12 @@ and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent 
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
 
+Dropdown choices keep short labels. Each mode's tooltip explains its behavior while browsing
+the open dropdown, including hazard guidance, direction formats, sonar profiles and overrides,
+event/chat output and speech output selection. Sound choices retain their individual cue
+descriptions. Setting and category tooltips give only context or consequences; they do not
+list the meanings of all choices. These descriptions follow the UI > Tooltips preference.
+
 ## Categories
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection

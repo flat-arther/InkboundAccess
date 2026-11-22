@@ -40,6 +40,7 @@ namespace InkboundAccess.Screens
             var category = (Category)Enum.Parse(typeof(Category), setting.Definition.Key);
             var dropdown = new Dropdown(id, Enum.GetValues(typeof(ChatOutput)).Cast<ChatOutput>().Select(mode => new DropdownOption {
                 Id = mode.ToString(), Value = mode, Label = new Dynamic<string>(() => Loc.T("chat.output." + mode)),
+                Description = new Dynamic<string>(() => Loc.T("chat.output_help." + mode)),
             })) {
                 Label = new Dynamic<string>(() => OutputLabel(category)),
                 Value = new Dynamic<string>(() => Loc.T("chat.output." + setting.Value)),

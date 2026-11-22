@@ -128,9 +128,8 @@ namespace InkboundAccess.Screens
                 var options = Enum.GetValues(typeof(HazardAudioMode)).Cast<HazardAudioMode>()
                     .Where(mode => entry.Description.AcceptableValues?.IsValid(mode) != false)
                     .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
-                        Label = new Dynamic<string>(() => ModeLabel(mode)) });
+                        Label = new Dynamic<string>(() => ModeLabel(mode)), Description = L("option." + key + "." + mode) });
                 var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
-                    Description = L("help." + key),
                     Value = new Dynamic<string>(() => ModeLabel(hazardMode.Value)),
                     ValueSetter = value => hazardMode.Value = (HazardAudioMode)value });
                 dropdown.SetValue(hazardMode.Value, silent: true);
@@ -140,9 +139,9 @@ namespace InkboundAccess.Screens
             {
                 Dynamic<string> ModeLabel(CardinalDirectionsMode mode) => L("cardinal_directions." + mode);
                 var options = Enum.GetValues(typeof(CardinalDirectionsMode)).Cast<CardinalDirectionsMode>()
-                    .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode, Label = ModeLabel(mode) });
+                    .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode, Label = ModeLabel(mode),
+                        Description = L("option.CardinalDirections." + mode) });
                 var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
-                    Description = L("help." + key),
                     Value = new Dynamic<string>(() => ModeLabel(cardinalDirections.Value).Get()),
                     ValueSetter = value => cardinalDirections.Value = (CardinalDirectionsMode)value });
                 dropdown.SetValue(cardinalDirections.Value, silent: true);
@@ -231,10 +230,10 @@ namespace InkboundAccess.Screens
         private static void BuildSpeech()
         {
             _parameterBackend = null; _parameterVoices = null; _voiceChoice = null;
-            var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic") } };
-            options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name }));
+            var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic"), Description = L("option.output.auto") } };
+            options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name, Description = L("option.output.named") }));
             if (!options.Any(o => o.Id == ScreenReader.Output))
-                options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output });
+                options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output, Description = L("option.output.named") });
             _output = _speech.Add(new Dropdown("modsettings:speech:output", options) { Label = L("output"),
                 Description = new Dynamic<string>(() => Loc.T("modsettings.current_output", new { output = ScreenReader.ActiveReader ?? Loc.T("modsettings.unavailable") })),
                 ValueSetter = value => ScreenReader.SetOutput((string)value) });
@@ -296,9 +295,9 @@ namespace InkboundAccess.Screens
                 manager.Batch(() =>
                 {
                     var focus = manager.CaptureFocus(_speech);
-                    var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic") } };
-                    options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name }));
-                    if (!options.Any(o => o.Id == ScreenReader.Output)) options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output });
+                    var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic"), Description = L("option.output.auto") } };
+                    options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name, Description = L("option.output.named") }));
+                    if (!options.Any(o => o.Id == ScreenReader.Output)) options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output, Description = L("option.output.named") });
                     if (!_output.Options.Select(o => o.Id).SequenceEqual(options.Select(o => o.Id))) _output.SetOptions(options);
                     _output.SetValue(ScreenReader.Output, silent: true);
                     RefreshSpeechParameters();

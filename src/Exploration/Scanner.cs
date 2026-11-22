@@ -52,7 +52,8 @@ namespace InkboundAccess.Exploration
             Register("ScannerPreviousSubcategory", Key.PageUp, () => Subcategory(-1), shift: true);
             Register("ScannerPosition", Key.K, WhereAmI, ctrl: true);
             Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
-            Register("ScannerTargetPosition", Key.End, ReadTargetPosition);
+            Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
+            Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
             RegisterReview("Players", Key.Comma, "units.players");
             RegisterReview("Enemies", Key.Period, "units.enemies");
             RegisterReview("Characters", Key.N, "units.characters");
@@ -131,7 +132,7 @@ namespace InkboundAccess.Exploration
             WorldModel.Clear();
         }
 
-        private static void Rebuild(bool includeZoneDetails = false)
+        private static void Rebuild(bool includeZoneDetails = false, bool alternateOrigin = false)
         {
             var app = WorldModel.Application;
             string stage = app.GetWorldClientRo().GetPredictedWorldStateRo().GetWorldGenerationDBRo().GetStageGuid();
@@ -140,7 +141,7 @@ namespace InkboundAccess.Exploration
             bool aiming = NavigationCursor.Aiming;
             NormalizeCategory();
             _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
-                comparisonOrigin: NavigationCursor.ScannerOrigin(), includeZoneDetails: includeZoneDetails);
+                comparisonOrigin: NavigationCursor.ScannerOrigin(alternateOrigin), includeZoneDetails: includeZoneDetails);
             ValidTargets.Clear();
             if (aiming)
                 foreach (var item in _items)
@@ -260,10 +261,10 @@ namespace InkboundAccess.Exploration
         }
 
         // Action keys must not silently pick a replacement when the focused object disappears.
-        private static ScanItem FocusedTarget()
+        private static ScanItem FocusedTarget(bool alternateOrigin = false)
         {
             int? selected = Selection.Selected;
-            Rebuild();
+            Rebuild(alternateOrigin: alternateOrigin);
             if (!selected.HasValue || Selection.Selected != selected) return null;
             if (NodeKey == "validTargets" && !ValidTargets.Contains(selected.Value)) return null;
             return _items.Find(item => item.Id == selected.Value);
@@ -276,9 +277,9 @@ namespace InkboundAccess.Exploration
             NavigationCursor.ScannerTarget(target);
         }
 
-        private static void ReadTargetPosition()
+        private static void ReadTargetPosition(bool alternateOrigin = false)
         {
-            var target = FocusedTarget();
+            var target = FocusedTarget(alternateOrigin);
             Announce(target == null ? Loc.T("scanner.no_target") : TargetPosition(target));
         }
 

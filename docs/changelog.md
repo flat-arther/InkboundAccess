@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Shift+End to read the scanner selection's distance and direction from the other origin: character when scanner distances use the cursor, cursor when they use the character. Apostrophe and Shift+apostrophe are alternate bindings for End and Shift+End.
 - Added a separate tracking sound over looping object cues when you focus an object with the scanner.
 - Added chat notices for party joins, departures, leader changes and current-world disconnects and returns. Your own join/leave entries name the party, falling back to the leader's name when the party is unnamed.
 - Added a Chat review buffer with the same filtered history as the chat panel. Run details, Chat and Events stay last in the buffer cycle.
@@ -33,6 +34,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Mod Settings to give dropdown options their own explanations, with shorter setting and category tooltips.
 - Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.
 - Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.
 - Changed Enter interaction priority to prefer the eligible scanner selection within reach, then the nearest eligible object. The navigation cursor no longer changes the interaction target.
