@@ -89,9 +89,9 @@ public static class InkboundProbe
             State(GameState.World); Check(manager.GetQueue().Contains(GameViewScreen.Root), "Game View missing in world");
             Refresh();
             var tree = (Tree)Field(Hud, "_tree").GetValue(null);
-            Check(tree.Parent == GameViewScreen.Root && tree.Children.Count == 3, "Equipment tree is not a Game View sibling");
+            Check(tree.Parent == GameViewScreen.Root && tree.Children.Count == 4, "Equipment tree is not a Game View sibling");
             Check(tree.Children.All(c => !((TreeItem)c).Expanded), "HUD categories did not start collapsed");
-            Check(tree.Children[0].Children.Count == 5 && tree.Children[1].Children.Count == 7 && tree.Children[2].Children.Count == 2, "HUD slot structure incomplete");
+            Check(tree.Children[0].Children.Count == 5 && tree.Children[1].Children.Count == 2 && tree.Children[2].Children.Count == 7, "HUD slot structure incomplete");
             manager.SetFocus(GameViewScreen.View, announce: false); Key(manager, UnityEngine.InputSystem.Key.Tab);
             Check(tree.HasFocus, "Tab failed to enter HUD");
             var bindings = (TreeItem)tree.Children[0]; bindings.SetExpanded(true, silent: true, announce: false);
@@ -109,7 +109,7 @@ public static class InkboundProbe
             Check(GameViewScreen.View.GetBindings().Count(b => b.Id == "AimAbility1") == 1, "Binding shortcut registered twice");
             Key(manager, UnityEngine.InputSystem.Key.Digit6); Key(manager, UnityEngine.InputSystem.Key.Digit7); Settle(manager);
             Check(Used == 2 && SelectSounds == before + 5, "6/7 did not use native consumable slots and sounds");
-            var consumables = (TreeItem)tree.Children[2]; consumables.SetExpanded(true, silent: true, announce: false);
+            var consumables = (TreeItem)tree.Children[1]; consumables.SetExpanded(true, silent: true, announce: false);
             manager.SetFocus(consumables.Children[0], exact: true);
             Key(manager, UnityEngine.InputSystem.Key.Space); Settle(manager);
             Check(Used == 3 && manager.FocusedWidget == GameViewScreen.View, "Consumable Space did not use native handler and return focus");
@@ -175,7 +175,7 @@ public static class InkboundProbe
         return false;
     }
     static void State(GameState state) => typeof(GameViewScreen).GetMethod("SetGameState", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { state });
-    static void Refresh() { Static("_nextRefresh", 0f); Hud.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); }
+    static void Refresh() => Hud.GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     static void Static(string name, object value) => Field(Hud, name).SetValue(null, value);
     static void Set(object target, string name, object value) => Field(target.GetType(), name).SetValue(target, value);
     static object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, args);

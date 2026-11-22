@@ -68,6 +68,7 @@ namespace InkboundAccess.Screens
                 if (Root.Manager != null) Root.Manager.Remove(Root.Id, announce: false);
                 EquipmentHud.Reset();
                 PartyHud.Reset();
+                QuestMarkers.Clear();
             }
         }
 

@@ -46,7 +46,7 @@ namespace InkboundAccess.Exploration
                 if (entry.Value is string value) target[entry.Key] = value;
         }
 
-        public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); QuestMarkers.Clear(); }
+        public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); }
 
         public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
             Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToCombatArea = true)

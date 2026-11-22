@@ -118,7 +118,7 @@ use the shared lifecycle notifications; mod-owned roots open and close through e
 | Appearance | Native color/hair/decal/panel/name setters and completion of the player's edit action. Initial data readiness can defer a build; it does not trigger recurring refreshes after initialization. Independent services replace the retained pooled Components reference. |
 | Aspects | Native `Redraw` updates the existing tree. |
 | Pause, code redemption, display-name editor, Player Stats, login queue, run-start summary | Lifecycle events replace availability scans. Text and values are read live. Desync additionally follows native `SetMode` for its default action. |
-| Equipment and Party HUD, teammate builds and tracked quests | Native hand `UpdateAbilities`/`SetItem`/swap updates, Party `SetPartyMemberData` and GameFsm world changes. Native button state signals update mirrored controls. No 0.2-second rebuild timer remains. |
+| Equipment and Party HUD, teammate builds and tracked quests | Native hand `UpdatePile`/`SetItem`/swap updates, Party `SetPartyMemberData` and GameFsm world changes. `UpdatePile` runs inside the native content-change gate; the every-frame `UpdateAbilities` wrapper must not schedule accessible refreshes. Native button state signals update mirrored controls. |
 | Chat and feedback | Native chat mode/message/availability changes, chat output-setting events, feedback lifecycle and editor events. |
 | Conversations, shared dialogs and native tutorials | Native `Set` and lifecycle callbacks; conversation-list Enter activates the current stage's button, while shared dialogs retain their designated default action. |
 | Notifications | Existing native coroutine/presentation hooks schedule confirmation data changes and close on native completion. |

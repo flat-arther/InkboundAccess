@@ -49,7 +49,7 @@ include the associated quest's visible name when supplied. Marker text distingui
 - Interaction available (the native state's generic interaction prompt).
 
 The first applicable marker wins in that order, matching the native overhead quest/dialogue
-display. These are per-player native quest/dialogue eligibility queries, not inferred targets.
+display. These are per-player native quest/dialogue event facts, not inferred targets.
 Hidden interaction indicators are excluded. Native summon-point and decoration redirects are
 preserved. Only marker-bearing decorations are added to scanner collection; they remain navigation
 destinations, with interaction still owned by the native nearby-interaction system.
@@ -69,9 +69,15 @@ categories. Aiming's Valid targets category follows Quest interactions.
 | K | Repeat cursor position/object, including its current marker |
 | Scanner browsing / object-review buffers | Review the object's description and associated quest name |
 
-Existing Backspace travel, Enter interaction and sonar controls apply. Marker state is refreshed
-on scanner collection and cursor readouts; no new background marker speech or desktop input is
-introduced. Quest destinations without a native marker are not manufactured. The separate native
+Existing Backspace travel, Enter interaction and sonar controls apply. Marker state follows native
+`EventUpdateQuestAndDialogueVisibility` production, including clears, before visual presentation.
+Scanner collection and cursor readouts use copied marker kinds and localization keys rather than
+re-evaluating every quest. A synchronous producer scope preserves the source name for redirected
+or summoned destinations; no pooled event or Components reference survives the callback.
+World entry/exit and local-player changes retire obsolete markers, and collection discards
+despawned destinations. Scanner selection resets preserve events already received for the same
+world. Localization keys resolve in the current language when read. No background marker speech
+or desktop input is introduced. Quest destinations without a native marker are not manufactured. The separate native
 unlock-availability icon is outside this quest/dialogue adapter.
 
 ## Verification
@@ -81,3 +87,8 @@ localization, all 64 marker-priority combinations, progress capping, completion 
 objective/count handling and existing scanner/navigation helpers. `scripts/test-party.ps1` audits
 party Harmony targets, quest localization and the installed DLL. Runtime focus, quest transitions,
 redirected marker navigation and O speech require in-game verification; see the devlog for actual work.
+
+`scripts/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
+copied pooled-event lifetime, clears, redirected destinations, despawn removal, foreign-player
+isolation and world-context invalidation in a loaded world. Synthetic events are not queued and
+the original marker projection is restored. See [performance](performance.md) for measurements.

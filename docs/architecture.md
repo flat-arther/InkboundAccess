@@ -47,6 +47,9 @@
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
     `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game
     thread. `Screens/ScreenUpdates` connects native data refresh endpoints to affected adapters.
+    The equipment adapter follows `UpdatePile` inside the native hand's change gate, avoiding
+    the per-frame `UpdateAbilities` wrapper. Quest markers copy native visibility-event facts
+    and localization keys rather than recomputing quest eligibility in periodic world scans.
     Predicates remain live; unrelated content updates do not reconcile global root ownership.
     `UIPreferences` provides per-role announcement gates and Civ-style navigation preferences;
     `TypeaheadSearch` ports Civ's matching, ranking and candidate providers; `TypeToFind` owns

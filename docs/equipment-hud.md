@@ -11,6 +11,13 @@ View. Tab and Shift+Tab move between gameplay, Equipment, Party and Menu; Escape
 This is the local player's HUD. The [Party tree](party-hud.md) follows it and combines member
 status with teammate build inspection.
 
+Content follows the native hand's changed-content `UpdatePile`, inventory `SetItem`, swap/lock
+and world/locale events. The every-frame `UpdateAbilities` wrapper schedules no accessible work.
+The root and surviving rows stay mounted; focus is captured/restored only when slot identities
+or detail children change. Live input/transaction locks still govern activation. The two-call
+`scripts/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
+one refresh repairs current text without replacing controls or capturing/moving focus.
+
 The tree has three initially collapsed categories followed by a trinket leaf, in this order:
 
 - Bindings: five slots, with current name (immediately followed by **critical** when charged,

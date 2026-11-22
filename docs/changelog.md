@@ -74,6 +74,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed recurring gameplay hitches from repeated quest-marker checks and unnecessary equipment HUD refreshes.
 - Fixed enemy direct-attack estimates in co-op to include party-size and rank/challenge scaling before rounding and damage reductions.
 - Fixed Enter's cast warning to include harmful consequences to teammates, including when only a teammate is affected.
 - Fixed immune enemies at 1 HP falsely reporting lethal and unrelated near-death enemies appearing in binding previews.

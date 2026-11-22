@@ -30,6 +30,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [UI refresh and focus restoration](docs/ui-refresh.md)
 - [Live development and testing](docs/debugging.md)
 - [HTTP development server and live C# queries](docs/dev-server.md)
+- [Frame hitch investigation and performance probes](docs/performance.md)
 - [Runtime compatibility](docs/compatibility.md)
 - [Keyboard input and remapping](docs/input.md)
 - [Tutorial lessons and explanations](docs/tutorials.md)

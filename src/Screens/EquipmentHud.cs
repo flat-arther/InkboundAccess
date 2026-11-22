@@ -204,7 +204,7 @@ namespace InkboundAccess.Screens
             if (_tree == null || !Available) return;
             if (_player != Player.Handle) { Reset(); _player = Player.Handle; }
             var manager = UIManager.Instance;
-            var focus = manager.CaptureFocus(_tree);
+            var focus = StructureChanged() ? manager.CaptureFocus(_tree) : null;
             manager.Batch(() =>
             {
                 GameText.Localization = WorldModel.Application.GetLocalizationRo();
@@ -224,6 +224,41 @@ namespace InkboundAccess.Screens
                 else if (Time.unscaledTime > _moveDeadline) _moveTo = null;
             }
         });
+
+        // Ordinary native value/lock updates keep every control. Focus restoration
+        // is needed only when a slot or one of its detail controls is replaced.
+        private static bool StructureChanged()
+        {
+            bool Changed(TreeItem parent, string id, string identity, IEnumerable<string> children)
+            {
+                var row = parent.Children.FirstOrDefault(w => w.Id == id);
+                return row == null || !Identities.TryGetValue(id, out var old) || old != identity
+                    || !row.Children.Select(w => w.Id).SequenceEqual(children);
+            }
+            for (int slot = 0; slot < 5; slot++)
+            {
+                string id = "equipment:binding:" + slot;
+                var ui = Binding(slot);
+                var children = new List<string>();
+                if (BindingIdentity(slot) != "")
+                    foreach (var upgrade in World.GetAbilityDBRo().GetUpgrades(Player, ui.AbilityHandle))
+                        if (WorldModel.Application.AssetLibrary.TryGetData<ShinyShoe.Ares.SharedSOs.AbilityUpgradeData>(upgrade.GetAbilityUpgradeGuid(), out var unused))
+                            children.Add(id + ":augment:" + children.Count);
+                if (Changed(_bindings, id, BindingIdentity(slot), children)) return true;
+            }
+            for (int slot = 0; slot < 9; slot++)
+            {
+                bool consumable = slot >= 7;
+                int index = consumable ? slot - 7 : slot;
+                var ui = consumable ? Consumable(index) : Vestige(index);
+                string id = "equipment:" + (consumable ? "consumable:" : "vestige:") + index;
+                var children = !consumable && ui?.ItemData is EquipmentData equipment
+                    ? equipment.GetVestigeSetDatas().Select(set => id + ":set:" + set.Guid)
+                    : Enumerable.Empty<string>();
+                if (Changed(consumable ? _consumables : _vestiges, id, ItemIdentity(ui), children)) return true;
+            }
+            return false;
+        }
 
         internal static void Tick()
         {

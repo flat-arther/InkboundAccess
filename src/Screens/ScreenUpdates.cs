@@ -36,7 +36,9 @@ namespace InkboundAccess.Screens
             new Rule(typeof(FriendsInnerAreaUI), PartyMenus.Tick, "Set", "SetSpinnerVisible", "AllowFriendsRefresh"),
             new Rule(typeof(PartyScreenVisual), PartyHud.Refresh, "SetPartyMemberData"),
             new Rule(typeof(PartyScreenVisual), PartyMenus.Tick, "SetPartyMemberData"),
-            new Rule(typeof(AbilityHandScreenVisual), EquipmentHud.Refresh, "UpdateAbilities", "SetSwapInteractionType", "SetLocked"),
+            // UpdateAbilities runs every frame; UpdatePile runs only after the
+            // native content hash changes. Keep the refresh inside that gate.
+            new Rule(typeof(AbilityHandScreenVisual), EquipmentHud.Refresh, "UpdatePile", "SetSwapInteractionType", "SetLocked"),
             new Rule(typeof(InventoryHandScreenVisual), EquipmentHud.Refresh, "SetItem", "SetSwapInteractionType", "SetForVestigeAction"),
             new Rule(typeof(SeaBreachScreenVisual), SeaBreachScreen.Tick, "Set", "UpdateDescription", "SetLocked", "SetContainerActive"),
             new Rule(typeof(RunDetailsScreenVisual), RunConfigScreen.Tick, "SetRankedRun", "SetRankChoiceOptions"),
