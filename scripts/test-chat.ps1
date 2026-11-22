@@ -29,7 +29,9 @@ try {
                     if ($parameter.ParameterType.FullName -cne $target.ReturnType.FullName) { throw "Wrong __result: $($patch.Name)" }
                 } else {
                     $native = @($target.Parameters | Where-Object Name -CEQ $parameter.Name)
-                    if ($native.Count -ne 1 -or $native[0].ParameterType.FullName -cne $parameter.ParameterType.FullName) {
+                    $patchType = $parameter.ParameterType
+                    if ($patchType.IsByReference) { $patchType = $patchType.ElementType }
+                    if ($native.Count -ne 1 -or $native[0].ParameterType.FullName -cne $patchType.FullName) {
                         throw "Invalid parameter injection: $($patch.Name): $($parameter.Name)"
                     }
                 }
@@ -39,7 +41,8 @@ try {
         }
     }
     $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
-    $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\ChatScreen.cs')
+    $source = (Get-ChildItem -LiteralPath (Join-Path $root 'src\Screens') -Filter 'Chat*.cs' |
+        ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName }) -join "`n"
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
     $keys += @('chat.output.voiced_npc', 'chat.output.unvoiced_npc')

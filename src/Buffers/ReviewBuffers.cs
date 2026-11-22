@@ -23,6 +23,8 @@ namespace InkboundAccess.Buffers
         private int? _scanner, _navigation;
         private int _cursorRevision = -1;
         private float _nextCheck;
+        private static readonly Key[] ShortcutKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5,
+            Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
         public BufferCollection Collection { get; }
 
         internal ReviewBuffers(UIManager manager)
@@ -31,12 +33,13 @@ namespace InkboundAccess.Buffers
             Collection = new BufferCollection(e => Plugin.Log.LogError("[buffers] " + e), TextUtil.StripRichText);
             Collection.Register(() => ItemBufferSources.Collect(_manager.FocusedWidget), 0);
             Collection.Register(CollectInterface, 1);
-            Collection.Register(GameBufferSources.PlayerBuffers, 6);
-            Collection.Register(GameBufferSources.ScannerBuffers, 2);
-            Collection.Register(GameBufferSources.NavigationCursorBuffers, 3);
+            Collection.Register(GameBufferSources.PlayerBuffers, 6, BufferSlot.Player);
+            Collection.Register(GameBufferSources.ScannerBuffers, 2, BufferSlot.Scanner);
+            Collection.Register(GameBufferSources.NavigationCursorBuffers, 3, BufferSlot.NavigationCursor);
             Collection.Register(HazardBuffers.Collect, 4);
-            Collection.Register(GameBufferSources.RunBuffers, 10);
-            Collection.Register(Events.GameEventLog.Buffers, 20);
+            Collection.Register(GameBufferSources.RunBuffers, 10, BufferSlot.Run);
+            Collection.Register(ChatScreen.Buffers, 15, BufferSlot.Chat);
+            Collection.Register(Events.GameEventLog.Buffers, 20, BufferSlot.Events);
             _focusSubscription = manager.OnFocusChanged.Subscribe(e =>
             {
                 if (e.When == EventWhen.Before)
@@ -62,6 +65,33 @@ namespace InkboundAccess.Buffers
             Bind(BufferCommand.NextLine, Key.DownArrow, "buffers.next_line");
             Bind(BufferCommand.FirstLine, Key.Home, "buffers.first_line");
             Bind(BufferCommand.LastLine, Key.End, "buffers.last_line");
+            for (int i = 0; i < ShortcutKeys.Length; i++) BindShortcut(i);
+        }
+
+        private void BindShortcut(int shortcut)
+        {
+            _manager.BindGesture(new InputBinding {
+                Id = "Buffers.Select" + shortcut, Key = ShortcutKeys[shortcut], Alt = true,
+                Phase = InputPhase.Press, AllowRepeat = false, Description = "buffers.select",
+                Action = e => {
+                    e.Prevent();
+                    Tick(force: true);
+                    var readout = Collection.SelectShortcut(shortcut);
+                    string unavailable = shortcut < 3 ? Loc.T("buffers.no_active." + (BufferSlot)shortcut)
+                        : shortcut == 9 ? Loc.T("buffers.no_active.Run")
+                        : shortcut == 10 ? Loc.T("buffers.no_active.Chat")
+                        : shortcut == 11 ? Loc.T("buffers.no_active.Events")
+                        : Loc.T("buffers.no_active_number", new { number = shortcut + 1 });
+                    Speak(readout, unavailable);
+                },
+            });
+        }
+
+        private static void Speak(BufferReadout readout, string unavailable)
+        {
+            if (readout == null) ScreenReader.Say(unavailable);
+            else ScreenReader.Say(readout.IncludeLabel
+                ? Loc.T("buffers.entry", new { name = readout.Label, text = readout.Text }) : readout.Text);
         }
 
         private IEnumerable<ReviewBuffer> CollectInterface()
@@ -122,9 +152,7 @@ namespace InkboundAccess.Buffers
                     e.Prevent();
                     Tick(force: true);
                     var readout = Collection.Run(command);
-                    if (readout == null) ScreenReader.Say(Loc.T("buffers.none"));
-                    else ScreenReader.Say(readout.IncludeLabel
-                        ? Loc.T("buffers.entry", new { name = readout.Label, text = readout.Text }) : readout.Text);
+                    Speak(readout, Loc.T("buffers.none"));
                 },
             });
         }
@@ -133,6 +161,7 @@ namespace InkboundAccess.Buffers
         {
             _focusSubscription.Dispose();
             foreach (BufferCommand command in Enum.GetValues(typeof(BufferCommand))) _manager.UnbindGesture("Buffers." + command);
+            for (int i = 0; i < ShortcutKeys.Length; i++) _manager.UnbindGesture("Buffers.Select" + i);
             Collection.Reset();
         }
     }

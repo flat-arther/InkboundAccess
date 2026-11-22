@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using InkboundAccess.Buffers;
 
 internal static class Program
@@ -115,6 +116,48 @@ internal static class Program
             Check(filtered.Run(BufferCommand.FirstLine).Label == "Valid", "Automatic preference skips filtered empty and failing buffers");
             Check(filtered.Run(BufferCommand.Next).Label == "Valid", "Cycling skips filtered empty and failing buffers");
         }
+        var shortcuts = new BufferCollection();
+        ReviewBuffer Named(string name) => new ReviewBuffer(name, name, () => new[] { name + " first", name + " second" });
+        var player = new List<ReviewBuffer> { Named("Player") };
+        var scanner = new List<ReviewBuffer>();
+        var cursor = new List<ReviewBuffer> { Named("Cursor") };
+        var middle = Enumerable.Range(1, 7).Select(i => Named("Other " + i)).ToList();
+        // Deliberately register out of order; slots must keep the named sources fixed.
+        shortcuts.Register(() => new[] { Named("Events") }, 20, BufferSlot.Events);
+        shortcuts.Register(() => new[] { Named("Run") }, 10, BufferSlot.Run);
+        shortcuts.Register(() => middle, 1);
+        shortcuts.Register(() => new[] { Named("Chat") }, 15, BufferSlot.Chat);
+        shortcuts.Register(() => cursor, 3, BufferSlot.NavigationCursor);
+        shortcuts.Register(() => scanner, 2, BufferSlot.Scanner);
+        shortcuts.Register(() => player, 6, BufferSlot.Player);
+        Check(shortcuts.SelectShortcut(0).Label == "Player", "Alt+1 selects Player");
+        Check(shortcuts.SelectShortcut(1) == null, "Missing Scanner does not select Cursor");
+        Check(shortcuts.Run(BufferCommand.NextLine).Text == "Player second", "Unavailable shortcut preserves selected buffer and line");
+        Check(shortcuts.SelectShortcut(2).Label == "Cursor", "Alt+3 selects Cursor despite missing Scanner");
+        for (int i = 3; i <= 8; i++)
+            Check(shortcuts.SelectShortcut(i).Label == "Other " + (i - 2), "Middle shortcut " + (i + 1));
+        Check(shortcuts.SelectShortcut(9).Label == "Run", "Alt+0 selects Run regardless of middle count");
+        Check(shortcuts.SelectShortcut(10).Label == "Chat", "Alt+minus selects Chat");
+        Check(shortcuts.SelectShortcut(11).Label == "Events", "Alt+equals selects Events");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Player", "Events wraps to first fixed slot");
+        shortcuts.SelectShortcut(2);
+        for (int i = 1; i <= 7; i++) Check(shortcuts.Run(BufferCommand.Next).Label == "Other " + i, "Cycle includes every middle buffer");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Run", "Run follows all middle sources");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Chat", "Chat follows Run");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Events", "Events is last");
+        shortcuts.Register(() => new[] { Named("Added later") }, 1);
+        shortcuts.SelectShortcut(9);
+        Check(shortcuts.Run(BufferCommand.Previous).Label == "Added later", "Later registrations cannot displace final sources");
+        middle.Clear();
+        Check(shortcuts.SelectShortcut(3).Label == "Added later", "Middle shortcuts follow currently available sources");
+        Check(shortcuts.SelectShortcut(4) == null, "Unavailable middle shortcut does not select Run");
+        scanner.Add(Named("Scanner"));
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Appearing Scanner occupies its fixed shortcut");
+        shortcuts.Run(BufferCommand.NextLine);
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Direct selection restarts first line");
+        scanner.Clear(); player.Clear(); cursor.Clear();
+        Check(shortcuts.SelectShortcut(0) == null && shortcuts.SelectShortcut(1) == null && shortcuts.SelectShortcut(2) == null,
+            "All absent fixed sources remain absent while other buffers are active");
         Console.WriteLine($"{_checks} buffer checks passed");
     }
 }

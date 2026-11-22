@@ -9,25 +9,39 @@ commands. Collection happens again on each review key, and the selected source s
 | Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and first line |
 | Alt+Up / Alt+Down | Previous/next line, holding at either end |
 | Alt+Home / Alt+End | First/last line |
+| Alt+1 | Select Player |
+| Alt+2 | Select Scanner |
+| Alt+3 | Select Navigation cursor |
+| Alt+4 through Alt+9 | Select the first through sixth other active buffers, excluding the fixed sources |
+| Alt+0 | Select Run details |
+| Alt+Minus (`-`) | Select Chat |
+| Alt+Equals (`=`) | Select Events |
 
 These are global UI manager gestures, including inside dialogs and text fields that trap input.
 They currently use fixed chords, like other manager gestures, rather than game action remapping.
 Shared dispatch handles speech silencing on the initial press; repeat readouts queue normally.
+Direct selection acts once per press and reads the buffer name and first line. Missing fixed
+sources do not shift shortcuts: for example Alt+2 says `No active scanner buffer` when Scanner
+is unavailable. Missing middle entries say `No active buffer 4` (or the requested number).
+An unavailable shortcut preserves the current review selection. More than six other buffers
+remain reachable through Alt+Left/Right.
 With no current buffer, any review key enters the preferred available buffer at its first line.
 If the selected buffer disappears, the next review key enters the preferred remaining buffer.
 Empty buffers are excluded from selection and cycling, including entries containing only blank
 text or rich-text markup. With none available, review announces No buffers. Content is filtered
 and snapshotted once per collection, so availability and the spoken entry use the same data.
 
-The permanent [Events log](events-log.md) source follows the other sources in the cycle and is also
+Run details, Chat and Events always occupy the final three positions when available, in that order.
+The permanent [Events log](events-log.md) source is last in the cycle and is also
 available outside gameplay. It retains short session history and supplies **No events** when empty
 or fully filtered. Ctrl+L opens its separate panel with descriptions and filter checkboxes; those
 expanded descriptions do not enter the Events buffer.
 
 ## Sources and cycle order
 
-Focused items first supply their [custom item buffers](item-buffers.md), replacing
-Interface for that context. Trinkets can add related binding buffers immediately
+Player, Scanner and Navigation cursor come first when available. Focused items then supply
+their [custom item buffers](item-buffers.md), replacing Interface for that context.
+Trinkets can add related binding buffers immediately
 after their own. Other controls use Interface as follows.
 
 Chat History [ping entries](pings.md) also replace Interface with copied object/item buffers.
@@ -56,7 +70,7 @@ expired reward/encounter description. Their description identifies the two conne
 keeping the object buffer available after opening. The Run details buffer includes the current room number;
 see [World scanner](scanner.md) for numbering and return-passage behavior.
 
-Gameplay adds these sources after Interface, in this cycle order:
+The complete cycle follows this order, omitting unavailable sources:
 
 1. Player: aspect, level and rank together in the first entry (`Mosscloak`,
    `Level 14`, `Rank 10`), then Kwillings and Glyphs together in the second
@@ -89,7 +103,8 @@ Gameplay adds these sources after Interface, in this cycle order:
 3. Navigation cursor: the object under the navigation cursor, with the same object information
    and the selected binding's native damage/result preview when available. It is independent
    of scanner selection. Object identity and live visibility are rechecked before reading.
-4. One buffer per telegraph, ground hazard, active totem aura or incoming-spawn footprint covering
+4. Focused item buffers or Interface, then one buffer per telegraph, ground hazard,
+   active totem aura or incoming-spawn footprint covering
    the navigation cursor. Spawn buffers describe informational markers without attack damage or
    affected-allies claims; see [Incoming enemy spawns](incoming-spawns.md).
    See the hazard layout below. Auras use native active/unlocked and team filters.
@@ -103,7 +118,12 @@ Gameplay adds these sources after Interface, in this cycle order:
    from the ordinary Player status list. Visible ranked/daily modifiers follow.
    Kwillings/Glyphs are personal and appear in Player instead. Hidden modifiers are excluded. Challenge helpers take precedence
    over difficulty helpers as in the native tooltip. Values refresh on review; background
-   changes do not speak. Use the existing Alt controls above; no new controls are added.
+   changes do not speak. Alt+0 selects this buffer directly.
+6. Chat: retained communication history, oldest first, matching the Chat panel's show/hide
+   checkboxes and saved category output settings. Dynamic ping readouts remain live. It is
+   available outside gameplay and says `No messages` when empty or fully hidden. Alt+Minus
+   selects it without opening Chat or moving accessible focus.
+7. Events: the short session event history described above. Alt+Equals selects it directly.
 
 Movement appears only in Player, with no movement-cost entries in either cursor buffer.
 World item descriptions use the native equipment localization context before entering either

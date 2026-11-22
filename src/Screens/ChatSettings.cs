@@ -13,6 +13,7 @@ namespace InkboundAccess.Screens
     internal static partial class ChatScreen
     {
         private static readonly Dictionary<Category, ConfigEntry<ChatOutput>> Outputs = new Dictionary<Category, ConfigEntry<ChatOutput>>();
+        private static readonly HashSet<Category> HiddenCategories = new HashSet<Category>();
         internal static IEnumerable<ConfigEntry<ChatOutput>> OutputSettings => Outputs.Values;
 
         internal static void InitializeSettings(ConfigFile config)
@@ -31,7 +32,7 @@ namespace InkboundAccess.Screens
             ? ChatOutput.HistoryOnly : ChatOutput.HistoryAndSpeech;
         private static ChatOutput Delivery(Category category) => Outputs.TryGetValue(category, out var setting)
             ? setting.Value : DefaultOutput(category);
-        private static bool Visible(Category category) => Delivery(category) != ChatOutput.Disabled;
+        private static bool Visible(Category category) => Delivery(category) != ChatOutput.Disabled && !HiddenCategories.Contains(category);
         private static bool Spoken(Category category) => Delivery(category) == ChatOutput.HistoryAndSpeech;
 
         internal static Dropdown CreateOutputControl(string id, ConfigEntry<ChatOutput> setting)

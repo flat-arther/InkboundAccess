@@ -41,6 +41,7 @@ public static class InkboundProbe
             // This fixture isolates Interface/gameplay sources; the permanent Events source has
             // its own capture/UI probe and otherwise intentionally prevents the No buffers case.
             Patch(harmony, assembly.GetType("InkboundAccess.Events.GameEventLog").GetMethod("Buffers", Static), "NoEventBuffers");
+            Patch(harmony, assembly.GetType("InkboundAccess.Screens.ChatScreen").GetMethod("Buffers", Static), "NoEventBuffers");
             manager.Start();
             var buffers = manager.ReviewBuffers;
             var dialog = new Panel("buffer-fixture");
@@ -49,6 +50,11 @@ public static class InkboundProbe
             manager.Add(dialog, announce: false);
             Check(manager.FocusedWidget == control, "Fixture focus");
             var focused = manager.FocusedWidget;
+            Tap(manager, Key.Digit4); Check(Last() == "Interface\nVolume", "Alt+4 selects first other buffer");
+            Tap(manager, Key.Digit2); Check(Last() == "No active scanner buffer", "Absent Scanner reports its fixed slot");
+            Tap(manager, Key.Digit0); Check(Last() == "No active run details buffer", "Absent Run reports its fixed slot");
+            Tap(manager, Key.Minus); Check(Last() == "No active chat buffer", "Absent Chat reports its fixed slot");
+            Tap(manager, Key.Equals); Check(Last() == "No active events buffer", "Absent Events reports its fixed slot");
             Tap(manager, Key.DownArrow); Check(Last() == "50", "Global review through trapped input");
             Tap(manager, Key.DownArrow); Check(Last() == "Master volume", "Interface description");
             Tap(manager, Key.DownArrow); Check(Last() == "Master volume", "End clamps");

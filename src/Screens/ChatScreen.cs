@@ -54,6 +54,13 @@ namespace InkboundAccess.Screens
         private static WebSocketMessage.ChatMode _lastMode;
 
         private static WebSocketMessage.ChatMode CurrentMode => _messaging?.CurrentChatMode ?? WebSocketMessage.ChatMode.Local;
+        internal static IEnumerable<ReviewBuffer> Buffers()
+        {
+            yield return new ReviewBuffer("chat", Loc.T("buffers.chat"), () => {
+                var lines = History.Where(entry => Visible(entry.Category)).Select(entry => entry.ReadText?.Invoke() ?? entry.Text).ToArray();
+                return lines.Length == 0 ? new[] { Loc.T("chat.empty") } : lines;
+            });
+        }
         private static bool Ready => _visual != null && _screen != null && _screen.IsOpen()
             && _visual.IsVisible() && _visual.IsInteractable() && !_visual.isLocked;
         private static bool CanSend => Ready && _messaging != null && _messaging.IsWebSocketAvailable()
@@ -144,10 +151,17 @@ namespace InkboundAccess.Screens
             });
             _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
-            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("chat.output_settings")),
-                Description = new Dynamic<string>(() => Loc.T("modsettings.category.chat")) });
-            foreach (var setting in OutputSettings)
-                filters.Add(CreateOutputControl("chat:filter:" + setting.Definition.Key, setting));
+            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            foreach (Category category in Enum.GetValues(typeof(Category)))
+            {
+                var type = category;
+                filters.Add(new Checkbox("chat:filter:" + type) {
+                    Label = new Dynamic<string>(() => OutputLabel(type)),
+                    ValueGetter = () => !HiddenCategories.Contains(type),
+                    ValueSetter = value => { if (value) HiddenCategories.Remove(type); else HiddenCategories.Add(type);
+                        _dirty = true; ScreenLifecycle.Schedule(Tick); },
+                });
+            }
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "chat.close", Action = e => { e.Prevent(); Guard(Close); } });
         }
@@ -203,6 +217,8 @@ namespace InkboundAccess.Screens
         private static Category? Classify(ChatUIEntry entry, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
         {
             if (IsReward(entry.locText) || ChatNotices.Find(entry.locText) != null) return null;
+            // Confirmed roster changes provide one mod-only notice, including our own join.
+            if (IsRosterNotice(entry.locText)) return null;
             // NpcChat and DraftUpgrades share the same enum bit. Only the native NPC channel
             // identifies dialogue; upgrades carrying that bit must still be excluded.
             if (entry.channel == "npcchat")

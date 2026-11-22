@@ -62,11 +62,11 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   and participant preferences both apply. The Events panel uses the same type labels with separate
   visibility checkboxes; those do not edit these settings and can show retained disabled entries.
   See [Events log](events-log.md) for the catalog and mixed-participant rules.
-- Announcements > Chat: Local, Party, NPC conversation, Pings and System messages each have
-  Disabled, History only and History and speech choices. They share saved preferences with the
-  chat panel's Message output dropdowns. Disabled hides matching messages and suppresses incoming
+- Announcements > Chat: Local, Party, Voiced NPC conversation, Unvoiced NPC conversation, Pings
+  and System messages each have Disabled, History only and History and speech choices.
+  The chat panel has independent session history checkboxes. Disabled hides matching messages and suppresses incoming
   speech; History only keeps them for review; History and speech also announces new messages.
-  NPC conversation defaults to History only; other categories default to History and speech.
+  Voiced NPC conversation defaults to History only; other categories default to History and speech.
   Saved choices take precedence. All are included in Reset settings. See [Chat](chat.md).
 - UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
   Tab entry, tree behavior and Interface review-section length appear alongside them without

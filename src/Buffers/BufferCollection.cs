@@ -12,6 +12,7 @@ namespace InkboundAccess.Buffers
             internal BufferCollection Owner;
             internal Func<IEnumerable<ReviewBuffer>> Collect;
             internal int Priority;
+            internal BufferSlot Slot;
             public void Dispose() => Owner._sources.Remove(this);
         }
 
@@ -27,17 +28,17 @@ namespace InkboundAccess.Buffers
             _filterLine = filterLine ?? (text => text);
         }
 
-        // Cycle order follows registration; lower priority wins automatic selection.
-        public IDisposable Register(Func<IEnumerable<ReviewBuffer>> collect, int priority)
+        // Slots fix cycle order; registration orders sources within a slot. Priority owns auto-selection.
+        public IDisposable Register(Func<IEnumerable<ReviewBuffer>> collect, int priority, BufferSlot slot = BufferSlot.Other)
         {
-            var source = new Source { Owner = this, Collect = collect ?? throw new ArgumentNullException(nameof(collect)), Priority = priority };
+            var source = new Source { Owner = this, Collect = collect ?? throw new ArgumentNullException(nameof(collect)), Priority = priority, Slot = slot };
             _sources.Add(source);
             return source;
         }
 
-        private List<(ReviewBuffer Buffer, int Priority, string[] Lines)> Collect()
+        private List<(ReviewBuffer Buffer, int Priority, string[] Lines, BufferSlot Slot)> Collect()
         {
-            var result = new List<(ReviewBuffer, int, string[])>();
+            var result = new List<(ReviewBuffer Buffer, int Priority, string[] Lines, BufferSlot Slot)>();
             var keys = new HashSet<string>();
             foreach (var source in _sources.ToArray())
             {
@@ -56,14 +57,26 @@ namespace InkboundAccess.Buffers
                                 .Where(text => !string.IsNullOrWhiteSpace(text)).ToArray();
                             if (lines.Length == 0) continue;
                             keys.Add(buffer.Key);
-                            result.Add((buffer, source.Priority, lines));
+                            result.Add((buffer, source.Priority, lines, source.Slot));
                         }
                         catch (Exception e) { _reportError?.Invoke(e); }
                     }
                 }
                 catch (Exception e) { _reportError?.Invoke(e); }
             }
-            return result;
+            return result.OrderBy(entry => entry.Slot).ToList();
+        }
+
+        // Number-row order: 1..9, 0, minus, equals. Missing fixed slots never shift to another source.
+        public BufferReadout SelectShortcut(int shortcut)
+        {
+            if (shortcut < 0 || shortcut > 11) throw new ArgumentOutOfRangeException(nameof(shortcut));
+            var slot = shortcut < 3 ? (BufferSlot)shortcut : shortcut == 9 ? BufferSlot.Run
+                : shortcut == 10 ? BufferSlot.Chat : shortcut == 11 ? BufferSlot.Events : BufferSlot.Other;
+            var entry = Collect().Where(item => item.Slot == slot).Skip(slot == BufferSlot.Other ? shortcut - 3 : 0).FirstOrDefault();
+            if (entry.Buffer == null) return null;
+            _key = entry.Buffer.Key; _line = 0;
+            return new BufferReadout { Label = entry.Buffer.Label, Text = entry.Lines[0], IncludeLabel = true };
         }
 
         public void Reset() { _key = null; _line = 0; }

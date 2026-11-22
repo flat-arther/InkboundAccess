@@ -1,5 +1,10 @@
 # Keyboard input and remapping
 
+Global review shortcuts: Alt+1 selects Player, Alt+2 Scanner, Alt+3 Navigation cursor,
+and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt+Minus Chat,
+and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed
+gestures also work in dialogs and text fields; see [Review buffers](buffers.md).
+
 Space (`BindingReadPreview`) reads the temporary hazards and beneficial effects covering the
 character when no binding is being aimed. It includes source, shape, dimensions, compass bearing
 for directional shapes, damage/effect and affected names. While aiming it repeats the short binding

@@ -8,6 +8,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added chat notices for party joins, departures, leader changes and current-world disconnects and returns. Your own join/leave entries name the party, falling back to the leader's name when the party is unnamed.
+- Added a Chat review buffer with the same filtered history as the chat panel. Run details, Chat and Events stay last in the buffer cycle.
+- Added Alt+1 for Player, Alt+2 for Scanner, Alt+3 for Navigation cursor, Alt+4–9 for the first six other active buffers, Alt+0 for Run details, Alt+Minus for Chat and Alt+Equals for Events. Unavailable shortcuts name the inactive buffer.
 - Added a buzzer tail to hazard exit pointers when you can reach clear ground now, but committing movement would leave too little movement to escape. Both inside-danger guidance modes use this warning, with a preview in the F12 Audio glossary.
 - Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
 - Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
@@ -29,6 +32,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.
 - Changed Enter interaction priority to prefer the eligible scanner selection within reach, then the nearest eligible object. The navigation cursor no longer changes the interaction target.
 - Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then invulnerable enemies. Space repeats the complete short preview.
 - Changed chance-based status predictions to read percentages such as "30% Marked chance", including when the preview's random roll fails, rather than presenting a rolled result as guaranteed.

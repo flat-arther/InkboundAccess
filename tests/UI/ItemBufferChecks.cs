@@ -425,7 +425,9 @@ public static class ItemBufferChecks
         {
             var capture = manager.CaptureFocus(reviewRoot);
             review.Collection.AutoSelect();
-            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("log.title"), "Enter Events from Interface");
+            Check(review.Collection.SelectShortcut(10).Label == Loc.T("buffers.chat"), "Select Chat directly from Interface");
+            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("log.title"), "Events follows Chat after all item sources");
+            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("buffers.interface"), "Events wraps to Interface when gameplay sources are unavailable");
             manager.RestoreFocus(reviewRoot, capture, announce: false);
             Check(review.Collection.Run(BufferCommand.Next).Label == "Trinket", "Refreshing the same focused row must preserve the cycle position");
             manager.RestoreFocus(reviewRoot, capture, announce: false);

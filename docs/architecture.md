@@ -66,8 +66,10 @@
     `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
     run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
-    UI manager. Sources cover Interface, Player, Scanner, Navigation cursor, individual hazards
-    and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
+    UI manager. Typed source slots keep Player/Scanner/Navigation cursor first and Run details/Chat/Events
+    last, with fixed Alt number-row selection independent of availability. Other sources include
+    Interface, focused items and individual hazards. The ticker handles silent cursor-context selection;
+    see [review buffers](buffers.md).
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
     `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`
@@ -141,8 +143,10 @@
     `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
-    sender actions and six communication output dropdowns. Its `ChatSettings` partial owns saved
-    history/speech levels and shares controls with F12, Announcements > Chat. Events settings appear
+    sender actions and six session history checkboxes. Its `ChatSettings` partial owns saved
+    history/speech levels exposed in F12, Announcements > Chat. `ChatPartyEvents` records copied
+    roster changes and authoritative current-world party connection changes as mod-only System entries.
+    Events settings appear
     alongside them under Announcements > Events. See [Chat](chat.md).
     `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped
     and Locked branches alongside Favorites; GUID-based focus follows state changes.
