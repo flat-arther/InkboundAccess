@@ -301,7 +301,7 @@ public static class SettingsChecks
                 const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
                 sourceType.GetField("Item", fields).SetValue(source, item);
                 sourceType.GetField("Cue", fields).SetValue(source, cue);
-                sourceType.GetField("Category", fields).SetValue(source, Call(settings, "Find", category, true));
+                sourceType.GetField("Category", fields).SetValue(source, Call(settings, "Find", category, Enum.Parse(typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile"), "Combat")));
                 return source;
             }
             void Hold(int id)
@@ -332,6 +332,44 @@ public static class SettingsChecks
                     "Temporary presentation gates silence playback while retaining the pulse schedule");
                 Call(sonar, "Reset");
                 Check(((IDictionary)slots.GetValue(field)).Count == 0, "Actual context reset clears the schedule");
+                var rewards = Call(settings, "Find", "Rewards", Enum.Parse(typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile"), "Combat"));
+                var loop = (ConfigEntryBase)rewards.GetType().GetField("Loop", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "On");
+                Check((bool)Call(sonar, "PlayTracking", first), "Tracking overlay plays when category loops");
+                var records = (IDictionary)typeof(InkboundAccess.Audio.AudioManager).GetField("_voices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(audio);
+                string Cue(string voice) => ((InkboundAccess.Audio.SoundDefinition)records[voice].GetType().GetField("Definition").GetValue(records[voice])).Id;
+                Check(Cue("sonar-track:70001") == "ObjectTracking", "Looping category uses dedicated tracking cue");
+                Check((bool)Call(sonar, "Play", first), "Ordinary loop can play under tracking overlay");
+                Hold(70001);
+                sonar.GetField("_trackedId", Static).SetValue(null, (int?)70001);
+                Call(sonar, "StopTracking");
+                Check(audio.IsVoicePlaying("sonar:70001") && !records.Contains("sonar-track:70001"), "Stopping tracking preserves ordinary loop voices");
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "Off");
+                Check((bool)Call(sonar, "PlayTracking", first) && Cue("sonar-track:70001") == "WallNorth", "Tracking without looping uses the object sound");
+                sonar.GetField("_trackedId", Static).SetValue(null, (int?)70001);
+                Call(sonar, "SettingsChanged");
+                Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001 && records.Count == 0, "Settings refresh retains scanner target and releases old voices");
+                int beforeFocus = (int)sonar.GetProperty("PingCount", Static).GetValue(null);
+                Call(sonar, "Focus", first, 0d, true);
+                Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001, "Scanner focus automatically selects tracking target");
+                Check((int)sonar.GetProperty("PingCount", Static).GetValue(null) == beforeFocus + 1 && Cue("sonar-track:70001") == "WallNorth",
+                    "Focus sound is one immediate tracking pulse without duplicate playback");
+                Call(sonar, "Focus", second, .1d, true);
+                Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70002 && !records.Contains("sonar-track:70001"),
+                    "Browsing replaces target and releases previous tracking voices");
+                var tracking = (ConfigEntryBase)rewards.GetType().GetField("Tracking", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
+                tracking.BoxedValue = Enum.Parse(tracking.DefaultValue.GetType(), "Off");
+                beforeFocus = (int)sonar.GetProperty("PingCount", Static).GetValue(null);
+                Call(sonar, "Focus", first, .2d, true);
+                Check(sonar.GetField("_trackedId", Static).GetValue(null) == null && records.Contains("sonar:70001")
+                    && (int)sonar.GetProperty("PingCount", Static).GetValue(null) == beforeFocus + 1,
+                    "Tracking off retains a single scanner focus cue and clears old tracking");
+                tracking.BoxedValue = Enum.Parse(tracking.DefaultValue.GetType(), "On");
+                Call(sonar, "Focus", first, .3d, false);
+                Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001 && records.Count == 0,
+                    "Out-of-range scanner focus selects target without playing");
+                Call(sonar, "Reset");
+                Check(sonar.GetField("_trackedId", Static).GetValue(null) == null, "World reset clears tracked identity");
             }
             finally { Call(sonar, "Reset"); audioField.SetValue(null, previous); }
         }
@@ -341,106 +379,84 @@ public static class SettingsChecks
     {
         var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSettings");
         var screen = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+        var profileType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile");
         Call(settings, "Initialize", config);
         ConfigEntryBase Entry(string section, string key) => config[new ConfigDefinition(section, key)];
-        void Mode(ConfigEntryBase entry, string mode) => entry.BoxedValue = Enum.Parse(entry.DefaultValue.GetType(), mode);
-        string combat = "Object sonar in combat Enemies", exploration = "Object sonar outside combat Pickups";
-        Check(!config.Any(p => p.Key.Section == "Object sonar outside combat Enemies"), "Enemies have no exploration settings");
-        Check(config.Where(p => p.Key.Key == "Mode" && p.Key.Section.StartsWith("Object sonar ")).All(p => p.Value.BoxedValue.ToString() == "Inherit"), "Fresh categories inherit");
+        object Profile(string id) => Enum.Parse(profileType, id);
+        object Category(string name, string id) => Call(settings, "Find", name, Profile(id));
+        object Get(object obj, string key) => obj.GetType().GetProperty(key, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(obj);
+        void Switch(string section, string key, string value) { var e = Entry(section, key); e.BoxedValue = Enum.Parse(e.DefaultValue.GetType(), value); }
+        const string global = "Object sonar profile Global", combat = "Object sonar profile Combat", run = "Object sonar profile Run";
+        Check(Category("Enemies", "Atheneum") == null && Category("Enemies", "Run") == null, "Enemies only configurable globally and in combat");
+        Check(Category("Enemies", "Global") != null && Category("Enemies", "Combat") != null, "Enemy global fallback and combat settings exist");
+        var enemy = Category("Enemies", "Combat");
+        Check((bool)Get(enemy, "FocusEnabled") && !(bool)Get(enemy, "LoopEnabled") && (bool)Get(enemy, "TrackingEnabled"), "Default focus and tracking without looping");
+        Switch(global + " Enemies", "Loop", "On");
+        Check((bool)Get(enemy, "LoopEnabled"), "Category inherits global looping live");
+        Switch(combat + " Enemies", "Loop", "Off");
+        Check(!(bool)Get(enemy, "LoopEnabled"), "Combat category overrides global looping independently");
+        Switch(combat + " Enemies", "FocusCue", "Off");
+        Check(!(bool)Get(enemy, "FocusEnabled") && (bool)Get(enemy, "TrackingEnabled"), "Focus and tracking independent");
+        Entry(global, "Volume").BoxedValue = .3f;
+        Check(Math.Abs((float)Get(enemy, "EffectiveVolume") - .3f) < .001, "Volume follows global profile");
+        Entry(global + " Enemies", "Volume").BoxedValue = .4f;
+        Check(Math.Abs((float)Get(enemy, "EffectiveVolume") - .4f) < .001, "Global category override inherited");
+        Entry(combat, "Volume").BoxedValue = .5f;
+        Check(Math.Abs((float)Get(enemy, "EffectiveVolume") - .5f) < .001, "Context volume overrides fallback category");
+        Entry(combat + " Enemies", "Volume").BoxedValue = .7f;
+        Check(Math.Abs((float)Get(enemy, "EffectiveVolume") - .7f) < .001, "Context category has final priority");
+        Entry(global + " Enemies", "Sound").BoxedValue = "LootChest";
+        Check((string)Get(enemy, "EffectiveSound") == "LootChest", "Context inherits global sound");
+        Entry(combat + " Enemies", "Sound").BoxedValue = "UnitsEnemy";
+        Check((string)Get(enemy, "EffectiveSound") == "UnitsEnemy", "Context sound override");
         var sonarTree = root.Add(new Tree("sonar-checks"));
         Call(screen, "BuildSonar", sonarTree);
-        Check(sonarTree.Children.Count == 7 && sonarTree.Children[0] is Dropdown && sonarTree.Children[5] is TreeItem,
-            "Shared sonar controls are direct children before the two contexts");
-        Check(Math.Abs((float)Entry("Object sonar", "NearPulseInterval").BoxedValue - .5f) < .001
-            && Math.Abs((float)Entry("Object sonar", "FarPulseInterval").BoxedValue - 1.6f) < .001
-            && !config.Any(p => p.Key.Section == "Object sonar" && p.Key.Key == "PulseInterval"),
-            "Slower shared near/far defaults replace the fixed interval");
-        Check(((Slider)sonarTree.Children[3]).GetValue().Contains("second"), "Near pulse interval uses seconds");
-        var enemy = ((Container)sonarTree.Children[5]).Children[0] as Container;
-        var modeChoice = (Dropdown)enemy.Children[0];
-        Check(modeChoice.Options.Count == 4 && modeChoice.GetValue() == "Inherit (Selected only)", "Category mode exposes four choices with effective inheritance");
-        var global = Entry("Object sonar", "Mode");
-        Mode(global, "Always");
-        Check(modeChoice.GetValue() == "Inherit (Always)", "Global mode updates existing category widget");
-        Mode(Entry(combat, "Mode"), "Disabled");
-        Mode(global, "SelectedOnly");
-        Check(modeChoice.GetValue() == "Disabled", "Category override wins shared mode");
-        var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
-        var enemySettings = Call(settings, "Find", "Enemies", true);
-        var itemType = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.ScanItem");
-        var item = Activator.CreateInstance(itemType, true);
-        ((List<string>)itemType.GetField("Nodes").GetValue(item)).Add("units.enemies");
-        Check(Call(sonar, "CueFor", enemySettings, item) == null, "Disabled category silences scanner cue");
-        Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Disabled category excludes automatic pulses");
-        Mode(global, "Disabled"); Mode(Entry(combat, "Mode"), "Always");
-        Check((string)Call(sonar, "CueFor", enemySettings, item) == "UnitsEnemy"
-            && (bool)Call(sonar, "AutomaticCategoryAllowed", item, true), "Explicit Always overrides global Disabled for scanner and pulses");
-        Check(!(bool)Call(sonar, "AutomaticCategoryAllowed", item, false), "Enemy pulses are excluded outside combat");
-        Mode(Entry(combat, "Mode"), "Inherit");
-        Check(Call(sonar, "CueFor", enemySettings, item) == null, "Inherited Disabled silences scanner cue");
-        Mode(Entry(combat, "Mode"), "Disabled"); Mode(global, "SelectedOnly");
-        var volume = (Slider)enemy.Children[2];
-        var range = (Slider)enemy.Children[3];
-        Check(volume.GetValue().StartsWith("Default ("), "Inherited volume is identified");
-        manager.SetFocus(volume, announce: false);
-        volume.Increment(); volume.Decrement();
-        Check(!volume.GetValue().StartsWith("Default"), "Explicit matching volume remains custom");
-        Entry("Object sonar", "Volume").BoxedValue = .3f;
-        Check(Math.Abs(volume.GetRawValue() - 60) < .001, "Custom volume ignores changed global default");
+        var selector = (Dropdown)sonarTree.Children[0];
+        Check(selector.Options.Count == 4 && sonarTree.Children.Skip(1).Take(5).All(c => c is Slider), "One profile dropdown followed by that profile's controls");
+        manager.SetFocus(selector, announce: false);
+        selector.SetValue(Profile("Combat"));
+        Check(sonarTree.Children[0] == selector && !selector.Destroyed && manager.FocusedWidget == selector, "Profile refresh retains selector and focus");
+        Check(sonarTree.Children.Count == 17, "Combat profile exposes five shared settings and eleven categories");
+        Check(!config.Any(p => p.Key.Key == "TrackingNearDistance" || p.Key.Key == "TrackingFarDistance"), "Tracking thresholds are retired in favor of continuous distance");
+        var enemyGroup = (TreeItem)sonarTree.Children[6];
+        Check(enemyGroup.Children.Count == 6 && enemyGroup.Children.Take(4).All(c => c is Dropdown), "Category exposes three independent behaviors, sound, volume and range");
+        var volume = (Slider)enemyGroup.Children[4];
+        enemyGroup.SetExpanded(true, silent: true);
         manager.SetFocus(volume, announce: false);
         SendKey(manager, Key.Delete);
-        Check(volume.GetValue().StartsWith("Default (") && Math.Abs(volume.GetRawValue() - 30) < .001, "Delete restores live volume inheritance");
-        range.SetValue(40, announce: false);
-        Entry("Object sonar", "Range").BoxedValue = 10f;
-        Check(range.GetRawValue() == 40, "Custom range overrides global range");
-        manager.SetFocus(range, announce: false); SendKey(manager, Key.Delete);
-        Check(range.GetRawValue() == 10 && range.GetValue().StartsWith("Default ("), "Range reset follows current global");
-        Check(Entry(exploration, "Mode").BoxedValue.ToString() == "Inherit", "Combat changes leave exploration overrides intact");
+        Check(Entry(combat + " Enemies", "Volume").BoxedValue.Equals(-1f) && Math.Abs(volume.GetRawValue() - 50) < .001, "Delete restores current profile volume");
+        var unrelated = root.Add(new Button("sonar-unrelated"));
+        manager.SetFocus(unrelated, announce: false);
+        selector.SetValue(Profile("Run"), silent: true);
+        // A setting change updates live values without rebuilding or stealing focus.
+        Entry(global, "Range").BoxedValue = 35f;
+        Check(manager.FocusedWidget == unrelated && !enemyGroup.Destroyed, "Background preference changes retain widgets and other focus");
+        selector.SetValue(Profile("Atheneum"));
+        Check(sonarTree.Children.Count == 16 && !sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page excludes enemies");
+        Check(Entry(run + " Pickups", "Loop").BoxedValue.ToString() == "Inherit", "Profile edits leave other contexts unchanged");
+        Check(!config.Any(p => p.Key.Section == "Object sonar" || p.Key.Section.StartsWith("Object sonar in combat ")), "Retired settings removed");
         config.Save();
-        var reloaded = new ConfigFile(prefix + ".cfg", false);
-        Call(settings, "Initialize", reloaded);
-        Check(reloaded[new ConfigDefinition(combat, "Mode")].BoxedValue.ToString() == "Disabled", "Category mode survives restart");
+        var reloaded = new ConfigFile(prefix + ".cfg", false); Call(settings, "Initialize", reloaded);
+        Check(reloaded[new ConfigDefinition(combat + " Enemies", "FocusCue")].BoxedValue.ToString() == "Off", "Independent category choices survive reload");
         string legacyFile = prefix + ".sonar.cfg";
         try
         {
-            File.WriteAllText(legacyFile, "[Sonar out of combat]\nEnabled = true\nSelectedOnly = false\nVolume = 0.4\nRange = 30\nNearPeriod = 0.7\nFarPeriod = 2\n[Sonar in combat]\nEnabled = true\nSelectedOnly = true\nVolume = 0.8\nEnemyVolume = 0.9\nRange = 40\n[Sonar in combat categories]\nPickups = false\n[Sonar sounds]\nTravel = silent\n[Object sonar in combat Healing]\nMode = Always\n");
-            var legacy = new ConfigFile(legacyFile, false);
-            Call(settings, "Initialize", legacy);
+            File.WriteAllText(legacyFile, "[Object sonar]\nMode = SelectedOnly\nVolume = 0.4\nRange = 30\nNearPulseInterval = 0.7\nFarPulseInterval = 2\n[Object sonar outside combat Pickups]\nMode = Always\nVolume = 0.8\nSound = LootChest\n[Object sonar in combat Enemies]\nMode = Disabled\n[Object sonar profile Run Pickups]\nLoop = Off\n");
+            var legacy = new ConfigFile(legacyFile, false); Call(settings, "Initialize", legacy);
             object Value(string section, string key) => legacy[new ConfigDefinition(section, key)].BoxedValue;
-            Check(Value("Object sonar", "Mode").ToString() == "Always" && (float)Value("Object sonar", "Range") == 30, "Migration adopts exploration shared defaults");
-            Check(Math.Abs((float)Value("Object sonar", "NearPulseInterval") - .5f) < .001, "Legacy cadence retires in favor of slower defaults");
-            Check(Value(combat, "Mode").ToString() == "SelectedOnly" && Math.Abs((float)Value(combat, "Volume") - .9f) < .001, "Migration preserves combat enemy mode and volume");
-            Check(Value("Object sonar in combat Pickups", "Mode").ToString() == "Disabled", "Migration preserves disabled categories");
-            Check(Value("Object sonar outside combat Travel", "Mode").ToString() == "Disabled", "Legacy silent cue becomes disabled");
-            Check(Value("Object sonar in combat Healing", "Mode").ToString() == "Always", "Existing new-format override wins migration");
-            Check(!legacy.Any(p => p.Key.Section.StartsWith("Sonar ") && p.Key.Section != "Sonar migration"), "Legacy split controls retired");
+            Check((float)Value(global, "Volume") == .4f && (float)Value(global, "Range") == 30f, "Migration preserves shared volume and range");
+            Check((float)Value(global, "TrackingNearInterval") == .7f && (float)Value(global, "TrackingFarInterval") == 2f, "Migration preserves tracking cadence");
+            Check(Value("Object sonar profile Atheneum Pickups", "Loop").ToString() == "On", "Outside-combat looping migrates to Atheneum");
+            Check(Value(run + " Pickups", "Loop").ToString() == "Off", "Explicit new profile value wins migration");
+            Check((float)Value(run + " Pickups", "Volume") == .8f && (string)Value(run + " Pickups", "Sound") == "LootChest", "Outside-combat sound and volume migrate to run");
+            Check(Value(combat + " Enemies", "FocusCue").ToString() == "Off" && Value(combat + " Enemies", "Tracking").ToString() == "Off", "Disabled categories remain silent");
             var again = new ConfigFile(legacyFile, false); Call(settings, "Initialize", again);
-            Check(again[new ConfigDefinition(combat, "Mode")].BoxedValue.ToString() == "SelectedOnly", "Migration is stable on restart");
-            File.WriteAllText(legacyFile, "[Object sonar]\nPulseInterval = 1.7\nNearPeriod = 0.2\nFarPeriod = 3\nNearPulseInterval = 0.3\nFarPulseInterval = 0.9\n");
-            var fixedTiming = new ConfigFile(legacyFile, false); Call(settings, "Initialize", fixedTiming);
-            Check(Math.Abs((float)fixedTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .3f) < .001
-                && Math.Abs((float)fixedTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - .9f) < .001,
-                "Explicit new cadence settings survive retirement of older timing controls");
-            Check(!File.ReadAllText(legacyFile).Contains("NearPeriod") && !File.ReadAllText(legacyFile).Contains("FarPeriod")
-                && !File.ReadAllText(legacyFile).Contains("\nPulseInterval"),
-                "Retired timing keys are removed from saved settings");
-            File.WriteAllText(legacyFile, "[Object sonar]\nNearPulseInterval = 0.14\nFarPulseInterval = 0.8\n");
-            var fastTiming = new ConfigFile(legacyFile, false); Call(settings, "Initialize", fastTiming);
-            Check(Math.Abs((float)fastTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .5f) < .001
-                && Math.Abs((float)fastTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - 1.6f) < .001,
-                "Previous stock fast timing upgrades to the slower pair");
-            fastTiming[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue = .14f;
-            fastTiming[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue = .8f;
-            fastTiming.Save();
-            var deliberateFast = new ConfigFile(legacyFile, false); Call(settings, "Initialize", deliberateFast);
-            Check(Math.Abs((float)deliberateFast[new ConfigDefinition("Object sonar", "NearPulseInterval")].BoxedValue - .14f) < .001
-                && Math.Abs((float)deliberateFast[new ConfigDefinition("Object sonar", "FarPulseInterval")].BoxedValue - .8f) < .001,
-                "Completed migration preserves an intentional later return to fast timing");
+            Check(again[new ConfigDefinition(run + " Pickups", "Loop")].BoxedValue.ToString() == "Off", "Migration stable on restart");
         }
         finally { if (File.Exists(legacyFile)) File.Delete(legacyFile); }
         Call(settings, "Initialize", config);
+        screen.GetField("_sonarProfile", Static).SetValue(null, Profile("Global"));
     }
-
     static void CheckEventSettings(ConfigFile config, string prefix, Panel root, UIManager manager)
     {
         config.Bind("Events log", "AutomaticSpeech", false, "Legacy speech choice");

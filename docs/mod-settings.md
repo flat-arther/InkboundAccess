@@ -33,10 +33,14 @@ intervals seconds. Changes apply and persist immediately. Closing is not cancell
   controls either mode independently. See [Hazard audio](hazard-audio.md).
   Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
-- Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly
-  before In combat and Outside combat. Each applicable category has an inheritable mode, sound,
-  volume and range. Scanner selection sounds use these same settings. Delete on a category volume
-  or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
+- Object sonar, inside Audio cues: a Profile dropdown selects Global, In the Atheneum, In run or
+  Inside combat, followed by only that profile's controls. Volume, range, steady loop interval and
+  fastest/slowest tracking intervals precede category settings for scanner focus cues, looping,
+  tracking permission, sound, volume and range. Context values can inherit Global preferences;
+  Delete on inheritable numeric sliders restores the current default. Sound selection previews the
+  effective category cue. Switching profiles preserves the root and dropdown focus. Reset settings
+  includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances
+  use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
 - Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
   When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
   Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used

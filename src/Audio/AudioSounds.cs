@@ -23,6 +23,7 @@ namespace InkboundAccess.Audio
             new SoundDefinition("HazardExitCommitWarning", "hazard", "exit-commit-warning.wav", "hazard_audio.commit_warning", "hazard_audio.commit_warning_desc", 0f),
             new SoundDefinition("ObjectEnter", "General", "object_enter.wav", "AudioObjectEnterName", "AudioObjectEnterDesc", 0f),
             new SoundDefinition("ObjectExit", "General", "object_exit.wav", "AudioObjectExitName", "AudioObjectExitDesc", 0f),
+            new SoundDefinition("ObjectTracking", "General", "tracking.wav", "sonar.tracking_name", "sonar.tracking_desc", 0f),
             new SoundDefinition("HazardZone", "hazard", "hazard-zone.wav", "AudioHazardZoneName", "AudioHazardZoneDesc", 0f),
             new SoundDefinition("Mechanism", "interactables", "mechanism.wav", "AudioMechanismName", "AudioMechanismDesc", 0f),
             new SoundDefinition("Transition", "interactables", "exit.wav", "AudioTransitionName", "AudioTransitionDesc", 0f),

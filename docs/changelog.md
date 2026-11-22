@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added a separate tracking sound over looping object cues when you focus an object with the scanner.
 - Added chat notices for party joins, departures, leader changes and current-world disconnects and returns. Your own join/leave entries name the party, falling back to the leader's name when the party is unnamed.
 - Added a Chat review buffer with the same filtered history as the chat panel. Run details, Chat and Events stay last in the buffer cycle.
 - Added Alt+1 for Player, Alt+2 for Scanner, Alt+3 for Navigation cursor, Alt+4–9 for the first six other active buffers, Alt+0 for Run details, Alt+Minus for Chat and Alt+Equals for Events. Unavailable shortcuts name the inactive buffer.
@@ -49,8 +50,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed charged binding readouts in equipment, aiming and item review buffers to append "critical" immediately after the binding name, such as "Bonk, critical".
 - Changed directional zone descriptions to read the compass direction and degrees directly, such as east 90 degrees.
 - Changed mod audio panning to keep loudness more consistent between the center and sides.
-- Changed object sonar to three pitch bands: lower south, normal within two meters north or south, and higher north. Each pulse keeps its starting pitch and finishes its tail even when another pulse begins.
-- Changed sonar pulse staggering to separate scheduled starts within each category. Enemies use the same timing and pitch rules as other objects; default intervals range from 0.5 seconds nearby to 1.6 seconds far away.
+- Changed object sonar settings to Global, Atheneum, run and combat profiles, with independent focus sounds, nearby loops and scanner-target tracking for each category. Existing preferences migrate, and context profiles can inherit Global values.
+- Changed sonar category sounds to use stable per-object pitch differences and a lower pitch for objects behind you. Each pulse keeps its starting mix and finishes its tail even when another pulse begins.
+- Changed nearby sonar loops to a steady configurable interval with staggered starts. Tracking follows scanner focus and changes pulse frequency continuously with distance, including the pending pulse; the fastest and slowest intervals are configurable.
 - Changed inside-danger pulses to point directly toward clear ground without obstacle or route checks. Removed inside four-tone guidance; saved four-tone selections use Nearest clear point, while saved pulse selections retain Four-area sweep.
 - Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.

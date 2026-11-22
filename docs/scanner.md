@@ -112,11 +112,13 @@ sonar cue for selection and pulses; rooms remain silent.
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 
-Selections play positional [object sonar](sonar.md) cues using the same category mode, sound,
-volume and detection range as repeating pulses. Disabled is silent; Selected only repeats the
-scanner selection; Always repeats all eligible nearby objects. F12 > Audio cues > Object sonar
-contains shared defaults and per-category overrides for combat and exploration. The former
-Ctrl+F3/Ctrl+F4 toggles and separate scanner-sound settings have been retired.
+Selections automatically track the focused object when its category enables [object sonar](sonar.md)
+tracking. Browsing another object replaces the target. Tracking uses the extra tracking cue when
+looping is on, or the category sound when looping is off, with distance-responsive timing. With
+tracking and looping off, the focus-cue preference controls a single category sound. The initial
+focus sound also serves as the first tracking pulse; it is not played twice. There are no separate
+tracking keys. F12 > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
+profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
 world registries. Browsing reads the current area. Home or `/` places the cursor on the selected object in

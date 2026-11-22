@@ -4,16 +4,16 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 27 definitions and 27 distinct WAV files: four wall tones, eleven hazard cues,
-two cursor object-boundary cues and ten sonar cues. The F12 glossary describes their actual
+It contains 30 definitions and 30 distinct WAV files: four wall tones, twelve hazard cues,
+two cursor object-boundary cues and twelve object/sonar cues, including General/tracking.wav. The F12 glossary describes their actual
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
-also removes the 20 retired files from old output/install directories. A saved sonar assignment
+also removes the retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
 See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an inside bed and
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
 instances. Outside tones use Grimdark's directional sizzle bank at its original pitch.
 Inside guidance uses directional exit pulses.
-All eleven hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
+All twelve hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
 the outside bank and `inside_low/` Grimdark's decorrelated bed pair.
 `scripts/generate-hazard-audio.ps1` deterministically rebuilds the triangle
 exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). Stacked hazard transitions reuse the original
@@ -44,8 +44,9 @@ coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice`
 and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
 voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
 `IsVoicePlaying` and `StopVoice` let features serialize independent emitters using actual playback
-completion. `PlaybackOptions.CompassPitchBands` selects fixed -4/0/+4 semitone south/aligned/north
-pitch instead of the continuous default, with a two-meter alignment tolerance on either side.
+completion. `PlaybackOptions.CompassPitchBands` selects a rear-only compass cue:
+four semitones lower more than 0.1 m south/behind, base pitch ahead or aligned.
+`PlaybackOptions.Pitch` multiplies positional pitch, allowing stable sonar identity offsets in either mode.
 `SnapshotPosition` retains the initial positional mix for the whole pulse; source/listener updates
 affect later plays. Object sonar uses both options and reuses a pool of independent voices per
 entity so repeated pulses can finish their tails. Hazard audio retains its separate pitch rules.

@@ -196,13 +196,20 @@ static class Program
             var bands = new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0), CompassPitchBands = true };
             Check(manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, -10), 1, bands), "Banded voice starts");
             var bandVoice = VoiceSound(manager, "bands");
-            foreach (float z in new[] { -10f, -2.001f, -2f, -.25f, 0, .25f, 2f, 2.001f, 10f })
+            foreach (float z in new[] { -10f, -2f, -.25f, -.101f, -.1f, -.05f, 0, .25f, 2f, 10f })
             {
                 manager.UpdateVoicePosition("bands", new Vector3(2, 0, z)); manager.Tick();
-                Near(bandVoice.Pitch, MathF.Pow(2, (z < -2f ? -4 : z > 2f ? 4 : 0) / 12f));
+                Near(bandVoice.Pitch, MathF.Pow(2, (z < -.1f ? -4 : 0) / 12f));
                 Check(manager.IsVoicePlaying("bands"), "Moving between pitch bands preserves playback");
             }
             manager.StopVoice("bands");
+            bands.Pitch = 1.03f;
+            manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, 10), 1, bands);
+            Near(bandVoice.Pitch, 1.03f);
+            manager.UpdateVoicePosition("bands", new Vector3(0, 0, -10)); manager.Tick();
+            Near(bandVoice.Pitch, 1.03f * MathF.Pow(2, -4f / 12));
+            manager.StopVoice("bands");
+            bands.Pitch = 1;
             listener = new Vector3(0, 0, 0);
             manager.PlayVoiceAt("snapshot", "ObjectEnter", new Vector3(3, 0, -10), 1,
                 new PlaybackOptions { Loop = true, CompassPitchBands = true, SnapshotPosition = true });

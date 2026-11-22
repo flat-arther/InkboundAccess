@@ -37,6 +37,7 @@ namespace InkboundAccess.Audio
             public byte[] Source;
             public bool CompassPitchBands;
             public bool SnapshotPosition;
+            public float BasePitch = 1;
         }
 
         private sealed class Pending
@@ -132,11 +133,11 @@ namespace InkboundAccess.Audio
             if (!listener.HasValue) return false;
             var offset = record.Position.Value - listener.Value;
             var semitones = Mathf.Clamp(offset.z / PitchDistance, -1, 1) * PitchSemitones;
-            if (record.CompassPitchBands) semitones = offset.z < -2f ? -4 : offset.z > 2f ? 4 : 0;
+            if (record.CompassPitchBands) semitones = offset.z < -.1f ? -4 : 0;
             var distance = Mathf.Sqrt(offset.x * offset.x + offset.z * offset.z);
             record.DistanceGain = Mathf.Clamp01(1 - distance / record.MaxDistance);
             record.Sound.Pan = Mathf.Clamp(offset.x / PanDistance, -1, 1);
-            record.Sound.Pitch = Mathf.Pow(2, semitones / 12);
+            record.Sound.Pitch = record.BasePitch * Mathf.Pow(2, semitones / 12);
             ApplyVolume(record);
             return true;
         }
@@ -180,6 +181,7 @@ namespace InkboundAccess.Audio
             record.Sound.Looping = options?.Loop ?? false;
             record.Position = position;
             record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.BasePitch = options?.Pitch ?? 1;
             record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
@@ -214,6 +216,7 @@ namespace InkboundAccess.Audio
             record.Volume = volume;
             record.Position = position;
             record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.BasePitch = options?.Pitch ?? 1;
             record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;

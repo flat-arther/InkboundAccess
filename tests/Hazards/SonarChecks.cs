@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using InkboundAccess.Exploration;
 
@@ -11,6 +11,59 @@ static class SonarChecks
     static void Near(double a, double b, string label) => Check(Math.Abs(a - b) < 1e-7, label);
     internal static void Run()
     {
+        var clock = new SonarTrackingClock();
+        Near(.5, SonarTrackingClock.Period(0, .5, 1.6, 25), "Tracking fastest endpoint at the object");
+        Near(1.6, SonarTrackingClock.Period(400, .5, 1.6, 25), "Tracking slowest interval is capped");
+        Near(1 / 1.3125, SonarTrackingClock.Period(12.5, .5, 1.6, 25), "Tracking interpolates frequency across the full detection range");
+        for (int step = 1; step <= 250; step++)
+        {
+            double previous = SonarTrackingClock.Period((step - 1) * .1, .5, 1.6, 25);
+            double current = SonarTrackingClock.Period(step * .1, .5, 1.6, 25);
+            Near(.0055, 1 / previous - 1 / current, "Tracking frequency changes evenly at every distance");
+        }
+        Near(1 / 1.3125, SonarTrackingClock.Period(5, .5, 1.6, 10), "Category range overrides scale the whole frequency curve");
+        clock.Restart(0);
+        Check(!clock.Update(.4, 1.6) && !clock.Update(.6, .5) && clock.Update(.78, .5), "Approaching accelerates the pending pulse without restarting it");
+        Near(.5, clock.CurrentPeriod, "Distance changes apply immediately without smoothing lag");
+        clock.Restart(0);
+        Check(!clock.Update(.25, .5) && !clock.Update(.75, 1.6) && clock.Update(1.06, 1.6), "Retreating slows the pending pulse while retaining progress");
+        double atEight = SonarTrackingClock.Period(8, .1, 1.7, 25), atThree = SonarTrackingClock.Period(3, .1, 1.7, 25);
+        Check(atThree > .11 && atThree < .12 && atEight > .14 && atEight < .15,
+            "Player's 0.1/1.7-second endpoints produce near-fast cadence at three and eight meters");
+        Check((1 / atThree) / (1 / atEight) < 1.3, "Eight-to-three-meter frequency change is gradual even with a 0.1-second fastest interval");
+        clock.Restart(0); clock.Update(.01, atEight); clock.Update(.02, atThree);
+        Near(atThree, clock.CurrentPeriod, "New frequency applies before the previous pulse interval elapses");
+        var coarse = new SonarTrackingClock(); var fine = new SonarTrackingClock();
+        coarse.Restart(0); fine.Restart(0); coarse.Update(.01, atEight); fine.Update(.01, atEight);
+        bool coarsePulse = coarse.Update(1.01, atThree), finePulse = false;
+        for (int step = 1; step <= 100; step++) finePulse |= fine.Update(.01 + step * .01, atThree);
+        Near(coarse.CurrentPeriod, fine.CurrentPeriod, "Cadence is independent of frame rate");
+        Check(coarsePulse && finePulse, "Integrated pulse progress agrees across frame rates");
+        clock.Restart(0);
+        int fastPulses = 0; double lastFastPulse = -1;
+        for (int tick = 1; tick <= 1000; tick++)
+            if (clock.Update(tick * .001, .1))
+            {
+                double now = tick * .001;
+                if (lastFastPulse >= 0) Check(Math.Abs(now - lastFastPulse - .1) <= .0011, "0.1-second timer actually produces 0.1-second pulse spacing");
+                lastFastPulse = now; fastPulses++;
+            }
+        Check(fastPulses >= 9 && fastPulses <= 10, "Fastest tracking produces ten pulses per second within frame precision");
+        clock.Restart(0); clock.Update(.25, .5); clock.Pause(100);
+        Check(!clock.Update(100.1, .5) && clock.Update(100.26, .5), "Suspension freezes tracking progress");
+        clock.Restart(0);
+        Check(clock.Update(100, .5) && !clock.Update(100.001, .5), "Tracking stalls never produce a catch-up burst");
+        clock.Restart(0);
+        Check(!clock.Update(.1, .5), "Replacement target starts with independent progress");
+        for (int id = -100; id <= 100; id++)
+        {
+            float pitch = SonarTrackingClock.Pitch(id);
+            Check(pitch >= Math.Pow(2, -.751 / 12) && pitch <= Math.Pow(2, .751 / 12), "Identity pitch stays inside small offset band");
+            Check(pitch == SonarTrackingClock.Pitch(id), "Identity pitch remains stable");
+        }
+        Check(SonarTrackingClock.Pitch(42) != SonarTrackingClock.Pitch(43), "Nearby IDs have different pitch offsets");
+        var steady = new SonarField { NearPeriod = 1.6, FarPeriod = 1.6 };
+        Near(steady.PeriodFor(1), steady.PeriodFor(50), "Loop cadence is independent of distance");
         var field = new SonarField();
         Near(.5, field.PeriodFor(0), "Near cadence clamps at two meters");
         Near(1.6, field.PeriodFor(25), "Far cadence is 1.6 seconds at 25 meters");

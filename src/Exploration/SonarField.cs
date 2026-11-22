@@ -3,6 +3,44 @@ using System.Collections.Generic;
 
 namespace InkboundAccess.Exploration
 {
+    // Apply distance-based frequency immediately while retaining pending pulse progress.
+    internal sealed class SonarTrackingClock
+    {
+        private double _last, _progress;
+        internal double CurrentPeriod { get; private set; }
+        internal void Restart(double now) { _last = now; _progress = 0; CurrentPeriod = 0; }
+        internal void Pause(double now) { _last = now; }
+        internal bool Update(double now, double period)
+        {
+            double elapsed = Math.Max(0, now - _last);
+            CurrentPeriod = Math.Max(.1, period);
+            _progress += elapsed / CurrentPeriod;
+            _last = now;
+            if (_progress < 1) return false;
+            _progress %= 1;
+            return true;
+        }
+
+        internal static double Period(double distance, double near, double far, double range)
+        {
+            near = Math.Max(.1, near); far = Math.Max(near, far);
+            double u = Math.Max(0, Math.Min(1, distance / Math.Max(1, range)));
+            // Interpolate pulses per second. Interpolating seconds instead concentrates the
+            // largest frequency changes near the object, especially with a 0.1 s minimum.
+            return 1 / ((1 - u) / near + u / far);
+        }
+
+        internal static float Pitch(int id)
+        {
+            unchecked
+            {
+                uint hash = (uint)id * 2654435761u; hash ^= hash >> 15; hash *= 2246822519u; hash ^= hash >> 13;
+                // +/- 0.75 semitones, much smaller than the four-semitone rear cue.
+                return (float)Math.Pow(2, (((hash & 0xffffffu) / (double)0xffffffu) * 1.5 - .75) / 12);
+            }
+        }
+    }
+
     // Grimdark's per-entity phase grids, logarithmic cadence and bounded same-category staggering.
     internal sealed class SonarField
     {

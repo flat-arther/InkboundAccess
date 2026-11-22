@@ -165,7 +165,8 @@ See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-t
 [hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
 audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
 The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
-Configure shared sonar modes and category overrides through F12.
+Configure sonar profiles and independent focus, loop and tracking preferences through F12.
+Tracking follows scanner focus automatically when enabled for that category; no separate key is needed.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
