@@ -21,6 +21,8 @@ namespace InkboundAccess.Buffers
         private readonly Func<string, string> _filterLine;
         private string _key;
         private int _line;
+        private sealed class Position { internal int Index; internal string LineKey; }
+        private readonly Dictionary<string, Position> _positions = new Dictionary<string, Position>();
 
         public BufferCollection(Action<Exception> reportError = null, Func<string, string> filterLine = null)
         {
@@ -36,9 +38,9 @@ namespace InkboundAccess.Buffers
             return source;
         }
 
-        private List<(ReviewBuffer Buffer, int Priority, string[] Lines, BufferSlot Slot)> Collect()
+        private List<(ReviewBuffer Buffer, int Priority, string[] Lines, string[] LineKeys, BufferSlot Slot)> Collect()
         {
-            var result = new List<(ReviewBuffer Buffer, int Priority, string[] Lines, BufferSlot Slot)>();
+            var result = new List<(ReviewBuffer Buffer, int Priority, string[] Lines, string[] LineKeys, BufferSlot Slot)>();
             var keys = new HashSet<string>();
             foreach (var source in _sources.ToArray())
             {
@@ -53,11 +55,15 @@ namespace InkboundAccess.Buffers
                         try
                         {
                             // Snapshot once per collection: selection and speech use the same live content.
-                            var lines = (buffer.GetLines() ?? Array.Empty<string>()).Select(_filterLine)
-                                .Where(text => !string.IsNullOrWhiteSpace(text)).ToArray();
+                            var rawLines = buffer.GetLines() ?? Array.Empty<string>();
+                            var rawKeys = buffer.GetLineKeys?.Invoke();
+                            var content = rawLines.Select((text, index) => new {
+                                Text = _filterLine(text), Key = rawKeys != null && index < rawKeys.Count ? rawKeys[index] : null,
+                            }).Where(line => !string.IsNullOrWhiteSpace(line.Text)).ToArray();
+                            var lines = content.Select(line => line.Text).ToArray();
                             if (lines.Length == 0) continue;
                             keys.Add(buffer.Key);
-                            result.Add((buffer, source.Priority, lines, source.Slot));
+                            result.Add((buffer, source.Priority, lines, content.Select(line => line.Key).ToArray(), source.Slot));
                         }
                         catch (Exception e) { _reportError?.Invoke(e); }
                     }
@@ -75,26 +81,46 @@ namespace InkboundAccess.Buffers
                 : shortcut == 10 ? BufferSlot.Chat : shortcut == 11 ? BufferSlot.Events : BufferSlot.Other;
             var entry = Collect().Where(item => item.Slot == slot).Skip(slot == BufferSlot.Other ? shortcut - 3 : 0).FirstOrDefault();
             if (entry.Buffer == null) return null;
-            _key = entry.Buffer.Key; _line = 0;
-            return new BufferReadout { Label = entry.Buffer.Label, Text = entry.Lines[0], IncludeLabel = true };
+            _key = entry.Buffer.Key; _line = StartingPosition(entry.Buffer, entry.LineKeys);
+            Remember(entry.Buffer, entry.LineKeys);
+            return new BufferReadout { Label = entry.Buffer.Label, Text = entry.Lines[_line], IncludeLabel = true };
         }
 
-        public void Reset() { _key = null; _line = 0; }
+        private void ClearSelection() { _key = null; _line = 0; }
+        public void Reset() { ClearSelection(); _positions.Clear(); }
+
+        private int StartingPosition(ReviewBuffer buffer, string[] lineKeys)
+        {
+            int position = buffer.DefaultPosition < 0 ? lineKeys.Length + buffer.DefaultPosition : buffer.DefaultPosition;
+            if (buffer.RememberPosition && _positions.TryGetValue(buffer.Key, out var remembered))
+            {
+                int found = remembered.LineKey == null ? -1 : Array.IndexOf(lineKeys, remembered.LineKey);
+                position = found >= 0 ? found : remembered.Index;
+            }
+            return Math.Max(0, Math.Min(position, lineKeys.Length - 1));
+        }
+
+        private void Remember(ReviewBuffer buffer, string[] lineKeys)
+        {
+            if (!buffer.RememberPosition || (buffer.GetLineKeys != null && string.IsNullOrEmpty(lineKeys[_line]))) return;
+            _positions[buffer.Key] = new Position { Index = _line, LineKey = lineKeys[_line] };
+        }
 
         public void AutoSelect(string preferredKey = null)
         {
             var buffers = Collect();
-            if (buffers.Count == 0) { Reset(); return; }
-            var preferred = buffers.Find(b => b.Buffer.Key == preferredKey).Buffer
-                ?? buffers.OrderBy(b => b.Priority).First().Buffer;
-            if (_key != preferred.Key) { _key = preferred.Key; _line = 0; }
+            if (buffers.Count == 0) { ClearSelection(); return; }
+            var preferred = buffers.Find(b => b.Buffer.Key == preferredKey);
+            if (preferred.Buffer == null) preferred = buffers.OrderBy(b => b.Priority).First();
+            if (_key != preferred.Buffer.Key)
+            { _key = preferred.Buffer.Key; _line = StartingPosition(preferred.Buffer, preferred.LineKeys); }
         }
 
         // Null means no available buffers. Selection itself never changes UI focus or activates anything.
         public BufferReadout Run(BufferCommand command)
         {
             var buffers = Collect();
-            if (buffers.Count == 0) { Reset(); return null; }
+            if (buffers.Count == 0) { ClearSelection(); return null; }
             int index = buffers.FindIndex(b => b.Buffer.Key == _key);
             bool entering = index < 0 || command == BufferCommand.Previous || command == BufferCommand.Next;
             if (index < 0)
@@ -104,7 +130,7 @@ namespace InkboundAccess.Buffers
 
             var buffer = buffers[index].Buffer;
             _key = buffer.Key;
-            if (entering) _line = 0;
+            if (entering || buffer.RememberPosition) _line = StartingPosition(buffer, buffers[index].LineKeys);
             var lines = buffers[index].Lines;
             if (!entering)
             {
@@ -118,6 +144,7 @@ namespace InkboundAccess.Buffers
                 }
             }
             _line = Math.Max(0, Math.Min(_line, lines.Length - 1));
+            Remember(buffer, buffers[index].LineKeys);
             return new BufferReadout { Label = buffer.Label, Text = lines[_line], IncludeLabel = entering };
         }
     }

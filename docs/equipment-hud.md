@@ -32,7 +32,7 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Up / Down | Browse visible tree rows |
 | Right / Left | Expand/enter details or return/collapse |
 | Enter / Space | Select a binding (including from an augment child), or use a consumable |
-| Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`) |
+| Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`); the same action works on valid native item contexts in other screens |
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
 | Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |

@@ -37,6 +37,9 @@ History contains the latest 200 communication entries for this game process, old
 The Chat review buffer exposes the same filtered history without opening the panel; Alt+Minus
 selects it, Alt+Up/Down browses, and Alt+End reaches the latest entry. It appears between
 Run details and Events at the end of the buffer cycle and says `No messages` when empty.
+The buffer starts at the newest message on first use, then remembers its reviewed entry
+across buffer changes and UI focus changes. New messages do not move that position;
+Alt+End jumps to the newest. Buffer position is independent of the panel's History selection.
 First entry into History starts at the latest message; subsequent visits retain selection.
 Entries copy native formatted, profanity-filtered text and sender IDs, never native pooled UI rows
 or callback Components. Player messages read `Lobby, FlatArther: hi` or `Party, FlatArther: hi`
@@ -51,7 +54,8 @@ other entries are static text. Player actions reuse the existing adapter, includ
 The six output categories are Local, Party, Voiced NPC conversation, Unvoiced NPC conversation,
 Pings and System messages.
 Pings include persistent world locations and focused-item review buffers; see [Multiplayer pings](pings.md)
-for J, Shift+J, Alt+J and Equipment Ctrl+Enter controls and location behavior.
+for J, Shift+J, Alt+J and the cross-screen Ctrl+Enter item control. Ping descriptions are part
+of the message, so incoming speech and Chat buffer review include the item details.
 The panel's Filters list has one checkbox per category. These session-only choices show or
 hide retained history, survive closing/reopening Chat, and do not change automatic speech.
 Each category also has saved Disabled, History only and History and speech choices in F12 under

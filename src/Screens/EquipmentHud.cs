@@ -64,13 +64,6 @@ namespace InkboundAccess.Screens
             _bindings.SetFocusSound(() => _bindingHand?.GetFirstAbility()?.GetGameUIButton().PlayHoverAudio());
             _vestiges.SetFocusSound(() => Enumerable.Range(0, 7).Select(Vestige).FirstOrDefault(ui => ui != null && ui.ItemData != null)?.GetGameUIButton().PlayHoverAudio());
             _consumables.SetFocusSound(() => Enumerable.Range(0, 2).Select(Consumable).FirstOrDefault(ui => ui != null && ui.ItemData != null)?.GetGameUIButton().PlayHoverAudio());
-            ModInput.RegisterGameAction(new InputBinding
-            {
-                Id = "PingEquipment", Key = Key.Enter, Ctrl = true, AllowRepeat = false, Description = "ping.equipment",
-                When = e => CanAct && _tree.HasFocus,
-                Action = e => { e.Prevent(); Guard(PingFocusedEquipment); },
-            });
-            _tree.BindGameAction("PingEquipment");
             _tree.Bind(new InputBinding
             {
                 Id = "ReturnToGame", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.return",
@@ -98,34 +91,6 @@ namespace InkboundAccess.Screens
         private static AbilityUI Binding(int slot) => _bindingHand == null ? null
             : _bindingHand.handPileUI.AbilityUIs.FirstOrDefault(ui => ui != null && ui.AbilityLocationIndex == slot);
 
-        private static void PingFocusedEquipment()
-        {
-            if (!CanAct) return;
-            // Children such as augments and set details ping their containing equipment slot.
-            for (var row = UIManager.Instance.FocusedWidget; row != null && row != _tree; row = row.Parent)
-            {
-                for (int slot = 0; slot < 5; slot++)
-                    if (row.Id == "equipment:binding:" + slot)
-                    {
-                        var ui = Binding(slot);
-                        string identity = BindingIdentity(slot);
-                        if (identity == "" || !Identities.TryGetValue(row.Id, out var shown) || shown != identity
-                            || World.GetAbilityDBRo().GetAbilityInUseAtLocationIndex(Player, slot) != ui.AbilityHandle) return;
-                        WorldModel.Application.EventSystemState.AddEvent(EventInputPingAbilityHotbar.Create(Player, ui.AbilityHandle, setWasInstigator: true));
-                        return;
-                    }
-                foreach (bool consumable in new[] { false, true })
-                    for (int slot = 0; slot < (consumable ? 2 : 7); slot++)
-                        if (row.Id == "equipment:" + (consumable ? "consumable:" : "vestige:") + slot)
-                        {
-                            var ui = consumable ? Consumable(slot) : Vestige(slot);
-                            if (!CurrentItem(ui) || !Identities.TryGetValue(row.Id, out var shown) || shown != ItemIdentity(ui)) return;
-                            WorldModel.Application.EventSystemState.AddEvent(EventInputPingInventoryHotbar.Create(Player, ui.ItemEntityHandle, setWasInstigator: true));
-                            return;
-                        }
-            }
-            ScreenReader.Say(Loc.T("ping.no_equipment"));
-        }
         private static InventoryItemUI Consumable(int slot) => _inventoryHand == null ? null
             : slot == 0 ? _inventoryHand.worldItem1 : _inventoryHand.worldItem2;
         private static InventoryItemUI Vestige(int slot)

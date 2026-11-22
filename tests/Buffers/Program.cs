@@ -158,6 +158,77 @@ internal static class Program
         scanner.Clear(); player.Clear(); cursor.Clear();
         Check(shortcuts.SelectShortcut(0) == null && shortcuts.SelectShortcut(1) == null && shortcuts.SelectShortcut(2) == null,
             "All absent fixed sources remain absent while other buffers are active");
+        CheckPositions();
         Console.WriteLine($"{_checks} buffer checks passed");
+    }
+
+    private static void CheckPositions()
+    {
+        var review = new BufferCollection();
+        var chat = new List<(string Key, string Text)> { ("a", "A"), ("b", "B"), ("c", "C") };
+        var events = new List<string> { "X", "Y" };
+        bool available = true;
+        review.Register(() => available ? new[] { new ReviewBuffer("chat", "Chat",
+            () => chat.Count == 0 ? new[] { "No messages" } : chat.Select(row => row.Text).ToArray(),
+            defaultPosition: -1, rememberPosition: true, getLineKeys: () => chat.Select(row => row.Key).ToArray()) }
+            : Array.Empty<ReviewBuffer>(), 1, BufferSlot.Chat);
+        review.Register(() => available ? new[] { new ReviewBuffer("events", "Events", () => events.ToArray(),
+            defaultPosition: -1, rememberPosition: true) } : Array.Empty<ReviewBuffer>(), 2, BufferSlot.Events);
+        Check(review.SelectShortcut(10).Text == "C", "Chat starts at its configured last entry");
+        Check(review.Run(BufferCommand.PreviousLine).Text == "B", "Chat reviews older entries from the bottom");
+        Check(review.SelectShortcut(11).Text == "Y", "Events independently starts at its last entry");
+        Check(review.Run(BufferCommand.PreviousLine).Text == "X", "Events can remember an older entry");
+        Check(review.SelectShortcut(10).Text == "B", "Direct Chat shortcut restores its position");
+        Check(review.Run(BufferCommand.Next).Text == "X", "Cycling restores Events independently");
+        Check(review.Run(BufferCommand.Previous).Text == "B", "Reverse cycling restores Chat");
+        chat.Add(("d", "D"));
+        Check(review.SelectShortcut(10).Text == "B", "New messages do not move a remembered position");
+        chat.RemoveAt(0);
+        Check(review.SelectShortcut(10).Text == "B", "Earlier eviction/filtering preserves the selected entry by ID");
+        chat[0] = ("b", "B updated");
+        Check(review.SelectShortcut(10).Text == "B updated", "Remembering uses entry identity rather than mutable text");
+        review.AutoSelect("events"); review.AutoSelect("chat");
+        Check(review.Run(BufferCommand.NextLine).Text == "C", "Silent focus/context selection retains the saved review position");
+        Check(review.Run(BufferCommand.LastLine).Text == "D", "End still jumps to the newest entry");
+        Check(review.Run(BufferCommand.FirstLine).Text == "B updated", "Home still jumps to the oldest retained entry");
+        chat.Clear();
+        Check(review.SelectShortcut(10).Text == "No messages", "Empty-history placeholders remain reviewable");
+        chat.AddRange(new[] { ("b", "B restored"), ("c", "C"), ("d", "D") });
+        Check(review.SelectShortcut(10).Text == "B restored", "An empty/filter placeholder does not overwrite the saved real entry");
+        available = false;
+        Check(review.Run(BufferCommand.Next) == null, "All buffers can temporarily disappear");
+        available = true;
+        Check(review.SelectShortcut(10).Text == "B restored", "Temporary unavailability retains remembered positions");
+        review.Reset();
+        Check(review.SelectShortcut(10).Text == "D", "Explicit reset clears remembered positions");
+        review.Run(BufferCommand.PreviousLine);
+        chat.RemoveAll(row => row.Key == "c");
+        Check(review.SelectShortcut(10).Text == "D", "Removed selected entry falls back to the clamped saved index");
+        chat.RemoveAt(1);
+        Check(review.SelectShortcut(10).Text == "B restored", "Shrinking history clamps remembered positions");
+
+        var initial = new BufferCollection();
+        var lines = new List<string>();
+        initial.Register(() => new[] { new ReviewBuffer("initial", "Initial",
+            () => lines.Count == 0 ? new[] { "Empty" } : lines.ToArray(), defaultPosition: -1, rememberPosition: true,
+            getLineKeys: () => lines.ToArray()) }, 1, BufferSlot.Chat);
+        Check(initial.SelectShortcut(10).Text == "Empty", "First access can happen before history exists");
+        lines.AddRange(new[] { "One", "Two", "Three" });
+        Check(initial.SelectShortcut(10).Text == "Three", "First real history access still defaults to the bottom");
+
+        var defaults = new BufferCollection();
+        defaults.Register(() => new[] { new ReviewBuffer("custom", "Custom", () => new[] { "First", "Middle", "Last" },
+            defaultPosition: 1) }, 1, BufferSlot.Chat);
+        Check(defaults.SelectShortcut(10).Text == "Middle", "Shared default position supports an arbitrary line");
+        defaults.Run(BufferCommand.NextLine);
+        Check(defaults.SelectShortcut(10).Text == "Middle", "Unremembered buffers return to their configured default");
+
+        var filtered = new BufferCollection(filterLine: text => text == "markup" ? "" : text);
+        var keyed = new List<(string Key, string Text)> { ("blank", "markup"), ("one", "One"), ("two", "Two") };
+        filtered.Register(() => new[] { new ReviewBuffer("keyed", "Keyed", () => keyed.Select(row => row.Text).ToArray(),
+            defaultPosition: -1, rememberPosition: true, getLineKeys: () => keyed.Select(row => row.Key).ToArray()) }, 1, BufferSlot.Chat);
+        filtered.SelectShortcut(10); filtered.Run(BufferCommand.PreviousLine);
+        keyed.RemoveAt(0);
+        Check(filtered.SelectShortcut(10).Text == "One", "Text filtering keeps entry IDs aligned with visible lines");
     }
 }

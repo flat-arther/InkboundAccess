@@ -70,6 +70,10 @@
     last, with fixed Alt number-row selection independent of availability. Other sources include
     Interface, focused items and individual hazards. The ticker handles silent cursor-context selection;
     see [review buffers](buffers.md).
+    `ReviewBuffer` exposes a zero-based default position (negative indices count from the end),
+    optional position memory and optional stable line keys. `BufferCollection` owns per-key
+    positions across source reconstruction and focus changes. Chat/Events opt into last-entry
+    defaults and stable-ID memory; other sources retain first-entry defaults.
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
     `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`

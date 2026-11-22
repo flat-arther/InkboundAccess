@@ -63,12 +63,14 @@ namespace InkboundAccess.Buffers
             }
             source.Snapshot = null;
             if (needsRenderer) widget.DescriptionOverride = () => Tooltip(source);
+            widget.BindGameAction("PingEquipment", available: () => Screens.ChatScreen.CanPingItem(widget));
             return widget;
         }
         internal static void Detach(Widget widget)
         {
             Sources.Remove(widget);
             widget.DescriptionOverride = null;
+            widget.UnbindGameAction("PingEquipment");
         }
 
         private static string Tooltip(Source source)
@@ -103,8 +105,12 @@ namespace InkboundAccess.Buffers
         internal static Widget Equipment(Widget widget, Func<Data.EquipmentData> resolve, Func<EntityHandle> owner = null,
             Func<EntityHandle> item = null) => Attach(widget, () => new Subject { Equipment = resolve(),
                 Owner = owner == null ? EntityHandle.InvalidEntity : owner(), Item = item == null ? EntityHandle.InvalidEntity : item() });
-        internal static Widget Trinket(Widget widget, Func<Data.TrinketData> resolve, Func<EntityHandle> owner = null) =>
+        internal static Widget Trinket(Widget widget, Func<Data.TrinketData> resolve, Func<EntityHandle> owner = null)
+        {
             Attach(widget, () => new Subject { Trinket = resolve(), Owner = owner == null ? EntityHandle.InvalidEntity : owner() });
+            widget.UnbindGameAction("PingEquipment");
+            return widget;
+        }
         internal static Widget Effect(Widget widget, Func<Data.StatusEffectData> resolve, Func<EntityHandle> owner = null,
             Func<RarityType?> rarity = null, Func<string> artwork = null) => Attach(widget, () => new Subject { Effect = resolve(),
                 Owner = owner == null ? EntityHandle.InvalidEntity : owner(), Rarity = rarity?.Invoke(),
@@ -134,6 +140,21 @@ namespace InkboundAccess.Buffers
         {
             for (var current = widget; current != null; current = current.Parent)
                 if (Sources.TryGetValue(current, out var source)) return source;
+            return null;
+        }
+
+        internal static Subject ResolveForPing(Widget widget)
+        {
+            for (var current = widget; current != null; current = current.Parent)
+            {
+                if (!Sources.TryGetValue(current, out var source)) continue;
+                var subject = source.Resolve?.Invoke();
+                // Augment and set descendants use their containing binding or equipment.
+                // Trinkets and copied snapshots have no native item-ping representation.
+                if (subject == null || (subject.Binding == null && subject.Equipment == null)) continue;
+                Prepare(subject);
+                return subject;
+            }
             return null;
         }
 

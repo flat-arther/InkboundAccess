@@ -1,5 +1,13 @@
 # Item review buffers
 
+Ctrl+Enter (`PingEquipment`) pings the containing binding, consumable or vestige from any
+screen exposing its item context and a valid native instance. Detail descendants, including
+augments and sets, inherit their containing item. Data-only definitions and copied Chat
+snapshots have no ping action, and trinket controls are unchanged. Consumable/vestige drafts
+keep the action when their native instances are valid; new-binding and augment drafts do not.
+Ping messages include their
+description for incoming speech. See [Multiplayer pings](pings.md).
+
 Focused bindings, ascensions, augments, vestiges, consumables and trinkets have
 custom read-only buffers. These replace Interface for that item. Use the existing
 Alt+Left/Right to select buffers, Alt+Up/Down to review entries and Alt+Home/End to

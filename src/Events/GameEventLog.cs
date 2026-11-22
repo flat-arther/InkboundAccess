@@ -108,7 +108,8 @@ namespace InkboundAccess.Events
             {
                 var lines = Journal.Entries.Where(Visible).Select(e => e.Text).ToArray();
                 return lines.Length == 0 ? new[] { Loc.T("log.empty") } : lines;
-            });
+            }, defaultPosition: -1, rememberPosition: true,
+                getLineKeys: () => Journal.Entries.Where(Visible).Select(entry => entry.Id.ToString()).ToArray());
         }
 
         internal static void Tick()

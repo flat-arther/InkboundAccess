@@ -150,7 +150,10 @@ and Shift+C switches character/cursor camera and audio follow in exploration as 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.
 J (`PingCharacter`), Shift+J (`PingCursor`) and Alt+J (`PingScanner`) send party pings from the
 character, navigation cursor and scanner selection. Ctrl+Enter (`PingEquipment`) pings the focused
-Equipment slot. Shift+P (`CursorModeToggle`) switches grid/polar aiming.
+binding, consumable or vestige from any screen exposing its shared item context and a valid
+native instance. The action is absent from data-only previews, new-binding drafts and augment
+drafts, and remains on valid consumable/vestige drafts. Trinket Ctrl+Enter Favorite is unchanged.
+Shift+P (`CursorModeToggle`) switches grid/polar aiming.
 These controls are remappable; see [Multiplayer pings](pings.md) for chat history and review buffers.
 
 Ctrl+Space uses the native End turn / Resume turn flow, including the remaining-Will warning.

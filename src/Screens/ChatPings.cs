@@ -37,6 +37,11 @@ namespace InkboundAccess.Screens
 
         private static void InitializePings()
         {
+            ModInput.RegisterGameAction(new InputBinding {
+                Id = "PingEquipment", Key = Key.Enter, Ctrl = true, Phase = InputPhase.Press, AllowRepeat = false,
+                Description = "ping.equipment", When = e => CanPingFocusedItem,
+                Action = e => { e.Prevent(); Guard(SendFocusedItemPing); },
+            });
             for (int i = 0; i < 3; i++)
             {
                 int source = i;
@@ -106,7 +111,7 @@ namespace InkboundAccess.Screens
         // These helpers take copied value types; their properties are not Harmony injections.
 #pragma warning disable Harmony003
         private static void RecordPing(EntityHandle source, string name, IReadOnlyList<ReviewBuffer> buffers,
-            Vector3? position = null, string tooltip = null)
+            Vector3? position = null, string description = null)
         {
             var app = WorldModel.Application;
             var world = NavigationCursor.World;
@@ -121,12 +126,11 @@ namespace InkboundAccess.Screens
                 location = new PingLocation { Position = position.Value, Context = GameBufferSources.Context,
                     ReceiptOrigin = NavigationCursor.ScannerOrigin() };
             }
-            Func<string> read = () => Message.Join("\n", Message.Raw(heading), Message.Raw(location?.Read())).Resolve();
+            Func<string> read = () => PingText(heading, location?.Read(), description);
             string text = read();
             Record(Category.Pings, text, new ChatUIEntry());
             var entry = History[History.Count - 1];
             entry.ReadText = read;
-            entry.Tooltip = tooltip;
             entry.Buffers = buffers.Select((buffer, index) =>
             {
                 var lines = buffer.GetLines().ToArray();
@@ -168,12 +172,8 @@ namespace InkboundAccess.Screens
             Data.IItemable data, Vector3? position = null)
         {
             var subject = new ItemBufferSources.Subject { Owner = owner, Item = item, Equipment = data as Data.EquipmentData };
-            // Equipment puts rarity in its row label, outside the shared description renderer.
-            // Ping labels contain only sender/name, so retain that information in the tooltip.
-            string rarity = EquipmentHud.RarityName(data.Rarity);
-            if (string.IsNullOrWhiteSpace(rarity)) rarity = ItemBufferSources.RarityName(data.Rarity);
             RecordPing(source, GameText.Key(data.NameKey), ItemBufferSources.Snapshot(subject), position,
-                Message.Join("\n", Message.Raw(rarity), Message.Raw(ItemBufferSources.DescribeTooltip(subject))).Resolve());
+                PingDescription(subject));
         }
 #pragma warning restore Harmony003
 
@@ -221,8 +221,11 @@ namespace InkboundAccess.Screens
                         ArtworkAddress = data.AssetAddressIconLarge,
                     }));
             RecordPing(ev.SourceEntityHandle, GameText.BindingName(GameText.Key(data.NameKey), critical), buffers,
-                tooltip: ItemBufferSources.DescribeTooltip(subject));
+                description: ItemBufferSources.DescribeTooltip(subject));
         });
+
+        private static string PingText(string heading, string location, string description) =>
+            Message.Join("\n", Message.Raw(heading), Message.Raw(location), Message.Raw(description)).Resolve();
 
         [HarmonyPostfix, HarmonyPatch(typeof(VisualEffectsSystem), "HandleEventInputPingInventoryHotbar")]
         private static void InventoryPing(EventInputPingInventoryHotbar ev, VisualEffectsSystem.Components comps) => Guard(() =>

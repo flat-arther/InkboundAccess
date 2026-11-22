@@ -186,6 +186,14 @@ public static class ChatChecks
         manager.Destroy();
     }
 
+    private static void CheckItemPings()
+    {
+        Check((string)Call("PingText", "Sam pinged Item.", null, "Rare\nDescription") == "Sam pinged Item.\nRare\nDescription",
+            "Native inventory/binding announcements include the description without needing a location");
+        Check((string)Call("PingText", "Sam pinged Item.", "North 5 meters", "Rare\nDescription")
+            == "Sam pinged Item.\nNorth 5 meters\nRare\nDescription", "Native ground item includes location and description");
+    }
+
     public static string Run()
     {
         Message.LocalizationResolver = (table, key) => key == "chat.player_message" ? "{channel}, {sender}: {text}"
@@ -209,6 +217,7 @@ public static class ChatChecks
         CheckNotices();
         CheckNpcRouting();
         CheckBufferShortcuts();
+        CheckItemPings();
 
         foreach (var key in new[] { MsgLocKey.EquipmentUnlocked, MsgLocKey.CosmeticUnlocked,
             MsgLocKey.CosmeticBundleUnlocked, MsgLocKey.VaultDustObtained, MsgLocKey.VaultDustRefunded })
@@ -290,6 +299,9 @@ public static class ChatChecks
         try
         {
             Call("Initialize");
+            var itemPing = ModInput.GetGameBindings().Single(binding => binding.Id == "PingEquipment");
+            Check(itemPing.Key == Key.Enter && itemPing.Ctrl && !itemPing.Shift && !itemPing.AllowRepeat,
+                "Item ping preserves its remappable Ctrl+Enter action");
             var bindings = ModInput.GetGameBindings().Where(b => b.Id == "OpenChat" || b.Id == "OpenPartyChat").ToArray();
             Check(bindings.Length == 2, "Missing opening actions");
             foreach (var binding in bindings)
@@ -315,7 +327,7 @@ public static class ChatChecks
             rootField.SetValue(null, null);
             gameplay.Destroy();
             ModInput.UnregisterGameAction("OpenChat"); ModInput.UnregisterGameAction("OpenPartyChat");
-            foreach (var id in new[] { "PingCharacter", "PingCursor", "PingScanner" }) ModInput.UnregisterGameAction(id);
+            foreach (var id in new[] { "PingCharacter", "PingCursor", "PingScanner", "PingEquipment" }) ModInput.UnregisterGameAction(id);
         }
 
         Record("Local", "First", true);
@@ -327,8 +339,8 @@ public static class ChatChecks
         var pingEntry = ((IEnumerable)Get("History")).Cast<object>().ElementAt(3);
         const BindingFlags EntryFields = BindingFlags.Instance | BindingFlags.NonPublic;
         string relativeLocation = "North 5 meters";
-        pingEntry.GetType().GetField("ReadText", EntryFields).SetValue(pingEntry, new Func<string>(() => relativeLocation));
-        pingEntry.GetType().GetField("Tooltip", EntryFields).SetValue(pingEntry, "Equipment description\nKeywords");
+        pingEntry.GetType().GetField("ReadText", EntryFields).SetValue(pingEntry,
+            new Func<string>(() => (string)Call("PingText", "Sam pinged Item.", relativeLocation, "Equipment description\nKeywords")));
         var detailLines = new[] { "Original item", "Original details" };
         pingEntry.GetType().GetField("Buffers", EntryFields).SetValue(pingEntry,
             new[] { new ReviewBuffer("fixture:ping", "Original item", () => detailLines) });
@@ -355,10 +367,11 @@ public static class ChatChecks
             Check(manager.FocusedWidget == input, "Direct mount did not land on Message");
             Check(history.Children.Count == 5 && history.Children[0] is Button && history.Children[2] is StaticText, "Actionable/static history rows");
             var pingRow = history.Children[3];
-            Check(pingRow.GetLabel() == "North 5 meters", "Ping relative location label");
-            Check(pingRow.GetDescription() == "Equipment description\nKeywords", "Ping tooltip must retain equipment details separately from its short label");
+            Check(pingRow.GetLabel() == "Sam pinged Item.\nNorth 5 meters\nEquipment description\nKeywords", "Ping message includes description and live location");
+            Check(string.IsNullOrEmpty(pingRow.GetDescription()), "Ping details do not repeat in a separate tooltip");
             relativeLocation = "South 2 meters";
-            Check(pingRow.GetLabel() == relativeLocation, "Ping location does not refresh on read");
+            Check(pingRow.GetLabel().Contains(relativeLocation) && pingRow.GetLabel().EndsWith("Equipment description\nKeywords"),
+                "Ping location refresh retains copied description in the message");
             var itemSources = Adapter.Assembly.GetType("InkboundAccess.Buffers.ItemBufferSources");
             var pingBuffers = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)itemSources.GetMethod("Collect", Static)
                 .Invoke(null, new object[] { pingRow })).ToArray();
@@ -378,6 +391,12 @@ public static class ChatChecks
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(manager.FocusedWidget == second && history.Children[0] == first && unmounts == 0, "Incoming message moved focus or recreated rows/root");
             var chatBuffer = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)Call("Buffers")).Single();
+            Check(chatBuffer.DefaultPosition == -1 && chatBuffer.RememberPosition, "Chat opts into bottom default and position memory");
+            Check(chatBuffer.GetLineKeys().Count == chatBuffer.GetLines().Count, "Chat supplies stable IDs for every retained message");
+            var eventSource = Adapter.Assembly.GetType("InkboundAccess.Events.GameEventLog");
+            var eventBuffer = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)eventSource.GetMethod("Buffers", Static).Invoke(null, null)).Single();
+            Check(eventBuffer.DefaultPosition == -1 && eventBuffer.RememberPosition && eventBuffer.GetLineKeys != null,
+                "Events opts into shared position memory with stable entry IDs");
             Check(chatBuffer.Key == "chat" && chatBuffer.GetLines().SequenceEqual(history.Children.Select(row => row.GetLabel())),
                 "Chat review buffer matches chronological history including dynamic ping readouts");
             var localFilter = (Checkbox)filters.Children[0];

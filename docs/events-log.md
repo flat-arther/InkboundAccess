@@ -14,6 +14,9 @@ Nothing is written into the game's chat and collection is independent of native 
 Alt+Equals selects the Events review buffer directly without opening the panel. Alt+Up/Down
 reviews entries and Alt+End reaches the latest. Events remains last in the buffer cycle,
 after Run details and Chat; see [Review buffers](buffers.md).
+Its first entry is the newest event. Later visits restore the last reviewed event, including
+after buffer changes and UI focus changes. Incoming events leave that position in place;
+Alt+End jumps to the newest event. This review position is independent of panel focus.
 
 Native party level-up messages, friendship increases and mid-run modifier activation are
 collected under Progression, except modifier activation under Exploration. Run-quest abandonment

@@ -28,7 +28,6 @@ namespace InkboundAccess.Screens
             internal Category Category;
             internal string Text, PlayerId, PlayerName;
             internal Func<string> ReadText;
-            internal string Tooltip;
             internal bool Clickable;
             internal IReadOnlyList<ReviewBuffer> Buffers;
         }
@@ -59,7 +58,8 @@ namespace InkboundAccess.Screens
             yield return new ReviewBuffer("chat", Loc.T("buffers.chat"), () => {
                 var lines = History.Where(entry => Visible(entry.Category)).Select(entry => entry.ReadText?.Invoke() ?? entry.Text).ToArray();
                 return lines.Length == 0 ? new[] { Loc.T("chat.empty") } : lines;
-            });
+            }, defaultPosition: -1, rememberPosition: true,
+                getLineKeys: () => History.Where(entry => Visible(entry.Category)).Select(entry => entry.Id.ToString()).ToArray());
         }
         private static bool Ready => _visual != null && _screen != null && _screen.IsOpen()
             && _visual.IsVisible() && _visual.IsInteractable() && !_visual.isLocked;
@@ -308,7 +308,7 @@ namespace InkboundAccess.Screens
                 var row = _history.Children.FirstOrDefault(c => c.Id == id);
                 if (row == null)
                 {
-                    // StaticText folds descriptions into labels. Pings keep a separate tooltip.
+                    // Ping labels already contain the complete announcement and live location.
                     if (entry.Category == Category.Pings)
                     {
                         row = new Widget(id) { Role = "text" };
@@ -316,7 +316,6 @@ namespace InkboundAccess.Screens
                     }
                     else row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
                     row.Label = new Dynamic<string>(() => entry.ReadText?.Invoke() ?? entry.Text);
-                    row.Description = entry.Tooltip ?? "";
                     if (entry.Buffers != null) ItemBufferSources.AttachSnapshot(row, entry.Buffers);
                     _history.Add(row);
                 }

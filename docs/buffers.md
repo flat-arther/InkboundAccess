@@ -6,7 +6,7 @@ commands. Collection happens again on each review key, and the selected source s
 
 | Control | Action |
 | --- | --- |
-| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and first line |
+| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and starting or remembered entry |
 | Alt+Up / Alt+Down | Previous/next line, holding at either end |
 | Alt+Home / Alt+End | First/last line |
 | Alt+1 | Select Player |
@@ -20,12 +20,12 @@ commands. Collection happens again on each review key, and the selected source s
 These are global UI manager gestures, including inside dialogs and text fields that trap input.
 They currently use fixed chords, like other manager gestures, rather than game action remapping.
 Shared dispatch handles speech silencing on the initial press; repeat readouts queue normally.
-Direct selection acts once per press and reads the buffer name and first line. Missing fixed
+Direct selection acts once per press and reads the buffer name and starting or remembered entry. Missing fixed
 sources do not shift shortcuts: for example Alt+2 says `No active scanner buffer` when Scanner
 is unavailable. Missing middle entries say `No active buffer 4` (or the requested number).
 An unavailable shortcut preserves the current review selection. More than six other buffers
 remain reachable through Alt+Left/Right.
-With no current buffer, any review key enters the preferred available buffer at its first line.
+With no current buffer, any review key enters the preferred available buffer at its starting or remembered entry.
 If the selected buffer disappears, the next review key enters the preferred remaining buffer.
 Empty buffers are excluded from selection and cycling, including entries containing only blank
 text or rich-text markup. With none available, review announces No buffers. Content is filtered
@@ -36,6 +36,18 @@ The permanent [Events log](events-log.md) source is last in the cycle and is als
 available outside gameplay. It retains short session history and supplies **No events** when empty
 or fully filtered. Ctrl+L opens its separate panel with descriptions and filter checkboxes; those
 expanded descriptions do not enter the Events buffer.
+
+Chat and Events start at the bottom (newest entry) on first use and independently remember
+your position for the current UI-manager session. Cycling, direct shortcuts and changes of
+UI focus retain that position. New messages do not move it; Alt+End reaches the newest entry
+and Alt+Home reaches the oldest. Stable entry IDs preserve your place when earlier entries
+are filtered or evicted, even when a ping's live location text changes. If the selected entry
+itself disappears, the saved line index is clamped to the retained history. Empty-history
+placeholders remain readable without replacing your saved position.
+
+Other buffers keep their existing first-entry behavior. Each source can set a default position
+and opt into position memory through the shared buffer system; remembering is not hard-coded
+to Chat or Events. Memory clears when the UI manager shuts down or its collection is reset.
 
 ## Sources and cycle order
 
@@ -56,7 +68,7 @@ None does not inherit the equipped slot's artwork.
 Interface supplies the focused widget's label, value and description, skipping blank fields.
 Each field is one review entry and can contain the source's existing newlines. It uses `GetInfo()`
 so duplicate descriptions are suppressed as in normal widget speech. The gameplay View itself
-and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer from its first line;
+and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer at its starting or remembered entry;
 they do not add a buffer announcement to normal focus speech. Refreshing the same
 focused control, including replacement by an equivalent focus key within the same
 root, preserves the selected buffer and line so Alt navigation can continue.

@@ -389,6 +389,10 @@ public static class ItemBufferChecks
         var attach = source.GetMethod("Attach", Static);
         var resolver = typeof(ItemBufferChecks).GetMethod("ResolveSubject", Static).MakeGenericMethod(subjectType);
         Current = bindingSubject;
+        InkboundAccess.Input.ModInput.RegisterGameAction(new InkboundAccess.Input.InputBinding {
+            Id = "PingEquipment", Key = UnityEngine.InputSystem.Key.Enter, AlternateKey = UnityEngine.InputSystem.Key.P,
+            Ctrl = true, AllowRepeat = false, Action = e => e.Prevent(),
+        });
         var resolveDelegate = Delegate.CreateDelegate(typeof(Func<>).MakeGenericType(subjectType), resolver);
         attach.Invoke(null, new object[] { row, resolveDelegate });
         var renderer = row.DescriptionOverride;
@@ -404,13 +408,43 @@ public static class ItemBufferChecks
         Current = bindingSubject;
         manager.Add(root, announce: false, focusTarget: child);
         Check((bool)source.GetMethod("HasSubject", Static).Invoke(null, new object[] { child }), "Detail descendants must inherit typed context");
+        Check(ReferenceEquals(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }), bindingSubject),
+            "Item ping resolves the containing item from detail focus outside Equipment");
+        source.GetMethod("Set", Static).Invoke(null, new object[] { child, new Func<Data.VestigeSetData>(() => set), null });
+        Check(ReferenceEquals(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }), bindingSubject),
+            "Set details resolve their native containing item rather than an unsupported set ping");
+        source.GetMethod("Detach", Static).Invoke(null, new object[] { child });
+        Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "A binding preview without a live native handle exposes no ping action");
+        bool pingAvailable = false;
+        var availableRow = root.Add(new TreeItem("live-availability"));
+        availableRow.BindGameAction("PingEquipment", available: () => pingAvailable);
+        Check(!availableRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Unavailable contextual actions are absent from the binding list");
+        pingAvailable = true;
+        Check(availableRow.GetBindings().Count(b => b.Id.StartsWith("PingEquipment:")) == 2,
+            "Available contextual actions expose both remapped chords without rebuilding the control");
+        pingAvailable = false;
+        Check(!availableRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Both action chords disappear immediately when their native target becomes unavailable");
         Check(row.GetBindings().All(b => b.Key != UnityEngine.InputSystem.Key.F2), "Item buffers must not bind F2");
         Check(manager.FocusedWidget == child, "Buffer registration moved focus");
         Current = null;
         Check(!(bool)source.GetMethod("HasSubject", Static).Invoke(null, new object[] { child }), "Vanished item retained typed context");
+        Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }) == null, "Vanished item cannot supply a stale ping subject");
         source.GetMethod("Detach", Static).Invoke(null, new object[] { row });
         Check(row.DescriptionOverride == null && row.GetDescription() == "Refreshed original description",
             "Detaching item context must restore the ordinary widget description");
+        Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Detaching item context removes its ping action");
+        var snapshotRow = root.Add(new TreeItem("snapshot"));
+        source.GetMethod("AttachSnapshot", Static).Invoke(null, new object[] { snapshotRow,
+            new[] { new ReviewBuffer("snapshot-item", "Saved item", () => new[] { "Copied description" }) } });
+        Check(!snapshotRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:"))
+            && source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { snapshotRow }) == null,
+            "Copied snapshots cannot fabricate a native item ping");
+        var trinketRow = root.Add(new TreeItem("trinket"));
+        source.GetMethod("Trinket", Static).Invoke(null, new object[] { trinketRow, new Func<Data.TrinketData>(() => trinket), null });
+        Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { trinketRow }) == null
+            && !trinketRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")),
+            "Trinkets retain their existing controls without a ping action or subject");
+        InkboundAccess.Input.ModInput.UnregisterGameAction("PingEquipment");
         manager.Clear();
         var reviewRoot = new Panel("review-refresh");
         var reviewRow = reviewRoot.Add(new Button("review:item") { Label = "Item", FocusKey = "review:item" });

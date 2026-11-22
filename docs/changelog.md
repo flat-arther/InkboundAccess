@@ -16,7 +16,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
 - Added Events entries stating when an enemy is immune or is no longer immune.
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
-- Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for Equipment. Chat retains ping locations with current distance/direction, detailed tooltips and review buffers; consumables and vestiges include rarity and Equipment details.
+- Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for supported item views, including valid consumable and vestige draft choices. Chat messages and announcements include item descriptions, rarity and current distance/direction; copied item details remain available in review buffers. Unsupported catalogue and preview entries have no ping action.
 - Added Events entries stating whether a newly opened passage leads north or east.
 - Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Events report the exit's name even if it disappears immediately after the vote. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
 - Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge.
@@ -32,6 +32,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.
 - Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.
 - Changed Enter interaction priority to prefer the eligible scanner selection within reach, then the nearest eligible object. The navigation cursor no longer changes the interaction target.
 - Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then invulnerable enemies. Space repeats the complete short preview.
