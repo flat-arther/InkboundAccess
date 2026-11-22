@@ -213,9 +213,8 @@ namespace InkboundAccess.Exploration
             if (Field.Contains(exit.Destination) || !navigation.Allowed(exit.Destination))
             { StopPulse(); _nextSearch = 0; return; }
             var delta = exit.Destination - point;
-            PlayPointer(delta);
+            PlayPointer(delta, NeedsCommitWarning(point, exit.Destination, navigation));
             _cycle++;
-            _nextPulse = Time.unscaledTime + _exitPeriod.Value;
             if (_cycle >= Escape.Exits.Count) { _cycle = 0; _nextPulse += _roundGap.Value; }
         }
 
@@ -231,17 +230,25 @@ namespace InkboundAccess.Exploration
             if (Time.unscaledTime < _nextPulse) return;
             if (Field.Contains(_nearestExit) || !navigation.Allowed(_nearestExit))
             { StopPulse(); _nextSearch = 0; return; }
-            PlayPointer(_nearestExit - point);
-            _nextPulse = Time.unscaledTime + _exitPeriod.Value;
+            PlayPointer(_nearestExit - point, NeedsCommitWarning(point, _nearestExit, navigation));
         }
 
-        private static void PlayPointer(Point delta)
+        private static bool NeedsCommitWarning(Point origin, Point destination, HazardNavigation navigation)
+            => !navigation.AllowedAfterCommit(destination, origin)
+                && !Field.TryClosestClear(origin, 15, p => navigation.AllowedAfterCommit(p, origin), out _);
+
+        private static void PlayPointer(Point delta, bool commitWarning)
         {
             double length = ZoneBoundary.Length(delta);
             if (length < .001) return;
-            Plugin.Audio.SetVolume("HazardExitPointer", .7f * _volume.Value * _guidanceVolume.Value);
-            _pulseActive = Plugin.Audio.Play("HazardExitPointer", new PlaybackOptions {
-                Pan = (float)(delta.X / length), Pitch = (float)Math.Pow(2, delta.Z / length) });
+            string cue = commitWarning ? "HazardExitCommitWarning" : "HazardExitPointer";
+            float pitch = (float)Math.Pow(2, delta.Z / length);
+            // The warning's complete premixed buzzer must finish even at the low south pitch.
+            _nextPulse = Time.unscaledTime + Math.Max(_exitPeriod.Value, commitWarning ? .22f / pitch + .025f : 0);
+            Plugin.Audio.Stop(commitWarning ? "HazardExitPointer" : "HazardExitCommitWarning");
+            Plugin.Audio.SetVolume(cue, .7f * _volume.Value * _guidanceVolume.Value);
+            _pulseActive = Plugin.Audio.Play(cue, new PlaybackOptions {
+                Pan = (float)(delta.X / length), Pitch = pitch });
         }
 
         private static void PlayTransition()
@@ -324,7 +331,8 @@ namespace InkboundAccess.Exploration
         private static void StopPulse()
         {
             if (!_pulseActive) return;
-            Plugin.Audio.Stop("HazardZone"); Plugin.Audio.Stop("HazardExitPointer"); _pulseActive = false;
+            Plugin.Audio.Stop("HazardZone"); Plugin.Audio.Stop("HazardExitPointer");
+            Plugin.Audio.Stop("HazardExitCommitWarning"); _pulseActive = false;
         }
 
         internal static void Reset()

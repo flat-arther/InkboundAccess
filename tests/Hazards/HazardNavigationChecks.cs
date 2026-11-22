@@ -74,6 +74,8 @@ static class HazardNavigationChecks
         var scope = Scope();
         bool Allowed(double x, double z) => (bool)type.GetMethod("Allowed", Fields).Invoke(scope, new[] { P(x, z) });
         bool Link(double x, double z) => (bool)type.GetMethod("Link", Fields).Invoke(scope, new[] { P(0, 0), P(x, z) });
+        bool AfterCommit(double x, double z, double originX, double originZ) =>
+            (bool)type.GetMethod("AllowedAfterCommit", Fields).Invoke(scope, new[] { P(x, z), P(originX, originZ) });
         Check(Allowed(3, 0), "Clear destination inside movement and arena is allowed");
         Check(!Allowed(9, 0), "Arena fence limits exit destinations");
         Check(Link(3, 0), "Clear corridor is reachable despite native Raycast returning false for no hit");
@@ -103,6 +105,36 @@ static class HazardNavigationChecks
         Check(Allowed(2, 0), "Actual player may start at native boundary and move inward");
         Check(!Allowed(2, 1), "Boundary exemption does not admit hypothetical out-of-budget cursor positions");
         Check(body.Position == V(2, 0) && body.LinearVelocity == FixVec2.Zero, "Queries preserve native body position and velocity");
+
+        world.GetUnitCombatDB().SetStat(player, "kvrYgaKv", 70);
+        world.GetWorldBoardDB().SetEntityPosition(player, V(3.5, 0)); scope = Scope();
+        Check(Allowed(-.6, 0) && !AfterCommit(-.6, 0, 3.5, 0),
+            "An exit reachable by backtracking now can exceed movement after commitment");
+        Check(AfterCommit(.5, 0, 3.5, 0), "An exit within remaining movement stays available after commitment");
+        Check(AfterCommit(.25, 0, 3.59, 0), "Commitment floors spent movement to native tenths");
+        Check(!AfterCommit(.25, 0, 3.6, 0), "Next native tenth reduces the post-commit radius");
+        Check(!AfterCommit(8, 0, 3.5, 0), "Post-commit destinations retain arena restrictions");
+
+        var audio = mod.GetType("InkboundAccess.Exploration.HazardAudioSystem", true);
+        const BindingFlags statics = BindingFlags.Static | BindingFlags.NonPublic;
+        var field = audio.GetField("Field", statics).GetValue(null);
+        var shapes = (System.Collections.IList)field.GetType().GetField("Shapes", Fields).GetValue(field);
+        var shapeType = mod.GetType("InkboundAccess.Exploration.HazardShape", true);
+        void Circle(double radius) {
+            shapes.Clear();
+            var shape = Activator.CreateInstance(shapeType, true);
+            shapeType.GetField("Center", Fields).SetValue(shape, P(3.5, 0));
+            shapeType.GetField("Outer", Fields).SetValue(shape, radius);
+            shapes.Add(shape);
+        }
+        bool Warning(double exitX) => (bool)audio.GetMethod("NeedsCommitWarning", statics)
+            .Invoke(null, new[] { P(3.5, 0), P(exitX, 0), scope });
+        Circle(4);
+        Check(Warning(-.52), "Buzzy variant when only the uncommitted movement region reaches clear ground");
+        Circle(3);
+        Check(!Warning(.48), "Plain variant when clear ground fits after commitment");
+        Check(!Warning(-.52), "Another post-commit clear exit prevents a false warning for a farther pointer");
+        shapes.Clear();
 
         var combatArea = mod.GetType("InkboundAccess.Exploration.CombatArea", true);
         var forPlayer = combatArea.GetMethod("ForPlayer", BindingFlags.Static | BindingFlags.NonPublic);

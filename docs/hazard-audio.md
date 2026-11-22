@@ -32,7 +32,7 @@ existing saved range and volume preferences take precedence over new defaults.
 Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
 Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
 No new shortcut is introduced. The F12 Audio glossary previews the outside tones, the bed and
-the pointer with descriptions of their meanings.
+both pointer variants with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
 Shift+C switches that choice; aiming automatically follows the cursor by default,
@@ -85,6 +85,22 @@ the turn's movement anchor. Movement locks suppress exit pointers. The destinati
 again before each pulse. No destination means no pointer; the bed can still indicate danger.
 No movement or resources are committed by these read-only queries.
 
+The pointer adds a short buzzy tail when clear ground is reachable now, but committing
+movement at the listening position would leave too little movement to reach any clear exit
+within the survey. Both inside guidance modes use this warning. An alternative clear exit
+that fits after commitment keeps the ordinary pointer. The comparison uses the current movement
+radius around the movement anchor and the reduced radius around the listening position after
+native movement commitment (displacement rounded down to tenths of a meter). In cursor mode,
+this describes committing at the hypothetical cursor position.
+
+`exit-commit-warning.wav` contains the complete original 90 ms ping, a 5 ms gap and a
+prominent 125 ms smooth buzzer tail with 600/908 Hz main oscillators (300/454 Hz at the lowest directional
+pitch), ending at 220 ms at base pitch. Warning pulses allow the
+full file to finish at the directional pitch, plus a 25 ms gap, even if the configured repeat
+interval is shorter. It plays as one sound,
+with the same directional pitch, pan and volume as the ordinary pointer. This compares movement
+budgets only; it does not simulate binding effects, future hazards or obstacle-free routes.
+
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
 with a default relative volume of 100 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
@@ -127,8 +143,8 @@ of overall hazard volume and controls both transition modes independently of gui
 
 Menus, focus loss, cinematics, combat exit, death and the end of the player's turn silence feedback
 and retire exit search state. Stage, player, arena, turn, listening-mode and settings changes start
-a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 11 hazard
-cues, including the entry/leave sounds and centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
+a fresh context. They do not generate a false leave. Sounds never interrupt speech. All 12 hazard
+cues, including both pointers, the entry/leave sounds and centered `TeamThreat` cue, share the `hazard` tag and master audio controls.
 Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
 hazard Enabled/Volume preferences independently of the guidance mode.
 

@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added a buzzer tail to hazard exit pointers when you can reach clear ground now, but committing movement would leave too little movement to escape. Both inside-danger guidance modes use this warning, with a preview in the F12 Audio glossary.
 - Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
 - Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
 - Added Events entries stating when an enemy is immune or is no longer immune.

@@ -1146,6 +1146,8 @@
   "hazard_audio.bed_right": "Inside danger bed, right",
   "hazard_audio.bed_desc": "Sizzling spread across both ears means the listening position is inside marked danger. Higher pitch means more estimated area damage at that position. Volume stays steady. This sound is independent of directional guidance.",
   "hazard_audio.pointer": "Clear-ground pointer",
+  "hazard_audio.commit_warning": "Clear-ground pointer with commit warning",
+  "hazard_audio.commit_warning_desc": "The clear-ground pointer with a short buzzy tail. You can reach clear ground now, but committing movement at this position would leave too little movement to exit danger. Direction and pitch work like the ordinary pointer. This compares movement budgets; it does not predict binding effects or check obstacles.",
   "hazard_audio.pointer_desc": "Inside danger, Nearest clear point repeats toward the closest clear point within your movement range. Four-area sweep cycles through up to four clear areas. Higher pitch points north, lower south, with east right and west left. Pulses point straight toward clear ground, without checking obstacles. Clear ground does not guarantee no incoming damage.",
   "hazard_audio.mode.Disabled": "Off",
   "hazard_audio.mode.Pulse": "Directional pulse",
