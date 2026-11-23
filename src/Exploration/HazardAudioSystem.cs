@@ -76,13 +76,13 @@ namespace InkboundAccess.Exploration
             _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide sizzle inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
             _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
-            _range = config.Bind("Hazard audio", "Range", 10f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
+            _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
             _guidanceVolume = Number(config, "GuidanceVolume", 1, 0, 1);
-            _bedVolume = Number(config, "BedVolume", 1, 0, 1);
+            _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);
-            _nearPeriod = config.Bind("Hazard audio", "NearPeriod", .3f, new ConfigDescription("Pulse interval near a danger boundary, in seconds.", new AcceptableValueRange<float>(.15f, 2)));
+            _nearPeriod = config.Bind("Hazard audio", "NearPeriod", .2f, new ConfigDescription("Pulse interval near a danger boundary, in seconds.", new AcceptableValueRange<float>(.15f, 2)));
             _farPeriod = config.Bind("Hazard audio", "FarPeriod", 1.2f, new ConfigDescription("Pulse interval at maximum range, in seconds.", new AcceptableValueRange<float>(.15f, 4)));
             config.SettingChanged += (s, e) => { if (e.ChangedSetting.Definition.Section == "Hazard audio") Reset(); };
             ModInput.RegisterGameAction(new InputBinding

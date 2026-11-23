@@ -1196,8 +1196,8 @@
   "AudioObjectExitDesc": "The navigation cursor moved off the previously hovered unit or interactable.",
   "AudioHazardZoneName": "Nearby danger boundary",
   "AudioHazardZoneDesc": "While on safe ground during your turn, a positional pulse points to the nearest danger boundary. It becomes faster and louder as you approach.",
-  "AudioMechanismName": "Services and mechanisms",
-  "AudioMechanismDesc": "Sonar for merchants, modification services and quest or environment mechanisms.",
+  "AudioMechanismName": "Services",
+  "AudioMechanismDesc": "Positional sound for service and environment interactions.",
   "AudioTransitionName": "Exits",
   "AudioTransitionDesc": "Sonar for portals, exits and route choices.",
   "log.passage_opened": "Passage opened {direction}.",
@@ -3570,7 +3570,7 @@
   "sonar.key.Loop": "Loop nearby objects",
   "sonar.key.Tracking": "Track scanner-focused object",
   "sonar.help.FocusCue": "Sound the scanner selection once when looping is off.",
-  "sonar.help.Loop": "Repeat nearby object sounds at a steady interval.",
+  "sonar.help.Loop": "Repeat nearby objects independently, using their category loop intervals with a small timing variation.",
   "sonar.help.Tracking": "Automatically track the scanner selection with distance-based pulses.",
   "sonar.help.override": "Delete restores the default.",
   "sonar.key.LoopInterval": "Loop interval",
@@ -3603,5 +3603,10 @@
   "log.output_help.LogAndSpeech": "Keep matching events in the Events buffer and announce new ones.",
   "chat.output_help.Disabled": "Hide matching messages from history and silence incoming speech.",
   "chat.output_help.HistoryOnly": "Keep matching messages in history without automatic speech.",
-  "chat.output_help.HistoryAndSpeech": "Keep matching messages in history and announce new ones."
+  "chat.output_help.HistoryAndSpeech": "Keep matching messages in history and announce new ones.",
+  "modsettings.key.QuestObjectives": "Quest objectives",
+  "sonar.help.QuestObjectives": "Objects with quest or available dialogue markers. Uses each object's usual sound and loop interval, without a separate quest sound or timer.",
+  "sonar.key.LoopRange": "Loop detection range",
+  "sonar.key.TrackingResponseDistance": "Tracking response distance",
+  "sonar.help.TrackingResponseDistance": "Smaller distances make tracking speed change over a shorter walk. Larger distances spread the change out. This does not limit how far tracking can be heard. Delete restores the Global value in context profiles."
 }

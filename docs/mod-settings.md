@@ -20,6 +20,9 @@ commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Righ
 and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
+Fresh-install and Reset settings defaults include the saved audio tuning: master volume 100%,
+wall tones at 60% with a 4.572 m range, and hazard audio at full overall/guidance volume with
+a 40% inside bed, 15 m range and 0.2 s near pulses. Sonar defaults are described in [Object sonar](sonar.md).
 
 Dropdown choices keep short labels. Each mode's tooltip explains its behavior while browsing
 the open dropdown, including hazard guidance, direction formats, sonar profiles and overrides,
@@ -40,9 +43,13 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
 - Object sonar, inside Audio cues: a Profile dropdown selects Global, In the Atheneum, In run or
-  Inside combat, followed by only that profile's controls. Volume, range, steady loop interval and
-  fastest/slowest tracking intervals precede category settings for scanner focus cues, looping,
-  tracking permission, sound, volume and range. Context values can inherit Global preferences;
+  Inside combat, followed by only that profile's controls. Volume, loop range and
+  fastest/slowest tracking intervals and Tracking response distance precede category settings for
+  scanner focus cues, looping,
+  tracking permission, sound, volume, loop range and per-category loop interval. Quest objectives
+  keeps each marked object's usual sound and timer, with no separate sound or interval selector.
+  Services combines service and environment interactions under one control group.
+  Context values can inherit Global preferences;
   Delete on inheritable numeric sliders restores the current default. Sound selection previews the
   effective category cue. Switching profiles preserves the root and dropdown focus. Reset settings
   includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances

@@ -6,31 +6,32 @@ static class SonarChecks
 {
     static int checks;
     static void Check(bool value, string label) { if (!value) throw new Exception(label); checks++; }
-    static SonarField.Candidate Item(int id, string group = "enemy", double distance = 1, string cue = "tone") =>
-        new SonarField.Candidate { Id = id, Cue = cue, Group = group, Distance = distance, Range = 25 };
+    static SonarField.Candidate Item(int id, double interval = 1) => new SonarField.Candidate { Id = id, Interval = interval };
     static void Near(double a, double b, string label) => Check(Math.Abs(a - b) < 1e-7, label);
     internal static void Run()
     {
         var clock = new SonarTrackingClock();
         Near(.5, SonarTrackingClock.Period(0, .5, 1.6, 25), "Tracking fastest endpoint at the object");
         Near(1.6, SonarTrackingClock.Period(400, .5, 1.6, 25), "Tracking slowest interval is capped");
-        Near(1 / 1.3125, SonarTrackingClock.Period(12.5, .5, 1.6, 25), "Tracking interpolates frequency across the full detection range");
+        Near(1 / (.625 + 1.375 * .1), SonarTrackingClock.Period(20, .5, 1.6, 20), "Response distance covers ninety percent of frequency change");
         for (int step = 1; step <= 250; step++)
         {
             double previous = SonarTrackingClock.Period((step - 1) * .1, .5, 1.6, 25);
             double current = SonarTrackingClock.Period(step * .1, .5, 1.6, 25);
-            Near(.0055, 1 / previous - 1 / current, "Tracking frequency changes evenly at every distance");
+            Check(current > previous && current <= 1.6, "Tracking continues slowing smoothly without a fixed-speed zone");
         }
-        Near(1 / 1.3125, SonarTrackingClock.Period(5, .5, 1.6, 10), "Category range overrides scale the whole frequency curve");
+        Near(SonarTrackingClock.Period(5, .5, 1.6, 10), SonarTrackingClock.Period(10, .5, 1.6, 20), "Response distance scales cadence independently of audibility");
+        Check(SonarTrackingClock.Period(5, .5, 1.6, 10) > SonarTrackingClock.Period(5, .5, 1.6, 40), "Smaller response distance slows tracking over a shorter walk");
+        Check(SonarTrackingClock.Period(30, .5, 1.6, 20) > SonarTrackingClock.Period(20, .5, 1.6, 20), "Cadence keeps changing beyond the response distance");
         clock.Restart(0);
         Check(!clock.Update(.4, 1.6) && !clock.Update(.6, .5) && clock.Update(.78, .5), "Approaching accelerates the pending pulse without restarting it");
         Near(.5, clock.CurrentPeriod, "Distance changes apply immediately without smoothing lag");
         clock.Restart(0);
         Check(!clock.Update(.25, .5) && !clock.Update(.75, 1.6) && clock.Update(1.06, 1.6), "Retreating slows the pending pulse while retaining progress");
-        double atEight = SonarTrackingClock.Period(8, .1, 1.7, 25), atThree = SonarTrackingClock.Period(3, .1, 1.7, 25);
-        Check(atThree > .11 && atThree < .12 && atEight > .14 && atEight < .15,
-            "Player's 0.1/1.7-second endpoints produce near-fast cadence at three and eight meters");
-        Check((1 / atThree) / (1 / atEight) < 1.3, "Eight-to-three-meter frequency change is gradual even with a 0.1-second fastest interval");
+        double atEight = SonarTrackingClock.Period(8, .1, 1.7, 20), atThree = SonarTrackingClock.Period(3, .1, 1.7, 20);
+        Check(atThree > .13 && atThree < .14 && atEight > .23 && atEight < .24,
+            "Player endpoints respond over the configured twenty-meter distance");
+        Check((1 / atThree) / (1 / atEight) < 1.8, "Eight-to-three-meter frequency change is continuous even with a 0.1-second fastest interval");
         clock.Restart(0); clock.Update(.01, atEight); clock.Update(.02, atThree);
         Near(atThree, clock.CurrentPeriod, "New frequency applies before the previous pulse interval elapses");
         var coarse = new SonarTrackingClock(); var fine = new SonarTrackingClock();
@@ -62,62 +63,68 @@ static class SonarChecks
             Check(pitch == SonarTrackingClock.Pitch(id), "Identity pitch remains stable");
         }
         Check(SonarTrackingClock.Pitch(42) != SonarTrackingClock.Pitch(43), "Nearby IDs have different pitch offsets");
-        var steady = new SonarField { NearPeriod = 1.6, FarPeriod = 1.6 };
-        Near(steady.PeriodFor(1), steady.PeriodFor(50), "Loop cadence is independent of distance");
-        var field = new SonarField();
-        Near(.5, field.PeriodFor(0), "Near cadence clamps at two meters");
-        Near(1.6, field.PeriodFor(25), "Far cadence is 1.6 seconds at 25 meters");
-        Near(1.6, field.PeriodFor(200), "Beyond 25 meters cadence remains at far endpoint");
-        Near(1.05, field.PeriodFor(Math.Sqrt(50)), "Slower endpoints retain logarithmic interpolation");
-        var items = new List<SonarField.Candidate> { Item(42, distance: 25) };
-        field.Played(42, "tone", 25, 25, 0, "enemy");
-        for (int step = 1; step <= 7; step++)
-        {
-            items[0] = Item(42, distance: 1);
-            Check(field.Update(items, step * .1).Count == 0, "Moving closer preserves the already pending pulse");
-        }
-        Check(field.Update(items, 1.6).Count == 1, "Movement does not reseed the timer");
-        Check(field.Update(items, 2.09).Count == 0, "Next pulse uses the new near cadence");
-        Check(field.Update(items, 2.101).Count == 1, "Near pulse resumes on the entity phase grid");
-        field.Reset();
-        Check(field.Update(items, 0).Count == 0, "Arrival seeds without firing on the first frame");
-        Check(field.Update(items, 100).Count == 1, "Stall fires once per entity");
-        Check(field.Update(items, 100.00001).Count == 0, "Stall produces no catch-up burst");
-        field.Reset(); field.Update(items, 0);
-        field.Update(new List<SonarField.Candidate>(), .1);
-        Check(field.Update(items, 1).Count == 1, "Brief disappearance retains phase");
-        field.Update(new List<SonarField.Candidate>(), 5);
-        Check(field.Update(items, 6).Count == 0, "Expired identity is reseeded");
-
-        // Different cue files in the same category share scheduled staggering.
-        field.Reset(); items = new List<SonarField.Candidate> { Item(1, cue: "a"), Item(2, cue: "b") };
-        field.Update(items, 0);
-        double last = -1;
-        var heard = new HashSet<int>();
-        for (int tick = 1; tick <= 2000; tick++)
+        var solo = new SonarField(123); var crowded = new SonarField(123); var reversed = new SonarField(123);
+        var alone = new List<SonarField.Candidate> { Item(42, .45) };
+        var many = new List<SonarField.Candidate> { Item(1, 1.8), Item(42, .45), Item(9, .45), Item(8, 1.5) };
+        var reverse = new List<SonarField.Candidate>(many); reverse.Reverse();
+        solo.Update(alone, 0); crowded.Update(many, 0); reversed.Update(reverse, 0);
+        var lastPulse = new Dictionary<int, double>(); var deltas = new HashSet<int>();
+        int pickupPulses = 0, servicePulses = 0;
+        for (int tick = 1; tick <= 10000; tick++)
         {
             double now = tick * .001;
-            var fired = field.Update(items, now);
-            Check(fired.Count <= 1, "Modest same-category field has separate starts");
-            if (fired.Count == 0) continue;
-            Check(last < 0 || now - last >= .039, "Same-category schedules are staggered by 40 ms within frame precision");
-            last = now; heard.Add(fired[0]);
+            bool isolatedPulse = solo.Update(alone, now).Contains(42);
+            var fired = crowded.Update(many, now);
+            Check(isolatedPulse == fired.Contains(42), "Other objects never move an emitter's deadline");
+            var otherOrder = reversed.Update(reverse, now);
+            Check(new HashSet<int>(fired).SetEquals(otherOrder), "Collection order never changes emitter timing");
+            foreach (int id in fired)
+            {
+                if (id == 42)
+                {
+                    pickupPulses++;
+                    if (lastPulse.TryGetValue(id, out double previous))
+                    {
+                        double elapsed = now - previous;
+                        Check(elapsed >= .45 * .95 - .00001 && elapsed <= .45 * 1.05 + .00101,
+                            "Per-source variation stays within five percent plus frame precision");
+                        deltas.Add((int)Math.Round(elapsed * 1000));
+                    }
+                }
+                if (id == 1) servicePulses++;
+                lastPulse[id] = now;
+            }
         }
-        Check(heard.Count == 2, "Both objects remain audible");
-        field.Reset(); items[1] = Item(2, "loot");
-        field.Update(items, 0);
-        Check(field.Update(items, 2).Count == 2, "Overdue objects each fire, independent of cue duration or other categories");
-
-        // Dense scheduling is bounded like Grimdark; spacing is best-effort, not a hard playback lock.
-        items.Clear();
-        for (int id = 1; id <= 100; id++) items.Add(Item(id));
-        var schedule = new List<int>(); heard.Clear(); field.Reset(); field.Update(items, 0);
+        Check(pickupPulses > servicePulses * 3, "Temporary pickup timers are independent of slower service reminders");
+        Check(deltas.Count > 2, "Independent variation avoids a locked repeating rhythm");
+        var fresh = new SonarField(99); var arrivals = new List<SonarField.Candidate>();
+        for (int id = 0; id < 100; id++) arrivals.Add(Item(id, 1));
+        Check(fresh.Update(arrivals, 0).Count == 0, "Arrival initializes emitters without a simultaneous burst");
+        var heard = new HashSet<int>(); bool simultaneous = false;
         for (int tick = 1; tick <= 1000; tick++)
-            foreach (int id in field.Update(items, tick * .01)) { schedule.Add(id); heard.Add(id); }
-        Check(heard.Count == 100, "Bounded crowd staggering does not silence objects");
-        field.Reset(); field.Update(items, 0); var replay = new List<int>();
-        for (int tick = 1; tick <= 1000; tick++) replay.AddRange(field.Update(items, tick * .01));
-        Check(string.Join(",", schedule) == string.Join(",", replay), "Stable identities reproduce the phase schedule");
+        {
+            var fired = fresh.Update(arrivals, tick * .001);
+            simultaneous |= fired.Count > 1;
+            foreach (int id in fired) heard.Add(id);
+        }
+        Check(heard.Count == 100, "Every source begins within its own interval");
+        Check(simultaneous, "Simultaneous starts are allowed without a category spacing rule");
+        var leftFirst = new SonarField(7); var rightFirst = new SonarField(8);
+        leftFirst.Update(arrivals, 0); rightFirst.Update(arrivals, 0);
+        var orderA = new List<int>(); var orderB = new List<int>();
+        for (int tick = 1; tick <= 1000; tick++)
+        {
+            orderA.AddRange(leftFirst.Update(arrivals, tick * .001));
+            orderB.AddRange(rightFirst.Update(arrivals, tick * .001));
+        }
+        Check(string.Join(",", orderA) != string.Join(",", orderB), "Random session phases avoid a permanent ID-based startup sequence");
+        var gap = new SonarField(88); var uninterrupted = new SonarField(88);
+        gap.Update(alone, 0); uninterrupted.Update(alone, 0);
+        gap.Update(new List<SonarField.Candidate>(), .1);
+        Check(gap.Update(alone, .2).Contains(42) == uninterrupted.Update(alone, .2).Contains(42), "Brief visibility gaps preserve the pending timer");
+        gap.Update(new List<SonarField.Candidate>(), 5);
+        Check(gap.Update(alone, 6).Count == 0, "Expired emitters start with a fresh independent phase");
+        Check(gap.Update(alone, 100).Count == 1 && gap.Update(alone, 100.0001).Count == 0, "Stalls emit once without a backlog burst");
         Console.WriteLine($"Sonar scheduler checks passed: {checks}");
     }
 }

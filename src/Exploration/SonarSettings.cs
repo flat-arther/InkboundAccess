@@ -30,7 +30,7 @@ namespace InkboundAccess.Exploration
             internal Profile Profile;
             internal ConfigEntry<SonarSwitch> Focus, Loop, Tracking;
             internal ConfigEntry<string> Sound;
-            internal ConfigEntry<float> Volume, Range;
+            internal ConfigEntry<float> Volume, Range, LoopInterval;
             private Category Global => Profiles[0].Categories.Find(c => c.Name == Name);
             private bool Enabled(ConfigEntry<SonarSwitch> entry, Func<Category, ConfigEntry<SonarSwitch>> select)
             {
@@ -41,20 +41,24 @@ namespace InkboundAccess.Exploration
             internal bool FocusEnabled => Enabled(Focus, c => c.Focus);
             internal bool LoopEnabled => Enabled(Loop, c => c.Loop);
             internal bool TrackingEnabled => Enabled(Tracking, c => c.Tracking);
-            internal string EffectiveSound => !string.IsNullOrEmpty(Sound.Value) ? Sound.Value
+            internal string EffectiveSound => Sound == null ? null : !string.IsNullOrEmpty(Sound.Value) ? Sound.Value
                 : Profile.Id == SonarProfile.Global ? (string)Sound.DefaultValue : Global.EffectiveSound;
             private float Number(ConfigEntry<float> entry, string key, Func<Category, ConfigEntry<float>> select)
             {
-                if (entry.Value >= 0) return key == "Range" ? Math.Max(1, entry.Value) : entry.Value;
+                if (entry.Value >= 0) return key == "LoopRange" ? Math.Max(1, entry.Value) : entry.Value;
                 if (Profile.Id == SonarProfile.Global || Profile.Numbers[key].Value >= 0) return Profile.Number(key);
                 return Global.Number(select(Global), key, select);
             }
             internal float EffectiveVolume => Number(Volume, "Volume", c => c.Volume);
-            internal float EffectiveRange => Number(Range, "Range", c => c.Range);
+            internal float EffectiveRange => Number(Range, "LoopRange", c => c.Range);
+            internal float EffectiveLoopInterval => LoopInterval == null ? 0 : LoopInterval.Value < 0
+                ? Global.EffectiveLoopInterval : Math.Max(.1f, LoopInterval.Value);
         }
 
-        internal static readonly string[] Names = { "Enemies", "Allies", "Characters", "Rewards", "Healing", "Services", "Travel", "Pickups", "Mechanisms", "Destructibles", "Other" };
-        internal static readonly string[] Cues = { "UnitsEnemy", "UnitsAlly", "UnitsNeutral", "LootChest", "LootSingle", "Mechanism", "Transition", "LootGeneric", "Mechanism", "LootEnvironment", "Unknown" };
+        internal const float TrackingRange = 200;
+        internal static readonly string[] Names = { "Enemies", "Allies", "Characters", "Rewards", "Healing", "Services", "Travel", "Pickups", "Destructibles", "Other", "QuestObjectives" };
+        internal static readonly string[] Cues = { "UnitsEnemy", "UnitsAlly", "UnitsNeutral", "LootChest", "LootSingle", "Mechanism", "Transition", "LootGeneric", "LootEnvironment", "Unknown", "" };
+        private static readonly float[] LoopIntervals = { .65f, 1f, .55f, .8f, .6f, 1.8f, 1.6f, .45f, 1.2f, 1.8f };
         internal static readonly List<Profile> Profiles = new List<Profile>();
         internal static readonly List<ConfigEntryBase> Entries = new List<ConfigEntryBase>();
         internal static Category Find(string name, SonarProfile profile) => Profiles[(int)profile].Categories.Find(c => c.Name == name);
@@ -76,7 +80,11 @@ namespace InkboundAccess.Exploration
             try
             {
                 var migrated = config.Bind("Sonar migration", "Profiles", false, "Internal migration to independent sonar behaviors and profiles.");
-                if (!migrated.Value) LegacySonarSettings.Initialize(config);
+                var rangesMigrated = config.Bind("Sonar migration", "QuestObjectivesAndRanges", false, "Internal migration to quest loop defaults and separate tracking range.");
+                bool migrateLegacy = !migrated.Value && saved.Any(d => d.Section == "Object sonar"
+                    || d.Section.StartsWith("Object sonar in combat ") || d.Section.StartsWith("Object sonar outside combat ")
+                    || d.Section == "Sonar" || d.Section.StartsWith("Sonar ") && d.Section != "Sonar migration");
+                if (migrateLegacy) LegacySonarSettings.Initialize(config);
                 Profiles.Clear(); Entries.Clear();
                 foreach (SonarProfile id in Enum.GetValues(typeof(SonarProfile)))
                 {
@@ -84,11 +92,21 @@ namespace InkboundAccess.Exploration
                     Profiles.Add(profile);
                     string target = "Object sonar profile " + id;
                     void Number(string key, float value, float min, float max) => profile.Numbers.Add(key,
-                        Bind(config, target, key, id == SonarProfile.Global ? value : -1, new AcceptableValueRange<float>(id == SonarProfile.Global ? min : -1, max)));
-                    Number("Volume", .6f, 0, 1); Number("Range", 25, 1, 60);
-                    Number("LoopInterval", 1.6f, .1f, 5);
-                    Number("TrackingNearInterval", .5f, .1f, 3); Number("TrackingFarInterval", 1.6f, .1f, 5);
-                    // Tracking varies across the category's full audible range, without distance bands.
+                        Bind(config, target, key, DefaultNumber(id, key, value), new AcceptableValueRange<float>(id == SonarProfile.Global ? min : -1, max)));
+                    Number("Volume", .4f, 0, 1); Number("LoopRange", 40, 1, 90);
+                    void MigrateRange(ConfigEntry<float> entry, string oldSection, bool global)
+                    {
+                        var old = config.Bind(oldSection, "Range", global ? 25f : -1f, "Retired shared sonar range.");
+                        if (!rangesMigrated.Value && !saved.Contains(entry.Definition) && saved.Contains(old.Definition))
+                            entry.Value = global && Math.Abs(old.Value - 25) < .001f ? 40 : old.Value;
+                        config.Remove(old.Definition);
+                    }
+                    MigrateRange(profile.Numbers["LoopRange"], target, id == SonarProfile.Global);
+                    var oldInterval = config.Bind(target, "LoopInterval", -1f, "Retired shared loop interval; categories now own their timing.");
+                    config.Remove(oldInterval.Definition);
+                    Number("TrackingNearInterval", .2f, .1f, 3); Number("TrackingFarInterval", 1.6f, .1f, 5);
+                    Number("TrackingResponseDistance", 40, 1, 100);
+                    // Tracking responsiveness is independent of the internal audibility limit.
                     foreach (string key in new[] { "TrackingNearDistance", "TrackingFarDistance" })
                     {
                         var retired = config.Bind(target, key, -1f, "Retired tracking distance threshold.");
@@ -101,20 +119,42 @@ namespace InkboundAccess.Exploration
                         bool global = id == SonarProfile.Global;
                         var category = new Category { Name = Names[i], Profile = profile,
                             Focus = Bind(config, categorySection, "FocusCue", global ? SonarSwitch.On : SonarSwitch.Inherit),
-                            Loop = Bind(config, categorySection, "Loop", global ? SonarSwitch.Off : SonarSwitch.Inherit),
+                            Loop = Bind(config, categorySection, "Loop", DefaultLoop(id, Names[i])),
                             Tracking = Bind(config, categorySection, "Tracking", global ? SonarSwitch.On : SonarSwitch.Inherit),
-                            Sound = Bind(config, categorySection, "Sound", global ? Cues[i] : ""),
+                            Sound = Names[i] == "QuestObjectives" ? null : Bind(config, categorySection, "Sound",
+                                global || id == SonarProfile.Run && Names[i] == "Destructibles" ? Cues[i] : ""),
                             Volume = Bind(config, categorySection, "Volume", -1f, new AcceptableValueRange<float>(-1, 1)),
-                            Range = Bind(config, categorySection, "Range", -1f, new AcceptableValueRange<float>(-1, 60)) };
+                            Range = Bind(config, categorySection, "LoopRange", -1f, new AcceptableValueRange<float>(-1, 90)),
+                            LoopInterval = Names[i] == "QuestObjectives" ? null : Bind(config, categorySection, "LoopInterval", global ? LoopIntervals[i] : -1,
+                                new AcceptableValueRange<float>(global ? .1f : -1, 5)) };
+                        MigrateRange(category.Range, categorySection, false);
+                        if (!rangesMigrated.Value && !global && category.Loop.Value == SonarSwitch.Inherit)
+                            category.Loop.Value = DefaultLoop(id, Names[i]);
                         profile.Categories.Add(category);
                     }
+                    // Consolidate old environment-interaction controls into Services. Explicit
+                    // Services preferences win; otherwise retain a saved Mechanisms preference.
+                    var services = profile.Categories.Find(c => c.Name == "Services");
+                    void Merge<T>(ConfigEntry<T> entry)
+                    {
+                        var old = config.Bind(target + " Mechanisms", entry.Definition.Key, entry.Value, "Retired separate interaction category.");
+                        if (!saved.Contains(entry.Definition) && saved.Contains(old.Definition)) entry.Value = old.Value;
+                        config.Remove(old.Definition);
+                    }
+                    Merge(services.Focus); Merge(services.Loop); Merge(services.Tracking);
+                    Merge(services.Sound); Merge(services.Volume); Merge(services.Range); Merge(services.LoopInterval);
+                    var oldMechanismRange = config.Bind(target + " Mechanisms", "Range", -1f, "Retired shared range.");
+                    if (!saved.Contains(services.Range.Definition) && !saved.Contains(new ConfigDefinition(target + " Mechanisms", "LoopRange"))
+                        && saved.Contains(oldMechanismRange.Definition)) services.Range.Value = oldMechanismRange.Value;
+                    config.Remove(oldMechanismRange.Definition);
                 }
-                if (!migrated.Value)
+                if (migrateLegacy)
                 {
                     void Adopt<T>(ConfigEntry<T> entry, T value) { if (!saved.Contains(entry.Definition)) entry.Value = value; }
                     var global = Profiles[0];
                     Adopt(global.Numbers["Volume"], LegacySonarSettings.GlobalVolume.Value);
-                    Adopt(global.Numbers["Range"], LegacySonarSettings.GlobalRange.Value);
+                    if (Math.Abs(LegacySonarSettings.GlobalRange.Value - 25) > .001f)
+                        Adopt(global.Numbers["LoopRange"], LegacySonarSettings.GlobalRange.Value);
                     Adopt(global.Numbers["TrackingNearInterval"], LegacySonarSettings.Near.Value);
                     Adopt(global.Numbers["TrackingFarInterval"], LegacySonarSettings.Far.Value);
                     foreach (var category in global.Categories)
@@ -128,6 +168,7 @@ namespace InkboundAccess.Exploration
                         foreach (var category in profile.Categories)
                         {
                             var old = LegacySonarSettings.Find(category.Name, profile.Id == SonarProfile.Combat);
+                            if (old == null) continue;
                             if (old.Mode.Value != SonarMode.Inherit)
                             {
                                 Adopt(category.Focus, old.EffectiveMode == SonarMode.Disabled ? SonarSwitch.Off : SonarSwitch.On);
@@ -141,8 +182,9 @@ namespace InkboundAccess.Exploration
                         }
                     foreach (var entry in config.Where(p => p.Key.Section == "Object sonar" || p.Key.Section.StartsWith("Object sonar in combat ") || p.Key.Section.StartsWith("Object sonar outside combat ")).ToArray())
                         config.Remove(entry.Key);
-                    migrated.Value = true;
                 }
+                migrated.Value = true;
+                rangesMigrated.Value = true;
                 foreach (var entry in Entries)
                 {
                     if (entry is ConfigEntry<float> number) number.SettingChanged += (s, e) => SonarSystem.SettingsChanged();
@@ -151,6 +193,19 @@ namespace InkboundAccess.Exploration
                 }
             }
             finally { config.SaveOnConfigSet = save; config.Save(); }
+        }
+
+        private static SonarSwitch DefaultLoop(SonarProfile profile, string name) =>
+            profile == SonarProfile.Run && name == "Allies" ? SonarSwitch.Inherit :
+            profile == SonarProfile.Run || profile == SonarProfile.Atheneum && name == "QuestObjectives"
+                ? SonarSwitch.On : SonarSwitch.Off;
+
+        private static float DefaultNumber(SonarProfile profile, string key, float global)
+        {
+            if (profile == SonarProfile.Global) return global;
+            if (profile == SonarProfile.Combat && key == "TrackingNearInterval") return .1f;
+            if (profile == SonarProfile.Combat && key == "TrackingResponseDistance") return 20;
+            return -1;
         }
 
         private static ConfigEntry<T> Bind<T>(ConfigFile config, string section, string key, T value, AcceptableValueBase range = null)

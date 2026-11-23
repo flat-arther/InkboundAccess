@@ -102,7 +102,7 @@ with the same directional pitch, pan and volume as the ordinary pointer. This co
 budgets only; it does not simulate binding effects, future hazards or obstacle-free routes.
 
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
-with a default relative volume of 100 percent. It remains available when inside guidance is Off.
+with a default relative volume of 40 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
 enabled ground hazards. It follows the listening position: the character or the navigation cursor.
 Scaling circles use the native distance bands, damage modifiers and immunity checks at that position.
@@ -170,13 +170,13 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | InsideBed | true | Independent inside indication |
 | StackedTransitions | true | Individual pitched entry/leave sounds; false restores combined danger cues |
 | TransitionVolume | 0.5 | Relative entry/leave level for either transition mode (0–1) |
-| Range | 10 | Outside detection, meters (0.5–40) |
+| Range | 15 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
 | GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
-| BedVolume | 1 | Steady relative inside-bed level (0–1); damage changes pitch |
+| BedVolume | 0.4 | Steady relative inside-bed level (0–1); damage changes pitch |
 | ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
 | ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
-| NearPeriod | 0.3 | Outside pulse interval near the danger boundary |
+| NearPeriod | 0.2 | Outside pulse interval near the danger boundary |
 | FarPeriod | 1.2 | Outside pulse interval at maximum range |
 
 The far interval is clamped to at least the near interval. Exit search radius, grid spacing,

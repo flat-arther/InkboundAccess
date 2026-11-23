@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace InkboundAccess.Exploration
@@ -21,10 +21,12 @@ namespace InkboundAccess.Exploration
             return true;
         }
 
-        internal static double Period(double distance, double near, double far, double range)
+        internal static double Period(double distance, double near, double far, double responseDistance)
         {
             near = Math.Max(.1, near); far = Math.Max(near, far);
-            double u = Math.Max(0, Math.Min(1, distance / Math.Max(1, range)));
+            // Cover 90% of the frequency change by the configured response distance,
+            // then approach the slowest rate smoothly without a fixed-speed outer zone.
+            double u = 1 - Math.Exp(-Math.Log(10) * Math.Max(0, distance) / Math.Max(1, responseDistance));
             // Interpolate pulses per second. Interpolating seconds instead concentrates the
             // largest frequency changes near the object, especially with a 0.1 s minimum.
             return 1 / ((1 - u) / near + u / far);
@@ -41,91 +43,73 @@ namespace InkboundAccess.Exploration
         }
     }
 
-    // Grimdark's per-entity phase grids, logarithmic cadence and bounded same-category staggering.
+    // Each emitter owns its deadline and random stream; sources never schedule one another.
     internal sealed class SonarField
     {
         internal struct Candidate
         {
             internal int Id;
-            internal string Cue, Group;
-            internal double Distance, Range;
-            internal string Kind => Group ?? Cue;
+            internal double Interval;
         }
-        private sealed class Slot { internal double Due, Seen; internal Candidate Item; }
-        internal double NearPeriod = .5, FarPeriod = 1.6;
-        internal double Grace = 1.5, Gap = .04;
-        private Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
-        private readonly List<int> _fired = new List<int>();
-
-        internal double PeriodFor(double distance)
+        private sealed class Slot
         {
-            double d = Math.Max(2, Math.Min(25, distance));
-            double u = Math.Log(d / 2) / Math.Log(25d / 2);
-            return Math.Max(.01, NearPeriod + u * (Math.Max(NearPeriod, FarPeriod) - NearPeriod));
+            internal double Due, Seen;
+            internal Random Random;
+        }
+        internal double Grace = 1.5;
+        private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
+        private readonly List<int> _fired = new List<int>(), _removed = new List<int>();
+        private readonly Random _sessions;
+        private int _salt;
+
+        internal SonarField(int? seed = null)
+        {
+            _sessions = seed.HasValue ? new Random(seed.Value) : new Random();
+            _salt = _sessions.Next();
         }
 
-        private static double Phase(int id)
+        private int Seed(int id)
         {
             unchecked
             {
-                uint h = (uint)id * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-                return (h & 0xffffffu) / (double)0x1000000u;
+                uint hash = (uint)(id ^ _salt);
+                hash ^= hash >> 16; hash *= 0x7feb352du;
+                hash ^= hash >> 15; hash *= 0x846ca68bu; hash ^= hash >> 16;
+                return (int)(hash & 0x7fffffffu);
             }
-        }
-
-        private double PushClear(double due, Candidate item, Dictionary<int, Slot> keep)
-        {
-            if (Gap <= 0) return due;
-            for (int pass = 0; pass < 16; pass++)
-            {
-                bool moved = false;
-                foreach (var entry in keep)
-                    if (entry.Key != item.Id && entry.Value.Item.Kind == item.Kind && Math.Abs(entry.Value.Due - due) < Gap)
-                    { due = entry.Value.Due + Gap; moved = true; }
-                foreach (var entry in _slots)
-                    if (entry.Key != item.Id && !keep.ContainsKey(entry.Key) && entry.Value.Item.Kind == item.Kind
-                        && Math.Abs(entry.Value.Due - due) < Gap)
-                    { due = entry.Value.Due + Gap; moved = true; }
-                if (!moved) break;
-            }
-            return due;
         }
 
         internal List<int> Update(List<Candidate> items, double now)
         {
             _fired.Clear();
-            var keep = new Dictionary<int, Slot>();
             foreach (var item in items)
             {
-                double period = PeriodFor(item.Distance);
-                double due;
+                double interval = Math.Max(.1, item.Interval);
                 if (!_slots.TryGetValue(item.Id, out var slot))
-                    due = PushClear(now + Phase(item.Id) * period, item, keep);
-                else
                 {
-                    due = slot.Due;
-                    if (now >= due)
-                    {
-                        _fired.Add(item.Id);
-                        due += (Math.Floor((now - due) / period) + 1) * period;
-                        due = PushClear(due, item, keep);
-                    }
+                    slot = new Slot { Random = new Random(Seed(item.Id)) };
+                    slot.Due = now + slot.Random.NextDouble() * interval;
+                    _slots.Add(item.Id, slot);
                 }
-                keep[item.Id] = new Slot { Item = item, Seen = now, Due = due };
+                else if (now >= slot.Due)
+                {
+                    _fired.Add(item.Id);
+                    // Independent +/-5% variation prevents a repeating shared rhythm.
+                    // A stall emits once, then schedules a fresh interval without a backlog.
+                    slot.Due = now + interval * (.95 + slot.Random.NextDouble() * .1);
+                }
+                slot.Seen = now;
             }
+            _removed.Clear();
             foreach (var entry in _slots)
-                if (!keep.ContainsKey(entry.Key) && now - entry.Value.Seen <= Grace) keep.Add(entry.Key, entry.Value);
-            _slots = keep;
+                if (now - entry.Value.Seen > Grace) _removed.Add(entry.Key);
+            foreach (int id in _removed) _slots.Remove(id);
             return _fired;
         }
 
-        internal void Played(int id, string cue, double distance, double range, double now, string group = null)
+        internal void Reset()
         {
-            var item = new Candidate { Id = id, Cue = cue, Group = group, Distance = distance, Range = range };
-            _slots[id] = new Slot { Item = item, Seen = now,
-                Due = PushClear(now + PeriodFor(distance), item, new Dictionary<int, Slot>()) };
+            _slots.Clear(); _salt = _sessions.Next();
         }
-
-        internal void Reset() { _slots.Clear(); _fired.Clear(); }
     }
 }

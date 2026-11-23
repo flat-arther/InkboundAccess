@@ -10,6 +10,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Added Shift+End to read the scanner selection's distance and direction from the other origin: character when scanner distances use the cursor, cursor when they use the character. Apostrophe and Shift+apostrophe are alternate bindings for End and Shift+End.
 - Added a separate tracking sound over looping object cues when you focus an object with the scanner.
+- Added Quest objectives to Object sonar, using each marked object's usual sound and interval for quest and available-dialogue destinations.
 - Added chat notices for party joins, departures, leader changes and current-world disconnects and returns. Your own join/leave entries name the party, falling back to the leader's name when the party is unnamed.
 - Added a Chat review buffer with the same filtered history as the chat panel. Run details, Chat and Events stay last in the buffer cycle.
 - Added Alt+1 for Player, Alt+2 for Scanner, Alt+3 for Navigation cursor, Alt+4–9 for the first six other active buffers, Alt+0 for Run details, Alt+Minus for Chat and Alt+Equals for Events. Unavailable shortcuts name the inactive buffer.
@@ -54,9 +55,12 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed mod audio panning to keep loudness more consistent between the center and sides.
 - Changed object sonar settings to Global, Atheneum, run and combat profiles, with independent focus sounds, nearby loops and scanner-target tracking for each category. Existing preferences migrate, and context profiles can inherit Global values.
 - Changed sonar category sounds to use stable per-object pitch differences and a lower pitch for objects behind you. Each pulse keeps its starting mix and finishes its tail even when another pulse begins.
-- Changed nearby sonar loops to a steady configurable interval with staggered starts. Tracking follows scanner focus and changes pulse frequency continuously with distance, including the pending pulse; the fastest and slowest intervals are configurable.
+- Changed nearby sonar loops to independent sound sources with per-category intervals, random starting phases and small timing variations. Objects can sound together without category queues or forced spacing.
+- Changed tracking to cover the Atheneum independently of loop range. Per-profile Tracking response distance controls how quickly pulse frequency changes as you move, with immediate updates to the pending pulse.
+- Changed sonar loop defaults to quest objectives in the Atheneum, ordinary objects except allies in runs, and no objects in combat. Services combines service and environment interactions under one settings group and sound name.
+- Changed audio defaults to the tuned volumes and timings, including 40% sonar volume, faster character reminders and separate combat tracking preferences. Reset settings restores these defaults.
 - Changed inside-danger pulses to point directly toward clear ground without obstacle or route checks. Removed inside four-tone guidance; saved four-tone selections use Nearest clear point, while saved pulse selections retain Four-area sweep.
-- Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Bed volume now defaults to 100 percent; saved preferences still apply.
+- Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Defaults use a 40% bed volume, 15-meter hazard range and 0.2-second near pulses; saved preferences still apply.
 - Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
 - Changed item review buffers to start with the item's name and end with its artwork description.
 - Changed vestige descriptions to introduce their set names with **Sets:**. Set details read **Earned set count** and **Set bonuses:**, and dedicated set buffers give each threshold its own entry.
@@ -102,6 +106,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
 - Fixed widget navigation so Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
 - Fixed sonar timers restarting after brief playback interruptions; movement updates retain pending pulses.
+- Fixed loot-bearing breakables using reward-chest sounds and timing instead of the configured Destructibles preferences, including when quest-marked.
 - Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.
 - Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.
 - Fixed Enter on dialog text to activate the affirmative default, including the remaining-Will warning, and restored speech when that warning reopens.
