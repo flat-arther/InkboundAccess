@@ -23,6 +23,33 @@ namespace InkboundAccess.Buffers
         internal static string ScannerKey(int id) => Context + "scanner:" + id;
         internal static string NavKey(int id) => Context + "nav:" + id;
 
+        private sealed class ReadContext
+        {
+            internal bool HasNavigation;
+            internal int Frame, Revision;
+            internal string Context;
+            internal FixVec2 Position;
+            internal ScanItem Navigation;
+        }
+        private static ReadContext _read;
+
+        // Share only copied scanner facts during one synchronous read operation.
+        // Nested readers share their owner's context; no scope may cross a yield or action.
+        internal readonly struct ReadScope : IDisposable
+        {
+            private readonly ReadContext _owner;
+            internal ReadScope(bool begin)
+            {
+                _owner = _read == null ? (_read = new ReadContext()) : null;
+            }
+            public void Dispose()
+            {
+                if (_owner != null && ReferenceEquals(_read, _owner)) _read = null;
+            }
+        }
+
+        internal static ReadScope BeginRead() => new ReadScope(true);
+
         internal static IEnumerable<ReviewBuffer> PlayerBuffers()
         {
             if (!Available) yield break;
@@ -124,6 +151,20 @@ namespace InkboundAccess.Buffers
 
         // Ordinary objects retain hover priority; zones are review-only subjects.
         internal static ScanItem NavigationSubject()
+        {
+            if (_read == null) return ResolveNavigationSubject();
+            string context = Context;
+            var position = NavigationCursor.Position;
+            int frame = UnityEngine.Time.frameCount, revision = NavigationCursor.CursorRevision;
+            if (_read.HasNavigation && _read.Frame == frame && _read.Revision == revision
+                && _read.Context == context && _read.Position == position) return _read.Navigation;
+            var item = ResolveNavigationSubject();
+            _read.Frame = frame; _read.Revision = revision; _read.Context = context; _read.Position = position;
+            _read.Navigation = item; _read.HasNavigation = true;
+            return item;
+        }
+
+        private static ScanItem ResolveNavigationSubject()
         {
             var items = WorldModel.Collect(out var unused, includeTelegraphs: true,
                 comparisonOrigin: NavigationCursor.Position.FixVec2ToVector3());

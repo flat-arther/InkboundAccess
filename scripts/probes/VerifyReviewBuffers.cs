@@ -177,6 +177,17 @@ public static class InkboundProbe
             hazardType.GetField("Creator", Instance).SetValue(hazard, owner);
             set("Kind", Enum.Parse(kindType, "Circle")); set("Outer", 4.0);
             hazardType.GetField("Shape", Instance).SetValue(hazard, shape);
+            // Aura applicability now uses the shared native zone, including the
+            // totem's native radius, rather than the hazard's display shape alone.
+            var totem = new Data.TotemData();
+            typeof(Data.TotemData).GetField("auraRange", Instance).SetValue(totem, (Fix)4);
+            var auraZoneType = assembly.GetType("InkboundAccess.Combat.AuraZones+Zone");
+            var auraZone = Activator.CreateInstance(auraZoneType, true);
+            auraZoneType.GetField("Owner", Instance).SetValue(auraZone, owner);
+            auraZoneType.GetField("Creator", Instance).SetValue(auraZone, owner);
+            auraZoneType.GetField("Data", Instance).SetValue(auraZone, totem);
+            auraZoneType.GetField("Aura", Instance).SetValue(auraZone, aura);
+            hazardType.GetField("AuraZone", Instance).SetValue(hazard, auraZone);
             Check(hit(player) && hit(ally), "Aura coverage");
             fixture.GetWorldBoardDB().SetEntityPosition(ally, new FixVec2(0, 8));
             Check(!hit(ally), "Aura distance boundary");
@@ -211,7 +222,7 @@ public static class InkboundProbe
             fixture.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn, AIActionIntentTargetOnHitBehavior.Fixed,
                 AIActionIntentType.ShowOnHover, "buffer-fixture:cone", new FixVec2(6, 0), false, false);
             areaText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, false });
-            Check(areaText.Contains("Area attack\nCone") && areaText.Contains("Reach 6 meters")
+            Check(areaText.StartsWith("Cone\n") && areaText.Contains("Reach 6 meters")
                 && areaText.EndsWith("east 90 degrees"), "Hover-visible cone intent includes facing");
             overview = (IReadOnlyList<string>)sources.GetMethod("EnemyOverview", Static).Invoke(null,
                 new object[] { owner, fixture, Loc.T("buffers.no_attack_shown") });

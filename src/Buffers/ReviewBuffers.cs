@@ -32,14 +32,20 @@ namespace InkboundAccess.Buffers
             _manager = manager;
             Collection = new BufferCollection(e => Plugin.Log.LogError("[buffers] " + e), TextUtil.StripRichText);
             Collection.Register(() => ItemBufferSources.Collect(_manager.FocusedWidget), 0);
-            Collection.Register(CollectInterface, 1);
-            Collection.Register(GameBufferSources.PlayerBuffers, 6, BufferSlot.Player);
-            Collection.Register(GameBufferSources.ScannerBuffers, 2, BufferSlot.Scanner);
-            Collection.Register(GameBufferSources.NavigationCursorBuffers, 3, BufferSlot.NavigationCursor);
-            Collection.Register(HazardBuffers.Collect, 4);
-            Collection.Register(GameBufferSources.RunBuffers, 10, BufferSlot.Run);
-            Collection.Register(ChatScreen.Buffers, 15, BufferSlot.Chat);
-            Collection.Register(Events.GameEventLog.Buffers, 20, BufferSlot.Events);
+            Collection.Register(CollectInterface, 1, mayContainKey: key => key.StartsWith("ui:", StringComparison.Ordinal));
+            Collection.Register(GameBufferSources.PlayerBuffers, 6, BufferSlot.Player,
+                key => key.EndsWith(":player", StringComparison.Ordinal));
+            Collection.Register(GameBufferSources.ScannerBuffers, 2, BufferSlot.Scanner,
+                key => key.IndexOf(":scanner:", StringComparison.Ordinal) >= 0);
+            Collection.Register(GameBufferSources.NavigationCursorBuffers, 3, BufferSlot.NavigationCursor,
+                key => key.IndexOf(":nav:", StringComparison.Ordinal) >= 0);
+            Collection.Register(HazardBuffers.Collect, 4, mayContainKey: key =>
+                key.IndexOf(":hazard:", StringComparison.Ordinal) >= 0 || key.IndexOf(":aura:", StringComparison.Ordinal) >= 0
+                || key.IndexOf(":spawn:", StringComparison.Ordinal) >= 0);
+            Collection.Register(GameBufferSources.RunBuffers, 10, BufferSlot.Run,
+                key => key.EndsWith(":run", StringComparison.Ordinal));
+            Collection.Register(ChatScreen.Buffers, 15, BufferSlot.Chat, key => key == "chat");
+            Collection.Register(Events.GameEventLog.Buffers, 20, BufferSlot.Events, key => key == "events");
             _focusSubscription = manager.OnFocusChanged.Subscribe(e =>
             {
                 if (e.When == EventWhen.Before)
@@ -50,6 +56,7 @@ namespace InkboundAccess.Buffers
                     if (previous != null && e.FocusedWidget != null && e.Path.Count > 0
                         && e.OldPath[0] == e.Path[0]
                         && previous.EffectiveFocusKey == e.FocusedWidget.EffectiveFocusKey) return;
+                    using var read = GameBufferSources.BeginRead();
                     string preferred = null;
                     if (GameBufferSources.Available && e.FocusedWidget?.Id == "navigation" && NavigationCursor.InitializedForWorld)
                     {
@@ -75,8 +82,12 @@ namespace InkboundAccess.Buffers
                 Phase = InputPhase.Press, AllowRepeat = false, Description = "buffers.select",
                 Action = e => {
                     e.Prevent();
-                    Tick(force: true);
-                    var readout = Collection.SelectShortcut(shortcut);
+                    BufferReadout readout;
+                    using (GameBufferSources.BeginRead())
+                    {
+                        Tick(force: true);
+                        readout = Collection.SelectShortcut(shortcut);
+                    }
                     string unavailable = shortcut < 3 ? Loc.T("buffers.no_active." + (BufferSlot)shortcut)
                         : shortcut == 9 ? Loc.T("buffers.no_active.Run")
                         : shortcut == 10 ? Loc.T("buffers.no_active.Chat")
@@ -122,6 +133,7 @@ namespace InkboundAccess.Buffers
                 _cursorRevision = -1;
                 return;
             }
+            using var read = GameBufferSources.BeginRead();
             string context = GameBufferSources.Context;
             int? scanner = Scanner.SelectedId;
             bool inspectCursor = force || context != _context || _cursorRevision != NavigationCursor.CursorRevision;
@@ -150,8 +162,12 @@ namespace InkboundAccess.Buffers
                 Action = e =>
                 {
                     e.Prevent();
-                    Tick(force: true);
-                    var readout = Collection.Run(command);
+                    BufferReadout readout;
+                    using (GameBufferSources.BeginRead())
+                    {
+                        Tick(force: true);
+                        readout = Collection.Run(command);
+                    }
                     Speak(readout, Loc.T("buffers.none"));
                 },
             });

@@ -4,6 +4,29 @@ Ported from `D:\games\Dos2Access`'s `Client/Buffers/` Lua system. Buffers are na
 read-only lists reviewed without changing accessible focus, selecting equipment or issuing game
 commands. Collection happens again on each review key, and the selected source supplies fresh lines.
 
+Source discovery and text rendering are selective: automatic selection considers sources by
+priority, direct shortcuts resolve their fixed slot, and line review resolves the selected key.
+Cycling discovers adjacent sources until it finds a nonempty buffer. Unrelated `GetLines`
+callbacks, including hazard damage estimates and history text, are skipped.
+Each operation keeps its own consistent snapshot; no availability or text snapshot survives
+into the next operation. Filtering, empty/failing-source fallback, duplicate-key ownership and
+remembered line identities use the same shared navigation rules.
+
+Navigation-subject discovery is shared within a synchronous buffer read. Automatic context
+updates, focus selection and explicit review gestures use `GameBufferSources.BeginRead()`;
+nested readers share the outer scope. The scope retains copied `ScanItem` facts only and
+ends before speech delivery. It never spans a yield or game action. Cursor position/revision,
+world/player context and frame changes invalidate the subject; the next operation recollects
+normally. An absent subject is shared too, and exception disposal releases the scope.
+
+Built-in sources declare conservative key filters through `BufferCollection.Register` so
+requests can skip unrelated world/hazard discovery. A filter must accept every key that source
+can return; omit it for arbitrary keys, including item/ping snapshots. Unfiltered sources remain
+eligible when resolving duplicate ownership in registration order. These filters classify keys,
+not game-state availability; the requested source still reads current authoritative state.
+Focused-item providers still prepare some description text while enumerating their metadata;
+that existing cost remains when those providers are consulted.
+
 | Control | Action |
 | --- | --- |
 | Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and starting or remembered entry |

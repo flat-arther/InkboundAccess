@@ -35,6 +35,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed review buffers to avoid preparing unrelated descriptions and repeat navigation scans within one update, reducing buffer selection and review overhead while keeping content live.
 - Changed Mod Settings to give dropdown options their own explanations, with shorter setting and category tooltips.
 - Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.
 - Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.

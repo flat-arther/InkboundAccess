@@ -151,6 +151,12 @@ public static class FrameWorkMetrics
                 .Select(p => DevContext.Object("name", p.Key, "calls", p.Value.Count,
                     "timingMs", Distribution(p.Value.Ms.Take(p.Value.Count)),
                     "meanBytes", Allocated == null || p.Value.Count == 0 ? (object)null : p.Value.Bytes / p.Value.Count)).ToArray(),
+            "slowestFrameIntervals", Enumerable.Range(1, Math.Max(0, frames.Length - 1))
+                .OrderByDescending(i => frames[i].Interval).Take(12).Select(i =>
+                    DevContext.Object("frame", frames[i].Number, "intervalMs", frames[i].Interval,
+                        "previousModMs", frames[i - 1].ModMs, "previousLargest", frames[i - 1].Largest,
+                        "previousLargestMs", frames[i - 1].LargestMs,
+                        "previousGc0", frames[i - 1].Collections, "gc0", frames[i].Collections)).ToArray(),
             "slowestModFrames", frames.OrderByDescending(f => f.ModMs).Take(12).Select(f =>
                 DevContext.Object("frame", f.Number, "intervalMs", f.Interval, "modMs", f.ModMs,
                     "largest", f.Largest, "largestMs", f.LargestMs, "bytes", Allocated == null ? (object)null : f.Bytes,
