@@ -57,4 +57,3 @@ foreach ($phase in $Phases) {
     Write-Output ($phase + ': ' + ($frames.frameIntervalMs | ConvertTo-Json -Compress))
 }
 Query 'var t=AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("FrameWorkMetrics")).First(t=>t!=null);return t.GetMethod("Remove").Invoke(null,null);' | Out-Null
-

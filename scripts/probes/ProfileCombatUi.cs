@@ -92,6 +92,3 @@ public static class CombatUiBreakdown
             "maxMs", Math.Round(p.Value.Max, 3))).ToArray();
     }
 }
-
-
-
