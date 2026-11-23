@@ -584,6 +584,12 @@ public static class SettingsChecks
                 && mergedServices[new ConfigDefinition(global + " Services", "LoopInterval")].BoxedValue.Equals(.75f), "Absent Services preferences adopt saved Mechanisms sound and timing");
             Check(mergedServices[new ConfigDefinition(run + " Services", "LoopInterval")].BoxedValue.Equals(.9f)
                 && !mergedServices.Any(p => p.Key.Section.EndsWith(" Mechanisms")), "Explicit Services preferences win the merge and old sections are removed");
+            File.WriteAllText(legacyFile, "[Sonar migration]\nProfiles = true\n[Object sonar profile Global Services]\nRange = 17\n[Object sonar profile Global Mechanisms]\nLoopRange = 9\n[Object sonar profile Run Services]\nRange = 13\n[Object sonar profile Run Mechanisms]\nRange = 6\n");
+            var rangeAliases = new ConfigFile(legacyFile, false); Call(settings, "Initialize", rangeAliases);
+            Check(rangeAliases[new ConfigDefinition(global + " Services", "LoopRange")].BoxedValue.Equals(17f),
+                "An explicit old Services range wins over a newer Mechanisms loop range");
+            Check(rangeAliases[new ConfigDefinition(run + " Services", "LoopRange")].BoxedValue.Equals(13f),
+                "An explicit old Services range wins over an old Mechanisms range");
         }
         finally { if (File.Exists(legacyFile)) File.Delete(legacyFile); }
         Call(settings, "Initialize", config);

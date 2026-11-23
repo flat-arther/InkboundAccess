@@ -135,16 +135,18 @@ namespace InkboundAccess.Exploration
                     // Consolidate old environment-interaction controls into Services. Explicit
                     // Services preferences win; otherwise retain a saved Mechanisms preference.
                     var services = profile.Categories.Find(c => c.Name == "Services");
+                    bool HasSavedServiceValue(ConfigEntryBase entry) => saved.Contains(entry.Definition)
+                        || ReferenceEquals(entry, services.Range) && saved.Contains(new ConfigDefinition(target + " Services", "Range"));
                     void Merge<T>(ConfigEntry<T> entry)
                     {
                         var old = config.Bind(target + " Mechanisms", entry.Definition.Key, entry.Value, "Retired separate interaction category.");
-                        if (!saved.Contains(entry.Definition) && saved.Contains(old.Definition)) entry.Value = old.Value;
+                        if (!HasSavedServiceValue(entry) && saved.Contains(old.Definition)) entry.Value = old.Value;
                         config.Remove(old.Definition);
                     }
                     Merge(services.Focus); Merge(services.Loop); Merge(services.Tracking);
                     Merge(services.Sound); Merge(services.Volume); Merge(services.Range); Merge(services.LoopInterval);
                     var oldMechanismRange = config.Bind(target + " Mechanisms", "Range", -1f, "Retired shared range.");
-                    if (!saved.Contains(services.Range.Definition) && !saved.Contains(new ConfigDefinition(target + " Mechanisms", "LoopRange"))
+                    if (!HasSavedServiceValue(services.Range) && !saved.Contains(new ConfigDefinition(target + " Mechanisms", "LoopRange"))
                         && saved.Contains(oldMechanismRange.Definition)) services.Range.Value = oldMechanismRange.Value;
                     config.Remove(oldMechanismRange.Definition);
                 }
