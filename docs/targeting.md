@@ -144,6 +144,7 @@ Single enemies use the same in/out messages. Losing the last eligible target ann
 before the binding's native Requires target message. Returning to valid aim announces arrivals without
 a redundant Valid target line. Immune coverage is informational: native selection runs in a copied
 world with immunity removed for inspection only; cast eligibility and simulation stay unchanged.
+Units invulnerable by definition, such as Unstable Inkbombs, are never targets and are omitted.
 
 Names and outcomes use the Events log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
 A colon separates subjects from outcomes:

@@ -41,7 +41,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.
 - Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.
 - Changed Enter interaction priority to prefer the eligible scanner selection within reach, then the nearest eligible object. The navigation cursor no longer changes the interaction target.
-- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then invulnerable enemies. Space repeats the complete short preview.
+- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then temporarily invulnerable enemies. Permanently untargetable objects such as Unstable Inkbombs are not listed. Space repeats the complete short preview.
 - Changed chance-based status predictions to read percentages such as "30% Marked chance", including when the preview's random roll fails, rather than presenting a rolled result as guaranteed.
 - Changed invulnerable enemy inspection and previews to read "invulnerable" without health, shielding, statuses or attack details, including bosses.
 - Changed every other player's current and predicted HP to whole percentages such as "55% HP left" in Party, scanner, cursor, buffers and previews. Your HP and enemy HP retain numeric readouts.

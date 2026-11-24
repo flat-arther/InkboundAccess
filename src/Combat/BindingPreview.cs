@@ -155,9 +155,15 @@ namespace InkboundAccess.Combat
             FixVec2 pointer, WorldState.IReadonly world)
         {
             var units = world.GetUnitCombatDBRo();
+            var definitions = world.GetScriptableObjectDBRo();
+            var assets = WorldModel.Application.AssetLibrary;
+            // Units invulnerable by definition (bombs, gunk) can never become targets; only
+            // temporary invulnerability such as boss phase transitions is worth reporting.
             var immune = units.GetUnitsOnTeam(Team.Enemy).Where(unit => units.GetInvulnerable(unit)
                 && !units.GetIsDead(unit) && !units.IsPreSpawned(unit) && !units.GetIsDespawned(unit)
-                && !units.GetIsUnitSuspended(unit) && UnitCombatDBHelper.GetUnitIsVisible(unit, units)).ToList();
+                && !units.GetIsUnitSuspended(unit) && UnitCombatDBHelper.GetUnitIsVisible(unit, units)
+                && !(CombatEngineHelper.TryGetUnitData(unit, definitions, assets, out var data, expectedToFind: false)
+                    && data.GetInvulnerable())).ToList();
             if (immune.Count == 0) return Array.Empty<EntityHandle>();
             // Informational coverage only. Native selection runs in an independent copy;
             // immune units never become valid cast targets or simulated damage recipients.
