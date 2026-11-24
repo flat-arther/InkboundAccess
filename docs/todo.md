@@ -1,3 +1,9 @@
+[x] Investigate interact priority not working as intended
+[x] lots of events that should happen on your turn happen before your turn starts. Check why
+[x]check difference between intent prediction and attack descriptions in enemy buffers
+[x] The Uhnstave, grants damage resist, its description doesn't show up while it is on the ground
+[x]Wait for the current action to finish, can't cast at the same time as another player. Check if that's a mod bug
+[x] sea breach choices appear as objects, fix it
 [x] Divide set bonuses in buffers
 [x]Report cursor changes when character moves while aiming
 [x] Blight pool is not named in damage events
@@ -14,7 +20,6 @@ lacking a wrap around sound
 after typing your name and pressing enter, the game goes back to the main menu and says play, not sure what happens if you press it while it is loading already
 I am assuming this is some sort of alert or notification? it would be nice to say so: the things being said after a tutorial's dialog.
 Have a way to check the tutorial's goal or repeat it
-beakon is too slow relative to your movement. you can walk a lot before the beakon beeps again to locate and follow it
 I could have missed this but the tutorial should probably speak about wall tones and the buffers before this.
 hair styles are not described
 tutorials are a bit of an info dump
@@ -22,4 +27,4 @@ Explain where the cursor is ankered when aiming
 Double check the object sonar timer, it is not resettting properly
 Rework the quests in logbook
 scaling circles should be divided in to zones based on damage bands
-sea breach choices appear as objects. Check why
+Explain movement stat in its description

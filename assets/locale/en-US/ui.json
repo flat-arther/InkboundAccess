@@ -158,6 +158,8 @@
     "modsettings.key.SelectionPings":  "Enabled",
     "modsettings.key.AimRelativeWalking":  "Walk relative to aim",
     "modsettings.key.PolarCursor":  "Polar combat cursor",
+  "modsettings.key.BindingRangeLock": "Binding range lock",
+  "modsettings.help.BindingRangeLock": "Keep arrow adjustments within the active binding's range while aiming. When off, the cursor can move outside range and position readouts warn Out of range.",
     "modsettings.key.AutomaticSpeech":  "Automatic event speech",
     "modsettings.key.Enemies":  "Enemies",
     "modsettings.key.Allies":  "Allies",

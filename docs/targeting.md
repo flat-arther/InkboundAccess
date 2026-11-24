@@ -64,8 +64,13 @@ Polar Left/Right rotate around the native
 casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
 Shift reduces polar steps to 5 degrees and 0.5 metres. Grid steps are 0.5 metres,
 or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
-Polar movement applies only while aiming. Arrow adjustments stay within the active binding's
-placement range; native unlimited targeting remains unrestricted. Scanner placement and walking
+Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
+range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
+default) restricts grid and polar arrow adjustments to the active binding's range, including
+minimum placement distance where applicable; native unlimited targeting remains unrestricted.
+Automatic position readouts and K append "Out of range" after the distance/direction when the
+aiming cursor is outside that range, measured from the actual casting point.
+Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
 After the character stops walking while aiming, changed cursor coordinates are announced once.
 Polar aim reads the new distance, bearing, or both, depending on what changed. Grid aim reads the

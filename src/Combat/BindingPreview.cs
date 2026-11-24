@@ -646,11 +646,14 @@ namespace InkboundAccess.Combat
 
         private static string CursorPositionLine(bool detailed)
         {
-            if (NavigationCursor.PolarMode) return PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed);
             bool gridAiming = NavigationCursor.Aiming;
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
-            var position = PositionReadout.Describe(delta, gridAiming);
+            var position = NavigationCursor.PolarMode
+                ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
+                : PositionReadout.Describe(delta, gridAiming);
             return Message.Join("\n", Message.Raw(position),
+                gridAiming && NavigationCursor.OutsideBindingRange()
+                    ? Message.Raw(Loc.T("binding.too_far")) : null,
                 !gridAiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
         }

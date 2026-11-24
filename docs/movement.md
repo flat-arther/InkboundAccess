@@ -66,8 +66,13 @@ distance, and Up/Down moves outward/inward by 1 metre while preserving direction
 these steps to 5 degrees and 0.5 metres. Holding a polar arrow repeats steps after the normal
 half-second input delay, at most once every 0.2 seconds per direction.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
-origin preserves the cursor's world position. Explicit arrow adjustments are clamped to the active
-range, including minimum placement distance where applicable. Scanner placement, walking and
+origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
+active binding's range by default. F12 > Navigation > Binding range lock, saved as
+`Navigation.BindingRangeLock`, is off by default; enabling it clamps grid and polar arrows to
+the active range, including minimum placement distance where applicable. While aiming,
+automatic position readouts and K append "Out of range" after distance/direction when the cursor
+is outside that range. This check always uses the actual casting point.
+Scanner placement, walking and
 binding changes preserve the intended point even outside casting range; native validation still
 decides whether Enter can cast. Abilities that
 ignore range remain unrestricted. At the center, moving outward uses the remembered bearing

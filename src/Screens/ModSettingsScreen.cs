@@ -186,7 +186,7 @@ namespace InkboundAccess.Screens
                 case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
-                case "FollowScanner": case "ShortenDirections":
+                case "FollowScanner": case "ShortenDirections": case "BindingRangeLock":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
                 default: return default;

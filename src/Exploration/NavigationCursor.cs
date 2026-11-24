@@ -39,6 +39,7 @@ namespace InkboundAccess.Exploration
         private static readonly CursorFeedback Feedback = new CursorFeedback();
         private static readonly PolarCursorMotion PolarMotion = new PolarCursorMotion();
         private static ConfigEntry<bool> _polar;
+        private static ConfigEntry<bool> _bindingRangeLock;
         private static ConfigEntry<bool> _aimRelativeWalking;
         private static ConfigEntry<bool> _followCursorWhileAiming;
         private static ConfigEntry<bool> _useCastingOriginForCursorDistance;
@@ -136,6 +137,8 @@ namespace InkboundAccess.Exploration
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
             _polar = config.Bind("Navigation", "PolarCursor", true,
                 "Use polar combat cursor movement: left/right rotate, up/down change distance. Toggle with Shift+P.");
+            _bindingRangeLock = config.Bind("Navigation", "BindingRangeLock", false,
+                "Keep arrow adjustments within the active binding's range while aiming.");
             _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", false,
                 "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
             _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
@@ -451,7 +454,8 @@ namespace InkboundAccess.Exploration
         {
             var previousPosition = Position;
             var origin = CastingOrigin;
-            AimRange(out double min, out double max);
+            double min = 0, max = double.PositiveInfinity;
+            if (_bindingRangeLock.Value) AimRange(out min, out max);
             int turn = direction == 3 ? 1 : direction == 2 ? -1 : 0;
             int outward = direction == 0 ? 1 : direction == 1 ? -1 : 0;
             if (!PolarMotion.Step(turn, outward, origin.X.ToFloat(), origin.Y.ToFloat(), fine, min, max)) return;
@@ -461,7 +465,7 @@ namespace InkboundAccess.Exploration
             Feedback.MoveTo(Position, force: true);
         }
 
-        private static void AimRange(out double min, out double max)
+        private static void AimRange(out double min, out double max, bool inset = true)
         {
             var info = WorldModel.Application.Targeting.GetTargetInfo();
             var mode = info.GetRangeMode();
@@ -477,22 +481,30 @@ namespace InkboundAccess.Exploration
                 if (index >= 0 && index < values.Count) max = values[index].Y.ToFloat();
             }
             // Keep converted fixed-point coordinates inside the native validity boundary.
-            max = Math.Max(0, max - .001);
+            max = Math.Max(0, max - (inset ? .001 : 0));
             if (mode == RangeMode.RadialDistance || mode == RangeMode.SelectUnit || mode == RangeMode.StraightLineVariableRange)
             {
                 double minimum = info.GetRangeRo().GetMinRange().ToFloat();
-                min = minimum > 0 ? Math.Min(max, minimum + .001) : 0;
+                min = minimum > 0 ? Math.Min(max, minimum + (inset ? .001 : 0)) : 0;
             }
         }
 
         private static void ConstrainAim()
         {
-            if (!Aiming) return;
+            if (!Aiming || !_bindingRangeLock.Value) return;
             var origin = CastingOrigin;
             AimRange(out double min, out double max);
             double x = Position.X.ToFloat(), z = Position.Y.ToFloat();
             if (!CursorMotion.ClampRadius(ref x, ref z, origin.X.ToFloat(), origin.Y.ToFloat(), min, max, PolarMotion.Heading)) return;
             Position = new FixVec2(((float)x).ToFix(), ((float)z).ToFix());
+        }
+
+        internal static bool OutsideBindingRange()
+        {
+            if (!Aiming) return false;
+            AimRange(out double min, out double max, inset: false);
+            double distance = (Position - CastingOrigin).GetMagnitude().ToFloat();
+            return distance < min || distance > max;
         }
 
         internal static Vector2 WalkDirection
