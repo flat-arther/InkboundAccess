@@ -82,12 +82,9 @@ namespace InkboundAccess.Exploration
                     if (handle == local) item.Name = Loc.T("binding.you");
                     item.Position = Position(handle, world, viewers);
                     if (markers.TryGetValue(handle.Handle, out var marker)) QuestMarkers.Apply(item, marker);
-                    if (includeTelegraphs && !item.IsZone)
-                    {
-                        // Match object inspection: native point contacts, with targeting/point fallback footprints.
-                        float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
-                        item.IsHere = contacts.Contains(handle) || item.DistanceTo(origin) <= radius;
-                    }
+                    if (!item.IsZone) item.Footprint = Footprint(handle, type, world);
+                    // Match object inspection: native point contacts, then the copied footprint.
+                    if (includeTelegraphs && !item.IsZone) item.IsHere = contacts.Contains(handle) || item.Contains(origin);
                     if (includeTelegraphs && type == EntityType.CombatZone)
                     {
                         var center = board.GetEntityPosition(handle);
@@ -143,6 +140,12 @@ namespace InkboundAccess.Exploration
             }
             return true;
         }
+
+        // Units use the targeting radius their hit and range tests use; other objects their blocking collider.
+        internal static ScanFootprint Footprint(EntityHandle handle, EntityType type, WorldState.IReadonly world)
+            => type == EntityType.Unit
+                ? ScanFootprint.Circle(world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat())
+                : ScanFootprint.Collider(world, handle);
 
         private static Vector3 Position(EntityHandle handle, WorldState.IReadonly world, AppViewersDB.IReadonly viewers)
         {

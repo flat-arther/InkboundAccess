@@ -621,10 +621,11 @@ namespace InkboundAccess.Exploration
                 var type = world.GetEntityDBRo().GetEntityType(handle);
                 // Zones and ground hazards are deliberately left for the zone navigation work.
                 if (type == EntityType.CombatZone || item.In("combat.ground") || item.In("combat.blight")) continue;
+                var cursor = position.FixVec2ToVector3();
+                if (!contacts.Contains(handle) && !item.Contains(cursor)) continue;
+                // Overlapping objects resolve to the one whose centre is closest.
                 var point = new Vector2(item.Position.x, item.Position.z);
                 float d = (point - position.ToVector2()).sqrMagnitude;
-                float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
-                if (!contacts.Contains(handle) && d > radius * radius) continue;
                 if (d < distance) { best = item; distance = d; }
             }
             return best;

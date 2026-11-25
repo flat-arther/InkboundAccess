@@ -193,7 +193,8 @@ namespace InkboundAccess.Exploration
             string voice = prefix + id;
             int overlap = 0;
             while (Plugin.Audio.IsVoicePlaying(voice)) voice = prefix + id + ":" + ++overlap;
-            if (!Plugin.Audio.PlayVoiceAt(voice, cue, source.Item.Position,
+            // Like the spoken distance, the cue sounds from the nearest part of the object.
+            if (!Plugin.Audio.PlayVoiceAt(voice, cue, source.Item.NearestPoint(ListenerPosition()),
                 source.Category.EffectiveVolume, new PlaybackOptions {
                     MaxDistance = (tracking ? SonarSettings.TrackingRange : source.Category.EffectiveRange) * 1.5f, CompassPitchBands = true,
                     Pitch = identityPitch ? SonarTrackingClock.Pitch(id) : 1,

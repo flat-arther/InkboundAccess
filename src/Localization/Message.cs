@@ -122,6 +122,7 @@ namespace InkboundAccess.Localization
         private static Dictionary<string, Message> ObjectToDict(object obj)
         {
             var dict = new Dictionary<string, Message>();
+            if (obj == null) return dict;
             foreach (var prop in obj.GetType().GetProperties())
                 dict[prop.Name] = WrapValue(prop.GetValue(obj));
             return dict;

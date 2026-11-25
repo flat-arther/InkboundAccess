@@ -138,7 +138,7 @@ fixed in the world. Nearby currency and health retain the game's automatic colle
 Browsing reads the label (including any player activity and quest/dialogue marker),
 distance/direction, description, then list position. For example, "Jabber", "8 meters NE",
 "32 of 40 HP", "2 of 12". End or apostrophe refreshes just the
-distance/direction field. When the scanner origin is on an object's footprint or inside/on a zone,
+distance/direction field. When the scanner origin is inside an object's edge (or within 0.35 m of a point object) or inside/on a zone,
 that field reads "here".
 
 For units, the description includes current and maximum HP, any shield, and visible status
@@ -209,8 +209,12 @@ farthest. Both directions wrap. Page Up/Down, R, Home and End then use the revie
 Review keys use the same visibility filtering and selected distance origin as ordinary browsing.
 Environment remains available through category browsing. Camera follow now uses Shift+C.
 
-Distances are horizontal straight-line distances in meters, measured to object positions or the nearest zone
-boundary, not walking route lengths. Directions use eight compass points: forward (+Z) is north,
+Distances are horizontal straight-line distances in meters, measured to the nearest edge of each object or
+zone, not walking route lengths. Units use their native targeting radius, the body size the game's hit and
+range checks use. Other objects use their solid collider outline; objects with no solid collider (for example
+Power Orbs, whose only collider is their pickup trigger) are measured to their position. Nearest-first ordering
+uses the same edge distance. The cursor, Home and walking still target an object's centre or interaction range.
+"Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
 Set F12 > Navigation > Cardinal directions to Always for scanner offsets such as "5.3 N, 4 W".

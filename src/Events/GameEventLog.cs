@@ -272,6 +272,10 @@ namespace InkboundAccess.Events
                     if (_spawnContext != spawnContext) { SpawnAnnouncements.Clear(); _spawnContext = spawnContext; }
                     if (!SpawnAnnouncements.Add(added.UnitHandle.Handle)) break;
                     var offset = added.WorldPosition - _world.GetWorldBoardDBRo().GetEntityPosition(_local);
+                    // Like scanner distances, measure to the edge of the arriving unit's body.
+                    Fix spawnDistance = offset.GetMagnitude(), spawnRadius = units.GetHasEntity(added.UnitHandle)
+                        ? units.GetTargetingRadius(added.UnitHandle) : Fix.Zero;
+                    offset = spawnDistance > spawnRadius ? offset * ((spawnDistance - spawnRadius) / spawnDistance) : FixVec2.Zero;
                     Add(new LogFact { Kind = "incoming_spawn", Category = LogCategory.Combat, People = LogPeople.Enemies,
                         TargetId = added.UnitHandle.Handle,
                         Detail = Loc.T("spawns.event_detail", new { name = IncomingSpawns.Name(added.UnitHandle, _world, _local),

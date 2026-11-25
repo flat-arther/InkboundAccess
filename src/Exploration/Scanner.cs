@@ -283,9 +283,13 @@ namespace InkboundAccess.Exploration
             Announce(target == null ? Loc.T("scanner.no_target") : TargetPosition(target));
         }
 
-        private static string TargetPosition(ScanItem target) =>
-            target.IsHere ? Loc.T("scanner.here") :
-                PositionReadout.Describe(target.Position.x - _origin.x, target.Position.z - _origin.z);
+        // Measured to the nearest edge of the object, matching the scanner's distance order.
+        private static string TargetPosition(ScanItem target)
+        {
+            if (target.IsHere) return Loc.T("scanner.here");
+            var nearest = target.NearestPoint(_origin);
+            return PositionReadout.Describe(nearest.x - _origin.x, nearest.z - _origin.z);
+        }
 
         private static void Announce(string text)
         {

@@ -11,7 +11,7 @@ are not exposed. Enemy types, HP and attack details are not revealed by these ge
 Real `WorldStateChangeUnitAdded` presentation events produce incoming-spawn facts under the
 existing **Combat** and **Enemies** filters. Events in one resolution batch combine into, for
 example, **Incoming enemy spawns: 3**. The Events panel retains per-marker intended direction and
-distance as detail. The Events buffer and automatic event speech use the short count.
+distance (to the edge of the arriving enemy's targeting footprint) as detail. The Events buffer and automatic event speech use the short count.
 
 The normal Events log automatic-speech setting controls these announcements. No separate spawn
 speech loop or hazard sound is added. Duplicate native notifications for the same entity are

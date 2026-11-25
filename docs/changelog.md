@@ -6,6 +6,14 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Changed
+
+- Changed scanner distances, nearest-first order, sonar sounds and spawn announcements to measure to the nearest edge of each enemy, character or object instead of its centre. Units use the body size the game uses for hits and binding ranges, so a unit 2 meters away is reached by a 2-meter circle or range. Objects use their solid outline; aiming and walking still target their centre.
+
+### Fixed
+
+- Fixed Smash and other projectile bindings saying nothing when selected. Enemy projectile warnings read their shape again.
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
