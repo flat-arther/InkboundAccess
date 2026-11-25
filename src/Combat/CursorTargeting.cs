@@ -14,9 +14,10 @@ namespace InkboundAccess.Combat
     {
         private static bool _scope, _confirm, _attempted;
         private static Func<bool> _armedAim;
+        private static Func<bool> _queuedAim;
         private static string _armedWarning;
         internal static void Confirm() { _confirm = true; }
-        internal static void CancelPending() { _confirm = false; Disarm(); }
+        internal static void CancelPending() { _confirm = false; _queuedAim = null; Disarm(); }
 
         private static void Disarm() { _armedAim = null; _armedWarning = null; }
 
@@ -35,32 +36,48 @@ namespace InkboundAccess.Combat
             {
                 _scope = NavigationCursor.Active && comps.targeting.IsTargeting && !comps.input.IsUsingGamepad;
                 _attempted = false;
+                if (_queuedAim != null && (!_scope || !_queuedAim())) CancelPending();
                 if (!_scope || (_armedAim != null && !_armedAim())) Disarm();
                 if (!_confirm) return;
                 _confirm = false;
                 if (InkboundAccess.Screens.ModTutorialScreen.BlockCommit())
-                { Disarm(); return; }
+                { CancelPending(); return; }
                 string failure = BindingAvailability.Failure(comps.targeting.AbilityHandle);
                 if (!_scope || failure != null)
                 {
-                    Disarm();
+                    CancelPending();
                     NavigationCursor.Announce(BindingAvailability.NamedFailure(comps.targeting.AbilityHandle,
                         failure ?? Loc.T("binding.input_blocked")));
                     return;
                 }
+                // Native simulation is paused during friendly action resolution. Retain this
+                // exact aim until it can be checked, rather than rejecting input or bypassing
+                // the damage-warning confirmation with the native unchecked input queue.
+                if (comps.targeting.IsTargetingFinalizeLocked)
+                {
+                    if (_queuedAim == null)
+                    {
+                        _queuedAim = BindingPreview.CaptureAim();
+                        NavigationCursor.Announce(Loc.T("binding.cast_queued"));
+                    }
+                    _confirm = true;
+                    return;
+                }
                 if (!comps.targeting.TargetIsValid)
                 {
-                    Disarm();
+                    CancelPending();
                     NavigationCursor.Announce(BindingPreview.TargetFailure());
                     return;
                 }
                 // Require a completed native simulation for this aim before deciding it is safe.
                 if (!BindingPreview.TryCastWarning(out string warning))
                 {
+                    if (_queuedAim != null) { _confirm = true; return; }
                     Disarm();
                     NavigationCursor.Announce(Loc.T("binding.cast_updating"));
                     return;
                 }
+                _queuedAim = null;
                 if (warning != null && (_armedAim == null || _armedWarning != warning))
                 {
                     _armedAim = BindingPreview.CaptureAim();
@@ -73,7 +90,7 @@ namespace InkboundAccess.Combat
                 _attempted = true;
                 comps.targeting.ForceClickNextUpdate = true;
             }
-            catch (Exception e) { _scope = _confirm = false; Disarm(); Plugin.Log.LogError($"[navigation:aim] {e}"); }
+            catch (Exception e) { _scope = false; CancelPending(); Plugin.Log.LogError($"[navigation:aim] {e}"); }
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "UpdateClickToPlayAbility")]

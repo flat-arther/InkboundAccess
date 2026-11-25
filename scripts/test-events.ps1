@@ -13,7 +13,7 @@ try {
     [void][IO.Directory]::CreateDirectory($output)
     $response = @('/target:exe', ('/out:"' + $output + '/EventChecks.dll"'))
     $response += Get-ChildItem "$($pack.FullName)/ref/net10.0" -Filter '*.dll' | ForEach-Object { '/reference:"' + $_.FullName + '"' }
-    $response += @('tests/Events/Program.cs', 'src/Events/EventJournal.cs', 'src/Events/EventOutput.cs', 'src/Combat/TurnAnnouncementState.cs', 'src/Localization/Message.cs', 'src/Localization/Loc.cs')
+    $response += @('tests/Events/Program.cs', 'src/Events/EventJournal.cs', 'src/Events/EventTypes.cs', 'src/Events/EventOrder.cs', 'src/Events/CurrencyBurst.cs', 'src/Events/EventOutput.cs', 'src/Combat/TurnAnnouncementState.cs', 'src/Localization/Message.cs', 'src/Localization/Loc.cs')
     $response | Set-Content -LiteralPath "$output/compile.rsp" -Encoding UTF8
     & dotnet "$($sdk.FullName)/Roslyn/bincore/csc.dll" /noconfig ('@' + $output + '/compile.rsp')
     if ($LASTEXITCODE -ne 0) { throw 'Event check compilation failed' }

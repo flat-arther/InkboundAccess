@@ -66,7 +66,7 @@ public static class InkboundQuery
         {
             Check(entries.Count == 21, "Native catalogue changed");
             var tree = (Tree)manager.Get("trinkets:all");
-            Check(root.Children.Select(w => w.Id).SequenceEqual(new[] { "trinkets:all", "trinkets:favorites", "trinkets:close" }), "Wrong focus order/filter remains");
+            Check(root.Children.Select(w => w.Id).SequenceEqual(new[] { "trinkets:all", "trinkets:favorites" }), "Wrong focus order/filter or Close remains");
             Check(tree.GetLabel().Contains(oldCurrency.ToString()) && tree.GetLabel().Contains("Trinket"), "Balance/help label missing");
             foreach (var entry in entries)
             {

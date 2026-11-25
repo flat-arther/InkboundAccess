@@ -28,8 +28,6 @@ namespace InkboundAccess.Screens
         private static int _requestGeneration, _requestedTier;
         private static string _requestedChallenge;
         private static string _rankOptions, _challengeOptions;
-        private static readonly Dictionary<Widget, (string, string, bool, bool)> States =
-            new Dictionary<Widget, (string, string, bool, bool)>();
 
         private static void Guard(Action action)
         {
@@ -111,7 +109,7 @@ namespace InkboundAccess.Screens
             _requestedChallenge = challenge ?? "";
             UIManager.Instance.Batch(() =>
             {
-                foreach (var row in _details.GetChildren()) States.Remove(row);
+
                 _details.ReplaceChildren(new[] { new StaticText(_details.Id + ":loading")
                 { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) } });
             });
@@ -121,6 +119,7 @@ namespace InkboundAccess.Screens
         {
             _pending = _requestHandled = _refreshCompleted = false;
             _dirty = true;
+            ScreenLifecycle.Schedule(Tick);
         }
 
         private static void Close() => Guard(() =>
@@ -157,8 +156,6 @@ namespace InkboundAccess.Screens
             }
             _details = _root.Add(new ListWidget("run-config:details")
             { Label = new Dynamic<string>(() => Loc.T("run_config.details")) });
-            _root.Add(new Button("run-config:close", Close)
-            { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) }.Mirror(visual.xButton));
             _root.Bind(new InkboundAccess.Input.InputBinding
             {
                 Id = "Cancel", Key = UnityEngine.InputSystem.Key.Escape,
@@ -168,6 +165,7 @@ namespace InkboundAccess.Screens
             SyncData();
             Widget target = Choices[visual.authoredChallengeUI.gameObject.activeSelf && ChallengesAvailable ? 1 : 0];
             if (target.IsLocallyHidden()) target = _details;
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root, focusTarget: target);
         }
 
@@ -235,7 +233,7 @@ namespace InkboundAccess.Screens
                     if (row.IndexInParent != i) list.ReorderChild(row, i);
                 }
                 foreach (var row in list.GetChildren())
-                    if (!wanted.Any(id => id == row.Id)) { States.Remove(row); list.Remove(row, destroy: true); }
+                    if (!wanted.Any(id => id == row.Id)) { list.Remove(row, destroy: true); }
                 if (focus != null) UIManager.Instance.RestoreFocus(list, focus, announce: false);
             }
             _dirty = false;
@@ -261,13 +259,6 @@ namespace InkboundAccess.Screens
             {
                 if (_dirty && WorldModel.Available) SyncData();
                 SyncSelection();
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.GetLabel(), widget.GetValue(), widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var old) && old == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
             });
         }
 
@@ -277,7 +268,7 @@ namespace InkboundAccess.Screens
             _root = null; _visual = null; _details = null; _rank = _maxRank = null; _challenge = null;
             _rankOptions = _challengeOptions = null;
             _pending = _requestHandled = _refreshCompleted = false; _requestedChallenge = null; _requestGeneration++;
-            Array.Clear(Choices, 0, 2); States.Clear(); _dirty = _closing = false;
+            Array.Clear(Choices, 0, 2); _dirty = _closing = false;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(RunDetailsScreenVisual), nameof(RunDetailsScreenVisual.SetRankedRun))]

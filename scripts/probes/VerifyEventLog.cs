@@ -41,8 +41,20 @@ public static class InkboundProbe
         entries = (IList)journal.GetType().GetField("Entries", I).GetValue(journal);
         var savedEntries = entries.Cast<object>().ToArray();
         var savedPending = ((IList)journal.GetType().GetField("_pending", I).GetValue(journal)).Cast<object>().ToArray();
+        var currencyPending = (IList)journal.GetType().GetField("_currencyPending", I).GetValue(journal);
+        var savedCurrency = currencyPending.Cast<object>().ToArray();
+        var currencyClock = Log.GetField("CurrencyClock", S).GetValue(null);
+        var savedClock = currencyClock.GetType().GetFields(I).ToDictionary(f => f, f => f.GetValue(currencyClock));
         var savedJournal = journal.GetType().GetFields(I).Where(f => !f.IsInitOnly).ToDictionary(f => f, f => f.GetValue(journal));
         var savedFilters = new Dictionary<object, object>();
+        var view = Screen.GetField("ViewFilters", S).GetValue(null);
+        var viewFlags = new List<object[]>();
+        foreach (string typeName in new[] { "LogCategory", "LogPeople" })
+        {
+            var type = typeof(Plugin).Assembly.GetType("InkboundAccess.Events." + typeName);
+            foreach (var value in Enum.GetValues(type))
+                viewFlags.Add(new[] { value, view.GetType().GetMethod("Shows", I, null, new[] { type }, null).Invoke(view, new[] { value }) });
+        }
         foreach (string field in new[] { "Categories", "People" })
             foreach (DictionaryEntry entry in (IDictionary)Log.GetField(field, S).GetValue(null))
                 savedFilters[entry.Value] = entry.Value.GetType().GetProperty("Value").GetValue(entry.Value, null);
@@ -56,8 +68,11 @@ public static class InkboundProbe
             Patch(harmony, typeof(LocalizationSystem.State).GetMethods().Single(m => m.Name == "TryLocalize" && m.GetParameters().Length == 6), "Translate");
             GameText.Localization = new LocalizationSystem.State();
             entries.Clear(); ((IList)journal.GetType().GetField("_pending", I).GetValue(journal)).Clear();
+            currencyPending.Clear();
+            foreach (var flag in viewFlags)
+                view.GetType().GetMethod("Set", I, null, new[] { flag[0].GetType(), typeof(bool) }, null).Invoke(view, new[] { flag[0], (object)true });
             SetOutputs("LogOnly");
-            var patchInfo = harmonyType.GetMethod("GetPatchInfo", S).Invoke(null, new object[] { typeof(EventOrchestrationSystem).GetMethod("ExecuteWorldStateChange", S) });
+            var patchInfo = harmonyType.GetMethod("GetPatchInfo", S).Invoke(null, new object[] { typeof(EventOrchestrationSystem).GetMethod("ScheduleWorldStateChanges", S) });
             Check(patchInfo != null, "Native orchestrator patch installed");
             world = new WorldState(); library = new FixtureLibrary(); library.Initialize();
             foreach (var entity in new[] { Alex, Sam, Enemy })
@@ -67,6 +82,23 @@ public static class InkboundProbe
                 world.GetUnitCombatDB().SetDisplayName(entity, entity == Alex ? "Alex" : entity == Sam ? "Sam" : "Enemy");
                 world.GetAbilityDB().RegisterEntity(entity); world.GetStatusEffectDB().RegisterEntity(entity);
             }
+            var immunity = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.ImmunityTransitions");
+            var readImmunity = immunity.GetMethod("TryRead", S);
+            var immunityChanges = new WorldStateChanges();
+            CombatEngineHelper.ToggleEnemyInteractabilityState(Enemy, world.GetUnitCombatDB(), false, world.GetWorldBoardDB(), immunityChanges);
+            CombatEngineHelper.ToggleEnemyInteractabilityState(Enemy, world.GetUnitCombatDB(), true, world.GetWorldBoardDB(), immunityChanges);
+            Check(immunityChanges.WorldStateChangesListRo.Count == 2, "Native immunity fixture retains both transitions before collection");
+            var becameImmune = (WorldStateChangeUnitInteractabilityStateChanged)immunityChanges.WorldStateChangesListRo[0];
+            Check(!becameImmune.IsInvulnerable, "Fixture reproduces native false immunity payload");
+            var immunityArgs = new object[] { becameImmune, false };
+            Check((bool)readImmunity.Invoke(null, immunityArgs) && (bool)immunityArgs[1], "Native snapshot preserves enabled immunity despite final vulnerable state");
+            Check(!(bool)readImmunity.Invoke(null, immunityArgs), "Immunity transition cannot replay");
+            immunityArgs = new object[] { immunityChanges.WorldStateChangesListRo[1], true };
+            Check((bool)readImmunity.Invoke(null, immunityArgs) && !(bool)immunityArgs[1], "Native snapshot preserves immunity ending");
+            immunityChanges.Clear();
+            CombatEngineHelper.ToggleEnemyInteractabilityState(Enemy, world.GetUnitCombatDB(), true, world.GetWorldBoardDB(), immunityChanges);
+            immunityArgs = new object[] { immunityChanges.WorldStateChangesListRo[0], true };
+            Check(!(bool)readImmunity.Invoke(null, immunityArgs), "Repeated interactability does not announce an immunity transition");
             var ability = new Data.AbilityData(); Set(ability, "id", "fixture:binding"); Set(ability, "abilityName", "Smash"); Set(ability, "description", "Binding description");
             var helper = new Data.HelperData(); Set(helper, "titleKey", "Burn"); Set(helper, "descriptionKey", "Keyword explanation");
             var wrapper = new Data.AbilityAdditionalHelperDataWrapper(); Set(wrapper, "helperData", helper);
@@ -91,9 +123,9 @@ public static class InkboundProbe
             Capture(new WorldStateChangeAddCurrencyToUnit(Alex, CurrencyType.Gold, 2, 4, WorldStateChangeId.Invalid));
             Capture(new WorldStateChangeAddCurrencyToUnit(Alex, CurrencyType.Run, 3000000000L, 3000000125L, WorldStateChangeId.Invalid));
             Flush();
-            Check(entries.Count == count + 3 && Text(count) == "Alex lost 50 Kwillings. Balance: 125."
-                && Text(count + 1) == "Alex gained 2 Glyphs. Balance: 4."
-                && Text(count + 2) == "Alex gained 3000000000 Kwillings. Balance: 3000000125.", "Real currency deltas, types and long balances logged");
+            Check(entries.Count == count + 2 && Text(count) == "Alex lost 50 Kwillings. Balance: 125."
+                && Text(count + 1) == "Alex gained 2 Glyphs and 3000000000 Kwillings. Balance: 4 Glyphs and 3000000125 Kwillings.",
+                "Real currency deltas, types and long balances logged with collected gains");
             count = entries.Count;
             Capture(new WorldStateChangeAddCurrencyToUnit(Alex, CurrencyType.Run, 0, 125, WorldStateChangeId.Invalid));
             Capture(new WorldStateChangeAddCurrencyToUnit(Enemy, CurrencyType.Run, 10, 10, WorldStateChangeId.Invalid));
@@ -105,6 +137,21 @@ public static class InkboundProbe
                 new HpEnergyShield { hp = 50, maxHp = 50 }, new HpEnergyShield { hp = 45, maxHp = 50 }, false, false, true,
                 null, null, null, null, GameplayChangeContext.DamageResolution));
             Flush(); Check(entries.Count == count + 1 && Text(count).Contains("5 damage"), "Event self-damage logged outside combat without a popup duplicate");
+            count = entries.Count;
+            var pool = new EntityHandle(87004);
+            world.GetUnitCombatDB().RegisterEntity(pool);
+            world.GetUnitCombatDB().SetTeam(pool, Team.Enemy);
+            world.GetScriptableObjectDB().RegisterEntity(pool);
+            world.GetScriptableObjectDB().SetGuid(pool, "fixture:blight-pool");
+            var reaction = new Data.StatusEffectData();
+            Set(reaction, "id", "fixture:blight-reaction");
+            Set(reaction, "helperData", new Data.HelperData());
+            Capture(new WorldStateChangeDamageUnit(pool, Alex, Team.Friendly, true, 2,
+                new HpEnergyShield { hp = 50, maxHp = 50 }, new HpEnergyShield { hp = 48, maxHp = 50 }, false, false, false,
+                null, null, reaction, null, GameplayChangeContext.DamageResolution));
+            Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Blight Pool dealt 2 damage to Alex.",
+                "An unnamed reaction status keeps the ground hazard's name");
             count = entries.Count;
             var hp = new HpEnergyShield { hp = 50, maxHp = 100 };
             var heal = new WorldStateChangeHealUnit(EntityType.Unit, Alex, Alex, Team.Friendly, true, 6, hp,
@@ -132,10 +179,78 @@ public static class InkboundProbe
             Set(status, "hideNotification", false); Set(status, "visualizeInUILocation", VisualizeInUILocation.VisibleForSourcePlayerOnly);
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Sam, Team.Friendly, true, new Handle<StatusEffect>(1), status, 5, 10)); Flush();
             Check(entries.Count == count + 1, "Other player's private status excluded");
+
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Sam, new Handle<AbilityInUse>(1), ability));
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Enemy, new Handle<AbilityInUse>(1), ability)); Flush();
+            Check(entries.Count == count, "Other players' critical charges excluded");
+            Capture(new WorldStateChangeUnitRolledCritForAbility(Alex, new Handle<AbilityInUse>(1), ability)); Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Smash gained critical charge.", "Local binding critical charge wording");
+            var criticalEntry = entries[count];
+            Check(criticalEntry.GetType().GetField("Category", I).GetValue(criticalEntry).ToString() == "Resources"
+                && criticalEntry.GetType().GetField("People", I).GetValue(criticalEntry).ToString() == "Self", "Charge uses Resources/Self filters");
+            Check((string)typeof(GameText).GetMethod("BindingName", S).Invoke(null, new object[] { "Bonk", true }) == "Bonk, critical"
+                && (string)typeof(GameText).GetMethod("BindingName", S).Invoke(null, new object[] { "Bonk", false }) == "Bonk", "Charged and uncharged binding names");
+
+            Data.StatusEffectData icon;
+            Check(library.TryGetData<Data.StatusEffectData>("fixture:aspect", out icon), "Counter fixture resolves");
+            foreach (var owner in new[] { Alex, Sam })
+                world.GetStatusEffectDB().AddStatusEffect(owner, owner, EntityHandle.InvalidEntity, 1, 0,
+                    EntityHandle.InvalidEntity, icon, true, out _, out _, out _);
+            Set(status, "hideNotification", true); Set(status, "visualizeInUILocation", VisualizeInUILocation.None);
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Alex gained +5 Burn.", "Hidden local HUD counter gained with usual stack wording");
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 2, 3)); Flush();
+            Check(Text(entries.Count - 1) == "Alex lost 2 Burn.", "HUD counter partial loss");
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0)); Flush();
+            Check(Text(entries.Count - 1) == "Alex lost Burn.", "HUD counter complete removal");
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0));
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 3)); Flush();
+            Check(entries.Count == count, "Native unchanged HUD counter recalculation is silent");
+            Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0));
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 4, 4)); Flush();
+            Check(entries.Count == count + 1 && Text(count) == "Alex gained +1 Burn.", "Native HUD counter recalculation reports its actual delta");
+            count = entries.Count;
+            Capture(new WorldStateChangeUnitAddStatusEffectStacks(Sam, Sam, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
+            Check(entries.Count == count, "Party icon does not expose hidden counter numeral");
+            Set(status, "hideNotification", false); Set(status, "visualizeInUILocation", VisualizeInUILocation.Default);
             var vestige = new Data.EquipmentData(); Set(vestige, "id", "fixture:vestige"); Set(vestige, "equipmentName", "Test Vestige");
             Set(vestige, "description", "Vestige description"); Set(vestige, "equipmentType", EquipmentType.Accessory);
             Capture(new WorldStateChangeItemDrafted(Sam, vestige)); Flush();
             Check(Text(entries.Count - 1) == "Sam chose vestige Test Vestige." && Detail(entries.Count - 1).Contains("Vestige description"), "Ally vestige selection and description");
+            Check(library.TryGetData<Data.EquipmentData>("fixture:transfer-consumable", out var transferConsumable), "Consumable transfer fixture resolves");
+            var transferHandle = new EntityHandle(87999);
+            var pickupConsumable = new WorldStateChangePickUpLootComplete(Alex, transferHandle,
+                transferConsumable.Guid, false, WorldStateChangeId.Invalid);
+            count = entries.Count;
+            Capture(new WorldStateChangePredictionWrapper<WorldStateChangePickUpLootComplete>(pickupConsumable, PredictionFlowType.Prediction));
+            Capture(new WorldStateChangePredictionWrapper<WorldStateChangePickUpLootComplete>(pickupConsumable, PredictionFlowType.Misprediction)); Flush();
+            Check(entries.Count == count, "Consumable pickup previews and rollback do not produce events");
+            Capture(new WorldStateChangeAddEnergyShieldToUnit(Alex, Team.Friendly, true, 1,
+                new HpEnergyShield { hp = 50, maxHp = 50, energyShield = 1 }, GameplayChangeContext.NONE));
+            Capture(new WorldStateChangePredictionWrapper<WorldStateChangePickUpLootComplete>(pickupConsumable, PredictionFlowType.RealAfterPrediction));
+            Capture(new WorldStateChangeLootDropped(Sam, transferHandle, transferConsumable)); Flush();
+            Check(entries.Count == count + 3 && Text(count) == "Alex gained 1 shield."
+                && Text(count + 1) == "Alex picked up consumable Healing Potion."
+                && Text(count + 2) == "Sam dropped consumable Healing Potion.", "Transfers keep chronology rather than being reordered as consumable uses");
+            Check(Detail(count + 1).Contains("Gain 12 Shield.") && Detail(count + 2).Contains("Gain 12 Shield."),
+                "Consumable transfer descriptions resolve native parameters after ground entity removal");
+            Check(entries[count + 2].GetType().GetField("Category", I).GetValue(entries[count + 2]).ToString() == "Items"
+                && entries[count + 2].GetType().GetField("People", I).GetValue(entries[count + 2]).ToString() == "Allies",
+                "Consumable transfers retain Consumables and participant filters");
+            count = entries.Count;
+            Capture(new WorldStateChangeLootDropped(Enemy, transferHandle, transferConsumable));
+            Capture(new WorldStateChangeLootDropped(EntityHandle.InvalidEntity, transferHandle, transferConsumable));
+            Capture(new WorldStateChangePickUpLootError(Alex, transferHandle)); Flush();
+            Check(entries.Count == count, "Enemy drops, unknown owners and failed pickups do not announce player consumable transfers");
+            Set(transferConsumable, "canConsume", false);
+            Capture(new WorldStateChangeLootDropped(Sam, transferHandle, transferConsumable)); Flush();
+            Check(entries.Count == count, "Quest/world items are not mislabeled as slotted consumables");
+            Set(transferConsumable, "canConsume", true);
+            Capture(new WorldStateChangePickUpLootComplete(Sam, transferHandle, transferConsumable.Guid, true, WorldStateChangeId.Invalid)); Flush();
+            Check(Text(entries.Count - 1) == "Sam picked up consumable Healing Potion.", "Draft-flagged consumable pickups do not use vestige selection wording");
             var augment = new Data.AbilityUpgradeData(); Set(augment, "statusEffect", status);
             Capture(new WorldStateChangeAbilityUpgraded(Sam, ability, augment)); Flush();
             Check(Text(entries.Count - 1).Contains("Sam upgraded") && Text(entries.Count - 1).Contains("Smash with Burn"), "Binding Tuner result names binding and upgrade");
@@ -157,12 +272,12 @@ public static class InkboundProbe
             Hit(Enemy, Alex, ability, 5); Hit(Enemy, Sam, ability, 5); Flush(); Screen.GetMethod("Tick", S).Invoke(null, null);
             Check(manager.FocusedWidget == selected, "Incoming events never steal review focus");
             Check(Text(entries.Count - 1).Contains("Alex and Sam") && !Text(entries.Count - 1).Contains("each"), "Native multitarget damage aggregates without each");
-            var filter = (Dropdown)manager.Get("events:filter:Binding");
-            manager.SetFocus(filter, announce: false); filter.SetSelected("Disabled"); Screen.GetMethod("Tick", S).Invoke(null, null);
+            var filter = (Checkbox)manager.Get("events:filter:Actions");
+            manager.SetFocus(filter, announce: false); filter.SetChecked(false); Screen.GetMethod("Tick", S).Invoke(null, null);
             Check(!list.Children.Any(c => c.GetLabel().Contains("Alex used Smash.")), "Category filter updates panel");
-            Check(manager.FocusedWidget == filter, "Filtering retains dropdown focus");
+            Check(manager.FocusedWidget == filter, "Filtering retains checkbox focus");
             Check(entries.Cast<object>().Any(e => (string)e.GetType().GetField("Text", I).GetValue(e) == "Alex used Smash."), "Filtering retains underlying history");
-            filter.SetSelected("LogOnly"); Screen.GetMethod("Tick", S).Invoke(null, null);
+            filter.SetChecked(true); Screen.GetMethod("Tick", S).Invoke(null, null);
             Check(list.Children.First().GetLabel().Contains("Alex used Smash."), "Reenabled entries restore chronological order");
             Tap(manager, Key.Escape, false);
             Check(manager.FocusedWidget == focus, "Escape restores original focus");
@@ -183,8 +298,12 @@ public static class InkboundProbe
             if (manager != null) { Screen.GetMethod("Close", S).Invoke(null, null); manager.Destroy(); }
             entries.Clear(); foreach (var entry in savedEntries) entries.Add(entry);
             var pending = (IList)journal.GetType().GetField("_pending", I).GetValue(journal); pending.Clear(); foreach (var fact in savedPending) pending.Add(fact);
+            currencyPending.Clear(); foreach (var fact in savedCurrency) currencyPending.Add(fact);
+            foreach (var field in savedClock) field.Key.SetValue(currencyClock, field.Value);
             foreach (var field in savedJournal) field.Key.SetValue(journal, field.Value);
             foreach (var filter in savedFilters) filter.Key.GetType().GetProperty("Value").SetValue(filter.Key, filter.Value, null);
+            foreach (var flag in viewFlags)
+                view.GetType().GetMethod("Set", I, null, new[] { flag[0].GetType(), typeof(bool) }, null).Invoke(view, flag);
             GameText.Localization = oldLocalization;
             typeof(UIManager).GetField("<Instance>k__BackingField", S).SetValue(null, oldManager);
             harmonyType.GetMethod("UnpatchSelf").Invoke(harmony, null);
@@ -202,7 +321,7 @@ public static class InkboundProbe
     }
 
     static void Capture(WorldStateChange change) => Log.GetMethod("Capture", S).Invoke(null, new object[] { change, Alex, GameText.Localization, world, library });
-    static void Flush() => Log.GetMethod("Flush", S).Invoke(null, null);
+    static void Flush() => Log.GetMethod("FlushCurrency", S).Invoke(null, null);
     static string Text(int index) => (string)entries[index].GetType().GetField("Text", I).GetValue(entries[index]);
     static string Detail(int index) => (string)entries[index].GetType().GetField("Detail", I).GetValue(entries[index]);
     static void Hit(EntityHandle source, EntityHandle target, Data.AbilityData ability, int amount)
@@ -250,7 +369,24 @@ public static class InkboundProbe
         protected override AssetLibraryManifest CreateManifest()
         {
             var action = new Data.ActionData(); Set(action, "paramInt", 12);
+            var icon = new Data.StatusEffectData(); Set(icon, "id", "fixture:aspect"); Set(icon, "maxStacks", 1);
+            Set(icon, "visualizeInUILocation", VisualizeInUILocation.ClassPassiveHudIcon);
+            Set(icon, "classPassiveStatusEffectNumeralReferenceGuid", "fixture:burn");
+            var pool = new Data.UnitData();
+            Set(pool, "id", "fixture:blight-pool");
+            Set(pool, "unitName", "Blight Pool");
+            Set(pool, "isGroundGunk", true);
+            var consumable = new Data.EquipmentData(); Set(consumable, "id", "fixture:transfer-consumable");
+            Set(consumable, "equipmentName", "Healing Potion"); Set(consumable, "equipmentType", EquipmentType.WorldItem);
+            Set(consumable, "canConsume", true);
+            Set(consumable, "description", "fixture:consumable-param");
             return new AssetLibraryManifest { entries = new List<AssetLibraryManifest.Entry> {
+                new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:transfer-consumable"), name = "events-fixture:transfer-consumable",
+                    dataId = consumable.Guid, className = typeof(Data.EquipmentData).FullName, classType = typeof(Data.EquipmentData), asset = consumable },
+                new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:blight-pool"), name = "events-fixture:blight-pool",
+                    dataId = pool.Guid, className = typeof(Data.UnitData).FullName, classType = typeof(Data.UnitData), asset = pool },
+                new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:aspect"), name = "events-fixture:aspect",
+                    dataId = "fixture:aspect", className = typeof(Data.StatusEffectData).FullName, classType = typeof(Data.StatusEffectData), asset = icon },
                 new AssetLibraryManifest.Entry { assetID = new AssetID(11400000, "events-fixture:action"), name = "events-fixture:action",
                     dataId = "Jo2d59nU", className = typeof(Data.ActionData).FullName, classType = typeof(Data.ActionData), asset = action } } };
         }

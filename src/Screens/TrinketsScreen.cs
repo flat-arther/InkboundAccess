@@ -184,11 +184,6 @@ namespace InkboundAccess.Screens
             foreach (var entry in entries.Where(e => e.isFavorite)) favorites.Add(Row(entry, true));
             int favoriteCount = favorites.Children.Count;
             if (favoriteCount == 0) favorites.Add(new StaticText("trinkets:favorites:empty") { Label = Loc.T("trinkets.no_favorites") });
-            var close = new Button("trinkets:close", () => Guard(() =>
-            { if (Ready) GameButtons.Click(_visual.xButton); }))
-            { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) }.Mirror(_visual.xButton);
-            close.OnFocus.Subscribe(e =>
-            { if (e.When == EventWhen.Before && e.Direction == FocusDirection.Enter) _lastFocus = close.Id; });
             if (first)
             {
                 _root = new Panel("trinkets")
@@ -202,7 +197,8 @@ namespace InkboundAccess.Screens
                     Action = e => { e.Prevent(); Guard(() => { if (Ready) GameButtons.Click(_visual.xButton); }); },
                 });
             }
-            var children = new Widget[] { tree, favorites, close };
+            ScreenLifecycle.Track(_visual, _root);
+            var children = new Widget[] { tree, favorites };
             Widget target = children.SelectMany(w => w.Walk()).FirstOrDefault(w => w.Id == key);
             if (target == null && favoriteIndex >= 0 && favoriteCount > 0)
                 target = favorites.Children[Math.Min(favoriteIndex, favoriteCount - 1)];
@@ -229,9 +225,8 @@ namespace InkboundAccess.Screens
                         favorites.ClearChildren(destroy: false);
                         _root.Children[1].ReplaceChildren(rows);
                         _root.Children[1].Label = favorites.Label;
-                        _root.Children[2].Label = close.Label;
                         string targetId = target.Id;
-                        tree.Destroy(); favorites.Destroy(); close.Destroy();
+                        tree.Destroy(); favorites.Destroy();
                         target = _root.Find(w => w.Id == targetId) ?? _root.Children[0];
                     }
                     manager.PrepareFocus(_root, target.Id);
@@ -251,7 +246,7 @@ namespace InkboundAccess.Screens
         internal static void Tick()
         {
             if (_visual == null) { if (_root != null) Shutdown(); return; }
-            if (!Ready) { _root?.Refresh(); return; }
+            if (!Ready) return;
             // Both accessible projections use the full native backing list.
             if (_visual.currentFilter != TrinketsScreenVisual.FilterType.All)
                 _visual.OnUpdateFilterType(TrinketsScreenVisual.FilterType.All, _world, _assets);
@@ -264,7 +259,6 @@ namespace InkboundAccess.Screens
                 Build();
                 _identity = identity;
             }
-            _root.Refresh();
         }
 
         internal static void Shutdown()
@@ -273,6 +267,13 @@ namespace InkboundAccess.Screens
             _root = null; _screen = null; _visual = null; _world = null; _assets = null;
             _identity = _lastFocus = null;
             Details.Clear();
+        }
+
+        internal static void LanguageChanged()
+        {
+            _identity = null;
+            Details.Clear();
+            ScreenLifecycle.Schedule(Tick);
         }
 
         private static void Guard(Action action)
@@ -287,6 +288,7 @@ namespace InkboundAccess.Screens
             Shutdown();
             _screen = __instance; _visual = visual; _world = comps.worldStateRo; _assets = comps.assetLibrary;
             GameText.Localization = comps.localizationRo;
+            ScreenLifecycle.Schedule(Tick);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), nameof(NativeScreen.OnUnRegisterVisual))]

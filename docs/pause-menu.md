@@ -29,13 +29,15 @@ Cancel returns to gameplay. Leaving a party in the hub, Main Menu and Quit Game 
 native direct actions. No extra confirmation or explicit focus restoration is added.
 
 Redeem Code is available online in the hub. It hides the pause body and opens a separate shared
-dialog with an always-editing Code field, Redeem and Close. Type or paste into Code; Enter submits
+dialog with an always-editing Code field and Redeem. Type or paste into Code; Enter submits
 from the field. Tab/Shift+Tab move between the field and action row; arrows navigate the row and
 Enter/Space activate its buttons. Escape closes the screen even while editing. Submission sends
 the current buffer through the native field normalization (uppercase, permitted characters and
-17-character limit) and native Redeem button handler. An empty normalized code follows the
+17-character limit) and native Redeem button handler. Typing and paste enforce the native field's
+length limit immediately; the single-line field strips pasted line breaks. An empty normalized code follows the
 game's close behavior. Errors remain native simple dialogs; loading, rewards and requests stay
 owned by the game. Closing redemption also closes Pause, matching the native event sequence.
 
-The adapters retain visual/widget references, never pooled screen Components. Ticker work
-refreshes changed visibility/availability; native destruction and ticker shutdown clean up roots.
+The adapters retain visual/widget references, never pooled screen Components. Native lifecycle
+events handle root changes; focus and activation read live predicates. Native destruction and
+ticker shutdown clean up roots.

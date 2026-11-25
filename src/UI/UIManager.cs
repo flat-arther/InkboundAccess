@@ -178,7 +178,6 @@ namespace InkboundAccess.UI
                 _widgetsById[node.Id] = node;
                 mounted.Add(node);
             }
-            foreach (var node in mounted) node.ObserveState();
             foreach (var node in mounted)
                 if (node.Manager == this) node.NotifyMounted();
         }
@@ -220,6 +219,12 @@ namespace InkboundAccess.UI
         {
             _changes.Add(new Change(kind, widget));
             if (_batchDepth == 0) Flush();
+        }
+
+        /// <summary>Native opening/closing or modal ownership changed for this root.</summary>
+        public void RootStateChanged(Widget root)
+        {
+            if (root?.Manager == this && root.Parent == null) Changed(ChangeKind.RootState, root);
         }
 
         /// <summary>
@@ -293,11 +298,13 @@ namespace InkboundAccess.UI
                 int passes = 0;
                 do
                 {
-                    if (_changes.Count > 0)
+                    bool rootChange = _changes.Any(c => c.Kind == ChangeKind.Add || c.Kind == ChangeKind.Remove
+                        || c.Kind == ChangeKind.Reorder || c.Kind == ChangeKind.RootState);
+                    if (rootChange)
                     {
                         SortQueue();
                         var top = GetTop();
-                        if (_topRoot != top)
+                        if (_topRoot != top || ActiveRoot != top)
                         {
                             _topRoot = top;
                             SetFocus(top, announce);
@@ -305,7 +312,11 @@ namespace InkboundAccess.UI
                     }
                     var changes = _changes;
                     _changes = new List<Change>();
-                    if (!PathValid(_currentPath)) RepairFocus(announce);
+                    // Content updates repair only their own focused subtree. They do not discover
+                    // unrelated roots or inherit a background batch's silence for a new screen.
+                    bool focusedChange = changes.Any(c => c.Widget != null && _currentPath.Contains(c.Widget));
+                    if (!PathValid(_currentPath) && (rootChange || (focusedChange && ActiveRoot == GetTop())))
+                        RepairFocus(announce);
                     if (changes.Count > 0)
                     {
                         if (changes.Any(c => c.Kind == ChangeKind.Add || c.Kind == ChangeKind.Remove || c.Kind == ChangeKind.Reorder))
@@ -378,16 +389,8 @@ namespace InkboundAccess.UI
             return root;
         }
 
-        /// <summary>Re-reads every mounted widget's state and repairs focus in one controlled update.</summary>
-        public void Refresh()
-        {
-            Batch(() =>
-            {
-                var nodes = _queue.ToList().SelectMany(root => root.Walk()).ToList();
-                foreach (var node in nodes)
-                    if (node.Manager == this) node.Refresh();
-            });
-        }
+        /// <summary>Explicitly revalidates focus from live predicates; native adapters own content updates.</summary>
+        public void Refresh() => ValidateInputFocus();
 
         /// <summary>Removes every root, destroying them unless <paramref name="destroy"/> is false.</summary>
         public void Clear(bool destroy = true)
@@ -553,6 +556,7 @@ namespace InkboundAccess.UI
         {
             var path = widget == null ? new List<Widget>() : BuildFocusPath(widget, direction, exact);
             if (path == null) return false;
+            if (_currentPath.SequenceEqual(path)) return true;
             if (_applyingFocus)
             {
                 _pendingFocus = new PendingFocusRequest { Widget = widget, Announce = announce, Direction = direction, Exact = exact };
@@ -858,7 +862,7 @@ namespace InkboundAccess.UI
         {
             var locKey = "key." + key;
             if (Loc.Has(locKey)) return Loc.T(locKey);
-            // Letters and symbols follow the user's keyboard layout.
+            // Keys without a localized name follow the user's keyboard layout.
             var control = Keyboard.current?[key];
             return string.IsNullOrEmpty(control?.displayName) ? key.ToString() : control.displayName;
         }
@@ -940,6 +944,7 @@ namespace InkboundAccess.UI
 
         public void Dispatch(InputEvent e)
         {
+            ValidateInputFocus();
             if (e.Key == Key.NumpadEnter) e.Key = Key.Enter;
             if (FocusedWidget is IKeyCapture capture)
             {
@@ -972,6 +977,7 @@ namespace InkboundAccess.UI
         /// <summary>Offers a typed character to the focus path, leaf first, until a handler consumes it.</summary>
         public void DispatchChar(CharInputEvent e)
         {
+            ValidateInputFocus();
             for (int i = _currentPath.Count - 1; i >= 0; i--)
             {
                 var widget = _currentPath[i];
@@ -983,6 +989,17 @@ namespace InkboundAccess.UI
                 }
                 if (widget.TrapInput) return;
             }
+        }
+
+        private void ValidateInputFocus()
+        {
+            var top = GetTop();
+            if (ActiveRoot != top)
+            {
+                _topRoot = top;
+                SetFocus(top);
+            }
+            else if (!PathValid(_currentPath)) RepairFocus(announce: true);
         }
 
     }

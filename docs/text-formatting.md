@@ -26,8 +26,9 @@ The shared rich-text cleaner preserves line breaks, normalizes CRLF/CR to LF and
 horizontal whitespace. Native sentence punctuation is preserved. This also applies to nested
 messages and localized templates, including vestige threshold earned markers.
 
-At the final output boundary, `ScreenReader.Say` calls `TextUtil.ForSpeech`: it first runs the
-shared text/icon filter, then replaces line breaks with `, `. If the preceding nonblank line
+At the final output boundary, `ScreenReader.Say` calls `TextUtil.ForSpeech`. It runs the
+shared text/icon filter, removes stray spaces before sentence-ending periods, then
+replaces line breaks with `, `. If the preceding nonblank line
 ends in punctuation, including Unicode punctuation, the separator is a single space instead.
 Line-edge whitespace and blank lines are removed. For example, `HP 20\nShield 5` becomes
 `HP 20, Shield 5`, while `Restore 4 HP.\nEarned` becomes `Restore 4 HP. Earned`.

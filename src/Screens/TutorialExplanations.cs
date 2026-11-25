@@ -23,7 +23,6 @@ namespace InkboundAccess.Screens
         private static bool _covered;
         private static Widget _owner;
         private static Widget _context;
-        private static UIManager.FocusCapture _focus;
         private static string _key, _body;
 
         internal static void SetProfile(ConfigFile config, string profile)
@@ -177,7 +176,6 @@ namespace InkboundAccess.Screens
             _context = key.StartsWith("screen.logbook.", StringComparison.Ordinal) ? LogbookPage(owner) : owner;
             var title = key == "screen.equipment" ? owner.Find(w => w.Id == "equipment") : _context;
             var manager = UIManager.Instance;
-            _focus = manager.CaptureFocus(owner);
             _body = Body(key);
             _covered = false;
             var rows = TutorialDialogContent.Create("explanation", _body);
@@ -211,13 +209,8 @@ namespace InkboundAccess.Screens
             if (_dialog == null) return;
             var dialog = _dialog; _dialog = null;
             _covered = false;
-            var manager = UIManager.Instance;
-            bool restore = manager?.ActiveRoot == dialog;
             dialog.RemoveFromParent(destroy: true);
-            if (restore && _owner?.Manager == manager && manager.ActiveRoot == _owner
-                && (_context == null || (_context.Manager == manager && !_context.IsHidden())))
-                manager.RestoreFocus(_owner, _focus, announce: false);
-            _key = _body = null; _owner = _context = null; _focus = null;
+            _key = _body = null; _owner = _context = null;
         }
     }
 }

@@ -24,8 +24,6 @@ namespace InkboundAccess.Screens
         private static Dialog _root;
         private static EditBox _input;
         private static bool _pending, _opening, _syncingText;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled, string Label, string Value)> States =
-            new Dictionary<Widget, (bool, bool, string, string)>();
         private static bool Usable => _screen != null && _screen.IsOpen() && _visual != null
             && _visual.IsVisible() && _visual.IsInteractable();
         private static bool OnlinePage => _visual != null && _visual.onlineContainer.activeSelf;
@@ -161,8 +159,6 @@ namespace InkboundAccess.Screens
                 new Widget[] { _input, replay, offline }, new[] { submit, cancel });
             _root.Layer = 90;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
-            // Enter elsewhere must never submit an unfinished report by default.
-            _root.SetDefaultActionWidget(cancel);
             _root.OnCancel.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;
@@ -170,28 +166,11 @@ namespace InkboundAccess.Screens
                 Guard(Cancel);
             });
             Sync();
+            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
             UIManager.Instance.Add(_root, focusTarget: OnlinePage ? (Widget)_input : offline);
         }
 
-        private static void Sync()
-        {
-            var manager = UIManager.Instance;
-            if (manager == null || _root == null) return;
-            var focus = manager.CaptureFocus(_root);
-            manager.Batch(() =>
-            {
-                bool changed = false;
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel(), widget.GetValue());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                    changed = true;
-                }
-                if (changed && focus != null) manager.RestoreFocus(_root, focus, announce: false);
-            });
-        }
+        private static void Sync() => _root?.Refresh();
 
         internal static void Tick() => Guard(() =>
         {
@@ -207,7 +186,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _input = null;
             _pending = _syncingText = false;
-            States.Clear();
+
         }
 
         internal static void Shutdown()
@@ -225,6 +204,7 @@ namespace InkboundAccess.Screens
             Shutdown();
             _screen = __instance;
             _visual = visual;
+            ScreenLifecycle.Schedule(Tick);
             UIManager.Instance?.BindGesture(new InputBinding
             {
                 Id = "Feedback.Toggle", Key = Key.F8, Phase = InputPhase.Press, AllowRepeat = false,

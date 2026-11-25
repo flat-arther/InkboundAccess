@@ -112,6 +112,7 @@ namespace InkboundAccess.Screens
                 When = e => _rerollPending || Ready && visual.leaveButton.CanBeActivated(),
                 Action = e => { e.Prevent(); if (!_rerollPending) Guard(() => Activate(visual.leaveButton)); },
             });
+            ScreenLifecycle.Track(_visual, root);
             try { manager.Add(root); }
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }
             _root = root;
@@ -350,6 +351,7 @@ namespace InkboundAccess.Screens
                 index++;
             }
             while (item.Children.Count > index) item.Remove(item.Children[index], destroy: true);
+            if (names.Count > 0) names.Insert(0, Message.Raw(Loc.T("items.sets_header")));
             return Message.Join("\n", names.ToArray()).Resolve();
         }
 

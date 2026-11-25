@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -20,13 +21,15 @@ namespace InkboundAccess.Screens
     [HarmonyPatch]
     internal static partial class ChatScreen
     {
-        private enum Category { Local, Party, Npc, Pings, System }
+        private enum Category { Local, Party, Npc, NpcUnvoiced, Pings, System }
         private sealed class Entry
         {
             internal long Id;
             internal Category Category;
             internal string Text, PlayerId, PlayerName;
+            internal Func<string> ReadText;
             internal bool Clickable;
+            internal IReadOnlyList<ReviewBuffer> Buffers;
         }
 
         private const int HistoryLimit = 200;
@@ -44,14 +47,20 @@ namespace InkboundAccess.Screens
         private static EditBox _input;
         private static Dropdown _channel;
         private static ListWidget _history;
-        private static Widget _previousRoot;
-        private static UIManager.FocusCapture _previousFocus;
         private static long _nextId;
         private static bool _dirty, _openingParty, _syncingText;
-        private static bool _lastReady, _lastSend, _lastVisible;
+
         private static WebSocketMessage.ChatMode _lastMode;
 
         private static WebSocketMessage.ChatMode CurrentMode => _messaging?.CurrentChatMode ?? WebSocketMessage.ChatMode.Local;
+        internal static IEnumerable<ReviewBuffer> Buffers()
+        {
+            yield return new ReviewBuffer("chat", Loc.T("buffers.chat"), () => {
+                var lines = History.Where(entry => Visible(entry.Category)).Select(entry => entry.ReadText?.Invoke() ?? entry.Text).ToArray();
+                return lines.Length == 0 ? new[] { Loc.T("chat.empty") } : lines;
+            }, defaultPosition: -1, rememberPosition: true,
+                getLineKeys: () => History.Where(entry => Visible(entry.Category)).Select(entry => entry.Id.ToString()).ToArray());
+        }
         private static bool Ready => _visual != null && _screen != null && _screen.IsOpen()
             && _visual.IsVisible() && _visual.IsInteractable() && !_visual.isLocked;
         private static bool CanSend => Ready && _messaging != null && _messaging.IsWebSocketAvailable()
@@ -65,6 +74,7 @@ namespace InkboundAccess.Screens
 
         internal static void Initialize()
         {
+            InitializePings();
             foreach (bool party in new[] { false, true })
             {
                 bool toParty = party;
@@ -98,14 +108,13 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             var manager = UIManager.Instance;
-            _previousRoot = manager.ActiveRoot;
-            _previousFocus = manager.CaptureFocus(_previousRoot);
             CreatePanel();
             RefreshHistory();
             _history.DefaultIndex = Math.Max(0, _history.Children.Count - 1);
             _lastMode = CurrentMode;
             _channel.SetValue(CurrentMode, silent: true);
             _input.SetText(_visual.inputFieldContainer.Text);
+            ScreenLifecycle.Track(_visual, _root);
             manager.Add(_root, focusTarget: _input);
         }
 
@@ -142,11 +151,17 @@ namespace InkboundAccess.Screens
             });
             _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
-            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("chat.output_settings")),
-                Description = new Dynamic<string>(() => Loc.T("modsettings.category.chat")) });
-            foreach (var setting in OutputSettings)
-                filters.Add(CreateOutputControl("chat:filter:" + setting.Definition.Key, setting));
-            _root.Add(new Button("chat:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
+            var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            foreach (Category category in Enum.GetValues(typeof(Category)))
+            {
+                var type = category;
+                filters.Add(new Checkbox("chat:filter:" + type) {
+                    Label = new Dynamic<string>(() => OutputLabel(type)),
+                    ValueGetter = () => !HiddenCategories.Contains(type),
+                    ValueSetter = value => { if (value) HiddenCategories.Remove(type); else HiddenCategories.Add(type);
+                        _dirty = true; ScreenLifecycle.Schedule(Tick); },
+                });
+            }
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "chat.close", Action = e => { e.Prevent(); Guard(Close); } });
         }
@@ -193,24 +208,21 @@ namespace InkboundAccess.Screens
         private static void RemovePanel()
         {
             var manager = _root?.Manager;
-            if (manager != null) manager.Batch(() =>
-            {
-                bool restore = manager.ActiveRoot == _root;
-                manager.Remove(_root.Id, destroy: true, announce: false);
-                if (restore && _previousRoot?.Manager == manager)
-                    manager.RestoreFocus(_previousRoot, _previousFocus);
-            });
+            if (manager != null) manager.Remove(_root.Id, destroy: true);
             else if (_root != null && !_root.Destroyed) _root.Destroy();
             _root = null; _input = null; _channel = null; _history = null;
-            _previousRoot = null; _previousFocus = null; _openingParty = false;
+            _openingParty = false;
         }
 
         private static Category? Classify(ChatUIEntry entry, WebSocketMessage.ChatMode mode, ChatSystemFilterType filter)
         {
             if (IsReward(entry.locText) || ChatNotices.Find(entry.locText) != null) return null;
+            // Confirmed roster changes provide one mod-only notice, including our own join.
+            if (IsRosterNotice(entry.locText)) return null;
             // NpcChat and DraftUpgrades share the same enum bit. Only the native NPC channel
             // identifies dialogue; upgrades carrying that bit must still be excluded.
-            if (entry.channel == "npcchat") return Category.Npc;
+            if (entry.channel == "npcchat")
+                return _incomingNpc == NpcPresentation.Voiced ? Category.Npc : Category.NpcUnvoiced;
             const ChatSystemFilterType combat = ChatSystemFilterType.CombatSelf | ChatSystemFilterType.CombatParty
                 | ChatSystemFilterType.CombatEnemy | ChatSystemFilterType.StatusSelf | ChatSystemFilterType.StatusParty
                 | ChatSystemFilterType.StatusEnemy | ChatSystemFilterType.DraftPicks | ChatSystemFilterType.DraftUpgrades;
@@ -234,7 +246,7 @@ namespace InkboundAccess.Screens
         {
             var body = entry.locText;
             bool player = (category == Category.Local || category == Category.Party) && !string.IsNullOrEmpty(entry.fromDisplayName);
-            bool npc = category == Category.Npc && !string.IsNullOrEmpty(entry.fromDisplayName);
+            bool npc = (category == Category.Npc || category == Category.NpcUnvoiced) && !string.IsNullOrEmpty(entry.fromDisplayName);
             if (player || npc)
             {
                 // Unwrap native sender/developer/no-parse presentation using structured arguments,
@@ -268,7 +280,7 @@ namespace InkboundAccess.Screens
                 Clickable = native.allowPlayerInteract && !string.IsNullOrEmpty(native.fromPlayerId)
                     && !string.IsNullOrEmpty(native.fromDisplayName) });
             if (History.Count > HistoryLimit) History.RemoveRange(0, History.Count - HistoryLimit);
-            _dirty = true;
+            _dirty = true; ScreenLifecycle.Schedule(Tick);
         }
 
         private static void Activate(long id)
@@ -296,8 +308,15 @@ namespace InkboundAccess.Screens
                 var row = _history.Children.FirstOrDefault(c => c.Id == id);
                 if (row == null)
                 {
-                    row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
-                    row.Label = entry.Text;
+                    // Ping labels already contain the complete announcement and live location.
+                    if (entry.Category == Category.Pings)
+                    {
+                        row = new Widget(id) { Role = "text" };
+                        row.Speech.Role = false;
+                    }
+                    else row = entry.Clickable ? (Widget)new Button(id, () => Guard(() => Activate(entry.Id))) : new StaticText(id);
+                    row.Label = new Dynamic<string>(() => entry.ReadText?.Invoke() ?? entry.Text);
+                    if (entry.Buffers != null) ItemBufferSources.AttachSnapshot(row, entry.Buffers);
                     _history.Add(row);
                 }
                 if (row.IndexInParent != index) _history.ReorderChild(row, index);
@@ -330,12 +349,7 @@ namespace InkboundAccess.Screens
                     _channel.Refresh(); _input.Refresh();
                 }
                 if (Ready) SyncInputText();
-                bool visible = _visual.IsVisible();
-                if (_lastReady != Ready || _lastSend != CanSend || _lastVisible != visible)
-                {
-                    _lastReady = Ready; _lastSend = CanSend; _lastVisible = visible;
-                    _root.Refresh(); _channel.Refresh(); _input.Refresh();
-                }
+
             }, announce: false);
         });
 
@@ -351,6 +365,7 @@ namespace InkboundAccess.Screens
             if (_visual != visual) RemovePanel();
             _screen = __instance; _visual = visual; _messaging = comps.messaging;
             _playerAccount = comps.playerAccount;
+            ScreenLifecycle.Schedule(Tick);
             GameText.Localization = comps.localizationRo;
         });
 
@@ -359,6 +374,8 @@ namespace InkboundAccess.Screens
             ChatSystemFilterType chatSystemFilterType, LocalizationSystem.State.IReadonly localizationRo) => Guard(() =>
         {
             if (__instance != _visual) return;
+            // Native ping events supply richer, persistent entries, including ground locations.
+            if ((chatSystemFilterType & ChatSystemFilterType.Pings) != 0) return;
             var notice = ChatNotices.Find(chatUiEntry.locText);
             if (notice != null)
             {
@@ -372,7 +389,9 @@ namespace InkboundAccess.Screens
             string text = FormatMessage(chatUiEntry, category.Value, body => localizationRo.Localize(body));
             if (string.IsNullOrWhiteSpace(text)) return;
             Record(category.Value, text, chatUiEntry);
-            if (Spoken(category.Value)) ScreenReader.Say(text);
+            // The conversation adapter already reads unvoiced panel text when it focuses the line.
+            if (Spoken(category.Value) && (category.Value != Category.NpcUnvoiced || _incomingNpc != NpcPresentation.UnvoicedPanel))
+                ScreenReader.Say(text);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

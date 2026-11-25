@@ -62,6 +62,7 @@ namespace InkboundAccess.Screens
             };
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "emotes.close", Action = e => { e.Prevent(); Guard(Close); } });
+            ScreenLifecycle.Track(_visual, _root);
             _root.BindGameAction("OpenEmotes", e => { e.Prevent(); Guard(Close); }, "emotes.close");
             _root.Add(new Button("emotes:manage", () => Guard(() =>
             {
@@ -70,14 +71,13 @@ namespace InkboundAccess.Screens
                 Close();
             })) { Label = new Dynamic<string>(() => Loc.T("emotes.manage")),
                 Enabled = new Dynamic<bool>(() => HudMenu.CosmeticsAvailable) });
-            _root.Add(new Button("emotes:close", () => Guard(Close)) { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) });
         }
 
         private static void Reconcile()
         {
             var manager = _root.Manager ?? UIManager.Instance;
             var focus = manager?.CaptureFocus(_root);
-            var keep = new HashSet<string> { "emotes:manage", "emotes:close" };
+            var keep = new HashSet<string> { "emotes:manage" };
             int position = 0;
             foreach (var slot in _visual.SlotTypeIndexMap)
             {
@@ -131,7 +131,7 @@ namespace InkboundAccess.Screens
                 _mounted = true;
                 UIManager.Instance.Add(_root, focusTarget: _root.GetDefaultChild());
             }
-            else if (_mounted) _root.Refresh();
+
         });
 
         private static void Remove()
@@ -160,7 +160,12 @@ namespace InkboundAccess.Screens
             _populated = true;
         });
         [HarmonyPostfix, HarmonyPatch(typeof(EmotePlayScreenVisual), nameof(EmotePlayScreenVisual.Clear))]
-        private static void Clear(EmotePlayScreenVisual __instance) => Guard(() => { if (__instance == _visual) Remove(); });
+        private static void Clear(EmotePlayScreenVisual __instance) => Guard(() =>
+        {
+            // Clear starts native closure; the wheel still owns input until it becomes hidden.
+            // Returning to Game View here lets a quick reopen toggle the still-open wheel shut.
+            if (__instance == _visual) _closing = true;
+        });
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() => { if (ReferenceEquals(__instance, _visual)) Shutdown(); });
     }

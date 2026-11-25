@@ -22,29 +22,36 @@ namespace InkboundAccess.Combat
                 || units.GetIsDespawned(owner) || units.GetIsDespawned(target) || units.IsPreSpawned(owner)
                 || units.IsPreSpawned(target) || units.GetIsUnitSuspended(owner) || units.GetIsUnitSuspended(target)
                 || units.GetCombatZoneEntityHandle(owner) != units.GetCombatZoneEntityHandle(target)) return false;
-            var statuses = world.GetStatusEffectDBRo();
-            var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(owner), units.GetTeam(target));
             bool found = false;
             foreach (var wrapper in ability.GetActionDataWrappers())
             {
-                if (wrapper.GetSelfOnly() || (wrapper.GetTeamAlignment() & alignment) == 0) continue;
-                var unlock = wrapper.GetUnlockedByStatusEffect();
-                if (unlock != null && !statuses.TryFindStatusEffectInstanceHandle(owner, unlock.Guid, out var unused)) continue;
-                var required = wrapper.GetRequiredStatusEffectFilter();
-                var excluded = wrapper.GetExcludedStatusEffectFilter();
-                int included = 0, blocked = 0;
-                foreach (var status in statuses.GetStatusEffects(target))
-                {
-                    if (required.Contains(status.StatusDataId)) included++;
-                    if (excluded.Contains(status.StatusDataId)) blocked++;
-                }
-                if (wrapper.RequiresAllIncludedStatuses ? included != required.Count : required.Count > 0 && included == 0) continue;
-                if (wrapper.RequiresAllExcludedStatuses ? excluded.Count > 0 && blocked == excluded.Count : blocked > 0) continue;
-                if (wrapper.GetAction()?.GetActionGraph() == null) continue;
+                if (wrapper.GetSelfOnly() || !ActionEligible(owner, target, wrapper, world)) continue;
                 found = true;
                 movementIndependent &= wrapper.GetTargetFilterMode() == TargetFilterMode.None;
             }
             return found;
+        }
+
+        internal static bool ActionEligible(EntityHandle owner, EntityHandle target, Data.ActionDataWrapper wrapper,
+            WorldState.IReadonly world)
+        {
+            var units = world.GetUnitCombatDBRo();
+            var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(owner), units.GetTeam(target));
+            if (wrapper.GetSelfOnly() ? owner != target : (wrapper.GetTeamAlignment() & alignment) == 0) return false;
+            var statuses = world.GetStatusEffectDBRo();
+            var unlock = wrapper.GetUnlockedByStatusEffect();
+            if (unlock != null && !statuses.TryFindStatusEffectInstanceHandle(owner, unlock.Guid, out var unused)) return false;
+            var required = wrapper.GetRequiredStatusEffectFilter();
+            var excluded = wrapper.GetExcludedStatusEffectFilter();
+            int included = 0, blocked = 0;
+            foreach (var status in statuses.GetStatusEffects(target))
+            {
+                if (required.Contains(status.StatusDataId)) included++;
+                if (excluded.Contains(status.StatusDataId)) blocked++;
+            }
+            if (wrapper.RequiresAllIncludedStatuses ? included != required.Count : required.Count > 0 && included == 0) return false;
+            if (wrapper.RequiresAllExcludedStatuses ? excluded.Count > 0 && blocked == excluded.Count : blocked > 0) return false;
+            return wrapper.GetAction()?.GetActionGraph() != null;
         }
 
         internal static bool Affects(ThreatZones.Zone threat, EntityHandle target, WorldState.IReadonly world,

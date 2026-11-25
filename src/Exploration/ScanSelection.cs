@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace InkboundAccess.Exploration
 {
-    // Port of the WotR review cursor's selection behavior, keyed by Inkbound entity identity.
+    // Scanner selection is keyed by Inkbound entity identity.
     // Re-sorting by distance must not silently switch the object the player is reviewing.
     internal sealed class ScanSelection
     {

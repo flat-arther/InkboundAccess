@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FixedPointy;
+using InkboundAccess.Buffers;
 using InkboundAccess.Combat;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -21,7 +22,7 @@ namespace InkboundAccess.Exploration
         internal static void Clear() { Ids.Clear(); LoggedFailures.Clear(); _nextId = int.MinValue; }
 
         internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local,
-            Vector3? comparisonOrigin = null)
+            Vector3? comparisonOrigin = null, bool includeDetails = false)
         {
             var units = world.GetUnitCombatDBRo();
             var zone = units.GetCombatZoneEntityHandle(local);
@@ -36,6 +37,7 @@ namespace InkboundAccess.Exploration
                 string key = zone.Handle + ":" + spawn.Key;
                 if (!Ids.TryGetValue(key, out int id)) Ids.Add(key, id = _nextId++);
                 var item = new ScanItem { Id = id, IsZone = true, IsHere = spawn.Shape.Contains(point),
+                    HazardKey = spawn.Key,
                     Name = IncomingSpawns.Name(spawn.Owner, world, local), Description = Loc.T("spawns.description"),
                     Position = new Vector3((float)edge.X, 0, (float)edge.Z) };
                 item.Nodes.Add("combat.spawns");
@@ -48,18 +50,17 @@ namespace InkboundAccess.Exploration
                 {
                     var ability = threat.Intent.Ability;
                     var info = ability.GetTargetInfo();
-                    int dynamicIndex = units.GetDynamicTargetingIndex(owner);
                     Vector3 position;
                     bool isHere = false;
                     if (threat.TeamWide) position = world.GetWorldBoardDBRo().GetEntityPosition(owner).FixVec2ToVector3();
-                    else if (comparisonOrigin.HasValue)
+                    else
                     {
                         var edge = threat.Shape.Nearest(point);
                         position = new Vector3((float)edge.X, 0, (float)edge.Z);
-                        isHere = ThreatZones.Covers(threat, world, local,
-                            new FixVec2(origin.x.ToFix(), origin.z.ToFix()));
+                        isHere = comparisonOrigin.HasValue
+                            ? ThreatZones.Covers(threat, world, local, new FixVec2(origin.x.ToFix(), origin.z.ToFix()))
+                            : AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, threat.Target);
                     }
-                    else if (!TelegraphBoundary.TryNearest(world, owner, local, info, threat.Target, out position, out isHere)) continue;
                     // Turn and ability distinguish a new attack from a previous selection; position can move freely.
                     string key = zone.Handle + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn()
                         + ":" + owner.Handle + ":" + ability.Guid;
@@ -67,17 +68,18 @@ namespace InkboundAccess.Exploration
                     var item = new ScanItem
                     {
                         Id = id,
+                        HazardKey = "hazard:" + owner.Handle + ":" + ability.Guid + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn(),
                         IsZone = true,
                         IsHere = isHere,
-                        Name = Loc.T("scanner.telegraph", new
-                        {
-                            name = IncomingThreats.SourceName(owner, world),
-                            shape = threat.TeamWide ? Loc.T("threat.team_wide")
-                                : BindingPreview.ShapeForOwner(info, dynamicIndex, world, owner, threat.Target),
-                        }),
+                        Name = ThreatZones.Label(threat, world),
                         Description = threat.TeamWide ? TeamThreats.Description(threat, world) : GameText.Key(ability.DescriptionKey),
                         Position = position,
                     };
+                    if (includeDetails && !threat.TeamWide)
+                        item.Description = Message.Join("\n",
+                            Message.Raw(ZoneDetails.Affecting(world, target => TeamThreats.Affects(threat, target, world, out _))),
+                            Message.Raw(ZoneShapeText.Dimensions(threat.Shape, info)),
+                            Message.Raw(GameBufferSources.AbilityDescription(ability, owner, world))).Resolve();
                     item.Nodes.Add(threat.TeamWide ? "combat.team" : threat.Ground
                         ? (threat.Unit.IsCombatZoneBlight ? "combat.blight" : "combat.ground") : "combat.telegraphs");
                     if (threat.Ground) items.RemoveAll(existing => !existing.IsZone && existing.Id == owner.Handle);
@@ -98,13 +100,19 @@ namespace InkboundAccess.Exploration
                     DamagePreviewType.TotemAuraState, world, app.AssetLibrary, out var context))
                     description = GameText.Format(aura.Aura.DescriptionKey, context);
                 var item = new ScanItem { Id = id, IsZone = true,
+                    HazardKey = aura.Key,
                     IsHere = comparisonOrigin.HasValue ? AuraZones.Covers(aura, local, world,
                         new FixVec2(origin.x.ToFix(), origin.z.ToFix())) : AuraZones.Affects(aura, local, world),
-                    Name = Loc.T("threat.aura_entry", new { name = WorldObjectNames.Totem(aura.Data),
-                        effect = GameText.Key(aura.Aura.NameKey), kind = Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura") }),
-                    Description = Localization.Message.Join("\n", Localization.Message.Raw(Combat.ZoneShapeText.Describe(aura.Shape, aura: true)),
-                        Localization.Message.Raw(description)).Resolve(),
+                    Name = Loc.T("zones.source_shape", new { name = WorldObjectNames.Totem(aura.Data),
+                        shape = ZoneShapeText.Name(null, aura: true) }),
+                    Description = Message.Join("\n", Message.Raw(ZoneShapeText.Dimensions(aura.Shape)),
+                        Message.Raw(Loc.T(aura.Hostile ? "threat.hostile_aura" : "threat.friendly_aura")),
+                        Message.Raw(GameText.Key(aura.Aura.NameKey)), Message.Raw(description)).Resolve(),
                     Position = new Vector3((float)edge.X, 0, (float)edge.Z) };
+                if (includeDetails)
+                    item.Description = Message.Join("\n",
+                        Message.Raw(ZoneDetails.Affecting(world, target => AuraZones.Affects(aura, target, world))),
+                        Message.Raw(item.Description)).Resolve();
                 item.Nodes.Add("combat.auras");
                 items.Add(item);
             }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using InkboundAccess.Buffers;
 
 internal static class Program
@@ -65,7 +66,10 @@ internal static class Program
         buffers.AutoSelect();
         Check(buffers.Run(BufferCommand.NextLine).Text == "Apply", "Focus identity change selects new buffer");
         using (buffers.Register(() => throw new InvalidOperationException("fixture"), 0))
+        {
+            buffers.AutoSelect();
             Check(buffers.Run(BufferCommand.FirstLine).Text == "Apply", "Broken collector leaves others available");
+        }
         Check(errors == 1, "Collector failure reported");
         live.Clear();
         other.Dispose();
@@ -115,6 +119,236 @@ internal static class Program
             Check(filtered.Run(BufferCommand.FirstLine).Label == "Valid", "Automatic preference skips filtered empty and failing buffers");
             Check(filtered.Run(BufferCommand.Next).Label == "Valid", "Cycling skips filtered empty and failing buffers");
         }
+        var shortcuts = new BufferCollection();
+        ReviewBuffer Named(string name) => new ReviewBuffer(name, name, () => new[] { name + " first", name + " second" });
+        var player = new List<ReviewBuffer> { Named("Player") };
+        var scanner = new List<ReviewBuffer>();
+        var cursor = new List<ReviewBuffer> { Named("Cursor") };
+        var middle = Enumerable.Range(1, 7).Select(i => Named("Other " + i)).ToList();
+        // Deliberately register out of order; slots must keep the named sources fixed.
+        shortcuts.Register(() => new[] { Named("Events") }, 20, BufferSlot.Events);
+        shortcuts.Register(() => new[] { Named("Run") }, 10, BufferSlot.Run);
+        shortcuts.Register(() => middle, 1);
+        shortcuts.Register(() => new[] { Named("Chat") }, 15, BufferSlot.Chat);
+        shortcuts.Register(() => cursor, 3, BufferSlot.NavigationCursor);
+        shortcuts.Register(() => scanner, 2, BufferSlot.Scanner);
+        shortcuts.Register(() => player, 6, BufferSlot.Player);
+        Check(shortcuts.SelectShortcut(0).Label == "Player", "Alt+1 selects Player");
+        Check(shortcuts.SelectShortcut(1) == null, "Missing Scanner does not select Cursor");
+        Check(shortcuts.Run(BufferCommand.NextLine).Text == "Player second", "Unavailable shortcut preserves selected buffer and line");
+        Check(shortcuts.SelectShortcut(2).Label == "Cursor", "Alt+3 selects Cursor despite missing Scanner");
+        for (int i = 3; i <= 8; i++)
+            Check(shortcuts.SelectShortcut(i).Label == "Other " + (i - 2), "Middle shortcut " + (i + 1));
+        Check(shortcuts.SelectShortcut(9).Label == "Run", "Alt+0 selects Run regardless of middle count");
+        Check(shortcuts.SelectShortcut(10).Label == "Chat", "Alt+minus selects Chat");
+        Check(shortcuts.SelectShortcut(11).Label == "Events", "Alt+equals selects Events");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Player", "Events wraps to first fixed slot");
+        shortcuts.SelectShortcut(2);
+        for (int i = 1; i <= 7; i++) Check(shortcuts.Run(BufferCommand.Next).Label == "Other " + i, "Cycle includes every middle buffer");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Run", "Run follows all middle sources");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Chat", "Chat follows Run");
+        Check(shortcuts.Run(BufferCommand.Next).Label == "Events", "Events is last");
+        shortcuts.Register(() => new[] { Named("Added later") }, 1);
+        shortcuts.SelectShortcut(9);
+        Check(shortcuts.Run(BufferCommand.Previous).Label == "Added later", "Later registrations cannot displace final sources");
+        middle.Clear();
+        Check(shortcuts.SelectShortcut(3).Label == "Added later", "Middle shortcuts follow currently available sources");
+        Check(shortcuts.SelectShortcut(4) == null, "Unavailable middle shortcut does not select Run");
+        scanner.Add(Named("Scanner"));
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Appearing Scanner occupies its fixed shortcut");
+        shortcuts.Run(BufferCommand.NextLine);
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Direct selection restarts first line");
+        scanner.Clear(); player.Clear(); cursor.Clear();
+        Check(shortcuts.SelectShortcut(0) == null && shortcuts.SelectShortcut(1) == null && shortcuts.SelectShortcut(2) == null,
+            "All absent fixed sources remain absent while other buffers are active");
+        CheckPositions();
+        CheckSelectiveReading();
+        CheckSourceDiscovery();
         Console.WriteLine($"{_checks} buffer checks passed");
+    }
+
+    private static void CheckSourceDiscovery()
+    {
+        var collected = new int[4];
+        var read = new int[4];
+        var review = new BufferCollection();
+        void Source(int index, int priority, BufferSlot slot)
+        {
+            string key = "source:" + index;
+            review.Register(() => {
+                collected[index]++;
+                return new[] { new ReviewBuffer(key, key, () => { read[index]++; return new[] { key, "Detail" }; }) };
+            }, priority, slot, candidate => candidate == key);
+        }
+        Source(0, 6, BufferSlot.Player); Source(1, 2, BufferSlot.Scanner);
+        Source(2, 4, BufferSlot.Other); Source(3, 15, BufferSlot.Chat);
+        review.AutoSelect();
+        Check(collected.SequenceEqual(new[] { 0, 1, 0, 0 }) && read.SequenceEqual(collected),
+            "Automatic selection discovers only the source needed by priority");
+        Array.Clear(collected, 0, 4); Array.Clear(read, 0, 4);
+        review.SelectShortcut(0);
+        Check(collected.SequenceEqual(new[] { 1, 0, 0, 0 }) && read.SequenceEqual(collected),
+            "Fixed shortcuts skip unrelated source discovery as well as rendering");
+        Array.Clear(collected, 0, 4); Array.Clear(read, 0, 4);
+        review.Run(BufferCommand.NextLine);
+        Check(collected.SequenceEqual(new[] { 1, 0, 0, 0 }) && read.SequenceEqual(collected),
+            "Reviewing a line resolves only the selected source");
+        Array.Clear(collected, 0, 4); Array.Clear(read, 0, 4);
+        Check(review.Run(BufferCommand.Previous).Label == "source:3"
+            && collected.SequenceEqual(new[] { 1, 0, 0, 1 }) && read.SequenceEqual(collected),
+            "Reverse wrap discovers the current and adjacent source without traversing the middle");
+        Array.Clear(collected, 0, 4); Array.Clear(read, 0, 4);
+        Check(review.Run(BufferCommand.Next).Label == "source:0"
+            && collected.SequenceEqual(new[] { 1, 0, 0, 1 }) && read.SequenceEqual(collected),
+            "Forward wrap preserves fixed-slot order with lazy source discovery");
+
+        var fallback = new BufferCollection();
+        bool available = true;
+        fallback.Register(() => available ? new[] { new ReviewBuffer("shared", "Original", () => new[] { "Original" }) }
+            : Array.Empty<ReviewBuffer>(), 10, BufferSlot.Chat); // Unknown keys remain eligible for duplicate ownership.
+        fallback.Register(() => new[] { new ReviewBuffer("shared", "Replacement", () => new[] { "Replacement" }) },
+            1, BufferSlot.Player, key => key == "shared");
+        Check(fallback.SelectShortcut(0) == null && fallback.SelectShortcut(10).Text == "Original",
+            "An earlier arbitrary-key provider retains ownership over a declared provider");
+        available = false;
+        Check(fallback.SelectShortcut(0).Text == "Replacement", "Source discovery checks fresh availability on the next gesture");
+
+        int errors = 0;
+        var brokenFilter = new BufferCollection(_ => errors++);
+        brokenFilter.Register(() => new[] { new ReviewBuffer("key", "Valid", () => new[] { "Current" }) },
+            1, BufferSlot.Player, key => throw new Exception("Fixture"));
+        Check(brokenFilter.SelectShortcut(0).Text == "Current" && errors == 1,
+            "A failed key filter falls back to ordinary source discovery");
+    }
+
+    private static void CheckSelectiveReading()
+    {
+        var reads = new int[4];
+        var keysRead = new int[4];
+        var live = new[] { "Player", "Scanner", "Hazard", "Chat" };
+        ReviewBuffer Buffer(int index) => new ReviewBuffer("selective:" + index, live[index], () =>
+        {
+            reads[index]++;
+            return new[] { live[index], "Detail" };
+        }, getLineKeys: () => { keysRead[index]++; return new[] { "name", "detail" }; });
+        var review = new BufferCollection();
+        review.Register(() => new[] { Buffer(0) }, 6, BufferSlot.Player);
+        review.Register(() => new[] { Buffer(1) }, 2, BufferSlot.Scanner);
+        review.Register(() => new[] { Buffer(2) }, 4);
+        review.Register(() => new[] { Buffer(3) }, 15, BufferSlot.Chat);
+        review.AutoSelect();
+        Check(reads.SequenceEqual(new[] { 0, 1, 0, 0 }) && keysRead.SequenceEqual(reads),
+            "Automatic selection renders only its highest-priority available buffer");
+        Array.Clear(reads, 0, reads.Length); Array.Clear(keysRead, 0, keysRead.Length);
+        review.SelectShortcut(0);
+        Check(reads.SequenceEqual(new[] { 1, 0, 0, 0 }) && keysRead.SequenceEqual(reads),
+            "A direct shortcut does not render unrelated world, hazard or history text");
+        Array.Clear(reads, 0, reads.Length);
+        live[0] = "Updated player";
+        Check(review.Run(BufferCommand.FirstLine).Text == "Updated player"
+            && reads.SequenceEqual(new[] { 1, 0, 0, 0 }), "Line review reads current selected content only");
+        Array.Clear(reads, 0, reads.Length);
+        Check(review.Run(BufferCommand.Next).Label == "Scanner"
+            && reads.SequenceEqual(new[] { 1, 1, 0, 0 }), "Cycling renders the current buffer and next candidate only");
+        Array.Clear(reads, 0, reads.Length);
+        Check(review.SelectShortcut(11) == null && reads.All(count => count == 0),
+            "An unavailable fixed shortcut does not render other slots");
+
+        int emptyReads = 0, validReads = 0;
+        var duplicates = new BufferCollection(filterLine: text => text == "markup" ? "" : text);
+        duplicates.Register(() => new[] { new ReviewBuffer("same", "Empty", () =>
+            { emptyReads++; return new[] { "markup" }; }) }, 0, BufferSlot.Chat);
+        duplicates.Register(() => new[] { new ReviewBuffer("same", "Fallback", () =>
+            { validReads++; return new[] { "Live", "Detail" }; }) }, 1, BufferSlot.Player);
+        Check(duplicates.SelectShortcut(0).Label == "Fallback" && emptyReads == 1 && validReads == 1,
+            "A filtered duplicate permits its later provider in another slot");
+        emptyReads = validReads = 0;
+        Check(duplicates.Run(BufferCommand.Next).Text == "Live" && emptyReads == 1 && validReads == 1,
+            "Duplicate resolution and cycle wrapping share one content snapshot per gesture");
+        Check(duplicates.SelectShortcut(10) == null, "A failed earlier duplicate cannot borrow its replacement's slot");
+        var winner = new BufferCollection();
+        winner.Register(() => new[] { new ReviewBuffer("same", "First", () => new[] { "First" }) }, 10, BufferSlot.Chat);
+        winner.Register(() => new[] { new ReviewBuffer("same", "Later", () => throw new Exception("Unused duplicate")) }, 0, BufferSlot.Player);
+        Check(winner.SelectShortcut(0) == null && winner.SelectShortcut(10).Text == "First",
+            "The first nonempty duplicate retains ownership across slots and priorities");
+
+        int failingReads = 0;
+        var failing = new BufferCollection();
+        failing.Register(() => new[] {
+            new ReviewBuffer("broken", "Broken", () => { failingReads++; throw new Exception("Fixture"); }),
+            new ReviewBuffer("ok", "OK", () => new[] { "Current" }) }, 0);
+        failing.AutoSelect("broken");
+        Check(failingReads == 1 && failing.Run(BufferCommand.FirstLine).Text == "Current",
+            "A failed preference is attempted once before falling back in that operation");
+    }
+
+    private static void CheckPositions()
+    {
+        var review = new BufferCollection();
+        var chat = new List<(string Key, string Text)> { ("a", "A"), ("b", "B"), ("c", "C") };
+        var events = new List<string> { "X", "Y" };
+        bool available = true;
+        review.Register(() => available ? new[] { new ReviewBuffer("chat", "Chat",
+            () => chat.Count == 0 ? new[] { "No messages" } : chat.Select(row => row.Text).ToArray(),
+            defaultPosition: -1, rememberPosition: true, getLineKeys: () => chat.Select(row => row.Key).ToArray()) }
+            : Array.Empty<ReviewBuffer>(), 1, BufferSlot.Chat);
+        review.Register(() => available ? new[] { new ReviewBuffer("events", "Events", () => events.ToArray(),
+            defaultPosition: -1, rememberPosition: true) } : Array.Empty<ReviewBuffer>(), 2, BufferSlot.Events);
+        Check(review.SelectShortcut(10).Text == "C", "Chat starts at its configured last entry");
+        Check(review.Run(BufferCommand.PreviousLine).Text == "B", "Chat reviews older entries from the bottom");
+        Check(review.SelectShortcut(11).Text == "Y", "Events independently starts at its last entry");
+        Check(review.Run(BufferCommand.PreviousLine).Text == "X", "Events can remember an older entry");
+        Check(review.SelectShortcut(10).Text == "B", "Direct Chat shortcut restores its position");
+        Check(review.Run(BufferCommand.Next).Text == "X", "Cycling restores Events independently");
+        Check(review.Run(BufferCommand.Previous).Text == "B", "Reverse cycling restores Chat");
+        chat.Add(("d", "D"));
+        Check(review.SelectShortcut(10).Text == "B", "New messages do not move a remembered position");
+        chat.RemoveAt(0);
+        Check(review.SelectShortcut(10).Text == "B", "Earlier eviction/filtering preserves the selected entry by ID");
+        chat[0] = ("b", "B updated");
+        Check(review.SelectShortcut(10).Text == "B updated", "Remembering uses entry identity rather than mutable text");
+        review.AutoSelect("events"); review.AutoSelect("chat");
+        Check(review.Run(BufferCommand.NextLine).Text == "C", "Silent focus/context selection retains the saved review position");
+        Check(review.Run(BufferCommand.LastLine).Text == "D", "End still jumps to the newest entry");
+        Check(review.Run(BufferCommand.FirstLine).Text == "B updated", "Home still jumps to the oldest retained entry");
+        chat.Clear();
+        Check(review.SelectShortcut(10).Text == "No messages", "Empty-history placeholders remain reviewable");
+        chat.AddRange(new[] { ("b", "B restored"), ("c", "C"), ("d", "D") });
+        Check(review.SelectShortcut(10).Text == "B restored", "An empty/filter placeholder does not overwrite the saved real entry");
+        available = false;
+        Check(review.Run(BufferCommand.Next) == null, "All buffers can temporarily disappear");
+        available = true;
+        Check(review.SelectShortcut(10).Text == "B restored", "Temporary unavailability retains remembered positions");
+        review.Reset();
+        Check(review.SelectShortcut(10).Text == "D", "Explicit reset clears remembered positions");
+        review.Run(BufferCommand.PreviousLine);
+        chat.RemoveAll(row => row.Key == "c");
+        Check(review.SelectShortcut(10).Text == "D", "Removed selected entry falls back to the clamped saved index");
+        chat.RemoveAt(1);
+        Check(review.SelectShortcut(10).Text == "B restored", "Shrinking history clamps remembered positions");
+
+        var initial = new BufferCollection();
+        var lines = new List<string>();
+        initial.Register(() => new[] { new ReviewBuffer("initial", "Initial",
+            () => lines.Count == 0 ? new[] { "Empty" } : lines.ToArray(), defaultPosition: -1, rememberPosition: true,
+            getLineKeys: () => lines.ToArray()) }, 1, BufferSlot.Chat);
+        Check(initial.SelectShortcut(10).Text == "Empty", "First access can happen before history exists");
+        lines.AddRange(new[] { "One", "Two", "Three" });
+        Check(initial.SelectShortcut(10).Text == "Three", "First real history access still defaults to the bottom");
+
+        var defaults = new BufferCollection();
+        defaults.Register(() => new[] { new ReviewBuffer("custom", "Custom", () => new[] { "First", "Middle", "Last" },
+            defaultPosition: 1) }, 1, BufferSlot.Chat);
+        Check(defaults.SelectShortcut(10).Text == "Middle", "Shared default position supports an arbitrary line");
+        defaults.Run(BufferCommand.NextLine);
+        Check(defaults.SelectShortcut(10).Text == "Middle", "Unremembered buffers return to their configured default");
+
+        var filtered = new BufferCollection(filterLine: text => text == "markup" ? "" : text);
+        var keyed = new List<(string Key, string Text)> { ("blank", "markup"), ("one", "One"), ("two", "Two") };
+        filtered.Register(() => new[] { new ReviewBuffer("keyed", "Keyed", () => keyed.Select(row => row.Text).ToArray(),
+            defaultPosition: -1, rememberPosition: true, getLineKeys: () => keyed.Select(row => row.Key).ToArray()) }, 1, BufferSlot.Chat);
+        filtered.SelectShortcut(10); filtered.Run(BufferCommand.PreviousLine);
+        keyed.RemoveAt(0);
+        Check(filtered.SelectShortcut(10).Text == "One", "Text filtering keeps entry IDs aligned with visible lines");
     }
 }

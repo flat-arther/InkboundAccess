@@ -7,7 +7,7 @@ activation or close key does not repeat the action; navigation retains held-key 
 shared by normal gameplay and run results. There is no enclosing panel or Tab navigation.
 Each populated native slot is a button reading its equipped emote name and slot, with the
 game's description where supplied. Unassigned slots are omitted. Native slot order is retained:
-end-turn, victory, regular slots 1 through 8, then defeat. Manage equipped emotes and Close follow.
+end-turn, victory, regular slots 1 through 8, then defeat. Manage equipped emotes follows.
 
 Equipped emote buttons include [audited static icon descriptions](cosmetic-artwork.md)
 directly in their accessible tooltips. The standard Interface buffer can review the
@@ -18,11 +18,11 @@ tooltip. Reading the icon does not play the emote or describe its animation.
 | F3 in gameplay, Equipment, Party or Menu | Open through the native HUD emote button (`OpenEmotes`) |
 | F3 in run results | Open through the native results Emotes button, using the same remappable chord |
 | F3 in Emotes | Close; follows the configured OpenEmotes chord |
-| Up / Down | Browse equipped emotes, Manage equipped emotes and Close |
+| Up / Down | Browse equipped emotes and Manage equipped emotes |
 | Home / End, Page Up / Page Down | Jump within the list |
 | Enter / Space on an emote | Play through its current native slot handler; the game closes the wheel |
 | Enter / Space on Manage equipped emotes | Close the wheel, then open Cosmetics directly at its first emote-slot dropdown |
-| Escape or Close | Close through the native callback and restore underlying focus |
+| Escape | Close through the native callback and restore underlying focus |
 
 F3 is remappable through `InputBindings.json`. Object sonar is configured through F12; its former
 Ctrl+F3/Ctrl+F4 toggles are retired. Menu also exposes Emotes, and run results retain their native

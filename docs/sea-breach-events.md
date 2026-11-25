@@ -15,10 +15,9 @@ for another Sea Breach room; it cannot appear during unrelated combat or block
 other pending concepts. Completion and pending state use the existing per-profile
 explanation store. See [Tutorials](tutorials.md).
 
-Outside the event dialog, scanner and cursor readouts name choice objects from the current
-native event choice states when their ordinary hover names are blank. Native instance matching
-keeps repeated choice prefabs associated with the correct choice title. Unnamed narrator-only
-characters use an accessibility label, "Sea Breach character"; see [World scanner](scanner.md).
+Use the scanner to find and approach the Sea Breach event interaction, then review and select
+choices in the dialog. World readouts skip the underlying choice objects. Unnamed narrator-only
+characters use the accessibility label "Sea Breach character". See [World scanner](scanner.md).
 
 ## Implementation and investigation
 

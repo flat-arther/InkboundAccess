@@ -14,10 +14,9 @@ namespace InkboundAccess.Screens
     {
         private static Panel _root;
         private static ListWidget _events;
-        private static Widget _previousRoot;
-        private static UIManager.FocusCapture _previousFocus;
         private static int _revision = -1;
         private static int _settingsRevision = -1;
+        internal static readonly EventViewFilters ViewFilters = new EventViewFilters();
 
         internal static void Initialize()
         {
@@ -31,20 +30,30 @@ namespace InkboundAccess.Screens
         internal static void Open()
         {
             if (_root?.Manager != null) return;
-            GameEventLog.Flush();
+            GameEventLog.FlushCurrency();
             var manager = UIManager.Instance;
-            _previousRoot = manager.ActiveRoot;
-            _previousFocus = manager.CaptureFocus(_previousRoot);
             _root = new Panel("events") { Label = new Dynamic<string>(() => Loc.T("log.title")),
                 Layer = (manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max()) + 1 };
             _events = _root.Add(new ListWidget("events:list") { Label = new Dynamic<string>(() => Loc.T("log.entries")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
             var filters = _root.Add(new ListWidget("events:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
-            foreach (var entry in GameEventLog.OutputSettings)
+            foreach (var type in EventTypes.All)
             {
-                var setting = entry;
-                filters.Add(EventOutputControls.Create("events:filter:" + setting.Definition.Key, setting,
-                    new Dynamic<string>(() => Loc.T("log.filter." + setting.Definition.Key))));
+                var category = type;
+                filters.Add(new Checkbox("events:filter:" + category) {
+                    Label = new Dynamic<string>(() => Loc.T("log.filter." + category)),
+                    ValueGetter = () => ViewFilters.Shows(category),
+                    ValueSetter = value => { ViewFilters.Set(category, value); ScreenLifecycle.Schedule(Tick); }
+                });
+            }
+            foreach (var participant in EventTypes.Participants)
+            {
+                var person = participant;
+                filters.Add(new Checkbox("events:filter:" + person) {
+                    Label = new Dynamic<string>(() => Loc.T("log.filter." + person)),
+                    ValueGetter = () => ViewFilters.Shows(person),
+                    ValueSetter = value => { ViewFilters.Set(person, value); ScreenLifecycle.Schedule(Tick); }
+                });
             }
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "log.close", Action = e => { e.Prevent(); Close(); } });
@@ -57,18 +66,14 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null) return;
-            manager.Batch(() =>
-            {
-                manager.Remove(_root.Id, destroy: true, announce: false);
-                if (_previousRoot?.Manager == manager) manager.RestoreFocus(_previousRoot, _previousFocus);
-            });
-            _root = null; _events = null; _previousRoot = null; _previousFocus = null;
+            manager.Remove(_root.Id, destroy: true);
+            _root = null; _events = null;
         }
 
         internal static void Tick()
         {
             if (_root?.Manager == null) return;
-            if (_revision != GameEventLog.Journal.Revision || _settingsRevision != GameEventLog.SettingsRevision)
+            if (_revision != GameEventLog.Journal.Revision || _settingsRevision != ViewFilters.Revision)
                 UIManager.Instance.Batch(Refresh, announce: false);
         }
 
@@ -77,8 +82,8 @@ namespace InkboundAccess.Screens
             var manager = UIManager.Instance;
             var focus = manager?.CaptureFocus(_events);
             _revision = GameEventLog.Journal.Revision;
-            _settingsRevision = GameEventLog.SettingsRevision;
-            var entries = GameEventLog.Journal.Entries.Where(GameEventLog.Visible).ToArray();
+            _settingsRevision = ViewFilters.Revision;
+            var entries = GameEventLog.Journal.Entries.Where(ViewFilters.Matches).ToArray();
             var keep = entries.Select(e => "events:entry:" + e.Id).ToHashSet();
             if (entries.Length == 0) keep.Add("events:empty");
             foreach (var child in _events.GetChildren()) if (!keep.Contains(child.Id)) _events.Remove(child, destroy: true);

@@ -11,9 +11,17 @@ View. Tab and Shift+Tab move between gameplay, Equipment, Party and Menu; Escape
 This is the local player's HUD. The [Party tree](party-hud.md) follows it and combines member
 status with teammate build inspection.
 
+Content follows the native hand's changed-content `UpdatePile`, inventory `SetItem`, swap/lock
+and world/locale events. The every-frame `UpdateAbilities` wrapper schedules no accessible work.
+The root and surviving rows stay mounted; focus is captured/restored only when slot identities
+or detail children change. Live input/transaction locks still govern activation. The two-call
+`scripts/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
+one refresh repairs current text without replacing controls or capturing/moving focus.
+
 The tree has three initially collapsed categories followed by a trinket leaf, in this order:
 
-- Bindings: five slots, with current name, adjusted Will cost, base cooldown, remaining cooldown,
+- Bindings: five slots, with current name (immediately followed by **critical** when charged,
+  for example **Bonk, critical**), adjusted Will cost, base cooldown, remaining cooldown,
   full effect text and ascended state. Expand a binding to review its augments, including rarity
   and effect descriptions. Enter/Space on a binding or an augment child selects that binding.
 - Consumables: two slots, including empty slots. Each occupied row reads its name, rarity and effect
@@ -21,7 +29,7 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
   action buttons.
 - Vestiges: seven slots, with name, rarity, combined primary/dynamic attribute totals and effect
   descriptions. Expand a vestige for its set names; use its custom buffer for current counts
-  and all threshold breakdowns, as in draft and replacement buffers. Vestiges and their set rows have no activation handler.
+  and all threshold breakdowns, as in draft and replacement buffers. Focus a vestige slot to drop it with Delete.
 - Trinket: equipped trinket name, with a live description and the native referenced counter where
   supplied, or No trinket. This is read-only and resolves current state on each read.
 
@@ -31,13 +39,16 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Up / Down | Browse visible tree rows |
 | Right / Left | Expand/enter details or return/collapse |
 | Enter / Space | Select a binding (including from an augment child), or use a consumable |
+| Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`); the same action works on valid native item contexts in other screens |
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
-| Delete on a consumable | Drop through the native inventory handler |
+| Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
 | 6 / 7 in gameplay | Use consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
 
-Number actions remain remappable through `InputBindings.json`. Their registration and activation
+Number actions and the Equipment-only ping action remain remappable through `InputBindings.json`.
+See [Multiplayer pings](pings.md) for persistent chat entries and item review details.
+Number-action registration and activation
 now belong to `EquipmentHud`; navigation no longer sends direct binding activation events. Both
 tree and shortcut activation submit the native hand's game button, preserving the game's selection
 logic and its selection sound. Successful submissions silently focus the gameplay View. HUD focus
@@ -48,10 +59,11 @@ Consumable movement uses the same `WorldCommandSwapInventorySlots` as native dra
 requires two valid occupied inventory slots, so it exchanges two carried items; it cannot move an
 item into an empty slot. At an outer boundary, movement does nothing. After the native inventory
 reflects a swap, focus follows the moved item to its destination slot. Drop uses
-`OnItemGamepadDropped`; the game remains authoritative about combat and item drop restrictions.
+`OnItemGamepadDropped`. Combat, protected items and certain status effects can block a drop.
 Use follows the native selection handler, including combat-only consumable checks.
 
-Rows refresh from current game state on Unity's thread. Unchanged occupants retain their widgets,
+Native hand data/swap updates refresh rows on Unity's thread. There is no periodic rebuild timer.
+Unchanged occupants retain their widgets,
 expansion and focus; changed occupants replace rows and invalidate deferred activation. Actions
 re-resolve native entity/inventory/binding handles and check native readiness, swap mode, and the
 active root. World shortcuts apply while gameplay View has focus, not while browsing the tree.

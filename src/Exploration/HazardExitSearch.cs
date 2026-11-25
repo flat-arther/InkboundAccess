@@ -5,7 +5,7 @@ using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
 
 namespace InkboundAccess.Exploration
 {
-    // Bounded one-meter survey, like Grimdark. Native navigation supplies point/link eligibility.
+    // Bounded one-meter survey, like Grimdark. Native navigation supplies point eligibility only.
     // Only copied grid identities and points survive a search; no native state is retained.
     internal sealed class HazardExitSearch
     {
@@ -13,8 +13,7 @@ namespace InkboundAccess.Exploration
         {
             internal HashSet<Cell> Cells;
             internal Cell Entry;
-            internal Point Destination, Waypoint;
-            internal List<Point> Route;
+            internal Point Destination;
             internal double Distance;
         }
 
@@ -33,11 +32,10 @@ namespace InkboundAccess.Exploration
         internal void Clear() => Exits.Clear();
 
         internal void Update(HazardField field, Point origin, double radius,
-            Func<Point, bool> allowed, Func<Point, Point, bool> link)
+            Func<Point, bool> allowed)
         {
             radius = Math.Min(15, Math.Max(1, radius));
             var kinds = new Dictionary<Cell, int>(); // 0 wall, 1 danger, 2 clear
-            var parents = new Dictionary<Cell, Cell>();
             var walks = new Dictionary<Cell, double>();
             var exits = new List<Cell>();
             var queue = new Queue<Cell>();
@@ -48,16 +46,16 @@ namespace InkboundAccess.Exploration
                 value = ZoneBoundary.Length(p - origin) > radius || !allowed(p) ? 0 : field.Contains(p) ? 1 : 2;
                 kinds.Add(c, value); return value;
             }
-            // Connect the actual listener to surrounding fixed-grid vertices. A snapped start
-            // must never teleport through a wall or pretend an off-mesh cursor can escape.
+            // Seed surrounding grid vertices without obstacle or route checks. The listener
+            // must still be on-mesh and within movement limits.
             if (!allowed(origin)) { Clear(); return; }
             int ox = (int)Math.Floor(origin.X), oz = (int)Math.Floor(origin.Z);
             for (int x = ox; x <= ox + 1; x++)
                 for (int z = oz; z <= oz + 1; z++)
                 {
                     var c = new Cell(x, z);
-                    if (Kind(c) == 0 || !link(origin, c.Point)) continue;
-                    walks[c] = ZoneBoundary.Length(c.Point - origin); parents[c] = c;
+                    if (Kind(c) == 0) continue;
+                    walks[c] = ZoneBoundary.Length(c.Point - origin);
                     if (Kind(c) == 1) queue.Enqueue(c); else exits.Add(c);
                 }
             while (queue.Count > 0)
@@ -66,8 +64,8 @@ namespace InkboundAccess.Exploration
                 foreach (var step in Steps)
                 {
                     var n = new Cell(c.X + step.X, c.Z + step.Z);
-                    if (walks.ContainsKey(n) || Kind(n) == 0 || !link(c.Point, n.Point)) continue;
-                    walks[n] = walks[c] + 1; parents[n] = c;
+                    if (walks.ContainsKey(n) || Kind(n) == 0) continue;
+                    walks[n] = walks[c] + 1;
                     if (Kind(n) == 1) queue.Enqueue(n); else exits.Add(n);
                 }
             }
@@ -88,7 +86,7 @@ namespace InkboundAccess.Exploration
                     {
                         var n = new Cell(c.X + step.X, c.Z + step.Z);
                         if (labels.ContainsKey(n) || Kind(n) != 2
-                            || !field.ClearSegment(c.Point, n.Point) || !link(c.Point, n.Point)) continue;
+                            || !field.ClearSegment(c.Point, n.Point)) continue;
                         labels[n] = id; queue.Enqueue(n);
                     }
                 }
@@ -113,15 +111,6 @@ namespace InkboundAccess.Exploration
             foreach (var exit in ordered.Take(4))
             {
                 exit.Destination = exit.Entry.Point;
-                // Aim at the first visible portion of the actual route, rather than sounding
-                // through an intervening wall toward its final destination.
-                var route = new List<Cell>();
-                var c = exit.Entry;
-                while (true) { route.Add(c); var parent = parents[c]; if (parent.Equals(c)) break; c = parent; }
-                exit.Route = route.Select(cell => cell.Point).Reverse().ToList();
-                exit.Waypoint = route[route.Count - 1].Point;
-                for (int i = route.Count - 1; i >= 0; i--)
-                { if (!link(origin, route[i].Point)) break; exit.Waypoint = route[i].Point; }
                 Exits.Add(exit);
             }
         }

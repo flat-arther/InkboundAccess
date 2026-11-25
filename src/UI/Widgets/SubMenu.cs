@@ -48,7 +48,8 @@ namespace InkboundAccess.UI.Widgets
             return base.GetDefaultChild();
         }
 
-        public override Widget GetEntryChild(int direction) => GetDefaultChild();
+        public override Widget GetEntryChild(int direction) =>
+            !Expanded || (LastFocusedChild == null && LastFocusedKey == null) ? null : base.GetEntryChild(direction);
 
         public void ClearDescent()
         {
@@ -76,13 +77,12 @@ namespace InkboundAccess.UI.Widgets
                 if (!value)
                 {
                     ClearDescent();
-                    if (Manager != null && HasFocus && !IsFocused) Manager.SetFocus(this, exact: true);
                     CollapseDescendants(this);
                 }
                 if (!silent) Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
                 Manager?.Changed(ChangeKind.State, this);
             }
-            if (Manager != null) Manager.Batch(Update);
+            if (Manager != null) Manager.Batch(Update, announce: !silent && announce);
             else Update();
             return true;
         }

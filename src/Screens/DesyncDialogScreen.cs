@@ -18,8 +18,6 @@ namespace InkboundAccess.Screens
         private static DesyncDialogScreenVisual _visual;
         private static Dialog _root;
         private static bool _pending;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled, string Text)> States =
-            new Dictionary<Widget, (bool, bool, string)>();
         private static bool Usable => _visual != null && _visual.IsVisible() && _visual.IsInteractable();
 
         private static void Guard(Action action)
@@ -65,17 +63,16 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             _visual = visual;
             var buttons = new List<Button>();
-            void Add(string id, GameUIButton native, bool close = false)
+            void Add(string id, GameUIButton native)
             {
                 buttons.Add(new Button("desync:" + id, () => Guard(() => Click(visual, native)))
                 {
-                    Label = new Dynamic<string>(() => close ? GameText.DialogOption("Close") : GameText.Label(native)),
+                    Label = new Dynamic<string>(() => GameText.Label(native)),
                 }.Mirror(native));
             }
             Add("cancel", visual.cancelButton);
             Add("continue", visual.continueButton);
             Add("quit", visual.quitButton);
-            Add("close", visual.xButton, close: true);
             var text = new StaticText("desync:text")
             {
                 Label = new Dynamic<string>(() => Text(visual)),
@@ -92,6 +89,7 @@ namespace InkboundAccess.Screens
                 Guard(Escape);
             });
             Sync();
+            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
             manager.Add(_root);
         }
 
@@ -99,29 +97,13 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null || manager == null) return;
-            var focus = manager.CaptureFocus(_root);
             manager.Batch(() =>
             {
                 _root.SetDefaultActionWidget(_root.GetActionButtons().Find(w => !w.IsHidden() && w.IsEnabled()));
-                bool changed = false;
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                    changed = true;
-                }
-                if (changed && focus != null) manager.RestoreFocus(_root, focus, announce: false);
+                _root.Refresh();
             });
         }
 
-        internal static void Tick() => Guard(() =>
-        {
-            if (_root == null) return;
-            if (_visual == null) { Shutdown(); return; }
-            Sync();
-        });
 
         internal static void Shutdown()
         {
@@ -129,7 +111,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _visual = null;
             _pending = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DesyncDialogScreen), "OnRegisterVisual")]

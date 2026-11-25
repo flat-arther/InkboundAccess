@@ -46,15 +46,16 @@ namespace InkboundAccess.Exploration
                 if (entry.Value is string value) target[entry.Key] = value;
         }
 
-        public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); QuestMarkers.Clear(); }
+        public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); }
 
         public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
-            Vector3? comparisonOrigin = null)
+            Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToCombatArea = true)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
             var local = app.GetNetworkRo().LocalEntityHandleInWorld;
             var board = world.GetWorldBoardDBRo();
+            var area = limitToCombatArea ? CombatArea.ForPlayer(world, local) : default;
             var viewers = app.GetAppViewersDBRo();
             var library = app.AssetLibrary;
             GameText.Localization = app.GetLocalizationRo();
@@ -64,7 +65,6 @@ namespace InkboundAccess.Exploration
                 comparisonOrigin.HasValue ? new FixVec2(origin.x.ToFix(), origin.z.ToFix()) : board.GetEntityPosition(local), contacts);
             var items = new List<ScanItem>();
             var markers = QuestMarkers.Collect(app, world);
-            Dictionary<int, string> choiceNames = null;
             foreach (var handle in board.GetEntityInWorlds())
             {
                 if (handle == local && !includeLocal) continue;
@@ -74,6 +74,8 @@ namespace InkboundAccess.Exploration
                     bool markerDecoration = type == EntityType.Decoration && markers.ContainsKey(handle.Handle);
                     if (!markerDecoration && type != EntityType.Unit && type != EntityType.Interactable && type != EntityType.Loot
                         && type != EntityType.Pickup && type != EntityType.Totem && type != EntityType.CombatZone) continue;
+                    if (area.Active && (type == EntityType.CombatZone ? handle != area.Zone
+                        : !area.Allows(board.GetEntityPosition(handle)))) continue;
                     if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
                     var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
                     if (item == null) continue;
@@ -97,13 +99,10 @@ namespace InkboundAccess.Exploration
                             world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
                         item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
                     }
-                    if (type == EntityType.Interactable && string.IsNullOrWhiteSpace(item.Name))
-                    {
-                        if (choiceNames == null) choiceNames = WorldObjectNames.SeaBreachChoices(world, local,
-                            app.GetWorldClientRo().GetWorldEngineRo(), library);
-                        if (choiceNames.TryGetValue(handle.Handle, out var choiceName)) item.Name = choiceName;
-                    }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
+                    if (type == EntityType.Interactable)
+                        item.Name = VotingChoices.Annotate(item.Name, handle,
+                            app.GetWorldClientRo().GetWorldStateRo(), local, library);
                     items.Add(item);
                 }
                 catch (Exception e)
@@ -113,7 +112,7 @@ namespace InkboundAccess.Exploration
             }
             RoomZones.Add(items, world, local, origin, compareAtOrigin: comparisonOrigin.HasValue);
             MovementAnchor.Add(items, world, local, origin);
-            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin);
+            if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin, includeZoneDetails);
             return items;
         }
 
@@ -191,14 +190,21 @@ namespace InkboundAccess.Exploration
                     break;
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
+                    // Check all authored states so a Sea Breach choice stays hidden after it is used.
+                    if (interactable.TryGetInteractionStateMachine(out var interaction, false)
+                        && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
+                        && !interaction.GetStates().Exists(entry => entry.CanInteract())) return null;
                     if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
                     // Resolve native per-player state, rather than treating a retained mesh as
                     // an available interaction. Open passages are handled separately above.
-                    if (InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
-                        world.GetInteractableDBRo(), out var machine, out var state)
-                        && machine.TryGetStateWrapper(state, out var wrapper, false)
+                    bool hasState = InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
+                        world.GetInteractableDBRo(), out var machine, out var state);
+                    if (hasState && machine.TryGetStateWrapper(state, out var wrapper, false)
                         && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
-                    ReadInteractableText(handle, interactable, world, library, item);
+                    ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
+                    if (hasState && interactable.HasCurrencyCost() && machine.ShouldShowCost(state))
+                        item.Description = Message.Join("\n", Message.Raw(InteractableCost(interactable)),
+                            Message.Raw(item.Description)).Resolve();
                     // Authored data IDs identify unnamed entrances and hub scenery. Game wording wins.
                     if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(interactable.Guid, out string nameKey))
                         item.Name = Loc.T(nameKey);
@@ -226,7 +232,7 @@ namespace InkboundAccess.Exploration
                         item.Description = GameText.Format(pickup.DescriptionKey, pickupContext);
                     item.Nodes.Add(pickup.IsPrimaryPickupOrb ? "items.orbs" : "items.pickups");
                     if (pickups.TryGetTurnCountUntilRemoved(handle, out int turns) && turns > 0)
-                        item.State = Loc.T("scanner.turns_remaining", new { turns });
+                        item.State = Loc.T(turns == 1 ? "scanner.turn_remaining" : "scanner.turns_remaining", new { turns });
                     break;
                 case EntityType.Totem:
                     if (!world.GetTotemDBRo().TryGetTotemDataGuid(handle, out var totemId)
@@ -262,13 +268,54 @@ namespace InkboundAccess.Exploration
                 return GameText.Format(item.DescriptionKey, context);
         }
 
+        private static string InteractableCost(Data.InteractableData data)
+        {
+            var costs = new Dictionary<CurrencyType, long>();
+            CurrencyHelper.GetCurrencyTypeToCostMap(data.CurrencyCost, costs);
+            var amounts = new List<Message>();
+            foreach (var cost in costs)
+            {
+                if (cost.Value <= 0) continue;
+                string currency = cost.Key switch
+                {
+                    CurrencyType.Run => GameIcons.CurrencyName("RunCurrency", cost.Value),
+                    CurrencyType.Gold => GameIcons.CurrencyName("GoldCurrency", cost.Value),
+                    CurrencyType.Trinket => Loc.T("conversation.currency.TrinketCurrency"),
+                    CurrencyType.PremiumCurrency => Loc.T("icon.vault_dust"),
+                    _ => null,
+                };
+                if (currency != null)
+                    amounts.Add(Message.Raw(Loc.T("format.resource_cost", new { amount = cost.Value, resource = currency })));
+            }
+            return amounts.Count == 0 ? null : Loc.T("scanner.cost", new { cost = Message.Join("\n", amounts.ToArray()) });
+        }
+
+        internal static string InteractableName(EntityHandle handle, WorldState.IReadonly world,
+            AssetLibrary library, LocalizationSystem.State.IReadonly localization, WorldStateChangeChannelingStarted vote = null)
+        {
+            if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data))
+            {
+                string fallback = GameText.Key(vote?.VillainData?.NameKey);
+                if (string.IsNullOrWhiteSpace(fallback)) fallback = GameText.Key(vote?.Chunk?.interactableNameLeadingToChunkOverride);
+                return string.IsNullOrWhiteSpace(fallback) ? GameText.Key(vote?.Stage?.NameKey) : fallback;
+            }
+            var item = new ScanItem();
+            ReadInteractableText(handle, data, world, library, localization, item, vote);
+            if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(data.Guid, out var key))
+                item.Name = Loc.T(key);
+            if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote?.Stage?.NameKey);
+            return item.Name;
+        }
+
         private static void ReadInteractableText(EntityHandle handle, Data.InteractableData data,
-            WorldState.IReadonly world, AssetLibrary library, ScanItem item)
+            WorldState.IReadonly world, AssetLibrary library, LocalizationSystem.State.IReadonly localization,
+            ScanItem item, WorldStateChangeChannelingStarted vote = null)
         {
             // Boss choices intentionally have empty hover labels. The native overhead UI
             // replaces those labels with a separate pending-boss preview panel.
             var villain = data.VillainData;
-            if (villain != null && world.GetWorldGenerationDBRo().TryFindPendingVillain(villain.Guid, out var pendingVillain))
+            if (villain != null && (vote?.VillainData != null
+                || world.GetWorldGenerationDBRo().TryFindPendingVillain(villain.Guid, out var pendingVillain)))
             {
                 item.Name = GameText.Key(villain.NameKey);
                 if (DifficultyHelper.TryGetBossChallengeBuffAffix(villain.VillainUnit, world, library, out var buff)
@@ -283,7 +330,7 @@ namespace InkboundAccess.Exploration
                 return;
             }
             item.Name = GameText.Key(OverheadScreen.GetInteractableHoverTextKey(
-                handle, data, world, Application.GetLocalizationRo(), library));
+                handle, data, world, localization, library));
             item.Description = GameText.Key(data.DescriptionKey);
             if (string.IsNullOrWhiteSpace(item.Name) && data.StageToTransitionTo != null)
             {
@@ -291,9 +338,11 @@ namespace InkboundAccess.Exploration
                 item.Description = GameText.Key(data.StageToTransitionTo.DescriptionKey);
             }
 
-            if (string.IsNullOrEmpty(data.GameplayTagForChunkSelection)
-                || !world.GetWorldGenerationDBRo().TryGetPendingChunkChoiceForInteractable(handle, out var choice)
-                || !library.TryGetData<Data.WorldGen.Chunk>(choice.GetChunkGuid(), out var chunk, false)) return;
+            if (string.IsNullOrEmpty(data.GameplayTagForChunkSelection)) return;
+            world.GetWorldGenerationDBRo().TryGetPendingChunkChoiceForInteractable(handle, out var choice);
+            var chunk = vote?.Chunk;
+            if (chunk == null && (choice == null
+                || !library.TryGetData<Data.WorldGen.Chunk>(choice.GetChunkGuid(), out chunk, false))) return;
 
             // Match OverheadScreen.TryUpdateNodeDisplay: an override keeps the base description;
             // otherwise combat rewards replace the description, never the entrance title.
@@ -302,7 +351,7 @@ namespace InkboundAccess.Exploration
             if (!string.IsNullOrEmpty(overrideKey)
                 && overrideKey != "EmptyString-00000000-00000000000000000000000000000000")
                 titleKey = overrideKey;
-            else if (choice.GetCombatRewardInteractables().Count > 0)
+            else if (choice != null && choice.GetCombatRewardInteractables().Count > 0)
             {
                 var descriptor = ShinyShoe.Ares.WorldGenRuntime.StageGeneratorConnectionDescriptorHelper
                     .ConnectionDescriptorWithGuid(choice.GetGameplayTag(), library);
@@ -315,7 +364,7 @@ namespace InkboundAccess.Exploration
                     TableEntryReference = "UI_OverheadScreen_MultipleRewards",
                 };
                 item.Description = TextUtil.StripRichText(OverheadScreen.GetCondensedLocalizedRewards(
-                    choice, format, Application.GetLocalizationRo(), library));
+                    choice, format, localization, library));
             }
             item.Name = GameText.Key(titleKey);
         }

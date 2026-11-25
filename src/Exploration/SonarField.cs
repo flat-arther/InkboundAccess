@@ -3,72 +3,113 @@ using System.Collections.Generic;
 
 namespace InkboundAccess.Exploration
 {
-    // Engine-free pulse scheduler: stable entity phases, actual same-cue spacing, no catch-up bursts.
-    internal sealed class SonarField
+    // Apply distance-based frequency immediately while retaining pending pulse progress.
+    internal sealed class SonarTrackingClock
     {
-        internal struct Candidate { internal int Id; internal string Cue; internal double Distance, Range; }
-        private sealed class Slot { internal double Due, Seen; internal Candidate Item; }
-        internal double NearPeriod = .5, FarPeriod = 1.6, NearDistance = 1, FarDistance = 25;
-        internal double Grace = 1.5, Gap = .06;
-        private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
-        private readonly Dictionary<string, double> _lastCue = new Dictionary<string, double>();
-        private readonly List<Slot> _due = new List<Slot>();
-        private readonly List<int> _remove = new List<int>();
-        private readonly List<int> _fired = new List<int>();
-
-        internal double PeriodFor(double distance) => PeriodFor(distance, FarDistance);
-
-        internal double PeriodFor(double distance, double range)
+        private double _last, _progress;
+        internal double CurrentPeriod { get; private set; }
+        internal void Restart(double now) { _last = now; _progress = 0; CurrentPeriod = 0; }
+        internal void Pause(double now) { _last = now; }
+        internal bool Update(double now, double period)
         {
-            double lo = Math.Max(.01, NearDistance), hi = Math.Max(lo + .01, range);
-            double u = Math.Log(Math.Max(lo, Math.Min(hi, distance)) / lo) / Math.Log(hi / lo);
-            return Math.Max(.05, NearPeriod) + u * (Math.Max(NearPeriod, FarPeriod) - Math.Max(.05, NearPeriod));
+            double elapsed = Math.Max(0, now - _last);
+            CurrentPeriod = Math.Max(.1, period);
+            _progress += elapsed / CurrentPeriod;
+            _last = now;
+            if (_progress < 1) return false;
+            _progress %= 1;
+            return true;
         }
 
-        private static double Phase(int id)
+        internal static double Period(double distance, double near, double far, double responseDistance)
+        {
+            near = Math.Max(.1, near); far = Math.Max(near, far);
+            // Cover 90% of the frequency change by the configured response distance,
+            // then approach the slowest rate smoothly without a fixed-speed outer zone.
+            double u = 1 - Math.Exp(-Math.Log(10) * Math.Max(0, distance) / Math.Max(1, responseDistance));
+            // Interpolate pulses per second. Interpolating seconds instead concentrates the
+            // largest frequency changes near the object, especially with a 0.1 s minimum.
+            return 1 / ((1 - u) / near + u / far);
+        }
+
+        internal static float Pitch(int id)
         {
             unchecked
             {
-                uint h = (uint)id * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-                return (h & 0xffffffu) / (double)0x1000000u;
+                uint hash = (uint)id * 2654435761u; hash ^= hash >> 15; hash *= 2246822519u; hash ^= hash >> 13;
+                // +/- 0.75 semitones, much smaller than the four-semitone rear cue.
+                return (float)Math.Pow(2, (((hash & 0xffffffu) / (double)0xffffffu) * 1.5 - .75) / 12);
+            }
+        }
+    }
+
+    // Each emitter owns its deadline and random stream; sources never schedule one another.
+    internal sealed class SonarField
+    {
+        internal struct Candidate
+        {
+            internal int Id;
+            internal double Interval;
+        }
+        private sealed class Slot
+        {
+            internal double Due, Seen;
+            internal Random Random;
+        }
+        internal double Grace = 1.5;
+        private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
+        private readonly List<int> _fired = new List<int>(), _removed = new List<int>();
+        private readonly Random _sessions;
+        private int _salt;
+
+        internal SonarField(int? seed = null)
+        {
+            _sessions = seed.HasValue ? new Random(seed.Value) : new Random();
+            _salt = _sessions.Next();
+        }
+
+        private int Seed(int id)
+        {
+            unchecked
+            {
+                uint hash = (uint)(id ^ _salt);
+                hash ^= hash >> 16; hash *= 0x7feb352du;
+                hash ^= hash >> 15; hash *= 0x846ca68bu; hash ^= hash >> 16;
+                return (int)(hash & 0x7fffffffu);
             }
         }
 
         internal List<int> Update(List<Candidate> items, double now)
         {
-            _fired.Clear(); _due.Clear(); _remove.Clear();
+            _fired.Clear();
             foreach (var item in items)
             {
-                if (!_slots.TryGetValue(item.Id, out var slot) || slot.Item.Cue != item.Cue)
+                double interval = Math.Max(.1, item.Interval);
+                if (!_slots.TryGetValue(item.Id, out var slot))
                 {
-                    _slots[item.Id] = new Slot { Item = item, Seen = now, Due = now + Phase(item.Id) * PeriodFor(item.Distance, item.Range > 0 ? item.Range : FarDistance) };
-                    continue;
+                    slot = new Slot { Random = new Random(Seed(item.Id)) };
+                    slot.Due = now + slot.Random.NextDouble() * interval;
+                    _slots.Add(item.Id, slot);
                 }
-                slot.Item = item; slot.Seen = now;
-                if (slot.Due <= now) _due.Add(slot);
+                else if (now >= slot.Due)
+                {
+                    _fired.Add(item.Id);
+                    // Independent +/-5% variation prevents a repeating shared rhythm.
+                    // A stall emits once, then schedules a fresh interval without a backlog.
+                    slot.Due = now + interval * (.95 + slot.Random.NextDouble() * .1);
+                }
+                slot.Seen = now;
             }
-            _due.Sort((a, b) => { int order = a.Due.CompareTo(b.Due); return order != 0 ? order : a.Item.Id.CompareTo(b.Item.Id); });
-            foreach (var slot in _due)
-            {
-                if (_lastCue.TryGetValue(slot.Item.Cue, out double last) && now - last < Gap)
-                    continue; // Keep its original due time: oldest first prevents starvation in a dense pack.
-                _fired.Add(slot.Item.Id); _lastCue[slot.Item.Cue] = now;
-                double period = PeriodFor(slot.Item.Distance, slot.Item.Range > 0 ? slot.Item.Range : FarDistance);
-                slot.Due += (Math.Floor((now - slot.Due) / period) + 1) * period;
-            }
-            foreach (var entry in _slots) if (now - entry.Value.Seen > Grace) _remove.Add(entry.Key);
-            foreach (int id in _remove) _slots.Remove(id);
+            _removed.Clear();
+            foreach (var entry in _slots)
+                if (now - entry.Value.Seen > Grace) _removed.Add(entry.Key);
+            foreach (int id in _removed) _slots.Remove(id);
             return _fired;
         }
 
-        // Scanner review shares the entity voice and postpones the next automatic pulse.
-        internal void Played(int id, string cue, double distance, double range, double now)
+        internal void Reset()
         {
-            _slots[id] = new Slot { Item = new Candidate { Id = id, Cue = cue, Distance = distance, Range = range },
-                Seen = now, Due = now + PeriodFor(distance, range) };
-            _lastCue[cue] = now;
+            _slots.Clear(); _salt = _sessions.Next();
         }
-
-        internal void Reset() { _slots.Clear(); _lastCue.Clear(); _due.Clear(); _fired.Clear(); }
     }
 }

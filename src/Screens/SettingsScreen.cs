@@ -23,7 +23,6 @@ namespace InkboundAccess.Screens
         private static TabControl _tabs;
         private static readonly List<SettingsScreenVisual.ButtonToPageEntry> Pages = new List<SettingsScreenVisual.ButtonToPageEntry>();
         private static readonly List<SettingsControls.Choice> Choices = new List<SettingsControls.Choice>();
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled)> States = new Dictionary<Widget, (bool, bool)>();
         private static bool _syncing;
         private static bool _visible;
 
@@ -82,12 +81,9 @@ namespace InkboundAccess.Screens
                     visual.SelectButtonPage(entry, comps);
                 });
             });
-            var close = _root.Add(new Button("settings:close", Close)
-            {
-                Label = SettingsControls.Label("close"),
-            }.Mirror(visual.xButton));
-            SettingsControls.BindClose(_root, close);
+            SettingsControls.BindClose(_root, Close);
             Sync();
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root);
         }
 
@@ -213,16 +209,6 @@ namespace InkboundAccess.Screens
                     for (int i = 0; i < Pages.Count; i++)
                         if (Pages[i].Page.gameObject.activeSelf && _tabs.ActiveIndex != i) _tabs.SetActivePage(i, focus: false);
                     foreach (var choice in Choices) choice.Sync();
-                    foreach (var stale in States.Keys.Where(w => w.Destroyed).ToArray()) States.Remove(stale);
-                    foreach (var widget in _root.Walk())
-                    {
-                        var state = (widget.IsHidden(), widget.IsEnabled());
-                        if (!States.TryGetValue(widget, out var old) || old != state)
-                        {
-                            States[widget] = state;
-                            widget.Refresh();
-                        }
-                    }
                 });
             }
             finally { _syncing = false; }
@@ -238,7 +224,7 @@ namespace InkboundAccess.Screens
             _visible = false;
             Pages.Clear();
             Choices.Clear();
-            States.Clear();
+
         }
 
         [HarmonyPostfix]
@@ -247,10 +233,10 @@ namespace InkboundAccess.Screens
             SettingsControls.Guard("Register", () => Build(visual, comps));
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(ShinyShoe.SettingsScreen), nameof(ShinyShoe.SettingsScreen.UpdateInternalWithVisual))]
-        private static void UpdatePostfix(SettingsScreenVisual visual) => SettingsControls.Guard("Update", () =>
+        [HarmonyPatch(typeof(SettingsScreenVisual), nameof(SettingsScreenVisual.RefreshCurrentPage))]
+        private static void Refreshed(SettingsScreenVisual __instance) => SettingsControls.Guard("Update", () =>
         {
-            if (visual == _visual) Sync();
+            if (__instance == _visual) Sync();
         });
 
         [HarmonyPostfix]

@@ -51,7 +51,7 @@ namespace InkboundAccess.Screens
                 Action changed = () =>
                 {
                     ClearLeaderboard();
-                    Dirty.Add(NativeTab.Leaderboard);
+                    MarkDirty(NativeTab.Leaderboard);
                     _leaderWanted = 0;
                     RequestLeaderboard(0);
                 };
@@ -178,7 +178,7 @@ namespace InkboundAccess.Screens
                 };
                 request.page = focusPlayer ? 0 : page;
                 if (service == null)
-                { _leaderRequest = -1; _leaderError = true; _visual.SetLeaderboardErrorState(); Dirty.Add(NativeTab.Leaderboard); return; }
+                { _leaderRequest = -1; _leaderError = true; _visual.SetLeaderboardErrorState(); MarkDirty(NativeTab.Leaderboard); return; }
                 service.GetDailyChallengeLeaderboard(request, (result, wrapper) =>
                 {
                     // Only queue here; native UI and all mod state are accessed on the game thread.
@@ -189,10 +189,10 @@ namespace InkboundAccess.Screens
                         if (result.Success && wrapper != null)
                             _visual.SetLeaderboardEntries(wrapper, playerCountOption, current.playerAccount.PlayerId, isTodaysChallenge);
                         else
-                        { _leaderError = true; _visual.SetLeaderboardErrorState(); Dirty.Add(NativeTab.Leaderboard); }
+                        { _leaderError = true; _visual.SetLeaderboardErrorState(); MarkDirty(NativeTab.Leaderboard); }
                     }));
                 });
-                Dirty.Add(NativeTab.Leaderboard);
+                MarkDirty(NativeTab.Leaderboard);
             });
             return false;
         }
@@ -210,7 +210,7 @@ namespace InkboundAccess.Screens
             _leaderCount = checked((int)wrapper.leaderboardEntryCount);
             LeaderPages[wrapper.currentPage] = wrapper;
             _leaderRequest = -1; _leaderError = false;
-            Dirty.Add(NativeTab.Leaderboard);
+            MarkDirty(NativeTab.Leaderboard);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(LogbookScreenVisual), nameof(LogbookScreenVisual.SetLeaderboardErrorState))]
@@ -218,7 +218,7 @@ namespace InkboundAccess.Screens
         {
             if (__instance != _visual) return;
             _leaderError = true; _leaderRequest = -1;
-            Dirty.Add(NativeTab.Leaderboard);
+            MarkDirty(NativeTab.Leaderboard);
         });
     }
 }

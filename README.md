@@ -14,6 +14,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 | `src/` | BepInEx plugin source, project file, and native runtime libraries |
 | `assets/` | Localization, audio cues, and scanner data |
 | `native/miniaudio/` | Native audio bridge and vendored sources |
+| `deploy.ps1` | Installs the required mod runtime, then builds and deploys the mod |
 | `scripts/` | Setup, decompilation, build, deployment, and debugging tools |
 | `tests/Audio/` | Standalone audio backend checks |
 | `decompiled/` | Generated game source and extracted assets for reference |
@@ -29,6 +30,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [UI refresh and focus restoration](docs/ui-refresh.md)
 - [Live development and testing](docs/debugging.md)
 - [HTTP development server and live C# queries](docs/dev-server.md)
+- [Frame hitch investigation and performance probes](docs/performance.md)
 - [Runtime compatibility](docs/compatibility.md)
 - [Keyboard input and remapping](docs/input.md)
 - [Tutorial lessons and explanations](docs/tutorials.md)
@@ -44,6 +46,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Cosmetic artwork descriptions and audit](docs/cosmetic-artwork.md)
 - [Events log](docs/events-log.md)
 - [Chat](docs/chat.md)
+- [Multiplayer pings](docs/pings.md)
 - [Notifications and reward popups](docs/notifications.md)
 - [Shared enemy names](docs/enemy-names.md)
 - [World scanner](docs/scanner.md)

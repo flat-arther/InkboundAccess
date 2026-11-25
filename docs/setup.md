@@ -1,10 +1,22 @@
 # Setup and deployment
 
-1. `.\scripts\install-bepinex.ps1`
-2. `.\scripts\decompile.ps1`
-3. Close the game, then run `.\scripts\deploy.ps1`. It builds and installs the plugin, symbols, Prism and
-   miniaudio, sound files, licenses and localization assets to `<game>\BepInEx\plugins\InkboundAccess\`.
-   `dotnet build` also installs directly.
+Install the .NET SDK, install Inkbound through Steam, then close the game and run from the repository root:
+
+```powershell
+.\deploy.ps1
+```
+
+The root script installs BepInEx 5 x64 and the required unstripped Unity core libraries when missing,
+configures Doorstop, then builds and installs the plugin, symbols, Prism, miniaudio, sound files,
+licenses and localization assets to `<game>\BepInEx\plugins\InkboundAccess\`.
+Initial runtime installation and NuGet restore require internet access. A complete runtime installation
+is reused; repair preserves unrelated Doorstop settings and existing mod configuration.
+The community package supplies only core libraries; its InkboundModEnabler plugin is not installed.
+The script refuses to install while Inkbound is running and does not launch the game.
+
+For subsequent development builds, `.\scripts\deploy.ps1` builds and installs using the existing
+runtime setup. `dotnet build` also installs directly. Decompilation with `.\scripts\decompile.ps1`
+is optional for source inspection and is not required to build or play.
 
 If the game isn't at the default Steam path, create `GamePath.user.props` next to `Directory.Build.props`:
 
@@ -13,7 +25,7 @@ If the game isn't at the default Steam path, create `GamePath.user.props` next t
 ```
 
 Pass the same path to the scripts with `-GameDir`.
-`deploy.ps1` also reads `GamePath.user.props` when `-GameDir` is omitted. Use `-Configuration Release` for a
+Both deployment scripts read `GamePath.user.props` when `-GameDir` is omitted. Use `-Configuration Release` for a
 Release build, or `-NoRestore` to reuse already restored dependencies. Deployment requires write access to the
 installation folder; the script reports a failed installation rather than staging elsewhere.
 
@@ -22,6 +34,6 @@ The x64 `inkbound_miniaudio.dll` is included. To rebuild it after changing the n
 Its static CRT avoids an additional runtime dependency. Vendored headers preserve the Dos2Access version;
 ordinary managed builds need no download or C++ compiler.
 
-Launch the game with `<game>\Inkbound.exe`, with the working directory set to the game directory.
+Launch the game through Steam.
 
 See [debugging.md](debugging.md) for live development and verification.

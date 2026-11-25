@@ -251,12 +251,31 @@ namespace InkboundAccess.Combat
                 var owner = new EntityHandle(id);
                 var units = world.GetUnitCombatDBRo();
                 if (!units.GetHasEntity(owner) || !units.GetTeam(owner).HasFlag(Team.Enemy)) return null;
+                if (InkboundAccess.Buffers.GameBufferSources.InvulnerableEnemy(owner, world)) return Loc.T("preview.immune");
                 if (!app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer) || !WorldModel.IsVisible(viewer)) return null;
                 GameText.Localization = app.GetLocalizationRo();
                 var intent = GetIntent(owner, world, app.AssetLibrary, NavigationCursor.Player);
                 return intent == null ? Loc.T("incoming.no_intent") : IntentLine(intent, world);
             }
             catch (Exception e) { Plugin.Log.LogError($"[incoming:individual] {e}"); return Loc.T("incoming.unavailable"); }
+        }
+
+        internal static string Compact(int id)
+        {
+            if (!NavigationCursor.InCombat) return null;
+            try
+            {
+                var app = WorldModel.Application;
+                var world = NavigationCursor.World;
+                var owner = new EntityHandle(id);
+                var units = world.GetUnitCombatDBRo();
+                if (!units.GetHasEntity(owner) || !units.GetTeam(owner).HasFlag(Team.Enemy)
+                    || !app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer)
+                    || !WorldModel.IsVisible(viewer)) return null;
+                GameText.Localization = app.GetLocalizationRo();
+                return EnemyIntentReadout.Read(owner, world);
+            }
+            catch (Exception error) { Plugin.Log.LogError($"[incoming:compact] {error}"); return null; }
         }
 
         private static string IntentLine(Intent intent, WorldState.IReadonly world)
@@ -346,9 +365,9 @@ namespace InkboundAccess.Combat
             }
             if (!any) parts.Add(Loc.T("incoming.none"));
             foreach (var source in TriggeredEffects.Statuses(current, simulated, changes, local))
-                parts.Add(Loc.T("threat.status_source", new { name = SourceName(source.Owner,
+                parts.Add(Loc.T(source.Chance < 100 ? "preview.external_status_chance" : "threat.status_source", new { name = SourceName(source.Owner,
                     current.GetUnitCombatDBRo().GetHasEntity(source.Owner) ? current : simulated),
-                    effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks }));
+                    effect = GameText.Key(source.Status.NameKey), stacks = source.Stacks, chance = source.Chance }));
             if (!details)
             {
                 if (shieldLoss > 0) parts.Add(Loc.T("incoming.shield_loss", new { amount = shieldLoss }));

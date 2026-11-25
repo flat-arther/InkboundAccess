@@ -26,7 +26,7 @@ namespace InkboundAccess.Screens
         private sealed class RewardState
         {
             internal Dialog Root;
-            internal bool Active, Dirty, Visible;
+            internal bool Active, Dirty;
         }
 
         // Set only during a native enumerator step, never across its yields.
@@ -88,7 +88,7 @@ namespace InkboundAccess.Screens
                                 {
                                     if (!Rewards.TryGetValue(visual, out var state))
                                         Rewards[visual] = state = new RewardState();
-                                    state.Active = state.Dirty = true;
+                                    state.Active = state.Dirty = true; ScreenLifecycle.Schedule(Tick);
                                 }
                             }
                             if (presentation.Finished) Close(presentation.Reward);
@@ -138,7 +138,7 @@ namespace InkboundAccess.Screens
         {
             var visual = presentation.Banner;
             string title, primary = "", secondary = "";
-            var category = LogCategory.Quests;
+            var category = LogCategory.Progression;
             switch (presentation.Type)
             {
                 case NotificationType.LevelUp:
@@ -178,10 +178,7 @@ namespace InkboundAccess.Screens
         {
             if (state.Root != null)
             {
-                var manager = UIManager.Instance;
-                var focus = manager.CaptureFocus(state.Root);
-                foreach (var widget in state.Root.Walk()) widget.Refresh();
-                if (focus != null) manager.RestoreFocus(state.Root, focus, announce: false);
+                state.Root.Refresh();
                 return;
             }
             string id = "reward:" + ++_nextId;
@@ -200,7 +197,7 @@ namespace InkboundAccess.Screens
                 if (e.When != EventWhen.Before) return;
                 e.Prevent();
             });
-            state.Visible = Usable(visual, state);
+            ScreenLifecycle.Track(visual, state.Root);
             UIManager.Instance.Add(state.Root);
         }
 
@@ -215,11 +212,7 @@ namespace InkboundAccess.Screens
                     state.Dirty = false;
                     UIManager.Instance.Batch(() => Build(visual, state));
                 }
-                bool visible = Usable(visual, state);
-                if (state.Root != null && state.Visible != visible)
-                {
-                    state.Visible = visible; state.Root.Refresh();
-                }
+
             }
         }
 

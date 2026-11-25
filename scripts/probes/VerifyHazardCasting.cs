@@ -116,7 +116,8 @@ public static class InkboundProbe
             Check(((IList)hazardBuffers.GetMethod("Find", Static).Invoke(null, new object[] { Fixture })).Count == 0, "Buffer persisted outside hazard");
             Fixture.GetWorldBoardDB().SetEntityPosition(Player, FixVec2.Zero);
             var items = Activator.CreateInstance(typeof(List<>).MakeGenericType(assembly.GetType("InkboundAccess.Exploration.ScanItem")));
-            assembly.GetType("InkboundAccess.Exploration.ScannerTelegraphs").GetMethod("Add", Static).Invoke(null, new object[] { items, Fixture, Player });
+            assembly.GetType("InkboundAccess.Exploration.ScannerTelegraphs").GetMethod("Add", Static)
+                .Invoke(null, new object[] { items, Fixture, Player, null, false });
             Check(((IList)items).Count == 1, "Ground missing from scanner boundaries");
             app.CombatPreviewState.SimulationIsEnabled = true;
             targeting.IsTargeting = targeting.TargetIsValid = true; targeting.EntityHandle = Player;

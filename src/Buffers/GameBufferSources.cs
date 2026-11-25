@@ -20,8 +20,35 @@ namespace InkboundAccess.Buffers
         internal static WorldState.IReadonly World => NavigationCursor.World;
         internal static EntityHandle Player => NavigationCursor.Player;
         internal static string Context => World.GetWorldGenerationDBRo().GetStageGuid() + ":" + Player.Handle + ":";
-        internal static string ReviewKey(int id) => Context + "review:" + id;
+        internal static string ScannerKey(int id) => Context + "scanner:" + id;
         internal static string NavKey(int id) => Context + "nav:" + id;
+
+        private sealed class ReadContext
+        {
+            internal bool HasNavigation;
+            internal int Frame, Revision;
+            internal string Context;
+            internal FixVec2 Position;
+            internal ScanItem Navigation;
+        }
+        private static ReadContext _read;
+
+        // Share only copied scanner facts during one synchronous read operation.
+        // Nested readers share their owner's context; no scope may cross a yield or action.
+        internal readonly struct ReadScope : IDisposable
+        {
+            private readonly ReadContext _owner;
+            internal ReadScope(bool begin)
+            {
+                _owner = _read == null ? (_read = new ReadContext()) : null;
+            }
+            public void Dispose()
+            {
+                if (_owner != null && ReferenceEquals(_read, _owner)) _read = null;
+            }
+        }
+
+        internal static ReadScope BeginRead() => new ReadScope(true);
 
         internal static IEnumerable<ReviewBuffer> PlayerBuffers()
         {
@@ -92,14 +119,14 @@ namespace InkboundAccess.Buffers
             });
         }
 
-        internal static IEnumerable<ReviewBuffer> ReviewCursorBuffers()
+        internal static IEnumerable<ReviewBuffer> ScannerBuffers()
         {
             if (!Available || !Scanner.SelectedId.HasValue) yield break;
             int id = Scanner.SelectedId.Value;
             var item = WorldModel.Collect(out var unused, includeTelegraphs: true).Find(i => i.Id == id);
             if (item == null) yield break;
             string context = Context;
-            yield return new ReviewBuffer(ReviewKey(id), Loc.T("buffers.review_cursor", new { name = item.Name }), () =>
+            yield return new ReviewBuffer(ScannerKey(id), Loc.T("buffers.scanner", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || Scanner.SelectedId != id) return Array.Empty<string>();
                 var current = WorldModel.Collect(out var origin, includeTelegraphs: true).Find(i => i.Id == id);
@@ -110,34 +137,72 @@ namespace InkboundAccess.Buffers
         internal static IEnumerable<ReviewBuffer> NavigationCursorBuffers()
         {
             if (!Available || !NavigationCursor.InitializedForWorld) yield break;
-            var item = NavigationCursor.Hit();
+            var item = NavigationSubject();
             if (item == null) yield break;
             int id = item.Id;
-            if (!WorldModel.Collect(out var unused).Exists(i => i.Id == id)) yield break;
             string context = Context;
             yield return new ReviewBuffer(NavKey(id), Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || !NavigationCursor.InitializedForWorld) return Array.Empty<string>();
-                var current = NavigationCursor.Hit();
-                var live = WorldModel.Collect(out var origin).Find(i => i.Id == id);
-                return current?.Id == id && live != null ? ObjectLines(live, true) : Array.Empty<string>();
+                var current = NavigationSubject();
+                return current?.Id == id ? ObjectLines(current, true) : Array.Empty<string>();
             });
+        }
+
+        // Ordinary objects retain hover priority; zones are review-only subjects.
+        internal static ScanItem NavigationSubject()
+        {
+            if (_read == null) return ResolveNavigationSubject();
+            string context = Context;
+            var position = NavigationCursor.Position;
+            int frame = UnityEngine.Time.frameCount, revision = NavigationCursor.CursorRevision;
+            if (_read.HasNavigation && _read.Frame == frame && _read.Revision == revision
+                && _read.Context == context && _read.Position == position) return _read.Navigation;
+            var item = ResolveNavigationSubject();
+            _read.Frame = frame; _read.Revision = revision; _read.Context = context; _read.Position = position;
+            _read.Navigation = item; _read.HasNavigation = true;
+            return item;
+        }
+
+        private static ScanItem ResolveNavigationSubject()
+        {
+            var items = WorldModel.Collect(out var unused, includeTelegraphs: true,
+                comparisonOrigin: NavigationCursor.Position.FixVec2ToVector3());
+            var hit = NavigationCursor.Hit();
+            return hit != null ? items.Find(item => item.Id == hit.Id)
+                : items.Find(item => item.HazardKey != null && item.IsHere);
         }
 
         internal static IReadOnlyList<string> ObjectLines(ScanItem item, bool navigation)
         {
             GameText.Localization = WorldModel.Application.GetLocalizationRo();
+            if (item.HazardKey != null) return HazardBuffers.ObjectLines(item);
             var world = World;
             var handle = new EntityHandle(item.Id);
-            var lines = new List<string>();
-            // Titles already identify the subject. Deliberately omit scanner position and interaction state.
+            var lines = new List<string> { item.Name };
+            bool equipment = false;
+            var loot = world.GetLootDBRo();
+            var assets = WorldModel.Application.AssetLibrary;
+            if (item.Id >= 0 && loot.GetHasEntity(handle)
+                && assets.TryGetData<Data.IItemable>(loot.GetItemDataId(handle), out var data, false)
+                && data is Data.EquipmentData equipmentData)
+            {
+                var subject = ItemBufferSources.Live(Player, world, assets);
+                subject.Equipment = equipmentData;
+                subject.Item = handle;
+                lines = ItemBufferSources.EquipmentLines(subject, artwork: false).ToList();
+                equipment = true;
+            }
+            // Deliberately omit scanner position and interaction state.
             var units = world.GetUnitCombatDBRo();
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
+            if (enemy && InvulnerableEnemy(handle, world))
+                return new[] { item.Name, Loc.T("preview.immune") };
             if (unit && !enemy && !string.IsNullOrEmpty(units.GetPlayerId(handle)))
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
-            if (!string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
+            if (!equipment && !string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
             if (unit)
             {
                 if (!enemy) AddHealth(handle, world, lines, false);
@@ -152,6 +217,7 @@ namespace InkboundAccess.Buffers
         // Shield and HP share the first entry so the attack always occupies entry two.
         internal static IReadOnlyList<string> EnemyOverview(EntityHandle handle, WorldState.IReadonly world, string attack)
         {
+            if (InvulnerableEnemy(handle, world)) return new[] { Loc.T("preview.immune") };
             var health = new List<string>();
             AddHealth(handle, world, health, false);
             return new[] { health.Count == 0 ? Loc.T("buffers.health_unavailable")
@@ -163,35 +229,30 @@ namespace InkboundAccess.Buffers
             var library = WorldModel.Application.AssetLibrary;
             var intent = IncomingThreats.GetIntent(owner, world, library, Player);
             if (intent == null) return Loc.T("buffers.no_attack_shown");
-            var parts = new List<Message>
-            {
-                Message.Raw(Loc.T("buffers.attack", new { name = GameText.Key(intent.Ability.NameKey) })),
-                Message.Raw(AttackGeometry(owner, world, intent.Ability.GetTargetInfo(), intent.Direct)),
-            };
+            string directTarget = null, timing = null;
             var state = world.GetAIActionIntentDBRo().GetAIActionIntentState(owner);
             if (state.TryGetDirectAttackIntentState(out var direct, out var unused))
             {
-                parts.Add(Message.Raw(Loc.T("buffers.attack_next_turn")));
                 var target = world.GetUnitCombatDBRo().GetDirectTargetEntityHandle(owner);
                 if (target.IsValid && world.GetUnitCombatDBRo().GetHasEntity(target))
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_target", new { name = PartyName(target, world) })));
+                    directTarget = UnitNames.Get(target, world, library);
             }
             else if (state.TryGetRegularIntentState(out var regular, out var unused2))
             {
-                if (regular.ActionTiming == AIActionTimingType.OnNextTurn || regular.ActionTiming == AIActionTimingType.OnNextTurnDirectAttack)
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_next_turn")));
-                else if (regular.ActionTiming == AIActionTimingType.Immediate)
-                    parts.Add(Message.Raw(Loc.T("buffers.attack_immediate")));
+                if (regular.ActionTiming == AIActionTimingType.Immediate) timing = Loc.T("buffers.attack_immediate");
             }
             var targets = Party(world).Select(target => new { Target = target,
-                Intent = IncomingThreats.GetIntent(owner, world, library, target) }).Where(target => target.Intent?.Hits == true).ToList();
-            parts.Add(Message.Raw(targets.Count == 0 ? Loc.T("buffers.affects_none") : Loc.T("buffers.affects", new
-            { names = Message.Join("\n", targets.Select(target => Message.Raw(PartyName(target.Target, world))).ToArray()) })));
-            foreach (var target in targets)
-                parts.Add(Message.Raw(Loc.T("buffers.target_effect", new { name = PartyName(target.Target, world),
-                    effect = Loc.T("buffers.damage", new { amount = Math.Max(0, target.Intent.Damage) }) })));
-            parts.Add(Message.Raw(AbilityDescription(intent.Ability, owner, world)));
-            return Message.Join("\n", parts.ToArray()).Resolve();
+                Intent = IncomingThreats.GetIntent(owner, world, library, target) })
+                .Where(target => target.Intent?.Hits == true && target.Intent.Ability.GetActionDataWrappers()
+                    .Any(wrapper => TeamThreats.ActionEligible(owner, target.Target, wrapper, world))).ToList();
+            var results = targets.Select(target => new PreviewReadout.Target { Id = target.Target.Handle,
+                Name = UnitNames.Get(target.Target, world, library),
+                Result = EnemyIntentReadout.Effects(target.Intent, target.Target, world, library) }).ToList();
+            foreach (var result in results)
+                if (string.IsNullOrWhiteSpace(result.Result)) result.Result = Loc.T("zones.affected");
+            return EnemyAttackReadout.Build(intent.Direct, directTarget, results,
+                intent.Direct ? null : AttackGeometry(owner, world, intent.Ability.GetTargetInfo(), false), timing,
+                GameText.Key(intent.Ability.NameKey), AbilityDescription(intent.Ability, owner, world));
         }
 
         internal static string AttackGeometry(EntityHandle owner, WorldState.IReadonly world, Data.TargetInfo.IReadonly info, bool direct)
@@ -199,33 +260,28 @@ namespace InkboundAccess.Buffers
             if (!direct && info.GetRangeMode() == RangeMode.TeamImmediate)
                 return Loc.T("threat.team_wide");
             var state = world.GetAIActionIntentDBRo().GetAIActionIntentState(owner);
-            if (direct)
-            {
-                string range = null;
-                if (state != null && state.TryGetDirectAttackIntentState(out var attack, out var unused))
-                    range = Loc.T("buffers.attack_range", new { range = BufferValues.Number(attack.MaxAbilityDistance.ToFloat()) });
-                else range = BindingPreview.ShapeForOwner(info, world.GetUnitCombatDBRo().GetDynamicTargetingIndex(owner), world, owner, default);
-                return Message.Join("\n", Message.Raw(Loc.T("buffers.attack_direct")), Message.Raw(range)).Resolve();
-            }
+            if (direct) return Loc.T("buffers.attack_direct");
             string geometry;
             if (state != null && state.TryGetRegularIntentState(out var regular, out var unused2)
                 && TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out var shape))
                 geometry = HazardBuffers.Geometry(shape, info);
             else geometry = BindingPreview.ShapeForOwner(info, world.GetUnitCombatDBRo().GetDynamicTargetingIndex(owner), world, owner, default);
-            return Message.Join("\n", Message.Raw(Loc.T("buffers.attack_area")), Message.Raw(geometry)).Resolve();
+            return geometry;
         }
 
         internal static void AddHealth(EntityHandle handle, WorldState.IReadonly world, List<string> lines, bool showZeroShield)
         {
+            if (InvulnerableEnemy(handle, world)) { lines.Add(Loc.T("preview.immune")); return; }
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, world.GetUnitCombatDBRo());
             var text = Message.Join("\n",
-                Message.Raw(health.maxHp > 0 ? Loc.T("binding.hp", new { hp = health.hp, max = health.maxHp }) : ""),
+                HealthReadout.Current(health.hp, health.maxHp, UsePercentHealth(handle, Player, world), true),
                 Message.Raw(showZeroShield || health.energyShield > 0 ? Loc.T("binding.shield", new { amount = health.energyShield }) : "")).Resolve();
             if (!string.IsNullOrWhiteSpace(text)) lines.Add(text);
         }
 
         internal static void AddStatuses(EntityHandle handle, WorldState.IReadonly world, List<string> lines, bool player, bool detailed = true)
         {
+            if (InvulnerableEnemy(handle, world)) return;
             var app = WorldModel.Application;
             if (!app.EventOrchestration.ClientUnitStateRo.TryGetUnitStatusEffects(handle, out var statuses, false)) return;
             foreach (var state in statuses)
@@ -249,14 +305,16 @@ namespace InkboundAccess.Buffers
                 StatusEffectStateLocalizationContext context;
                 using (StatusEffectStateLocalizationContext.GetFromPool(data, Player, handle, world, app.AssetLibrary, out context))
                 {
+                    ILocalizationParameterContext descriptionContext = world.GetUnitCombatDBRo().GetTeam(handle) == Team.Enemy
+                        ? new EnemyStatusContext(context) : (ILocalizationParameterContext)context;
                     var parts = new List<Message> { Message.Raw(heading) };
                     if (state.numeratorCount.HasValue)
                         parts.Add(Message.Raw(state.denominatorCount.HasValue
                             ? Loc.T("buffers.effect_progress", new { current = state.numeratorCount, total = state.denominatorCount })
                             : Loc.T("buffers.effect_count", new { count = state.numeratorCount })));
-                    parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, context)));
+                    parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, descriptionContext)));
                     foreach (var helper in data.GetAdditionalHelperDatas())
-                        parts.Add(Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)), Message.Raw(GameText.Format(helper.DescriptionKey, context))));
+                        parts.Add(Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)), Message.Raw(GameText.Format(helper.DescriptionKey, descriptionContext))));
                     lines.Add(Message.Join("\n", parts.ToArray()).Resolve());
                 }
             }
@@ -267,6 +325,15 @@ namespace InkboundAccess.Buffers
             || (location == VisualizeInUILocation.VisibleForSourcePlayerOnly && localSource)
             || (!player && location == VisualizeInUILocation.EnemyChallengeBuff)
             || (player && location == VisualizeInUILocation.ClassPassiveHudIcon);
+
+        internal static bool InvulnerableEnemy(EntityHandle handle, WorldState.IReadonly world)
+        {
+            var units = world.GetUnitCombatDBRo();
+            return units.GetHasEntity(handle) && units.GetTeam(handle).HasFlag(Team.Enemy) && units.GetInvulnerable(handle);
+        }
+
+        internal static bool UsePercentHealth(EntityHandle handle, EntityHandle local, WorldState.IReadonly world)
+            => handle != local && UnitCombatDBHelper.GetUnitIsPlayer(world.GetUnitCombatDBRo(), handle);
 
         internal static string AbilityDescription(Data.AbilityData ability, EntityHandle owner, WorldState.IReadonly world)
         {
@@ -289,17 +356,30 @@ namespace InkboundAccess.Buffers
         internal static string PartyName(EntityHandle handle, WorldState.IReadonly world) => handle == Player
             ? Loc.T("buffers.you") : UnitNames.Get(handle, world, WorldModel.Application.AssetLibrary);
 
-        private static void AddBossPhases(EntityHandle handle, WorldState.IReadonly world, List<string> lines)
+        internal static void AddBossPhases(EntityHandle handle, WorldState.IReadonly world, List<string> lines,
+            bool upcomingOnly = false)
         {
+            if (InvulnerableEnemy(handle, world)) return;
             if (!CombatZoneDBHelper.TryGetObjectiveUnitEntityHandle(Player, world.GetUnitCombatDBRo(), world.GetCombatZoneDBRo(), out var boss)
                 || boss != handle || !world.GetScriptableObjectDBRo().TryGetGuid(handle, out var id)
                 || !WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return;
-            int maxHp = UnitCombatDBHelper.GetUnitMaxHealth(handle, world.GetUnitCombatDBRo());
+            var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, world.GetUnitCombatDBRo());
+            string phaseName = upcomingOnly ? GameText.Key("HelperData_titleKey-hnterW7D-58d8c166e06889647b7db560df4e8be3") : null;
             foreach (var phase in data.AIPhasesRo(handle, world))
             {
                 if (phase.StatusEffectCondition != null && world.GetStatusEffectDBRo().GetNumStacks(handle, phase.StatusEffectCondition.Guid) <= 0) continue;
-                int percent = phase.UseLiteralHpThreshold ? (maxHp > 0 ? phase.HpThreshold * 100 / maxHp : 0) : phase.HpThreshold;
-                if (percent > 1) lines.Add(Loc.T("buffers.boss_phase", new { percent }));
+                int percent = phase.UseLiteralHpThreshold && health.maxHp > 0
+                    ? (int)((long)phase.HpThreshold * 100 / health.maxHp)
+                    : phase.UseLiteralHpThreshold ? 0 : phase.HpThreshold;
+                if (percent <= 1) continue;
+                if (upcomingOnly)
+                {
+                    int threshold = phase.UseLiteralHpThreshold ? phase.HpThreshold
+                        : DamageHelper.GetHpFromPercent(percent, health.maxHp);
+                    if (threshold <= 0 || health.hp <= threshold) continue;
+                }
+                lines.Add(string.IsNullOrEmpty(phaseName) ? Loc.T("buffers.boss_phase", new { percent })
+                    : Loc.T("scanner.boss_phase", new { name = phaseName, percent }));
             }
         }
 

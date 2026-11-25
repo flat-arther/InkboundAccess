@@ -90,7 +90,7 @@ public static class InkboundQuery
             root.Refresh(); tabs.Refresh();
             Check(!root.IsHidden() && root.IsEnabled(), "Post-run animation hides the whole logbook");
             Check(!tabs.IsHidden() && tabs.IsEnabled(), "Initial animation blocks data-backed tabs");
-            Check(!manager.Get("logbook:close").IsHidden() && manager.Get("logbook:close").IsEnabled(), "Close unavailable during initial post-run animation");
+            Check(manager.Get("logbook:close") == null && root.GetBinding("Cancel") != null, "Escape must remain available without a Close row");
             presented.SetValue(null, oldPresented);
             manager.SetFocus(manager.Get("logbook:tabs:tab:logbook:Quests"));
             string focusId = manager.FocusedWidget.Id;

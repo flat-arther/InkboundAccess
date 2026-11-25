@@ -2,16 +2,14 @@ using System;
 
 namespace InkboundAccess.Exploration
 {
-    // World-space motion, independent of keyboard repeat, Unity frame rate, and screen pixels.
-    internal sealed class CursorMotion
+    internal static class CursorMotion
     {
-        internal const double Speed = 4;
-        internal const double SmoothingSeconds = .06;
-        private double _targetX, _targetZ;
-        internal double X { get; private set; }
-        internal double Z { get; private set; }
-
-        internal void Reset(double x, double z) { X = _targetX = x; Z = _targetZ = z; }
+        internal static void GridOffset(int direction, bool fine, out float x, out float z)
+        {
+            float step = fine ? .1f : .5f;
+            x = direction == 3 ? step : direction == 2 ? -step : 0;
+            z = direction == 0 ? step : direction == 1 ? -step : 0;
+        }
 
         internal static bool ClampRadius(ref double x, ref double z, double originX, double originZ,
             double min, double max, double heading)
@@ -24,20 +22,6 @@ namespace InkboundAccess.Exploration
             x = originX + Math.Sin(heading) * clamped;
             z = originZ + Math.Cos(heading) * clamped;
             return true;
-        }
-
-        internal void Advance(double x, double z, double seconds, double speedScale = 1)
-        {
-            double magnitude = Math.Sqrt(x * x + z * z);
-            if (magnitude == 0) { Reset(X, Z); return; }
-            if (seconds <= 0) return;
-            double vx = x / magnitude * Speed * speedScale, vz = z / magnitude * Speed * speedScale;
-            double decay = Math.Exp(-seconds / SmoothingSeconds);
-            // Exact exponential interpolation toward a linearly moving target. Unlike fixed
-            // per-frame Lerp factors this gives the same trajectory at different frame rates.
-            X = _targetX + vx * (seconds - SmoothingSeconds) + (X - _targetX + vx * SmoothingSeconds) * decay;
-            Z = _targetZ + vz * (seconds - SmoothingSeconds) + (Z - _targetZ + vz * SmoothingSeconds) * decay;
-            _targetX += vx * seconds; _targetZ += vz * seconds;
         }
 
         internal static bool CircleEntry(double ax, double az, double bx, double bz,

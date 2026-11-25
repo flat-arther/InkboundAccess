@@ -18,7 +18,8 @@ state, save and log data; the checkbox controls the additional replay upload.
   Submit is unavailable for empty/whitespace-only text and while a request is pending.
 - Enter/Space on Cancel, Escape, or F8 use native cancellation. F8 follows the native
   online-only restriction. Cancel/Escape remain available for the offline notice.
-- Left/Right move between action buttons. Enter on the offline notice cancels.
+- Left/Right move between action buttons. Enter on the offline notice invokes Submit
+  when submission is available. Enter in the editor still inserts a newline.
 
 In the desync flow, replay is shown checked and unavailable for toggling, with a
 required-replay explanation. The game forces replay inclusion and returns to the
@@ -27,8 +28,8 @@ checkbox. Submission/cancellation is gated against duplicate actions until closu
 The offline presentation exposes the native notice and cancellation.
 
 Mounted dialogs refresh in place with stable IDs and scoped silent focus restoration.
-The root is removed only on native closure/destruction or replacement. Ticker owns
-refresh and shutdown. No pooled callback Components are retained. The mod does not
+The root is removed only on native closure/destruction or replacement. Native lifecycle,
+Clear and editor events schedule updates; shutdown releases the UI. No pooled callback Components are retained. The mod does not
 announce successful delivery merely because the native form closes: sending is
 asynchronous and the native service owns the result.
 

@@ -1,12 +1,20 @@
 # Binding targeting and combat previews
 
-When a completed native cast preview predicts damage to you from a hazard or another external
+In co-op, a teammate resolving a binding does not block selecting or aiming your own binding.
+Pressing Enter during that brief native execution lock says Cast pending until the current
+action finishes. The confirmation waits for the lock to clear and a current damage preview;
+any damage warning still requires another Enter. Changing aim or binding, canceling, changing
+turn, or leaving gameplay cancels the pending confirmation. Execution never bypasses native locks.
+
+When a completed native cast preview predicts damage to a party member from a hazard or another external
 source, or a visible status addition from an opposing source, Enter first readies the cast and
 announces the source, effect and damage or status stack count. Enter again
 casts. Escape cancels and disarms confirmation; selecting another binding, changing aim or turn,
 or changing predicted consequences requires a fresh confirmation. External reactive damage and
-hostile status additions are excluded from the binding's outgoing target summary. Actual effects
-caused by the binding itself remain there. Hidden status notifications retain the existing filter.
+hostile status additions are attributed to their source in the preview, ahead of ordinary binding
+outcomes. Equal consequences group party members; different sources or amounts stay distinct.
+Source names and native effect labels have no appended possessive suffix. Actual effects caused
+by the binding itself retain their damage/healing/shield/status results. Hidden status notifications retain the existing filter.
 Safe casts need one Enter. While the native preview is updating, Enter reports that it is updating
 and does not cast. If the game disables simulation, harmful ground still requires two presses,
 with an explicit warning that the damage estimate is unavailable.
@@ -14,56 +22,94 @@ Escape uses the native forced deactivation event used by targeting cancellation,
 so the game clears targeting and deselects the active binding through its usual handlers.
 Both routes clear the armed cast and any pending Enter request as soon as native targeting clears.
 
-Charged bindings announce **Critical charge ready** when selected for aiming.
+Charged bindings append **critical** immediately after their name when selected for aiming,
+for example **Bonk, critical**.
 Equipment's binding rows and their live item buffers expose the same native
 per-binding state. Selecting or inspecting a charged binding does not consume it.
 
-Select a binding with 1–5. Once the game accepts the selection, speech gives its name, native
-targeting shape and dimensions, team filter, required status effect, and any secondary shape.
-`Combat/ZoneShapeText.cs` supplies the same shape names and concise dimensions to binding targeting,
-scanner telegraphs, hazard buffers, enemy attack entries and short incoming/cursor reads. Full-circle
-cones and totem effects are Aura; placed areas are Circle; distance-banded areas are Scaling circle.
-A full-circle shape with an inner exclusion is Ring. Lines stay Line rather than Rectangle, and
-projectiles retain their Projectile name. Geometry omits trailing decimal zeroes, zero minimums
-and duplicate facing labels. Examples after speech filtering:
+Select a binding with 1–5. Once the game accepts the selection, speech gives its name, a one-line
+shape sentence, any extra behavior, the casting totem, a required status effect, and any secondary
+shape. The broad team filter is not read: it does not mean friendly fire (Scavenger's Dash collects
+allies but only affects enemies), and the cast preview names every affected unit. Single-unit
+selection names allies or enemies directly instead.
 
-- `Aura, Radius 5 meters`
-- `Cone, 60 degrees, Reach 6 meters`
-- `Line, Length 6, width 2 meters, Facing east 90 degrees`
-- `Ring, Radius 2 to 5 meters`
+`Combat/ZoneShapeText.cs` words each native range mode by how the game resolves it
+(`TargetSelector.FindTargetPosition` / `FindAndAddTargets`). Own bindings read:
 
-Positive minimum reach, placement range, variable length, first-hit and beyond-impact behavior
-remain readable where relevant. Dynamic arc parameters are arena angles/percentages; dimensions
-are resolved through native world geometry, rather than reading a percentage as meters. Without
-the required world context, those dimensions explicitly read unavailable.
-Additional shapes say "At endpoint", "Around target", "At aim", "At caster" or "At totem" when
-native positioning supports it; other modes say "Additional area". Shapes extending beyond impact
-retain that description. Full targeting dimensions, filters and requirements remain available.
-Totem bindings identify their casting origin. Mutation replacements use the active targeting data.
+| Native mode | Example | Readout |
+|---|---|---|
+| Fixed line (always full range; aim sets direction) | Throw | `Line 5 meters, 1.5 wide` |
+| Variable line (ends at aim, clamped to range) | Scavenger's Dash | `Line to aim, up to 6 meters, 1.5 wide` |
+| Charge (stops at first unit or arena edge) | Charger Ram | `Line up to 9 meters, 5 wide` / `Stops at first unit` |
+| Projectile (first unit along the line) | | `Projectile 8 meters, 1 wide` / `Hits first unit` |
+| Follow-on line/projectile (starts at aim) | Infused Fist upgrades | `Line from aim, 7 meters onward, 1 wide`; projectiles add `Hits first unit past aim` |
+| Placed circle | | `Circle radius 1.5 meters` / `Within 5 meters` |
+| Cone | | `Cone 90 degrees, 4 meters` |
+| Full-circle cone or caster-centered scaling circle | Whirlwind | `Aura around you, 5 meters` |
+| Totem aura | | `Aura around totem, 3 meters` |
+| Ring (full circle with an inner gap) | | `Ring around you, 2 to 5 meters out` |
+| Unit selection | | `Select enemy, within 5 meters`, `Select ally, any distance` |
+| Units around the caster / every unit | | `Around you, 5 meters`, `Every enemy` |
+| Bouncing / spreading projectile | | `Bouncing projectile 8 meters` / `Up to 2 bounces within 3 meters` |
+
+Positive minimums read as spans (`Line from 2 to 8 meters`, `Within 2 to 5 meters`). Distance damage
+bands read `Damage bands at 2 and 4 meters`, then `Stronger up close` or `Stronger farther away`,
+following `DamageHelper.GetAppliedScaledDistanceSegments` (measured from the caster in fractions of
+the targeting width). Enemy attacks and hazards use caster-neutral wording (`Aura 3 meters`,
+`Ring 2 to 5 meters from center`, `Around caster, 5 meters`, `Select unit`), and resolved telegraphs
+read their actual drawn length followed by facing. Scanner descriptions use the same dimensions
+without the shape word, because their label already names it (`Radius 5 meters`,
+`8 meters, 2 wide`). Cursor zones keep their short names, including Scaling circle.
+
+Dynamic arc parameters are arena angles/percentages; dimensions are resolved through native world
+geometry, rather than reading a percentage as meters. Without the required world context, those
+dimensions explicitly read unavailable. Secondary shapes say "Then at line end", "Then around
+target", "Then at aim", "Then around you" or "Then at totem" when native positioning supports it;
+other modes say "Then another area". Totem bindings say "Cast from" their totem. Mutation
+replacements use the active targeting data.
 
 K and automatic cursor distance/direction readouts use the current casting point by default,
 including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
 measurements to the character when turned off. Polar controls and native cast validation still
-use the actual casting point. Scanner distances and directions always measure from the cursor.
+use the actual casting point. Scanner distances and directions use the character by default;
+Navigation > Use cursor for scanner distance switches them to the cursor.
 
-Held arrows move the existing combat cursor in grid or polar mode, toggled with Shift+P.
+Tap or hold arrows to step the combat cursor in grid or polar mode. Shift+P toggles the mode.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
 submit the native binding button, preserving native selection sounds and selection state. Tree
 activation silently returns focus to gameplay; augment-child activation bubbles to its binding.
 Polar Left/Right rotate around the native
 casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
-Shift reduces polar steps to 5 degrees and 0.5 metres; grid movement retains smooth fine control.
-Polar movement applies only while aiming. Arrow adjustments stay within the active binding's
-placement range; native unlimited targeting remains unrestricted. Scanner placement and walking
+Shift reduces polar steps to 5 degrees and 0.5 metres. Grid steps are 0.5 metres,
+or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
+Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
+range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
+default) restricts grid and polar arrow adjustments to the active binding's range, including
+minimum placement distance where applicable; native unlimited targeting remains unrestricted.
+Leaving the binding's area plays OutOfBinding and returning plays InBinding, measured from the
+actual casting point (`Combat/BindingEdge.cs`). The next position readout states the change once:
+lines, projectiles, cones and charges say "Past reach", "Too close to hit" (inside a starting gap)
+or "Within reach"; caster-centered auras say "Outside aura"/"Inside aura"; totem auras say
+"Outside totem aura"/"Inside totem aura". These describe the cursor, not cast failure: directional
+bindings still cast toward the cursor. K repeats an outside state. Placed circles and unit
+selection have no edge cue, because the cursor is the aim point; when such a cast is invalid, the
+native validity readout says "Out of range" or "Too close" instead.
+Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
+After the character stops walking while aiming, changed cursor coordinates are announced once.
+Polar aim reads the new distance, bearing, or both, depending on what changed. Grid aim reads the
+updated position using your direction settings. If the displayed coordinates stay the same,
+walking adds no position announcement.
 WASD remains compass-based. Optional `Navigation.AimRelativeWalking` enables the previous
 forward/backward/strafe behavior while polar aiming.
 Mode changes preserve the aim and announce the selected controls. Totem bindings retain their native
-casting origin. See [movement.md](movement.md) for steps, speeds and saved settings.
+casting origin. See [movement.md](movement.md) for step sizes, repeat timing and saved settings.
 
 Home and `/` (`ScannerMoveToTarget` / `ScannerJumpToTarget`) attach aim to a scanner-selected
 unit, resolving its current native position by stable ID as the character or unit moves. Scanner
 browsing alone never changes aim; period and Shift+period retain their existing enemy review.
+Regular arrow movement stops at navigation walls and floor edges. Home and `/` place aim directly
+on the selected target; scanner placement and unit tracking bypass cursor wall blocking.
 Arrows release the unit for ground aiming. A lost/dead/hidden unit leaves aim at its last position
 with an announcement; no replacement is selected. Completing/canceling aiming releases tracking.
 C returns aim to the character and follows it. Binding changes preserve deliberate aim placement.
@@ -79,24 +125,27 @@ Automatic polar readouts speak only the adjusted coordinate: distance after radi
 compass direction and angle after rotation, or both coordinates when both were adjusted.
 Target and damage feedback still follows.
 The first binding preview, scanner placement, and K read both coordinates; polar distance is
-measured from the casting origin. Grid readouts retain compass direction and distance, also
-measured from the casting origin.
+measured from the casting origin. Grid aiming reads cardinal offsets by default. Set
+F12 > Navigation > Cardinal directions to Off for straight-line distance and compass direction
+during grid aiming, or Always to also use offsets for other relative positions. Polar aiming
+includes an angle in the position readout. Shorten directions controls compass abbreviations for both.
 
 Releasing all cursor arrows requests inspection immediately. Display-identical coordinates stay
 silent. Polar movement reads the adjusted coordinate only; Home and K inspect both coordinates.
-Position uses the native casting origin, including casting totems. Directed grid shapes retain
-the native attack bearing.
+Position uses the native casting origin, including casting totems, by default.
 
 Direction/distance queues as its own announcement first, independently of preview readiness.
 Validity changes also announce immediately. While valid aim awaits an enabled native simulation,
 the remaining inspection waits for the matching completed preview, then reads grouped binding
-results, hazards and hovered-object details in that order. Within changed binding results,
+results, changed hazards and hovered-object details in that order. A hovered object already named
+by a binding result has no second name/current-health/intent block. Within changed binding results,
 targets out precede targets in, followed by changed
 outcomes for retained targets. Telegraphs, ground hazards and aura zones never join target membership;
-zone disappearance produces no named in/out announcement. Home and / always repeat a full destination
-inspection, even on an unchanged destination, and establish the next polling baseline. K repeats
+zone disappearance produces no named in/out announcement. Home and / repeat position and results
+even on an unchanged destination, while unchanged room/clear-ground text stays silent, and establish
+the next polling baseline. K repeats
 position/direction and the hovered object's name, marker and current HP/shield. Space repeats binding
-results with damage, resulting HP/shield and status amounts; X repeats covering zones.
+results with damage and status amounts; Shift+Space adds resulting HP/shield. X repeats covering zones.
 Ordinary movement and polling announce changes only. Shift+K is unbound.
 Binding selection describes geometry and starts a fresh result summary even without cursor
 movement. A new cursor revision or binding discards the previous pending inspection. Invalid aim
@@ -105,8 +154,23 @@ Completed outcomes follow without repeating position. Automatic incoming forecas
 the pending cursor inspection. Stationary inspection checks every 150 ms; stationary hazard estimation
 retains its 250 ms limit. Menus and app focus loss suspend automatic feedback.
 
-Completed previews group targets with identical spoken outcomes. Names and outcomes use the Events
-log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
+Completed previews group targets with identical spoken outcomes.
+Retaliation comes first, ordinary binding outcomes next, and immune
+enemies last. For example:
+
+    You and Hamada: 4 retaliation damage from Razorshade Counter Stance
+    Inkling 1: 12 damage and lethal
+    Inkling 2: invulnerable
+
+In/out transitions retain their ordering: departures, arrivals, then changed retained outcomes.
+Retaliation consequences have separate identities and do not count as binding-target arrivals or departures.
+Single enemies use the same in/out messages. Losing the last eligible target announces its departure
+before the binding's native Requires target message. Returning to valid aim announces arrivals without
+a redundant Valid target line. Immune coverage is informational: native selection runs in a copied
+world with immunity removed for inspection only; cast eligibility and simulation stay unchanged.
+Units invulnerable by definition, such as Unstable Inkbombs, are never targets and are omitted.
+
+Names and outcomes use the Events log's localized list rules: “and” for two entries, commas and a final “and” for longer lists.
 A colon separates subjects from outcomes:
 
     Inkling 1 and Inkling 2: 40 damage and lethal
@@ -122,7 +186,7 @@ Subsequent completed previews announce changes only:
     Inkling 2: 24 damage
 
 Existing targets receive their complete new short outcome. There is no separate announcement for
-effects absent from that replacement preview. Status changes always include signed stack amounts:
+effects absent from that replacement preview. Guaranteed status changes include signed stack amounts:
 `+1 Threaded`, `+2 Burn`, `-1 Frostbite`. A loss reports the native number of stacks lost, even
 when other stacks remain; it never implies that the whole effect disappeared.
 target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
@@ -131,11 +195,23 @@ reads “No targets”. A new binding resets the summary.
 Damage sums non-dodged damage events per target; zero damage stays explicit. Status-only recipients use
 native status names. Status additions/removals come from native simulation records, including indirect
 recipients outside the selected area. Hidden/internal effects use the existing status visibility
-filter. Both automatic and explicit reads include signed amounts for single stacks too.
+filter. Guaranteed changes include signed amounts for single stacks too.
+Chance-based status effects instead read their native trigger percentage, for example
+`30% Marked chance`, whether the preview's random roll succeeds or fails. Removal chances
+read `30% Marked removal chance`. Percentages describe each eligible trigger, rather than
+claiming that a simulated roll guarantees the effect. Native proc eligibility, limits,
+conditional action branches and status visibility still apply. Incoming and retaliation
+status predictions use the same chance wording. Actual Events and current status inspection
+continue to report what really happened and the stacks actually present.
 Lethal retains damage and omits statuses from automatic summaries. Despawns remain distinct.
 Dodge requires a simulated WasDodged event; immunity uses the native invulnerability flag, never
 an inference from zero damage. Native primary/secondary selection, bounce, spread, mutations,
 projectiles, totems and aura membership remain authoritative.
+
+Invulnerable enemies read `invulnerable` in hover, buffers and binding previews, including
+detailed inspection. Their HP, shields, statuses and attack details are omitted while they
+remain invulnerable. This also applies to bosses; normal inspection resumes when the native
+invulnerability flag clears.
 
 Healing reports the native effective amount after HP caps. Shield grants remain separate from final
 shield totals. Equal amounts group and unequal amounts remain distinct. A zero-gain healing attempt
@@ -143,16 +219,25 @@ at full HP reports Full HP. Mixed damage, healing, shielding and statuses retain
 Disabled native simulation reports Preview unavailable for selected recipients.
 
 Automatic aim outcomes include damage and signed status changes without predicted remaining HP/shield.
-Space adds surviving targets' remaining HP/shield and groups identical complete results. For example:
+Space repeats the complete short preview. Shift+Space adds surviving targets' remaining HP/shield
+and groups identical complete results. For example:
 
     Inkling 1 and Inkling 2: 24 damage, 16 HP remaining, +1 Threaded, +2 Burn, and -1 Frostbite
     Inkling 3 and Inkling 4: 40 damage and lethal
 
-Different remaining HP splits the Space groups but leaves automatic damage grouping intact.
-Lethal results omit zero remaining HP. Automatic aiming hover omits HP/shield and avoids duplicating
-the grouped outgoing results; K retains current hovered-object HP/shield. Automatic hover omits
-enemy intent. A pending Space outcome request survives only
-for the same aim. Scanner browsing and R retain their short name/direction/distance/index reads.
+Different remaining HP splits the Shift+Space groups but leaves short-preview damage grouping intact.
+Other players' remaining HP uses whole percentages, for example `55% HP left`, including
+retaliation details and hover inspection. Your own HP and enemy HP retain numeric readouts.
+Percentages round to the nearest whole number; a living injured player stays between 1% and
+99%, with 0% for no HP and 100% for full HP. Current and predicted percentages use their
+corresponding maximum HP, and unknown maximum HP does not produce a percentage.
+Lethal results omit zero remaining HP. Automatic aiming hover skips objects already identified by
+the grouped outgoing results; an unaffected hovered object retains its identity and current health.
+K retains current hovered-object HP/shield. Automatic aiming hover omits
+enemy intent. K repeats the object and never expands attack information; full enemy details remain
+in review buffers. A pending Space or Shift+Space outcome request survives only
+for the same aim. Scanner browsing retains its independent readout when cursor following is off;
+when following is on, it supplies the coordinated cursor readout and list index instead.
 
 Home and / share automatic change tracking without “Aim following” announcements; arrows release
 tracking without “Ground aim”. Object transition sounds play during movement while speech waits for
@@ -161,18 +246,24 @@ release. See [movement](movement.md) for sounds and controls.
 | Key | Action ID | While targeting |
 | --- | --- | --- |
 | K | `CursorReadPosition` | Read aim position/direction and hovered object name, marker and current HP/shield |
-| Space | `BindingReadPreview` | Repeat the complete affected list and binding outcomes |
+| Space | `BindingReadPreview` | Repeat the complete short binding preview |
+| Shift+Space | `BindingReadDetailedPreview` | Repeat detailed results with predicted remaining HP/shield |
 | X | `CursorReadZones` | Repeat zones covering the aim point |
 | Ctrl+Space | `WorldEndTurn` | End the player turn |
 | Enter | `WorldConfirm` | Submit the cast through native validation |
 | Escape | `WorldCancel` | Cancel targeting |
+
+Outside targeting, Space reads full details of the temporary zones covering the character;
+see [Movement](movement.md). Directional zone bearings omit the word Facing and use clockwise
+degrees from north, such as east 90 degrees or northeast 45 degrees.
 
 ## Native data and freshness
 
 `src/Combat/BindingPreview.cs` copies the completed ability simulation from
 `CombatPreviewSystem.UpdateTargetingSimulation`. Damage totals come from its
 `WorldStateChangeDamageUnit` records; remaining HP and shields come from its simulated world.
-Near-death, dead, zero-HP, and despawn outcomes follow the distinction used by the game's overhead UI.
+Lethal requires a new transition to near-death, dead or zero HP; an unchanged immune enemy already
+at its near-death threshold is not a predicted kill. Despawns remain distinct.
 These are predictions for the selected binding, separate from the end-of-turn simulation.
 
 Snapshots match the exact fixed-point aim, binding handle/data, targeting info, casting origin,
@@ -227,6 +318,9 @@ Scanner direct review keys are documented in [scanner.md](scanner.md); B/Shift+B
 enemy area-intent entries, with current native shape dimensions.
 
 Enemy intent and attack details remain available in the scanner and review buffers.
+Counter Stance's enemy-buffer description evaluates its damage against the inspecting player,
+correcting the native placeholder's default of using the attached enemy as the recipient.
+Other status damage placeholders and explicit native recipient contexts retain their meaning.
 
 ### Live cursor verification, 2026-11-07
 

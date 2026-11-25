@@ -21,7 +21,6 @@ namespace InkboundAccess.Screens
         private static ListWidget _actionsRoot;
         private static bool _actionsPending;
         private static string _partyTarget;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled)> States = new Dictionary<Widget, (bool, bool)>();
 
         private static void Guard(Action action)
         {
@@ -54,13 +53,7 @@ namespace InkboundAccess.Screens
             {
                 _actionsPending = false;
                 _partyTarget = inParty ? setPlayerId : null;
-                var manager = UIManager.Instance;
-                var focus = manager.CaptureFocus(_actionsRoot);
-                manager.Batch(() =>
-                {
-                    foreach (var widget in _actionsRoot.Walk()) widget.Refresh();
-                    if (focus != null) manager.RestoreFocus(_actionsRoot, focus, announce: false);
-                });
+                _actionsRoot.Refresh();
                 return;
             }
             _actionsRoot?.RemoveFromParent(destroy: true);
@@ -86,12 +79,11 @@ namespace InkboundAccess.Screens
                 row.Enabled = new Dynamic<bool>(() => native != null && native.CanBeActivated() && TargetPresent()
                     && (native != visual.inviteButton || CanKick()));
             }
-            var close = ActionButton(list, "close", visual.xButton, () =>
+            SettingsControls.BindClose(_actionsRoot, () => Guard(() =>
             {
                 if (Ready(visual, _actionsRoot) && !_actionsPending) _actionsPending = GameButtons.Click(visual.xButton);
-            });
-            close.Label = new Dynamic<string>(() => GameText.DialogOption("Close"));
-            SettingsControls.BindClose(_actionsRoot, close);
+            }));
+            ScreenLifecycle.Track(visual, _actionsRoot, () => { if (!visual.IsVisible()) _actionsPending = false; });
             UIManager.Instance.Add(_actionsRoot);
         });
 
@@ -114,25 +106,13 @@ namespace InkboundAccess.Screens
             UIManager.Instance?.Batch(() =>
             {
                 SyncInvite();
-                foreach (var root in new Widget[] { _actionsRoot, _inviteRoot })
-                {
-                    if (root == null || root.Destroyed) continue;
-                    foreach (var widget in root.Walk())
-                    {
-                        var state = (widget.IsHidden(), widget.IsEnabled());
-                        if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                        States[widget] = state;
-                        widget.Refresh();
-                    }
-                }
-                foreach (var widget in States.Keys.Where(w => w.Destroyed).ToArray()) States.Remove(widget);
             });
         });
 
         internal static void Shutdown()
         {
             _actionsRoot?.RemoveFromParent(destroy: true); _inviteRoot?.RemoveFromParent(destroy: true);
-            _actionsRoot = null; _actions = null; ClearInvite(); _partyTarget = null; States.Clear();
+            _actionsRoot = null; _actions = null; ClearInvite(); _partyTarget = null;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

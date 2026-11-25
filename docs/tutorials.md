@@ -28,7 +28,8 @@ There are no added or rebound controls.
    Ctrl+Page keys change category and Shift+Page keys change subcategory; empty
    groups are skipped. Page keys scan the current group; N/Shift+N scan characters
    directly and set that group. Arrow keys move the inspection cursor;
-   C returns it to the character. Scanner distances use the cursor position.
+   C returns it to the character. Scanner distances use the character by default;
+   Navigation settings can switch them to the cursor.
    Find Nib and Bin; reaching them directly also counts.
 3. **Reaching your destination**: distinguish cursor placement from walking. Home
    places the cursor only when choosing automatic travel with Backspace. Manual
@@ -137,6 +138,8 @@ There are no added or rebound controls.
     independent, once-only acknowledgements, with no target-choice advice.
 17. **Talk to Nib & Bin after the battle**: the native Guardian victory record,
     after combat has ended, assigns an objective to have the final conversation.
+    Its automatic readout waits for queued victory/XP and level-up banners to
+    finish, then pauses three seconds. Movement and interaction remain available.
     Its separate native quest record advances to the final travel objective after
     dialogue closure. Selection alone and the previous conversation do not count.
 18. **Leave for the Atheneum**: an objective to scan travel destinations, approach
@@ -187,11 +190,11 @@ rewards even if its optional orb explanation has not appeared or been acknowledg
   in reverse. They also set the ordinary scanner's group. These are existing
   controls, not separate selection/activation steps.
 - Outside aiming, K measures the cursor from the character; scanner object
-  distances are measured from the cursor. While aiming, K uses the configured
+  distances use the configured scanner origin (the character by default). While aiming, K uses the configured
   casting/character origin, including native totem origins where applicable.
   K repeats that readout. Detailed object inspection is through review buffers.
-  End repeats the scanner target's current distance/direction from the cursor;
-  keep the cursor following the character with C when using it for manual walking.
+  End repeats the scanner target's current distance/direction from the configured
+  scanner origin.
 - `CursorAnchor`, `NavigationCursor.ScannerTarget` and `FollowPlayer` distinguish
   unit-attached aim from a ground point. Arrow input selects ground aiming;
   `PolarCursorMotion.Constrain` preserves that world point while walking.
@@ -222,15 +225,15 @@ vestige acquisition retains its Equipment-oriented fallback.
 | New binding choices | Combat bindings and limited binding slots | Offers, costs/effects, selection and the separate replacement flow |
 | Stat/passive choices | Character-wide stat or passive upgrades | Upgrade list, descriptions, selection and native actions |
 | Other item choices | Item offers and type-specific effects | Item tree, available details and native actions |
-| Player Stats | Current stat values, units and effect-dependent capabilities | Read-only category tree, expanded stats and Close |
-| Logbook overview | Purpose and page organization | Brief tab navigation and Close introduction |
+| Player Stats | Current stat values, units and effect-dependent capabilities | Read-only category tree, expanded stats and Escape to close |
+| Logbook overview | Purpose and page organization | Brief tab navigation and Escape to close |
 | Each Logbook tab | The selected page's concept | Its own controls, taught on first visit after the page is built |
 | Cosmetic Vault | Cosmetic ownership, bundles and wearing versus purchasing | Catalogue, balance/prices, filters, bundle children and explicit confirmation |
-| Run Details | Party rank/challenge rules and leadership | Dropdowns versus confirmed Details, Loading, selection and Close; configuration does not start a run |
-| Trinkets | One equipped trinket per current aspect, unlocking and Favorites | Equipped/Unequipped/Locked tree, keys, Favorites, item actions and Close |
+| Run Details | Party rank/challenge rules and leadership | Dropdowns versus confirmed Details, Loading, selection and Escape to close; configuration does not start a run |
+| Trinkets | One equipped trinket per current aspect, unlocking and Favorites | Equipped/Unequipped/Locked tree, keys, Favorites, item actions and Escape to close |
 | Aspect selection | Aspect passive, starting bindings and unlock requirements | Aspect tree, passive/binding children, equipped/locked states and available buttons |
 | Appearance | Cosmetic choices, layered face paint and preview versus confirmation | Preset, tabs, option trees, RGB/hex controls, layer actions and save/discard |
-| Mod Settings | Presentation/input preferences and saved changes | Category tree, setting roles, rebinding, glossary, separate resets and Close |
+| Mod Settings | Presentation/input preferences and saved changes | Category tree, setting roles, rebinding, glossary, separate resets and Escape to close |
 | Equipment HUD | Bindings, consumables, passive equipment and reading versus activation | Tree branches, item buffers, activation and focus movement among HUD sections |
 | Vestige Extractor | Consumed vestige loses its own stats/effects and frees a slot; twice its set contributions persist for this run | Equipped vestige tree, focused set details, immediate extraction and available cancellation |
 | Run results | Ended run's outcome, rank/challenge, accolades, final build and applicable daily score | Results tree, focused build details, Continue sequencing and available party/emote views |
@@ -305,8 +308,8 @@ player's active turn, including co-op ended-turn state.
 
 | Topic | First encounter that queues it | What it explains |
 | --- | --- | --- |
-| Creeping Blight | A living, active combat-blight controller exists in the local arena, even before it covers the character | Inward spread, changing boundaries, ground-hazard audio, Combat and hazards scanning and effect/forecast inspection |
-| Blight pools and other ground effects | A non-combat-blight ground threat covers the character, using the shared native/player-sized footprint | Binding use can trigger damage during the player's turn; entering does not itself mean damage; effect-specific rules, X/C and harmful-cast confirmation |
+| Creeping Blight | A living, active combat-blight controller exists in the local arena, even before it covers the character | Inward spread, changing boundaries, binding-use and enemy-phase damage rather than damage on entry, ground-hazard audio, Combat and hazards scanning and effect/forecast inspection |
+| Blight pools and other ground effects | A non-combat-blight ground effect covers the character, using shared native center-distance pool ranges or area footprints, including pools without area telegraphs | Binding use or the enemy phase can trigger damage; entering does not itself mean damage; effect-specific rules, X/C and harmful-cast confirmation |
 | Incoming reinforcements | A revealed pending reinforcement marker exists in the local arena | B/Shift+Page subcategory inspection, I/Alt+I counts, ordinary wave timing and the difference from damaging areas or summons; initial waves are excluded |
 | Critical charges | A confirmed native local charge-gain event; an existing ready charge also catches resume | Per-binding stored charge, consumption on use, Critical Chance/Damage and the live ready-state readouts |
 | Shield | The player's native Shield is positive | Absorption versus healing, ordinary expiry at the next player-turn start, and current/forecast readouts |

@@ -33,8 +33,8 @@ also include it. A failed or still-updating forecast does not invent damage resu
 - Entries have stable generic labels such as **Incoming spawn 1**. Removing one marker does not
   renumber the others. Repeated scanner refreshes update the same native marker identity.
 - Direction/distance and **Home / /** use the nearest edge of the pending enemy's native targeting
-  footprint around its intended position. **End** refreshes that edge; **Shift+X** and the review buffer
-  explain the marker. This inspection footprint is not a claim about the decorative puddle's exact
+  footprint around its intended position. **End** refreshes that edge. Scanner browsing and the review buffer
+  describe it as "Enemy spawn point". This inspection footprint is not a claim about the decorative puddle's exact
   visual radius or a damaging hitbox. Final placement can shift when the game finds valid space.
 - Moving the navigation cursor into a footprint announces its spawn zone. **X** repeats covering
   zones. Overlapping markers stay separate, and a covering marker has its own read-only review

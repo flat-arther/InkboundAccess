@@ -27,13 +27,23 @@ O is a remappable game action in InputBindings.json. It acts only on the initial
 held repeats. Shared dispatch handles initial-press silencing; readouts do not request interruption.
 The action and Party tooltips query native tracked IDs and collect current quest information
 on every read. Widgets retain stable quest/reward identities, not progress snapshots. Structural
-refresh uses Party's existing ticker and restores focus by widget identity.
+refresh follows native Party data updates and restores focus by widget identity.
 
 Enter opens the native Logbook direct link; it does not toggle tracking, accept/turn in a quest
 or claim a reward. Those actions remain in their existing native screens and conversations.
 The Quests page and the requested quest's ancestor branches are prepared before mounting.
 The quest's focus key is passed to `UIManager.Add`, so initial focus lands on the quest
 itself rather than the tab strip. If the quest is no longer available, normal tab entry applies.
+
+## Sonar for quest destinations
+
+F12 > Audio cues > Object sonar includes **Quest objectives**, matching the existing quest and
+available-dialogue marker filter below. It uses the object's ordinary sound and category loop interval rather than a new
+quest cue. It loops by default in the Atheneum, all categories except Allies loop by default in a run, and no
+categories loop by default inside combat. Generic Interaction available prompts are excluded.
+Each marked object sounds once per cycle; marker clearing restores its ordinary sonar category.
+Loops default to 40 m; loop range does not restrict scanner tracking or focus cues.
+See [Object sonar](sonar.md) for overrides and migration of existing preferences.
 
 ## World markers
 
@@ -49,7 +59,7 @@ include the associated quest's visible name when supplied. Marker text distingui
 - Interaction available (the native state's generic interaction prompt).
 
 The first applicable marker wins in that order, matching the native overhead quest/dialogue
-display. These are per-player native quest/dialogue eligibility queries, not inferred targets.
+display. These are per-player native quest/dialogue event facts, not inferred targets.
 Hidden interaction indicators are excluded. Native summon-point and decoration redirects are
 preserved. Only marker-bearing decorations are added to scanner collection; they remain navigation
 destinations, with interaction still owned by the native nearby-interaction system.
@@ -67,11 +77,17 @@ categories. Aiming's Valid targets category follows Quest interactions.
 | R | Repeat the selected object and current marker |
 | Home or / | Place the cursor at the selected marker destination |
 | K | Repeat cursor position/object, including its current marker |
-| Shift+X / existing object-review buffers | Review the object's description and associated quest name |
+| Scanner browsing / object-review buffers | Review the object's description and associated quest name |
 
-Existing Backspace travel, Enter interaction and sonar controls apply. Marker state is refreshed
-on scanner collection and cursor readouts; no new background marker speech or desktop input is
-introduced. Quest destinations without a native marker are not manufactured. The separate native
+Existing Backspace travel, Enter interaction and sonar controls apply. Marker state follows native
+`EventUpdateQuestAndDialogueVisibility` production, including clears, before visual presentation.
+Scanner collection and cursor readouts use copied marker kinds and localization keys rather than
+re-evaluating every quest. A synchronous producer scope preserves the source name for redirected
+or summoned destinations; no pooled event or Components reference survives the callback.
+World entry/exit and local-player changes retire obsolete markers, and collection discards
+despawned destinations. Scanner selection resets preserve events already received for the same
+world. Localization keys resolve in the current language when read. No background marker speech
+or desktop input is introduced. Quest destinations without a native marker are not manufactured. The separate native
 unlock-availability icon is outside this quest/dialogue adapter.
 
 ## Verification
@@ -81,3 +97,8 @@ localization, all 64 marker-priority combinations, progress capping, completion 
 objective/count handling and existing scanner/navigation helpers. `scripts/test-party.ps1` audits
 party Harmony targets, quest localization and the installed DLL. Runtime focus, quest transitions,
 redirected marker navigation and O speech require in-game verification; see the devlog for actual work.
+
+`scripts/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
+copied pooled-event lifetime, clears, redirected destinations, despawn removal, foreign-player
+isolation and world-context invalidation in a loaded world. Synthetic events are not queued and
+the original marker projection is restored. See [performance](performance.md) for measurements.

@@ -51,6 +51,10 @@ namespace InkboundAccess.Screens
             {
                 // The shipped field has no titleLocEvent; its native screen caption names the action.
                 Label = new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), Multiline = false,
+                AlwaysEdit = true,
+                EnterToCommit = false,
+                MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
+                    ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
                 Description = new Dynamic<string>(() => Loc.T("appearance.name_help", new { action = GameText.Label(visual.confirmButton) })),
             };
             _name.SetFocusSound(() => Guard(() => { if (Usable) visual.inputFieldContainer.Button.PlayHoverAudio(); }));
@@ -67,14 +71,11 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.Label(visual.confirmButton)),
             }.Mirror(visual.confirmButton);
-            var cancel = new Button("appearance:name-dialog:cancel", () => Guard(Close))
-            {
-                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
-            }.Mirror(visual.xButton);
-            _root = Dialog.Make("appearance:name-dialog", new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), new Widget[] { _name }, new[] { confirm, cancel });
+            _root = Dialog.Make("appearance:name-dialog", new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), new Widget[] { _name }, new[] { confirm });
             _root.Layer = 75;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); Guard(Close); } });
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root);
         });
 
@@ -83,11 +84,7 @@ namespace InkboundAccess.Screens
         {
             if (__instance != _visual) return;
             if (visible) _name?.SetText("");
-            _root?.Refresh();
         });
-
-        [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), nameof(BaseScreenVisual.SetInteractable))]
-        private static void Interactable(BaseScreenVisual __instance) => Guard(() => { if (__instance == _visual) _root?.Refresh(); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() => { if (__instance == _visual) Teardown(); });

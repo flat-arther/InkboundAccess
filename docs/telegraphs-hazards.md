@@ -9,6 +9,49 @@ unit visibility checks. Regular intents remain eligible with any presentation fl
 the native area renderer does not use that flag as a visibility gate. Native coverage and dynamic
 geometry remain authoritative.
 
+Compact enemy inspection (scanner, cursor placement and K outside aiming) reads direct intent as
+`Attacking Alex: 12 damage`, then `applies 2 Poison` on a separate line. Area intent reads only its
+shape when it does not affect the character, or `Aura affecting you: 12 damage`, followed by any
+status applications, when it does. Damage and applications never join with "and"; multiple status
+applications retain their localized comma/and list. Native
+wrapper eligibility, conditional graph exits and directly applied visible statuses supply these
+estimates; duplicate applications combine by status identity and respect stack/instance limits.
+They describe the currently displayed attack, not future status-triggered procs. Full native attack
+descriptions and geometry remain in review buffers. Automatic aiming omits this intent block.
+Cursor entry into an enemy attack area explicitly says `Cursor in ...`; it does not claim the
+character is in that area. Home repeats its target/results while unchanged ground and room text
+stays silent; X remains the explicit covering-zone repeat.
+
+Hazard review buffers list eligible affected enemies alongside allies, including sparring
+dummies affected by an attack's friendly-team action. Native geometry, team alignment,
+target status requirements and caster unlocks determine inclusion. The same entries are
+used when reviewing a focused hazard in Scanner or Navigation cursor. These are current
+targeting checks, not simulations of future activations or other conditional effects.
+
+Blight Pools are local circles. Lava puddles are separate local hazards whose footprints
+depend on the variant, including circles and lines. Creeping Blight spreads inward from the
+arena boundary and shrinks the clear ground. Pool readouts use the resolved footprint to
+report the shape and dimensions.
+
+Every ring, including Creeping Blight, reads its inner and outer radii, for example
+“Radius: 9 meters inner, 11 meters outer.” Both distances are measured from the center.
+Equal radii mark a single boundary.
+
+Character coverage uses the same native geometry as cursor inspection. Temporary-zone arrivals
+and departures announce in grouped On/Off readouts, including overlapping area attacks, pools,
+shrinking danger, helpful/hostile auras and spawn markers. Off retains the source/shape identity
+without damage; helpful auras use their native names. Disappearing zones also report Off.
+Unchanged membership and damage changes alone stay silent. Room/passage location is a separate,
+single current environment with no On/Off wording; there is no temporary clear-ground zone.
+Loading establishes the initial membership silently. Audio settings and cursor placement do not
+disable speech. Space (`BindingReadPreview`) while not aiming reads all character-covered zones
+with source, shape, dimensions and directional bearing first, then grouped target results and
+the native effect description once. Equal results share names as in aiming; eligible targets
+without positive estimated damage read Affected. The same layout is used in hazard buffers,
+which can additionally show a distinct applicable At cursor estimate.
+This is current native eligibility/coverage, not a future guarantee or proc simulation. See
+[Movement](movement.md) for control details; X continues to inspect the cursor.
+
 Damage and visible hostile status additions triggered by using a binding are attributed to their
 actual external sources, separately from the binding's outgoing targets. See [targeting.md](targeting.md)
 for Enter confirmation and cancellation.
@@ -17,7 +60,7 @@ for Enter confirmation and cancellation.
 
 TeamImmediate intents now have scanner entries under Combat and hazards / Team-wide effects.
 Their position is the source's position: Home goes to the source, not an invented boundary.
-Shift+X and the review buffer describe native timing, effect and currently eligible party members.
+Scanner browsing and the review buffer describe native timing, effect and currently eligible party members.
 Target status and caster unlock gates are checked. Unfiltered team targeting says "Cannot evade
 by moving"; closest/farthest/random and other filtered selection says "Target selection may vary".
 These statements describe native targeting, not a guarantee of damage through immunity or later
@@ -51,7 +94,7 @@ sets that flag on five procs across three status definitions (Monopoly, RollTheD
 enemy-death-stat trinket). The mod preserves those exclusions and never invents their results.
 Effects without simulation records or persistent intents cannot be promised by these readouts.
 
-See [hazard-audio.md](hazard-audio.md) for independent inside/outside pulse and tone modes,
+See [hazard-audio.md](hazard-audio.md) for inside exit pulses and outside pulse/tone modes,
 reachable-exit guidance, the inside bed, entry/leave cues, controls and geometry limits.
 
 Initial source investigation and first incoming-damage implementation on 2026-10-25.
@@ -93,6 +136,12 @@ dynamic targeting index supplies its current shape. Enemy scanner entries omit t
 separate Telegraph zones entries under Combat and hazards expose active area intents through B/Shift+B
 and category browsing. See [scanner.md](scanner.md) for review controls and nearest-edge jumps.
 Outgoing binding previews remain separate.
+
+Direct-attack estimates in enemy buffers, cursor readouts and native attack descriptions
+include the same party-size and rank/challenge multiplier as combat resolution. The correction
+runs before native rounding and damage reductions. Direct-attack damage does not scale with
+distance; distance affects reach. These estimates still inspect current state: I/Alt+I simulate
+the turn, so earlier attacks, status changes and other turn effects can change the final result.
 
 A native cone with a 360-degree width and no inner exclusion is announced as Aura by all shape
 readouts: it surrounds the attacking unit. An inner exclusion makes it Ring. Totem-centered effects
@@ -241,9 +290,8 @@ are entity centers. `NavigationCursor` excludes ground zones from object hover; 
 reads their actual coverage separately before the object readout. Automatic travel follows the
 navmesh without hazard avoidance. `BindingPreview` reports the
 selected binding's effects; `IncomingThreats` handles the incoming enemy turn separately.
-`HazardAudioSystem` offers independent pulse/tone modes outside and inside the combined hit
-footprint. Outside sizzles and inside reachable-exit pulses plus a low bed are the defaults;
-optional inside tones use a separate hollow bank. Native shape-specific rules account for the
+`HazardAudioSystem` offers outside pulse/tone modes and inside reachable-exit pulses for the combined hit
+footprint. Outside sizzles and inside reachable-exit pulses plus a low bed are the defaults. Native shape-specific rules account for the
 local player's targeting radius. Cursor membership and incoming forecasts remain separate.
 
 ### Settled cursor inspection
@@ -258,12 +306,12 @@ All these names and dimension templates come from `Combat/ZoneShapeText.cs`, als
 scanner, hazard-buffer and enemy-attack readouts. Dynamic arena percentages are resolved through
 native world geometry before being described as meters.
 Leaving one overlapping zone announces its source/shape followed by “out” while another remains. Entering clear
-ground within the native arena fence says "Outside marked zones"; outside the fence it
+ground within the native arena fence says "Clear ground"; outside the fence it
 does not. This describes the character's targeting footprint placed at the cursor, while I/Alt+I
 forecast the character's current position.
 Direct attacks, other damage sources and enemy movement can still produce incoming damage.
-Combat blight
-uses its native ring membership and reads "Shrinking danger zone" with damage on entry. X repeats
+Combat blight uses its native ring membership. The scanner, cursor and hazard buffer use the
+controller's localized name, usually "Creeping Blight". Cursor entry also reads damage. X repeats
 all covering zones through the same reader. Direct attacks have no ground zone and are excluded. Native
 intent visibility filters ordinary attacks; gunk/blight controllers display zones independently
 of the intent visibility enum. Sources must be visible, alive and in the player's combat zone.

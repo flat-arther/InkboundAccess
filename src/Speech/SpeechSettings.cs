@@ -11,6 +11,8 @@ namespace InkboundAccess.Speech
         private static readonly Prism.AvailabilityCallback AvailabilityChanged = (userdata, id, name, available) =>
             Interlocked.Exchange(ref _availabilityDirty, 1);
         private static int _availabilityDirty;
+        internal static event Action SettingsChanged;
+        private static void NotifySettingsChanged() { SettingsRevision++; SettingsChanged?.Invoke(); }
         private static ConfigFile _settings;
         private static ConfigEntry<string> _output, _voice;
         internal static ConfigEntry<bool> SpeakWhileUnfocused;
@@ -40,7 +42,7 @@ namespace InkboundAccess.Speech
             SelectBackend();
             // Initialize() has already selected the startup backend before config is loaded.
             ConfigureBackend();
-            _output.SettingChanged += (s, e) => { SelectBackend(); SettingsRevision++; };
+            _output.SettingChanged += (s, e) => { SelectBackend(); NotifySettingsChanged(); };
         }
 
         internal static void Tick()
@@ -49,7 +51,7 @@ namespace InkboundAccess.Speech
             // Native callbacks only set a flag; native handles, config and UI stay on the game thread.
             RefreshOutputs();
             SelectBackend();
-            SettingsRevision++;
+            NotifySettingsChanged();
         }
 
         private static void RefreshOutputs()
@@ -87,7 +89,7 @@ namespace InkboundAccess.Speech
 
         private static void ConfigureBackend()
         {
-            SettingsRevision++;
+            NotifySettingsChanged();
             Features = _backend == IntPtr.Zero ? 0 : Prism.prism_backend_get_features(_backend);
             _volume = null; _rate = null; _voice = null; VoiceNames.Clear();
             if (_settings == null || _backend == IntPtr.Zero) return;

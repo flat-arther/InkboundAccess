@@ -146,8 +146,112 @@ internal static class TelegraphChecks
         SpawnChecks(mod, world, blocker, arena, library);
         TriggerChecks(mod, world, owner, blocker);
         CursorFootprintChecks(mod);
+        ChargePrecisionChecks(mod);
+        GroundPoolChecks(mod);
         MovementRangeChecks(mod, world, blocker, arena);
+        BearingChecks(mod);
         Console.WriteLine("PASS: " + checks + " installed telegraph/native-world checks.");
+    }
+
+    static void BearingChecks(Assembly mod)
+    {
+        var message = mod.GetType("InkboundAccess.Localization.Message");
+        var resolver = message.GetProperty("LocalizationResolver");
+        var previous = resolver.GetValue(null);
+        var locale = (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
+            .Invoke(null, new object[] { File.ReadAllText("assets/locale/en-US/ui.json") });
+        resolver.SetValue(null, new Func<string, string, string>((table, key) => (string)locale[key]));
+        try
+        {
+            var type = mod.GetType("InkboundAccess.Exploration.HazardShape");
+            var shape = Activator.CreateInstance(type, true);
+            var kind = type.GetField("Kind", Members);
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Rectangle"));
+            var pointType = type.GetField("Center", Members).FieldType;
+            Func<double, double, object> point = (x, z) => Activator.CreateInstance(pointType, Members, null, new object[] { x, z }, null);
+            Set(shape, "Center", point(0, 0)); Set(shape, "Width", 2d);
+            var describe = mod.GetType("InkboundAccess.Combat.ZoneShapeText").GetMethod("Describe", BindingFlags.Static | BindingFlags.NonPublic);
+            string[] directions = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" };
+            for (int i = 0; i < directions.Length; i++)
+            {
+                double angle = i * Math.PI / 4;
+                Set(shape, "End", point(8 * Math.Sin(angle), 8 * Math.Cos(angle)));
+                string text = (string)describe.Invoke(null, new object[] { shape, null, false, true });
+                Check(text.EndsWith("\n" + locale["scanner.direction." + directions[i]] + " " + (i * 45) + " degrees"),
+                    "Direct compass bearing without Facing: " + text);
+            }
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Circle")); Set(shape, "Outer", 3d);
+            string circle = (string)describe.Invoke(null, new object[] { shape, null, true, true });
+            Check(!circle.Contains("degrees") && !circle.Contains("Facing"), "Aura omits directional bearing");
+            var dimensions = describe.DeclaringType.GetMethod("Dimensions", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(circle == "Aura 3 meters", "Full aura description retains its shape name");
+            Check((string)dimensions.Invoke(null, new object[] { shape, null, true }) == "Radius 3 meters",
+                "Scanner aura dimensions omit the shape name");
+            var resolvedName = describe.DeclaringType.GetMethod("ResolvedName", BindingFlags.Static | BindingFlags.NonPublic);
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Ring"));
+            foreach (int inner in new[] { 0, 1 })
+            {
+                var pool = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(inner), F(3)), RangeMode.DirectUnit,
+                    Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+                Set(shape, "Inner", (double)inner);
+                string expectedName = inner == 0 ? "Circle" : "Ring";
+                string expectedDescription = inner == 0 ? "Circle radius 3 meters" : "Ring 1 to 3 meters from center";
+                Check((string)resolvedName.Invoke(null, new object[] { shape, pool, false }) == expectedName,
+                    "Pool label uses the resolved footprint");
+                Check((string)describe.Invoke(null, new object[] { shape, pool, false, true }) == expectedDescription,
+                    "Pool details state the shape and radius");
+            }
+            var blightInfo = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(0)), RangeMode.DynamicTorus,
+                Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+            Set(shape, "Outer", 11d);
+            foreach (int inner in new[] { 11, 9, 0, 15 })
+            {
+                Set(shape, "Inner", (double)inner);
+                string expected = inner + " to 11 meters from center";
+                Check((string)dimensions.Invoke(null, new object[] { shape, blightInfo, true }) == expected,
+                    "Blight dimensions report both native radii");
+                Check((string)describe.Invoke(null, new object[] { shape, blightInfo, false, true }) == "Ring " + expected,
+                    "Blight details preserve the ring shape");
+            }
+            Set(shape, "Inner", 0d);
+            kind.SetValue(shape, Enum.Parse(kind.FieldType, "Sector"));
+            Set(shape, "End", point(1, 1)); Set(shape, "Width", 60d);
+            string cone = (string)describe.Invoke(null, new object[] { shape, null, false, true });
+            Check(cone.EndsWith("\n" + locale["scanner.direction.northeast"] + " 45 degrees"), "Cone uses native heading as a direct bearing");
+        }
+        finally { resolver.SetValue(null, previous); }
+    }
+
+    static void GroundPoolChecks(Assembly mod)
+    {
+        var world = new WorldState();
+        var owner = new EntityHandle(71);
+        var local = new EntityHandle(72);
+        Add(world, owner, 0, 0, Team.Enemy);
+        Add(world, local, 0, 0, Team.Friendly);
+        var boundary = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary");
+        var groundShape = boundary.GetMethod("TryGroundShape", BindingFlags.NonPublic | BindingFlags.Static);
+        var contains = boundary.GetMethod("ContainsFootprint", BindingFlags.NonPublic | BindingFlags.Static);
+        foreach (double inner in new[] { 0.0, 1.0 })
+        {
+            var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(inner), F(2.2)), RangeMode.DirectUnit,
+                Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+            object[] args = { world, owner, info, V(10, 10), null };
+            Check((bool)groundShape.Invoke(null, args), "DirectUnit pool has a ground footprint");
+            object[] ordinary = { world, owner, info, V(10, 10), null };
+            Check(!(bool)tryShape.Invoke(null, ordinary), "Ordinary direct attacks have no ground footprint");
+            foreach (double radius in new[] { .25, 1.0 })
+            foreach (double x in new[] { 0, .5, 1.01, 2.19, 2.21, 2.6 })
+            {
+                world.GetUnitCombatDB().SetTargetingRadius(local, F(radius));
+                var position = V(x, 0);
+                world.GetWorldBoardDB().SetEntityPosition(local, position);
+                bool covered = (bool)contains.Invoke(null, new object[] { world, owner, local, info, args[4], position });
+                bool native = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, V(10, 10));
+                Check(covered == native && covered == (x >= inner && x <= 2.2),
+                    "Pool matches native center-distance range without player-radius expansion: " + x);
+            }
+        }
     }
 
     static void CursorFootprintChecks(Assembly mod)
@@ -198,6 +302,41 @@ internal static class TelegraphChecks
         At(.75, 0, V(3, 0), false, "Native blight hole uses center distance without shrinking by player radius");
         At(1.25, 0, V(3, 0), true, "Native blight ring remains danger");
         At(2.25, 0, V(3, 0), false, "Native blight outer edge does not expand with player radius");
+    }
+
+    static void ChargePrecisionChecks(Assembly mod)
+    {
+        var world = new WorldState();
+        var owner = new EntityHandle(41); var local = new EntityHandle(42);
+        Add(world, owner, 0, 0, Team.Enemy); Add(world, local, 0, 0, Team.Friendly);
+        FixVec2 Exact(double x, double y) => new FixVec2(new Fix((int)Math.Round(x * 4096)), new Fix((int)Math.Round(y * 4096)));
+        var origin = Exact(97.800048828125, 169.81982421875);
+        var target = Exact(106.19140625, 166.56787109375);
+        world.GetWorldBoardDB().SetEntityPosition(owner, origin);
+        world.GetUnitCombatDB().SetTargetingRadius(local, new Fix(819));
+        var info = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(9)), RangeMode.RuhnstoneStraightLineTargetLimit,
+            F(5), TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
+        var contains = mod.GetType("InkboundAccess.Exploration.TelegraphBoundary")
+            .GetMethod("ContainsFootprint", BindingFlags.NonPublic | BindingFlags.Static);
+        void Covered(FixVec2 position, string label)
+        {
+            world.GetWorldBoardDB().SetEntityPosition(local, position);
+            var shape = Shape(world, owner, info, target);
+            Check(ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target), label + " native hit");
+            Check((bool)contains.Invoke(null, new object[] { world, owner, local, info, shape, position }), label + " audio footprint hit");
+        }
+        Covered(Exact(100.04638671875, 168.966552734375), "Saved encounter nearby charge endpoint A");
+        Covered(Exact(101.29638671875, 168.466552734375), "Saved encounter nearby charge endpoint B");
+        for (int i = 1; i <= 24; i++)
+            Covered(origin + (target - origin).Normalize() * Fix.Ratio(i, 4), "Diagonal charge contact " + i);
+        var blocker = new EntityHandle(43);
+        Add(world, blocker, 0, 0, Team.Friendly);
+        world.GetWorldBoardDB().SetEntityPosition(blocker, origin + (target - origin).Normalize() * F(1));
+        var behind = origin + (target - origin).Normalize() * F(5);
+        world.GetWorldBoardDB().SetEntityPosition(local, behind);
+        var blocked = Shape(world, owner, info, target);
+        Check(!ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target), "Blocked charge misses player");
+        Check(!(bool)contains.Invoke(null, new object[] { world, owner, local, info, blocked, behind }), "Precision margin does not extend through blocker");
     }
 
     static void MovementRangeChecks(Assembly mod, WorldState world, EntityHandle local, EntityHandle arena)

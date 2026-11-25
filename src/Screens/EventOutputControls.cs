@@ -13,7 +13,8 @@ namespace InkboundAccess.Screens
         internal static Dropdown Create(string id, ConfigEntry<EventOutput> setting, Dynamic<string> label)
         {
             var options = Enum.GetValues(typeof(EventOutput)).Cast<EventOutput>().Select(mode => new DropdownOption {
-                Id = mode.ToString(), Value = mode, Label = new Dynamic<string>(() => Loc.T("log.output." + mode)) });
+                Id = mode.ToString(), Value = mode, Label = new Dynamic<string>(() => Loc.T("log.output." + mode)),
+                Description = new Dynamic<string>(() => Loc.T("log.output_help." + mode)) });
             var dropdown = new Dropdown(id, options) {
                 Label = label,
                 Description = new Dynamic<string>(() => Loc.T("modsettings.help.event." + setting.Definition.Key)),

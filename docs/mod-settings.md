@@ -9,7 +9,7 @@ it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
 restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
 
-The panel contains one treeview followed by three buttons: Audio glossary, Reset settings and Close.
+The panel contains one treeview followed by two buttons: Audio glossary and Reset settings.
 Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
 tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
 Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
@@ -20,41 +20,80 @@ commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Righ
 and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
+Fresh-install and Reset settings defaults include the saved audio tuning: master volume 100%,
+wall tones at 60% with a 4.572 m range, and hazard audio at full overall/guidance volume with
+a 40% inside bed, 15 m range and 0.2 s near pulses. Sonar defaults are described in [Object sonar](sonar.md).
+
+Dropdown choices keep short labels. Each mode's tooltip explains its behavior while browsing
+the open dropdown, including hazard guidance, direction formats, sonar profiles and overrides,
+event/chat output and speech output selection. Sound choices retain their individual cue
+descriptions. Setting and category tooltips give only context or consequences; they do not
+list the meanings of all choices. These descriptions follow the UI > Tooltips preference.
 
 ## Categories
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
-  range and hazard inclusion/pulse settings. Hazard audio has separate inside/outside Off, Directional
-  pulse and Four tones choices, an independent inside bed and relative bed/guidance volumes.
-  Defaults use outside sizzles, inside reachable-exit pulses and the bed. See [Hazard audio](hazard-audio.md).
+  range and hazard inclusion/pulse settings. Hazard audio offers Nearest clear point (default), Four-area sweep or Off inside danger, with Four tones also available
+  outside danger, an independent inside bed and relative bed/guidance volumes.
+  The bed rises in pitch with estimated area damage at the listening position, keeping a steady
+  volume at its configured level. Areas without direct damage use the base pitch.
+  Defaults use outside sizzles, inside nearest-clear-point pulses, the bed and stacked entry/leave sounds.
+  Stacked hazard sounds can be disabled to restore combined danger cues; Entry and leave volume
+  controls either mode independently. See [Hazard audio](hazard-audio.md).
   Master volume affects mod cues, independently
   of native game volume and speech. Volume adjustments play a short representative cue.
-- Object sonar, inside Audio cues: shared Mode, volume, detection range and pulse timing appear directly
-  before In combat and Outside combat. Each applicable category has an inheritable mode, sound,
-  volume and range. Scanner selection sounds use these same settings. Delete on a category volume
-  or range slider restores its global default; selecting a cue previews it. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (on by default).
-  Camera follow switches to the cursor during aiming and restores the previous mode afterward;
+- Object sonar, inside Audio cues: a Profile dropdown selects Global, In the Atheneum, In run or
+  Inside combat, followed by only that profile's controls. Volume, loop range and
+  fastest/slowest tracking intervals and Tracking response distance precede category settings for
+  scanner focus cues, looping,
+  tracking permission, sound, volume, loop range and per-category loop interval. Quest objectives
+  keeps each marked object's usual sound and timer, with no separate sound or interval selector.
+  Services combines service and environment interactions under one control group.
+  Context values can inherit Global preferences;
+  Delete on inheritable numeric sliders restores the current default. Sound selection previews the
+  effective category cue. Switching profiles preserves the root and dropdown focus. Reset settings
+  includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances
+  use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
+- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
+  Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
+  the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
+  sounds) play independently of this setting.
+  When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
   Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts
   measure from the current casting point (including the Shardglobe) while aiming; disabling it
-  measures from the character. Scanner distances always measure from the cursor.
+  measures from the character. Use cursor for scanner distance is off by default: scanner distances,
+  directions, nearest-first ordering, "here" checks and zone boundary destinations use the character.
+  Enabling it uses the navigation cursor instead, independently of the cursor-distance setting.
+  Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
+  on each scanner selection, including category/subcategory browsing and quick review, as with Home.
+  While aiming, selected units receive the same aim tracking as Home; the character does not move.
+  Cardinal directions defaults to Grid aiming only. It reads the grid aiming cursor as separate
+  distances in meters, north or south first, then east or west. Always also uses offsets for
+  exploration cursor positions, scanner targets, movement anchors, location pings and new
+  reinforcement notices. Off uses straight-line distance and compass direction for those position
+  readouts, including grid aiming. Shorten directions is on by default and uses abbreviations
+  such as N, W and NW. Turn it off for full direction names. Polar aiming keeps distance and
+  angle and uses the chosen direction labels.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
-  Log and speech. Disabled excludes it from the Events panel, review buffer and automatic speech;
-  Log only keeps it for manual review; Log and speech also reads new matching events. Category
-  and participant preferences both apply. See [Events log](events-log.md) for mixed-participant rules.
-- Announcements > Chat: Local, Party, NPC conversation, Pings and System messages each have
-  Disabled, History only and History and speech choices. They share saved preferences with the
-  chat panel's Message output dropdowns. Disabled hides matching messages and suppresses incoming
+  Log and speech. Disabled excludes it from the Events review buffer and automatic speech;
+  Log only keeps it in the buffer; Log and speech also reads new matching events. Category
+  and participant preferences both apply. The Events panel uses the same type labels with separate
+  visibility checkboxes; those do not edit these settings and can show retained disabled entries.
+  See [Events log](events-log.md) for the catalog and mixed-participant rules.
+- Announcements > Chat: Local, Party, Voiced NPC conversation, Unvoiced NPC conversation, Pings
+  and System messages each have Disabled, History only and History and speech choices.
+  The chat panel has independent session history checkboxes. Disabled hides matching messages and suppresses incoming
   speech; History only keeps them for review; History and speech also announces new messages.
-  NPC conversation defaults to History only; other categories default to History and speech.
+  Voiced NPC conversation defaults to History only; other categories default to History and speech.
   Saved choices take precedence. All are included in Reset settings. See [Chat](chat.md).
 - UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
   Tab entry, tree behavior and Interface review-section length appear alongside them without
   further Announcements or Navigation subcategories. Search is
   always manually cleared and uses arrows for results; it has no settings. See [UI settings](ui-settings.md).
-- Controls: each gameplay action expands to Binding 1 and Binding 2, each with its current chord
+- Controls: each gameplay action appends its current primary and secondary bindings to its label.
+  It expands to Primary binding and Secondary binding, each with its current chord
   and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
   chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
@@ -82,7 +121,7 @@ from current enumeration rather than persisted. Unsupported controls are omitted
 ## Panel actions and persistence
 
 Audio glossary opens a separate list of catalogued mod sounds with their localized explanations.
-Enter/Space plays a short centered preview; Escape or Close returns to the glossary button.
+Enter/Space plays a short centered preview; Escape returns to the glossary button.
 Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
 Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
 on closure or application focus loss. They do not change live cue volumes or sonar emitters.
@@ -90,7 +129,7 @@ on closure or application focus loss. They do not change live cue volumes or son
 Category rows have short descriptions of the settings they contain. Object sonar remains a
 subtree under Audio cues, while UI settings remain flat apart from Roles.
 
-Reset settings opens a confirmation with explanation text and Cancel as the default action. It restores exposed preferences
+Reset settings opens a confirmation with explanation text and Reset to defaults as the default action. It restores exposed preferences
 and speech preferences, preserving keyboard bindings, diagnostics and unrelated configuration.
 The dialog title is Reset mod settings, with a separate explanation that controls are kept and
 can be reset from Controls. The final Controls row, Reset to defaults, confirms before restoring

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using FixedPointy;
 using InkboundAccess.Exploration;
+using InkboundAccess.Localization;
+using InkboundAccess.Screens;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
@@ -27,6 +29,17 @@ namespace InkboundAccess.Combat
             if (world.GetScriptableObjectDBRo().TryGetGuid(owner, out var id)
                 && WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(id, out var data, false)) return data;
             return null;
+        }
+
+        internal static string Label(Zone zone, WorldState.IReadonly world)
+        {
+            if (zone.Unit?.IsCombatZoneBlight == true)
+            {
+                string name = GameText.Key(zone.Unit.NameKey);
+                return string.IsNullOrWhiteSpace(name) ? IncomingThreats.SourceName(zone.Owner, world) : name;
+            }
+            return Loc.T("zones.source_shape", new { name = IncomingThreats.SourceName(zone.Owner, world),
+                shape = ZoneShapeText.ResolvedName(zone.Shape, zone.Intent.Ability.GetTargetInfo()) });
         }
 
         internal static bool Covers(Zone zone, WorldState.IReadonly world, EntityHandle local, FixVec2 position)
@@ -62,7 +75,7 @@ namespace InkboundAccess.Combat
                 var state = intents.GetAIActionIntentState(owner);
                 if (state == null || !state.TryGetRegularIntentState(out var regular, out var unused)) continue;
                 var intent = IncomingThreats.GetIntent(owner, world, app.AssetLibrary, local, includeUnshown: ground);
-                if (intent == null || intent.Direct) continue;
+                if (intent == null || (intent.Direct && !ground)) continue;
                 var info = intent.Ability.GetTargetInfo();
                 var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(owner), units.GetTeam(local));
                 if ((info.GetTeamAlignment() & alignment) == 0) continue;
@@ -71,8 +84,13 @@ namespace InkboundAccess.Combat
                     if (!wrapper.GetSelfOnly() && (wrapper.GetTeamAlignment() & alignment) != 0) { affects = true; break; }
                 if (!affects) continue;
                 HazardShape shape = null;
-                if (info.GetRangeMode() != RangeMode.TeamImmediate
-                    && !TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out shape)) continue;
+                if (info.GetRangeMode() != RangeMode.TeamImmediate)
+                {
+                    bool shaped = ground
+                        ? TelegraphBoundary.TryGroundShape(world, owner, info, regular.TargetPos, out shape)
+                        : TelegraphBoundary.TryShape(world, owner, info, regular.TargetPos, out shape);
+                    if (!shaped) continue;
+                }
                 yield return new Zone { Owner = owner, Unit = data, Intent = intent, Target = regular.TargetPos, Shape = shape };
             }
         }

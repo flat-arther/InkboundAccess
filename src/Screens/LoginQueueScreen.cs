@@ -16,8 +16,6 @@ namespace InkboundAccess.Screens
         private static LoginQueueScreenVisual _visual;
         private static Dialog _root;
         private static bool _pending;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled, string Text)> States =
-            new Dictionary<Widget, (bool, bool, string)>();
         private static bool Usable => _visual != null && _visual.IsVisible() && _visual.IsInteractable();
 
         private static void Guard(Action action)
@@ -60,35 +58,12 @@ namespace InkboundAccess.Screens
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.Unbind("Cancel"); // The native queue has no Escape action.
             Sync();
+            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
             manager.Add(_root, focusTarget: status);
         }
 
-        private static void Sync()
-        {
-            var manager = UIManager.Instance;
-            if (_root == null || manager == null) return;
-            var focus = manager.CaptureFocus(_root);
-            manager.Batch(() =>
-            {
-                bool changed = false;
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled(), widget.GetLabel());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                    changed = true;
-                }
-                if (changed && focus != null) manager.RestoreFocus(_root, focus, announce: false);
-            });
-        }
+        private static void Sync() => _root?.Refresh();
 
-        internal static void Tick() => Guard(() =>
-        {
-            if (_root == null) return;
-            if (_visual == null) { Shutdown(); return; }
-            Sync();
-        });
 
         internal static void Shutdown()
         {
@@ -96,7 +71,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _visual = null;
             _pending = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.LoginQueueScreen), "OnRegisterVisual")]

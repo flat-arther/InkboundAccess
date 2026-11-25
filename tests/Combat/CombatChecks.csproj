@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../src/Combat/ZoneTransitions.cs" Link="ZoneTransitions.cs" />
+    <Compile Include="../../src/Combat/ZoneEntries.cs" Link="ZoneEntries.cs" />
     <Compile Include="../../src/Combat/EnemyIdentityNumbers.cs" Link="EnemyIdentityNumbers.cs" />
   </ItemGroup>
 </Project>

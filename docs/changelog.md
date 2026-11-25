@@ -6,6 +6,125 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-25
+
+### Added
+
+- Added Shift+End to read the scanner selection's distance and direction from the other origin: character when scanner distances use the cursor, cursor when they use the character. Apostrophe and Shift+apostrophe are alternate bindings for End and Shift+End.
+- Added a separate tracking sound over looping object cues when you focus an object with the scanner.
+- Added Quest objectives to Object sonar, using each marked object's usual sound and interval for quest and available-dialogue destinations.
+- Added chat notices for party joins, departures, leader changes and current-world disconnects and returns. Your own join/leave entries name the party, falling back to the leader's name when the party is unnamed.
+- Added a Chat review buffer with the same filtered history as the chat panel. Run details, Chat and Events stay last in the buffer cycle.
+- Added Alt+1 for Player, Alt+2 for Scanner, Alt+3 for Navigation cursor, Alt+4–9 for the first six other active buffers, Alt+0 for Run details, Alt+Minus for Chat and Alt+Equals for Events. Unavailable shortcuts name the inactive buffer.
+- Added a buzzer tail to hazard exit pointers when you can reach clear ground now, but committing movement would leave too little movement to escape. Both inside-danger guidance modes use this warning, with a preview in the F12 Audio glossary.
+- Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
+- Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
+- Added Events entries stating when an enemy is immune or is no longer immune.
+- Added Binding range lock under F12 > Navigation, off by default. When on, arrow adjustments while aiming stay within the binding's range.
+- Added sounds and speech when the aiming cursor leaves or re-enters a binding's area. Lines, projectiles and cones say "Past reach", "Too close to hit" or "Within reach"; auras say "Outside aura" or "Inside aura". Directional bindings still cast toward the cursor, so these do not mean the cast will fail. K repeats an outside state. Placed areas and unit selection still say "Out of range" only when the cast is invalid.
+- Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
+- Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for supported item views, including valid consumable and vestige draft choices. Chat messages and announcements include item descriptions, rarity and current distance/direction; copied item details remain available in review buffers. Unsupported catalogue and preview entries have no ping action.
+- Added Events entries stating whether a newly opened passage leads north or east.
+- Added party choice announcements to Events and current voter names to chosen objects in scanner, cursor and review buffers. Events report the exit's name even if it disappears immediately after the vote. Moving to cancel your own choice speaks "Choice canceled." locally without an Events entry.
+- Added Events entries for local aspect stack gains and losses, including Heat and Psionic Charge.
+- Added grouped Critical Charge announcements in Events. Your entry names the charged bindings. A teammate's entry names the player and gives the count when they gain multiple charges together.
+- Added stacked hazard entry and leave sounds, with one queued cue per hazard and pitch following the overlap count. F12 includes stacking and entry/leave volume settings.
+- Added grouped On/Off announcements for temporary zones covering the character, including overlapping hazards, friendly auras and incoming spawn zones. Room and passage changes announce separately.
+- Added detailed current-zone readouts on Space when no binding is being aimed: geometry first, targets grouped by matching results, and the effect description once. Space retains the binding preview while aiming.
+- Added Nearest clear point as the default inside-danger guidance, repeating toward one nearby clear point without grid snapping; Four-area sweep remains available.
+- Added Navigation cursor follows scanner under Navigation, off by default; enabling it places the cursor on scanner selections and tracks selected units while aiming.
+- Added a cursor position readout when you stop walking while aiming. Polar aim reads whichever coordinates changed, distance, bearing, or both. Grid aim uses your direction settings.
+- Added stat gain and loss entries for your character in Events, such as "Gained 5 Max HP."
+- Added separate Chat output settings for voiced and unvoiced NPC conversation. Voiced lines default to History only, and unvoiced lines default to History and speech, including replies from the Repository and Bindery.
+
+### Changed
+
+- Changed binding aiming readouts to one shape sentence, such as "Line 5 meters, 1.5 wide" for fixed lines that always reach full range, "Line to aim, up to 6 meters, 1.5 wide" for lines that stop where you aim, "Line up to 9 meters, 5 wide" then "Stops at first unit" for charges, and "Projectile 8 meters, 1 wide" then "Hits first unit". Caster-centered areas such as Whirlwind read "Aura around you, 5 meters". Unit selection names enemies or allies. The separate "Enemies only" or "Allies and enemies" line is gone; the cast preview names everyone affected.
+- Changed hazard, enemy attack and scanner shape details to the same concise wording, such as "Cone 60 degrees, 6 meters" and "Ring 2 to 5 meters from center". Damage bands read on one line with whether damage is stronger up close or farther away.
+- Changed review buffers to avoid preparing unrelated descriptions and repeat navigation scans within one update, reducing buffer selection and review overhead while keeping content live.
+- Changed Mod Settings to give dropdown options their own explanations, with shorter setting and category tooltips.
+- Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.
+- Changed Chat history filters to six show/hide checkboxes. F12 retains separate saved history and speech settings.
+- Changed Enter interaction priority to prefer the eligible scanner selection within reach, then the nearest eligible object. The navigation cursor no longer changes the interaction target.
+- Changed binding previews to read retaliation first, with affected party members, damage and source, followed by ordinary outcomes and then temporarily invulnerable enemies. Permanently untargetable objects such as Unstable Inkbombs are not listed. Space repeats the complete short preview.
+- Changed chance-based status predictions to read percentages such as "30% Marked chance", including when the preview's random roll fails, rather than presenting a rolled result as guaranteed.
+- Changed invulnerable enemy inspection and previews to read "invulnerable" without health, shielding, statuses or attack details, including bosses.
+- Changed every other player's current and predicted HP to whole percentages such as "55% HP left" in Party, scanner, cursor, buffers and previews. Your HP and enemy HP retain numeric readouts.
+- Changed enemy inspection to compact target/shape readouts, with damage and aggregated status applications on separate lines. Enemy attack buffers name each target once, group matching area results, retain area geometry, and omit routine direct range and enemy-turn reminders.
+- Changed aiming readouts to omit duplicate hovered-target descriptions. Scanner following shares the placement readout, and Home skips unchanged room and clear-ground text. K repeats compact object information without expanding details.
+- Changed hazard buffers and focused hazard buffers in Scanner and Navigation cursor to share geometry-first details and group targets with matching results. Cursor estimates appear only when applicable and different from your actual result.
+- Changed grid cursor arrows to move 0.5 meters per tap, or 0.1 meters with Shift. Holding an arrow repeats silently, and releasing the last arrow reads the final position once after movement.
+- Changed Kwillings and Glyphs reward bursts to share one Events entry per player, with combined amounts and final balances, even when co-op recipients alternate or quest notices appear between gains.
+- Changed Events types to Combat, Turns, Actions, Effects, Resources, Currency, Items, Upgrades, Progression and Exploration, with the same labels in the panel and Mod Settings. Existing output preferences migrate to the new types.
+- Changed exits and open passages to use distinct sonar sounds.
+- Changed charged binding readouts in equipment, aiming and item review buffers to append "critical" immediately after the binding name, such as "Bonk, critical".
+- Changed directional zone descriptions to read the compass direction and degrees directly, such as east 90 degrees.
+- Changed mod audio panning to keep loudness more consistent between the center and sides.
+- Changed object sonar settings to Global, Atheneum, run and combat profiles, with independent focus sounds, nearby loops and scanner-target tracking for each category. Existing preferences migrate, and context profiles can inherit Global values.
+- Changed sonar category sounds to use stable per-object pitch differences and a lower pitch for objects behind you. Each pulse keeps its starting mix and finishes its tail even when another pulse begins.
+- Changed nearby sonar loops to independent sound sources with per-category intervals, random starting phases and small timing variations. Objects can sound together without category queues or forced spacing.
+- Changed tracking to cover the Atheneum independently of loop range. Per-profile Tracking response distance controls how quickly pulse frequency changes as you move, with immediate updates to the pending pulse.
+- Changed sonar loop defaults to quest objectives in the Atheneum, ordinary objects except allies in runs, and no objects in combat. Services combines service and environment interactions under one settings group and sound name.
+- Changed audio defaults to the tuned volumes and timings, including 40% sonar volume, faster character reminders and separate combat tracking preferences. Reset settings restores these defaults.
+- Changed inside-danger pulses to point directly toward clear ground without obstacle or route checks. Removed inside four-tone guidance; saved four-tone selections use Nearest clear point, while saved pulse selections retain Four-area sweep.
+- Changed the inside-danger bed to rise in pitch with estimated area damage, including overlapping attacks and scaling circles, while volume stays steady. Defaults use a 40% bed volume, 15-meter hazard range and 0.2-second near pulses; saved preferences still apply.
+- Changed conversations to one vertical list with actions at the bottom. Quest pages focus the quest name and its Logbook description; Enter from any text or reward row continues or confirms.
+- Changed item review buffers to start with the item's name and end with its artwork description.
+- Changed vestige descriptions to introduce their set names with **Sets:**. Set details read **Earned set count** and **Set bonuses:**, and dedicated set buffers give each threshold its own entry.
+- Changed symbol hotkeys to spoken names such as Backslash and Left bracket. Mod Settings lists each action's primary and secondary bindings together and uses those names throughout.
+- Removed redundant Close buttons from screens; Escape follows the screen's closure rules.
+- Moved the aspect tutorial restriction into the tree label and matched starter binding readouts to the equipment tree.
+- Changed scanner distances and directions to use the character by default; Navigation > Use cursor for scanner distance switches distances, sorting and zone coverage to the cursor.
+- Changed scanner browsing to read the label, distance and direction, description, then list position. Unit descriptions include HP, shield, status stacks, aspect counters and upcoming boss phase thresholds. Object descriptions include available rewards, book details and interaction prices. Power Orbs read remaining turns before their effect. Shift+X is reserved for future visual descriptions.
+- Removed Sea Breach choice objects from the scanner, navigation cursor and object sonar. The scanner still finds the Sea Breach interaction, and its dialog presents the choices.
+- Changed hazard scanner labels to match cursor shape names, with dimensions and affected units in the description. Creeping Blight uses its localized name, and all ring details read both radii, such as “Radius: 9 meters inner, 11 meters outer.” Incoming spawn descriptions are shorter.
+- Changed the cursor's clear-area readout to "Clear ground" and removed the spoken confirmation when C returns it to the character.
+- Changed the cursor to return to the character and resume following when combat begins or ends.
+- Changed Follow cursor while aiming to off by default; saved preferences still apply.
+- Removed the generic "Interacting with" announcement from Enter. Failed interactions read the game's error when available, including when you cannot afford an augment.
+- Clarified that entering Creeping Blight, Blight Pools or lava puddles does not itself deal damage; binding use or the enemy phase can trigger it.
+- Simplified the opening tutorial's Continue instruction.
+
+### Fixed
+
+- Fixed recurring gameplay hitches from repeated quest-marker checks and unnecessary equipment HUD refreshes.
+- Fixed enemy direct-attack estimates in co-op to include party-size and rank/challenge scaling before rounding and damage reductions.
+- Fixed Enter's cast warning to include harmful consequences to teammates, including when only a teammate is affected.
+- Fixed immune enemies at 1 HP falsely reporting lethal and unrelated near-death enemies appearing in binding previews.
+- Fixed single-enemy in/out announcements across invalid aim. Departures precede Requires target, and returning to valid aim omits the redundant Valid target announcement.
+- Fixed Counter Stance's enemy-buffer damage description to calculate damage against the inspecting player.
+- Fixed Events-panel filters to use visibility checkboxes independently of saved output settings, preserving history and focus when entries are hidden or restored.
+- Fixed combat Events ordering and grouping across damage, on-hit effects, deaths and immunity changes. Matching independent outcomes group while dependent effects keep their order.
+- Fixed recalculated aspect counters announcing temporary losses and regains; unchanged totals are silent and changed totals report the net stack change.
+- Fixed matching status gains, losses and reapplications appearing one enemy at a time when separate reactions or unrelated hidden state updates intervene, including Stunned, Marked, Dazed and Dormant. Each enemy's dependent changes retain their order.
+- Fixed hazard readouts omitting affected enemies, including eligible sparring dummies. Native team, status and unlock requirements determine which targets and damage actions apply.
+- Fixed ground vestige and consumable buffers in the scanner and navigation cursor so they include the same rarity, bonuses, sets and keyword explanations as item buffers, omitting only artwork descriptions.
+- Fixed co-op binding controls so you can select and aim while a teammate's binding resolves. Enter keeps the cast pending until resolution and a current preview are ready, preserving damage warnings; changing aim or canceling discards the pending cast.
+- Fixed Delete in Equipment so it drops the focused vestige when the game allows it.
+- Fixed the world scanner, navigation cursor and object sonar reporting objects beyond the current combat fence. Exploration objects become available again after combat.
+
+- Fixed stray spaces before sentence-ending periods in speech, including the Verdant Seed description.
+- Fixed turn-start damage, status and resource announcements appearing before the turn number, including Smite and Critical Charges.
+- Fixed grid aiming position readouts so only polar aiming reports an angle.
+- Fixed charge-edge rounding causing hazard audio to report clear ground where the charge can hit the character.
+- Fixed outside hazard tones falsely indicating surrounding danger when standing just outside a hazard edge.
+- Fixed quest offers showing a misleading Turn In action alongside Accept, and fixed Turn In being read as "Turn, In".
+- Fixed the Party tree reading Find Party with a pause between words.
+- Fixed Events announcing Will gains, status changes and other combat activity in the Atheneum; these now follow the native log's hub suppression.
+- Fixed widget navigation so Tab and Shift+Tab reach every dialog action, and horizontal lists let Up/Down navigate their parent.
+- Fixed sonar timers restarting after brief playback interruptions; movement updates retain pending pulses.
+- Fixed loot-bearing breakables using reward-chest sounds and timing instead of the configured Destructibles preferences, including when quest-marked.
+- Fixed single-line editors to reject typed or pasted newlines while retaining normal cursor and selection commands. All editors enforce their matching native game field's character limit.
+- Fixed duplicate help text in setup naming and made the Reform Enclosure's display-name field immediately editable.
+- Fixed Enter on dialog text to activate the affirmative default, including the remaining-Will warning, and restored speech when that warning reopens.
+- Fixed silent parent navigation in simplified trees and silent focus return when panels close. Fixed Emotes reopening and the Cosmetic Vault announcing disabled Game View on exit.
+- Fixed run configuration and daily challenge loading results remaining stale when a request completes without refreshed visual data.
+- Fixed arrow-based inspection cursor movement crossing navigation walls and floor edges, and reset the cursor when a map reloads. Scanner placement and unit tracking still reach targets directly.
+- Fixed automatic travel to characters whose nearby interaction positions extend beyond the walkable surface, including Nib & Bin.
+- Fixed circular Blight Pools and lava puddles missing from hazard audio, ground-effect inspection and tutorial detection. Their readouts identify the circle and give its radius.
+- Fixed Events omitting the source name from damage caused by Blight Pools, Creeping Blight and lava puddles.
+- Delayed the second-combat Nib & Bin objective until victory and XP banners finish, followed by a three-second pause.
+
 ## [0.2.0] - 2026-11-13
 
 ### Added

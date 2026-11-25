@@ -11,17 +11,26 @@ activation or close key does not repeat the action; navigation retains held-key 
 The Events log keeps the latest 1,000 short event entries for the current game process. It stays
 available across combat, menus and scene changes. Restarting the game starts a new history.
 Nothing is written into the game's chat and collection is independent of native chat filters.
+Alt+Equals selects the Events review buffer directly without opening the panel. Alt+Up/Down
+reviews entries and Alt+End reaches the latest. Events remains last in the buffer cycle,
+after Run details and Chat; see [Review buffers](buffers.md).
+Its first entry is the newest event. Later visits restore the last reviewed event, including
+after buffer changes and UI focus changes. Incoming events leave that position in place;
+Alt+End jumps to the newest event. This review position is independent of panel focus.
 
 Native party level-up messages, friendship increases and mid-run modifier activation are
-collected under Progression. Run-quest abandonment is collected under Quests. These notices use
+collected under Progression, except modifier activation under Exploration. Run-quest abandonment
+also uses Progression. These notices use
 their native localized wording and are excluded from accessible chat history and automatic chat
 speech, regardless of Chat preferences. Teammate level-ups use Allies; the other notices use You.
 The local player's party level-up echo is skipped because the existing local level-up banner
 already supplies its Events entry. Native party level-up messages identify the player only by
 display name, so echo suppression compares that argument with the current character's native name.
 
-Actual player-turn starts add Turn 5, Turn 6, etc. as Combat/Self entries. Enemy-phase starts add
-Enemies' turn as Combat/Enemies entries. These follow the category/participant output preferences;
+Actual StartPlayerTurn setup events add Turn 5, Turn 6, etc. as Turns/Self entries, before
+turn-start damage, status effects and resource refreshes. PlayerTurn enables the independent
+forecast after setup and does not repeat the turn entry. Enemy-phase starts add
+Enemies' turn as Turns/Enemies entries. These follow the category/participant output preferences;
 the separate forecast follows the player-turn entry without its own turn-number prefix.
 Initial sync/reconnect establishes a silent baseline and repeated phase events do not duplicate
 entries. T reads the current turn without writing another event. See [turns](turns.md).
@@ -31,11 +40,11 @@ entries. T reads the current turn without writing another event. See [turns](tur
 | Control | Action |
 | --- | --- |
 | Ctrl+L | Open the Events log panel, or close it if already open |
-| Up/Down | Review events or output dropdowns in the current list |
+| Up/Down | Review events or filter checkboxes in the current list |
 | Home/End, Page Up/Page Down | Navigate within a list |
 | Tab/Shift+Tab | Move between the events list and the following filters list |
-| Space/Enter on a dropdown | Open its Disabled, Log only and Log and speech choices; Enter selects |
-| Escape | Clear an active search, cancel an open dropdown, or close the panel and restore focus |
+| Space/Enter on a filter | Toggle whether matching entries appear in the panel |
+| Escape | Clear an active search, or close the panel and restore focus |
 
 Ctrl+L is a global mod gesture, including while another accessible screen or text field has focus.
 The panel opens at the most recent visible entry, with history ordered oldest to newest. New
@@ -56,8 +65,17 @@ contain only short messages. The normal Interface buffer can still review the fo
 
 ## Included events
 
-- Passive quest and progression banners as actually presented by the game. The **Quests** and
-  **Progression** filters cover these independently; see [Notifications](notifications.md).
+- Party votes report **Player1 chose The Proving Grounds.** using the player's display name
+  and the chosen object's base name. Confirmed native vote starts produce Exploration entries,
+  with You for your votes and Allies for teammates. Browsing choices, repeated interaction with
+  the same pending choice, and unrelated Atheneum players do not add vote entries. Cancelling
+  does not remove history; choosing again produces a new entry.
+  Moving to cancel your own choice speaks **Choice canceled.** locally, without an event entry.
+- Newly opened room passages report **Passage opened north.** or **Passage opened east.**
+  under **Exploration/You**, using the actual connection direction. Each opening is logged once
+  when its native unlock reaches presentation; initial rooms and loading existing rooms are silent.
+- Passive quest and progression banners as actually presented by the game use **Progression**;
+  see [Notifications](notifications.md).
 - Timed reward popups, including their native title and description, under **Progression**.
   Rewards requiring confirmation remain dialogs.
 
@@ -66,6 +84,20 @@ contain only short messages. The normal Interface buffer can still review the fo
 - Visible status gains, partial stack losses and complete removals. Native hidden-notification
   effects and effects private to a different source player are excluded.
 - Deaths, excluding combat gunk.
+- Immunity transitions report **EnemyName is immune.** and **EnemyName is no longer immune.**
+  under Effects with the affected unit's participant filter. Repeated interactability settings
+  and initially immune units are silent.
+- Local aspect counter gains and losses, including Heat and Psionic Charge, use the same
+  stack wording and Effects/Self filters. Hidden counters qualify only when referenced by an
+  active native aspect HUD icon. The native party icon does not expose that numeral, so these
+  hidden counter changes are local only. Complete removal uses the usual status-loss wording.
+  Removing and recreating a HUD counter in one resolution reports only its net stack change,
+  using existing gain/partial-loss wording. An unchanged recalculation adds no history or speech.
+  Ordinary status consumption/reapplication, such as Stunned, remains explicit.
+- Critical Charge gains group by player within one resolution. Your Resources/Self entry names the
+  bindings, for example **Bonk and Smash gained critical charge.** Teammate gains use Resources/Allies
+  and name the player, for example **Sam gained critical charge.** or **Sam gained 2 critical charges.**
+  Gains during turn setup follow the player-turn entry. Spending a charge generates no entry.
 - Newly revealed incoming reinforcement markers, grouped by distinct native entity in a resolution
   batch under Combat/Enemies. Panel details retain their intended positions; automatic speech and
   the Events buffer use the count. Initial hidden waves, future wave definitions and resume snapshots
@@ -73,24 +105,64 @@ contain only short messages. The normal Interface buffer can still review the fo
 - Successful allied binding activations and consumable use. Internal action-node helper bindings,
   targeting previews and cancelled targeting do not announce use. Monster use/preparation is omitted.
 - Native binding selections, upgrades and ascensions, plus vestige selections, pickups and drops.
-  Opening a tuner/vault or browsing its choices does not generate a result. General consumable and
-  consumable pickups are not added beyond the native reporting scope.
+  Opening a tuner/vault or browsing its choices does not generate a result.
+- Completed consumable pickups and player drops, including teammates, use the **Items**
+  category with the usual You/Allies filters: **Alex picked up consumable Healing Potion.** and
+  **Sam dropped consumable Healing Potion.** Native item names and descriptions are retained.
+  Pickup predictions, rollbacks, failed attempts, enemy drops and unknown owners do not produce
+  these entries. Native `WorldItem` equipment with `CanConsume` qualifies, matching the game's
+  consumable count; nonconsumable keys and quest items are excluded. A pickup flagged for
+  draft-style presentation still uses pickup wording.
+  Transfers keep their native chronological position; only actual use moves before its effects.
+- Confirmed gains and losses for your character when the game flags a stat change for
+  notification. Entries give the amount and stat, for example “Gained 5 Max HP.”
 - Kwillings and Glyphs gained or lost, with the actual signed native delta and resulting balance.
-  Zero changes, enemy currency and other currency types are excluded. Gains and losses retain
-  their order rather than being combined into a net change. Native 64-bit amounts are preserved.
+  Zero changes, enemy currency and other currency types are excluded. Gains collect independently
+  of ordinary log flushes, sharing one entry per player with summed amounts and final balances
+  for each currency. Alternating co-op recipients, quest/progression notices and presentation
+  batches do not split a reward burst. Notices still publish immediately; currency summaries
+  appear when their collection closes, after half a second without another gain or at a two-second
+  continuous-stream limit. Opening the Events panel or changing stages also publishes pending gains.
+  Spending closes that player's collected gains before the loss; other players can continue
+  collecting. Later gains never net against spending. Native 64-bit amounts are preserved.
   Sea Breach cost popups are not logged separately: their HP cost uses the existing damage
   path and their Kwilling cost uses the currency path, avoiding duplicate announcements.
 
 Equal damage from one source/effect groups targets without the word "each". Unshown differences
 in health removed by lethal hits do not split otherwise equal damage. Unequal amounts and displayed
-shield/health splits remain explicit. Repeated hits sum per target within a batch; critical hits and
-different effects remain separate. Status changes on one target combine, and multiple targets with
+shield/health splits remain explicit. Within a resolution, matching outcomes from independent
+target chains can group across other event kinds. Critical hits and different effects remain separate.
+The journal preserves order when outcomes affect the same unit, or when one changes a participant
+read by the other's native action context. Known sibling damage branches of the same initiating
+action can also group on a shared recipient when both hits are additive health damage. Their causes
+remain separate: binding transfers share one stage, while on-hit transfers share a later stage.
+Ancestor/child damage, unknown causes, shield absorption and damage reaching a literal or percentage
+HP floor do not receive this relaxation. Healing, stat changes and native AI/interactability
+transitions add silent boundaries, including changes whose visible notification is suppressed.
+A caster reward, shield consumption, status change or immunity transition therefore retains its
+relationship to affected later outcomes.
+Status changes on one target combine, and multiple targets with
 the same resulting effect/amount set share one sentence. Stack counts remain per target rather than
 being summed across targets. An opposite status change is an aggregation barrier, preserving sequences
 such as lost Controlled Weaving, gained Controlled Weaving, then lost Controlled Weaving again.
-Deaths in the same resolution combine.
+The dependency applies to that target, allowing separate dummies' Stunned removals to group before
+their grouped reapplications. Matching status sets are reconciled after dependency selection so
+every named target actually receives the complete displayed effect list. Independent lethal hits
+can share one damage entry followed by one death entry. Consecutive matching shield gains sum;
+an intervening hit on that recipient separates shield gains before and after consumption.
 
-Short event messages use past-tense sentences, spaces within sentences, and localized lists with
+Equivalent status changes on different recipients can group even when their native proc cause
+paths differ. Cause stages remain separate on the same recipient. Silent per-unit AI, stat,
+healing and interactability boundaries constrain status grouping only when the affected unit
+is the recipient or one of the action's read participants. Independent silent boundaries can
+precede the grouped statuses; real healing, damage, opposite changes and unknown dependencies
+still preserve their order. Damage aggregation retains its global boundary rules.
+
+Damage attributed to an unnamed internal status uses the native source unit's name. This
+keeps the hazard name in reactive damage announcements such as “Blight Pool dealt 2 damage
+to FlatArther.”
+
+Short event messages use past-tense sentences (except the requested immunity state wording), spaces within sentences, and localized lists with
 commas and "and". This is the user's exception to the general newline composition rule. Panel-only
 descriptions and keyword explanations remain separated with newlines.
 Enemy names use the shared [enemy identities](enemy-names.md) across all readouts.
@@ -109,29 +181,59 @@ Enemy 1, Enemy 2, and Enemy 3 died.
 
 ## Filters and speech
 
-Output preferences cover combat outcomes, status changes, binding use, consumable use,
-equipment/upgrades, currency, quests, progression, and participants (you, allies, enemies).
-Each dropdown has three choices, shared between this panel and F12, Announcements > Events:
+The Events panel and F12 settings use the same event types:
 
-- Disabled: exclude matching entries from the panel, Events buffer and automatic speech.
-- Log only: include entries in the panel and buffer for manual review without automatically speaking them.
-- Log and speech: include entries in the panel/buffer and speak new matching events.
+| Type | Events |
+| --- | --- |
+| Combat | Damage, critical hits, dodges, healing, shields, deaths and incoming enemy spawns |
+| Turns | Player-turn and enemy-turn announcements |
+| Actions | Binding activations and consumable use |
+| Effects | Status gains/losses, stack counters and immunity changes |
+| Resources | Will and Critical Charges |
+| Currency | Kwillings and Glyphs |
+| Items | Item selections, pickups and drops, including consumables and vestiges |
+| Upgrades | Binding selections, upgrades, ascensions and notified stat changes |
+| Progression | Quests, tutorial objectives, level-ups, unlocks, rewards and run results, including XP reported there |
+| Exploration | Opened passages, world destination votes and world modifiers |
 
-Both category and participant permission are required. Source/recipient matching keeps the existing
-any-participant rule: the most permissive matching participant setting wins, then the category
-limits it. For example, a Self log-only event stays log only unless another participant on the same
-entry permits speech and the category permits it too. Disabling Enemies alone still permits your
-damage against enemies when Self is enabled. Filtering never deletes internally retained history;
-reenabling an entry restores it chronologically without replaying its automatic speech.
+You, Allies and Enemies remain separate participant filters.
 
-All preferences default to Log and speech. There is no separate automatic-speech switch.
+The panel's Filters list contains checkboxes that only hide or show retained entries in that
+panel. Space/Enter toggles a checkbox. Choices last for the current game process, including
+closing and reopening the panel. They do not change saved output settings, delete history or
+replay automatic speech. Restored entries return to chronological position. Refresh keeps the
+mounted root, unrelated rows and filter focus. The panel can inspect retained history even when
+its output mode is Disabled.
+
+F12, Announcements > Events controls saved delivery with three choices per type and participant:
+
+- Disabled: exclude matching entries from the Events review buffer and automatic speech.
+- Log only: include entries in the review buffer without automatically speaking them.
+- Log and speech: include entries in the review buffer and speak new matching events.
+
+Both category and participant permission are required for delivery. The most permissive matching
+participant setting wins, then the category limits it. Disabling Enemies alone still permits
+your damage against enemies when You is enabled. Panel checkboxes use the same any-participant
+matching rule, independently of these delivery modes.
+
+New settings default to Log and speech. There is no separate automatic-speech switch.
 Announcements queue through `ScreenReader.Say` without silencing or requesting interruption.
-Preferences persist under `Events log categories` and `Events log participants` in the BepInEx
-config. The internal migration marker preserves disabled legacy filters and maps enabled categories
-to Log only when the old AutomaticSpeech preference was off; subsequent launches keep the new values.
-Changing modes refreshes mounted views in place, preserving focus and unrelated widgets.
+Delivery preferences persist under `Events log categories` and `Events log participants` in the
+BepInEx config. Migration preserves legacy output preferences: merged types take the most
+restrictive contributing setting, old currency Resources becomes Currency, and new Resources
+inherits the stricter old Combat/Binding setting. The migration runs once; subsequent launches
+keep the new values. The older boolean-filter migration also preserves disabled filters and
+maps enabled categories to Log only when AutomaticSpeech was off.
 
 ## Collection and verification
+
+`Exploration/VotingChoices.cs` reads native `WorldStateChangeChannelingStarted` changes through
+the same ordered presentation collector. It copies player/object text into normal notification
+entries and shares current party-voter annotations with world readouts. Object names use the
+scanner's native title rules. The mod saves the localized name before the confirmed vote command
+can remove the choice and attaches it to that vote's presentation event. Native vote payloads
+provide fallback names. No initial-sync vote events are synthesized. `scripts/test-voting.ps1` checks
+name preservation, vote routing, player filters and current annotations without launching Unity.
 
 `Events/ChatNotices.cs` identifies those four native message keys, including nested localized
 messages, as they reach the native chat presentation callback. It copies text/category/participant
@@ -139,26 +241,74 @@ facts into the normal notification path, preserving Events filters and delivery 
 adding another announcement path or retaining native message objects. `scripts/test-chat.ps1`
 checks this routing and communication-message exclusions against the installed assembly.
 
-`Events/GameEventLog.cs` patches the declared `EventOrchestrationSystem.ExecuteWorldStateChange`
-method, the ordered native presentation stream behind chat and animation updates. Eligibility
+`Events/GameEventLog.cs` patches the declared `EventOrchestrationSystem.ScheduleWorldStateChanges`
+method, copying the ordered native queue before animation waits and parallel enemy presentation
+queues split its resolution. It does not consume or modify the queue. Eligibility
 follows `MessagingSystem` combat/friendly gates, plus the native status visibility rules. Healing,
 currency and loot prediction wrappers are accepted only when real; prediction and rollback copies are ignored.
+Like native `SendLocalGameplayMessage`, combat outcomes, Will gains, status changes and
+binding/consumable use are excluded in the Atheneum hub. This also excludes unrelated lobby
+players' gameplay changes. General notices, currency changes and draft/equipment results remain available.
 Ordinary damage/shield changes are unwrapped by the native engine itself. Hover/end-turn simulations
 do not pass through this presentation stream.
 
-Binding starts/finishes, queued command boundaries, turns and stage transitions flush aggregation.
-A 250 ms quiet period flushes remaining events. Native consumable use arrives after its effects;
+Friendly binding starts/finishes, queued command boundaries, turns, stage transitions and the end
+of the native queue flush combat aggregation. Currency gains use their independent collection
+clock and are not released by normal combat/notification flushes. Enemy binding presentation boundaries do not split shared
+status updates. A 250 ms quiet period remains a fallback for individually collected events.
+Native consumable use arrives after its effects;
 within the pending command it is moved before its associated results, including untagged shielding.
 Only copied scalar values and resolved strings survive a callback. No native event, pooled Components,
 viewer or live entity is retained in history. Capture exceptions are contained and logged.
+
+`Events/ImmunityTransitions.cs` snapshots old/new invulnerability around the native
+`CombatEngineHelper.ToggleEnemyInteractabilityState` call. The emitted interactability event
+incorrectly supplies false flags even when enabling immunity. Weak metadata attaches the actual
+transition to that exact event, consumed once when it reaches the real queue. Initial registration
+and prediction-only events do not announce.
+
+`Events/EventOrder.cs` selects stable groups while preserving dependencies on copied unit identities.
+`EventActionContext.cs` snapshots caster, action target and status proc context as the native action
+begin event is constructed; the native ActionState otherwise retains mutable status context that
+later procs can overwrite. Only scalar IDs survive collection, never the ActionState or its status.
+Unknown participant context and narrative/command notices retain conservative order. The same
+dependency rule covers damage, death, status, shield and immunity outcomes; there is no death bypass.
+
+`Events/EventCausality.cs` reconstructs cause paths from native damage, proc announcements, action
+begins and proc finishes. Per-unit/effect FIFO queues preserve the originating hit when several
+procs are queued before execution. Binding identity, source and critical state identify roots;
+native status IDs identify descendant branches. Missing provenance stays conservative. Commands,
+turns, stages, combat completion and new friendly binding uses reset transient provenance; healing
+and stat updates invalidate stale damage parents. This has no enemy- or effect-name special cases.
 
 Status losses on dead enemies are excluded before collection. Inkbound removes temporary
 statuses from retained dead units during combat cleanup; these bookkeeping events do not
 appear in the panel, review buffer or automatic speech. Status changes on living enemies
 and friendly units retain the existing visibility rules. Death and damage events are unchanged.
 
-- `scripts/test-events.ps1`: standalone aggregation and history checks using .NET reference packs,
+- `scripts/test-events.ps1`: standalone aggregation, counter reconciliation, combat ordering,
+  Stunned reapplication grouping, immunity wording and history checks using .NET reference packs,
   without NuGet restore, game launch or speech output.
+- `scripts/test-native-combat.ps1`: installed managed game-code fixtures without Unity or Steam.
+  Reconstructs a five-hit Flurry case using its extracted damage parameter, runs native damage
+  and death checkpoints, and feeds those outcomes into the installed journal. Also checks native
+  shield gains/consumption and the action-context snapshot against mutable native status reuse.
+  The game's Mono Harmony cannot initialize under the .NET 10 fixture runtime, so the snapshot
+  postfix is invoked explicitly; live hook installation remains an in-game check.
+- `scripts/test-native-combat.ps1 -Fixture Argolath`: restores extracted health-link,
+  Frostbite, near-death and revival action graphs with their original nodes and connections.
+  Exercises those mechanics in an isolated active combat zone with neutral fixture stats and
+  inert AI, then projects native outcomes into the installed journal. Saves the simplified
+  readout to `tests/Events/bin/native/argolath-output.txt`. This is a mechanics simulation,
+  not a complete eight-tentacle encounter, native localization/capture/UI test or saved-run replay.
+  Unity and Harmony hooks are not running; immunity snapshot postfixes are called explicitly.
+  The fixture fails on swallowed native graph errors/assertions as well as wrong outcomes.
+  Its three-target case also saves `tests/Events/bin/native/argolath-multitarget-output.txt`.
+  This case asserts five separate grouped stages, with binding and Frostbite transfers kept apart.
+  Native Spiked retaliation verifies incoming shield damage precedes retaliation and its transfer.
+  `argolath-phase-boundary-output.txt` replays the native trace with a phase-state notification
+  inserted between targets, asserting separate summaries before/after that boundary; it does not
+  simulate a full native boss AI phase transition.
 - `scripts/probes/VerifyEventLog.cs`: game-thread isolated world/widget fixtures, installed patch
   presence, use/result ordering, prediction/visibility gates, descriptions, Ctrl+L, filtering,
   chronological restoration, focus preservation and queued speech. Intercepts speech; sends no
@@ -166,6 +316,6 @@ and friendly units retain the existing visibility rules. Death and damage events
 
 The 2026-10-29 Steam-launched Weaver encounter verified native single-/multi-target damage,
 critical damage, grouped deaths and Threaded losses, Will gains, actual enemy damage, and Ctrl+L
-focus restoration. A remaining defect omitted the source name from Blight Pool reactive damage
-("dealt 2 damage to FlatArther."). Live multiplayer ordering and audible pacing remain unverified;
-speech output was suppressed during the encounter while request history remained enabled.
+focus restoration. That session also recorded the missing source name for Blight Pool reactive
+damage. Live multiplayer ordering and audible pacing remain unverified. Speech output was
+suppressed during the encounter while request history remained enabled.

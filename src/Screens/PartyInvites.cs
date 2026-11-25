@@ -78,16 +78,11 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => visual.friendsInnerAreaUI.joinSpinner.gameObject.activeSelf || FriendStates.Count != 0),
             });
             InviteButton(friends, "refresh", visual.friendsInnerAreaUI.refreshButton);
-            foreach (var page in new[] { parties, friends })
-            {
-                var close = InviteButton(page, "close", visual.xButton);
-                close.Label = new Dynamic<string>(() => GameText.DialogOption("Close"));
-            }
             _inviteRoot.Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InkboundAccess.Input.InputPhase.Press,
                 AllowRepeat = false, Description = "action.cancel",
-                Action = e => { e.Prevent(); ((Button)_inviteTabs.ActivePage.Children.Last()).Activate(e); },
+                Action = e => { e.Prevent(); Guard(() => { if (Ready(visual, _inviteRoot)) GameButtons.Click(visual.xButton); }); },
             });
             _inviteTabs.OnSelectionChanged.Subscribe(e => Guard(() =>
             {
@@ -135,6 +130,7 @@ namespace InkboundAccess.Screens
             if (_inviteRoot.Manager == null)
             {
                 SettingsControls.ResetFocus(_inviteRoot, _inviteTabs);
+                ScreenLifecycle.Track(_invite, _inviteRoot);
                 manager.Add(_inviteRoot, focusTarget: _inviteTabs.TabStrip.Children[index]);
             }
             if (WorldModel.Available)

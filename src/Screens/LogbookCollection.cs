@@ -56,7 +56,7 @@ namespace InkboundAccess.Screens
             if (page.Children.Count == 0)
             {
                 var filters = page.Add(new ListWidget("logbook:collection:filters") { Label = T("filters") });
-                Action changed = () => { area.CheckFilterChanged(forceFilterChanged: true); };
+                Action changed = () => { area.CheckFilterChanged(forceFilterChanged: true); MarkDirty(NativeTab.Collection); };
                 Choice(filters, "collection:mode", T("type"), area.modeFilterDropdown, changed);
                 Choice(filters, "collection:aspect", T("aspect"), area.characterClassFilterDropdown, changed);
                 Choice(filters, "collection:rarity", T("rarity"), area.rarityFilterDropdown, changed);
@@ -90,6 +90,15 @@ namespace InkboundAccess.Screens
                 if (capture != null) manager.RestoreFocus(page, capture, announce: false);
             };
             if (manager != null) manager.Batch(replace, announce: false); else replace();
+        }
+
+        internal static void CollectionRefreshed()
+        {
+            if (_visual == null) return;
+            int hash = _visual.collectionInnerAreaUI.lastFilterHash;
+            if (_collectionFilterHash == hash) return;
+            _collectionFilterHash = hash;
+            MarkDirty(NativeTab.Collection);
         }
 
         private static void CollectionPage(int index)

@@ -68,6 +68,7 @@ namespace InkboundAccess.Screens
                 Enabled = new Dynamic<bool>(() => visual != null && visual.IsInteractable() && !state.Pending),
             };
             state.Tree = state.Root.Add(new Tree(id + ":tree") { Label = title });
+            ScreenLifecycle.Track(visual, state.Root);
             return state;
         }
 
@@ -93,14 +94,13 @@ namespace InkboundAccess.Screens
         private static void CloseAction(BaseScreenVisual visual, State state, System.Action close)
         {
             var root = state.Root;
-            if (root.Children.Any(w => w.Id == root.Id + ":close")) return;
+            if (root.GetBinding("Close") != null) return;
             System.Action activate = () => Guard(() =>
             {
                 if (state.Root != root || !Ready(visual, state)) return;
                 state.Pending = true;
                 close();
             });
-            root.Add(new Button(root.Id + ":close", activate) { Label = GameText.DialogOption("Close") });
             root.Bind(new InkboundAccess.Input.InputBinding
             {
                 Id = "Close", Key = UnityEngine.InputSystem.Key.Escape, Phase = InkboundAccess.Input.InputPhase.Press, AllowRepeat = false,
@@ -135,7 +135,7 @@ namespace InkboundAccess.Screens
                     state.Mounted = true;
                     UIManager.Instance.Add(state.Root);
                 }
-                else if (state.Mounted) state.Root.Refresh();
+
             }
             if (!HasResults)
                 foreach (var pair in Open.Where(p => !(p.Key is EndRunScreenVisual)).ToArray())

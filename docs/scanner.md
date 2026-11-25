@@ -1,11 +1,27 @@
 # World scanner
 
-Scanner distances, compass directions, nearest-first ordering and "here" checks use the navigation
-cursor as their origin, independently of camera follow. Zone boundary destinations are chosen from
-the cursor too. K reads the cursor's distance/direction from the character, or from the current
+During combat, the scanner and navigation cursor only report objects whose world positions are
+inside or on the current combat fence. Exploration objects become available again when combat ends.
+
+Scanner distances, compass directions, nearest-first ordering and "here" checks use the character
+as their origin by default, independently of camera follow. F12 > Navigation > Use cursor for scanner
+distance switches the origin to the navigation cursor. Zone boundary destinations use the selected
+origin too. K reads the cursor's distance/direction from the character, or from the current
 casting point while aiming when F12 > Navigation > Use casting point for cursor distance is enabled
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
+
+End or apostrophe (`'`) reads the selected scanner item's distance and direction from the
+configured origin. Shift+End or Shift+apostrophe reads it from the other origin: your character
+when cursor distances are enabled, or the cursor when they are disabled. This does not change
+the setting, selection or cursor position. Footprint coverage and zone boundary destinations
+are recalculated from the readout's origin. Both actions can be rebound under F12 > Controls.
+
+F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+Page-key item, category and subcategory browsing and quick review keys place the navigation cursor
+on the selected object or zone, using the same placement and inspection as Home. While aiming,
+selected units receive aim tracking. Empty groups leave the navigation cursor in place.
+The scanner readout uses its origin from before placement; character movement is unchanged.
 
 Player names in scanner announcements and cursor hover/repeat readouts append
 their current native activity: typing, sending feedback or disconnected. A single
@@ -42,10 +58,9 @@ barrels, pottery, training dummies and training targets have specific labels. Ot
 breakable variants use "Breakable object" rather than guessing their appearance from internal
 asset names. Two unnamed narrator-only Sea Breach characters use "Sea Breach character".
 
-Sea Breach choice objects with empty hover names use their native localized choice titles.
-Each world collection resolves the current event's choice states and instance handles through
-`SeaBreachHelper`, preserving its chunk and duplicate-instance matching. Choice labels are not
-inferred from nearby positions or asset names; naming does not change availability or interaction.
+Use the scanner to find the Sea Breach event interaction. Its choices appear in the event dialog
+with their costs and consequences. The scanner, navigation cursor and object sonar skip the
+world objects used exclusively by the dialog.
 
 Totem entries resolve data through `TotemDB.TryGetTotemDataGuid`. The Clairvoyant's shardglobe
 has an unlocalized development name in its totem definition; when that cannot be localized,
@@ -63,14 +78,23 @@ Boss-choice entrances use their pending boss preview's localized name (such as A
 Shadow of Ruhnstone). Their ordinary hover names are intentionally empty. The description matches
 the native preview: boss flavor text, or the challenge buff's name and formatted effect when present.
 The shared world model supplies titles to scanner, cursor and nearby interaction readouts.
-The native description appears in both the Review cursor buffer for the scanner-selected object
+The native description appears in both the Scanner buffer for the scanner-selected object
 and the Navigation cursor buffer for the object under the cursor. Review it with the existing
-Alt buffer controls; no separate description action is needed. Shift+X can also read the selected
-scanner object's description directly.
+Alt buffer controls. Scanner browsing also reads it as part of the entry.
 
 Used entrances are removed from object tracking. This includes all three initial boss choices
 once the native vote clears their pending previews; unusable exits and rejected choices are
 excluded even if their visual meshes remain.
+
+Objects with pending party votes append their current voters to the name, for example
+**The Proving Grounds, chosen by Player1, Player2, Player3**. This shared name appears in
+scanner entries, navigation cursor and nearby interaction readouts, and the Scanner and
+Navigation cursor buffers. Names come from the players' display names, including your own.
+The suffix follows confirmed game state: moving to cancel, changing choices, completing the
+vote or leaving the party removes the corresponding pending voters. Unrelated hub players
+are excluded. Vote history remains in [Events](events-log.md).
+When moving cancels your own pending choice, **Choice canceled.** speaks locally without
+adding an Events entry. Teammates' cancellations and successful votes do not produce this feedback.
 
 Environment includes **Rooms** zones, while Travel includes **Passages** zones. The current room and its directly connected,
 unlocked neighbors use stable native chunk identities and enabled navigation bounds. An explicit
@@ -94,32 +118,55 @@ sonar cue for selection and pulses; rooms remain silent.
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 
-Selections play positional [object sonar](sonar.md) cues using the same category mode, sound,
-volume and detection range as repeating pulses. Disabled is silent; Selected only repeats the
-scanner selection; Always repeats all eligible nearby objects. F12 > Audio cues > Object sonar
-contains shared defaults and per-category overrides for combat and exploration. The former
-Ctrl+F3/Ctrl+F4 toggles and separate scanner-sound settings have been retired.
+Selections automatically track the focused object when its category enables [object sonar](sonar.md)
+tracking. Browsing another object replaces the target. Tracking uses the extra tracking cue when
+looping is on, or the category sound when looping is off, with distance-responsive timing. With
+tracking and looping off, the focus-cue preference controls a single category sound. The initial
+focus sound also serves as the first tracking pulse; it is not played twice. There are no separate
+tracking keys. F12 > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
+profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
 world registries. Browsing reads the current area. Home or `/` places the cursor on the selected object in
 exploration and combat without moving the character; Backspace then moves toward it without interacting.
-Enter prefers the reviewed object when it is eligible and in native proximity range, unless an eligible
-in-range object under the navigation cursor takes precedence. Otherwise native nearest-object selection
-applies. Automatic interaction speech names that same target. F no longer interacts. While aiming, Home or `/`
+Enter prefers the reviewed object when it is eligible and in native proximity range.
+Otherwise native nearest-object selection applies. Automatic interaction speech names that same target.
+F no longer interacts. While aiming, Home or `/`
 attaches aim to a selected unit without moving the character. Aim follows its native position until
 an arrow adjustment, targeting ends or the unit becomes unavailable. Ground/zone placement remains
 fixed in the world. Nearby currency and health retain the game's automatic collection behavior.
-Browsing reads the entry name, its current quest/dialogue marker when present, direction,
-distance, and index (for example, "Jabber, northeast, 8 meters, 2 of 12"). Health and outgoing
-damage previews are omitted from scanner labels. K inspects the hovered object, including its
-current marker, in exploration and combat. See [Tracked quests and quest markers](objectives.md).
-End refreshes only the scanner target's distance and direction, using the scanner's distance-then-direction format.
-When the cursor is on an object's footprint or inside/on a zone, browsing says
-"name, here, index of count" and End says only "here", omitting direction and distance.
+Browsing reads the label (including any player activity and quest/dialogue marker),
+distance/direction, description, then list position. For example, "Jabber", "8 meters NE",
+"32 of 40 HP", "2 of 12". End or apostrophe refreshes just the
+distance/direction field. When the scanner origin is on an object's footprint or inside/on a zone,
+that field reads "here".
+
+For units, the description includes current and maximum HP, any shield, and visible status
+effects with stack counts, for example "3 Poison". Players also report their native aspect
+counter, for example "3 Heat". Bosses report upcoming phase thresholds, for example
+"Phase Shift at 50% HP". Outside aiming, enemies also include compact displayed intent: the direct
+target's name and estimated damage/status applications, or the area shape, with effects only when
+the area affects your character. Repeated status applications aggregate. Full native attack wording,
+geometry and other details remain in review buffers. For objects, the description reads available details such
+as exit rewards, book descriptions, the active interaction price for shop purchases and Binding
+Empowerment, and temporary unavailability or turns remaining. Power Orbs read their remaining
+turns before their effect. Prices follow the state shown by
+the game above the object. Draft offer prices are available in the draft screen. Hazard and aura
+descriptions list the visible units they currently affect, using actual unit positions even when
+scanner distance is measured from the cursor. Entries without description text skip that field.
+Shift+X is reserved for future visual descriptions.
+
+K inspects the hovered object, including its current marker, in exploration and combat.
+See [Tracked quests and quest markers](objectives.md).
 Objects use the game's collision point contacts with the same targeting-radius/point fallback as object
 inspection. Zone containment uses the current zone geometry; a ring's hole is outside the zone.
-Home and / always inspect the destination in full, even when it has not changed. The readout orders
-direction/distance separately first, then binding results, hazards and object details. During a
+Home and / repeat the destination, even when it has not changed. The readout orders
+direction/distance separately first, then binding results, changed hazards and object details.
+Aiming results identify affected enemies once; their separate hover health/intent block is omitted.
+Unchanged room and clear-ground information does not repeat on Home. With Navigation cursor follows
+scanner enabled, browsing feeds the placement readout instead of also speaking a separate scanner
+description: normal placement retains the scanner entry; aiming reads position/results and the list
+index, with an object fallback when the hovered object is not affected. During a
 pending enabled preview, the latter details wait for its matching result. These jumps update the change-tracking
 baseline; regular movement and polling announce changes only. K repeats position/direction and the hovered object; X repeats zones and Space repeats binding results.
 
@@ -140,7 +187,6 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the selected object without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; like Home, attach aim to a selected unit while aiming |
 | End | `ScannerTargetPosition` | Read the selected object's current direction and distance |
-| Shift+X | `ScannerDescribeTarget` | Read the object's game description, when available |
 | Ctrl+K | `ScannerPosition` | Read character position relative to the area's coordinate origin |
 
 Rebind either slot immediately in F12, Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`
@@ -151,21 +197,25 @@ While aiming, **Valid targets** appears after Quest interactions, including when
 the selected binding can affect when aimed at each unit's position, using native target selection and
 cast-position validation. It includes self when eligible, and respects range, team/status requirements,
 mutations, secondary areas and totem auras. Page Up/Down browse; Home or `/` aims at the selection.
-It refreshes on scanner actions and disappears when targeting ends. Scanner browsing still does not
-change aim. Period and Shift+period continue reviewing all visible enemies, without automatic aiming.
+It refreshes on scanner actions and disappears when targeting ends. By default, scanner browsing does not
+change aim. Period and Shift+period review all visible enemies. Enabling Navigation cursor follows
+scanner also aims at these selections.
 Each category includes its All entry. Lists sort nearest first and preserve the selected entity when distances
 change. The first item key reads the nearest object; subsequent presses cycle, wrapping at either end.
 
 Direct review keys select their category/subcategory and cycle its entries. When the current selection belongs
 to that group, review continues from it; otherwise forward starts at the nearest entry and Shift starts at the
-farthest. Both directions wrap. Page Up/Down, R, Shift+X, Home and End then use the reviewed selection.
-Review keys use the same visibility filtering and cursor-relative distances as ordinary browsing.
+farthest. Both directions wrap. Page Up/Down, R, Home and End then use the reviewed selection.
+Review keys use the same visibility filtering and selected distance origin as ordinary browsing.
 Environment remains available through category browsing. Camera follow now uses Shift+C.
 
 Distances are horizontal straight-line distances in meters, measured to object positions or the nearest zone
 boundary, not walking route lengths. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
+Set F12 > Navigation > Cardinal directions to Always for scanner offsets such as "5.3 N, 4 W".
+Offsets are in meters, with up to one decimal place and any axis that rounds to zero omitted.
+Shorten directions is enabled by default. Turn it off to hear "5.3 north, 4 west" or full compass names.
 
 Inkbound movement is continuous, not a fixed distance per key press or animation step. `WorldEngineHelper.EvalMovement`
 uses direction × speed × simulation interval × acceleration. The simulation runs at 20 Hz. Extracted default
@@ -207,8 +257,10 @@ unions telegraph and ground-hazard geometry rather than treating each zone as an
 
 Enemy scanner entries omit attack telegraphs to keep browsing short. Active enemy area intents are separate
 entries under Combat and hazards / Telegraph zones, including attacks that currently miss the player.
-They read the source name and current native shape, then direction, distance and index. Shift+X reads the ability's
-game description when available. Home places the cursor at the zone's nearest edge; it does
+The label uses the same source and short shape name as cursor inspection, for example
+"Figment 1 Aura". The readout then gives distance/direction, affected units, zone dimensions,
+the ability's game description when available, and list position.
+Home places the cursor at the zone's nearest edge; it does
 not move the character. Placement retains the boundary point even outside casting range; the game
 still validates casts. End refreshes
 the nearest edge's position. Entries are rebuilt for every scanner action,
@@ -217,7 +269,7 @@ intent is removed or replaced (or its ordinary enemy source becomes hidden). Pre
 not exclude a regular area intent. Target-limited hand/Charger/Quillion charges use the native
 first-unit/arena endpoint, rather than a maximum-range line. Unit, path and team selection modes
 have no geometric area entry. Team-wide effects have their own Combat and hazards subcategory;
-distance and Home refer to the source, and Shift+X/review describe timing and eligible targets without
+distance and Home refer to the source, and the scanner and review buffer describe timing and eligible targets without
 claiming a safe boundary. Incoming spawns have a separate subcategory with one informational zone
 per revealed reinforcement marker. Labels stay generic and stable; distance and Home use the pending
 enemy's native footprint edge around its intended position. B/Shift+B includes team effects, auras

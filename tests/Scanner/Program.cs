@@ -57,42 +57,30 @@ internal static class Program
         CheckCursorAnchor();
         CheckPolarMotion();
         CheckZoneBoundaries();
-        var motion = new CursorMotion();
-        motion.Advance(1, 0, .02);
-        Equal(true, motion.X > 0 && motion.X < .08, "cursor responds within 20 ms with smoothed motion");
-        double stopped = motion.X;
-        motion.Advance(0, 0, 1);
-        Equal(stopped, motion.X, "release stops immediately without lerp drift");
-        var finalPositions = new List<double>();
-        foreach (int fps in new[] { 30, 60, 144 })
+        foreach (bool fine in new[] { false, true })
         {
-            var axis = new CursorMotion();
-            var diagonal = new CursorMotion();
-            for (int i = 0; i < fps * 2; i++)
+            float step = fine ? .1f : .5f;
+            var gridOffsets = new[] { (0f, step), (0f, -step), (-step, 0f), (step, 0f) };
+            for (int direction = 0; direction < gridOffsets.Length; direction++)
             {
-                axis.Advance(1, 0, 1.0 / fps);
-                diagonal.Advance(1, 1, 1.0 / fps);
+                CursorMotion.GridOffset(direction, fine, out float x, out float z);
+                Equal(gridOffsets[direction], (x, z), $"grid direction {direction} advances by {step} m");
             }
-            finalPositions.Add(axis.X);
-            Equal(true, Math.Abs(axis.X - Math.Sqrt(diagonal.X * diagonal.X + diagonal.Z * diagonal.Z)) < 1e-9,
-                "diagonal speed equals cardinal speed at " + fps + " fps");
         }
-        Equal(true, Math.Abs(finalPositions[0] - finalPositions[2]) < 1e-9, "same cursor trajectory at 30 and 144 fps");
         // Both endpoints miss a tiny object, but the segment crosses it, including a grazing pass.
         Equal(true, CursorMotion.CircleEntry(0, 0, .5, 0, .25, .009, .01, out var fraction), "sweep detects narrow object between endpoints");
         Equal(true, fraction > 0 && fraction < 1, "swept crossing lies inside travelled segment");
         Equal(false, CursorMotion.CircleEntry(0, 0, .5, 0, .25, .02, .01, out fraction), "sweep does not announce nearby non-overlapping object");
         Equal(false, CursorMotion.CircleEntry(0, 0, .5, 0, .7, 0, .01, out fraction), "sweep does not extend beyond endpoint");
         Equal(true, CursorMotion.CircleEntry(0, 0, .5, 0, 0, 0, .01, out fraction), "sweep handles starting inside object");
-        motion.Reset(12.5, -3);
-        Equal(12.5, motion.X, "scanner/reset placement discards old interpolation target");
-        Equal(-3.0, motion.Z, "reset preserves exact requested world position");
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
         var compass = new[] { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" };
+        var shortened = new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         for (int i = 0; i < compass.Length; i++)
         {
             double angle = i * Math.PI / 4;
             Equal(compass[i], Spatial.Direction(Math.Sin(angle) * 5, Math.Cos(angle) * 5), "compass octant " + i);
+            Equal(shortened[i], Spatial.Direction(Math.Sin(angle) * 5, Math.Cos(angle) * 5, true), "shortened compass octant " + i);
         }
         Equal("here", Spatial.Direction(0, 0), "same position");
         Equal("here", Spatial.Direction(0.02, -0.02), "near-coincident positions");
@@ -101,8 +89,18 @@ internal static class Program
         Equal("0.5 meters", Spatial.Meters(0.5), "retain half-meter distance");
         Equal("less than 0.1 meters", Spatial.Meters(0.049), "positive nearby distance must not read zero");
         Equal("1.0 meters", Spatial.Meters(1), "meters have no WotR feet conversion");
+        const bool offsets = true;
+        Equal("5 north, 4 west", Spatial.RelativePosition(-4, 5, offsets, false), "offsets have a comma separator and omit trailing zeros");
+        Equal("5.3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "shortened offsets retain tenths");
+        Equal("1.2 S, 3 E", Spatial.RelativePosition(3, -1.2, offsets, true), "southern and eastern offsets");
+        Equal("4 W", Spatial.RelativePosition(-4, .04, offsets, true), "omit north-south axis rounded to zero");
+        Equal("0.1 N", Spatial.RelativePosition(0, .05, offsets, true), "round a half-tenth away from zero");
+        Equal("here", Spatial.RelativePosition(.04, -.04, offsets, true), "both axes round to zero");
+        Equal("5.0 meters NE", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: true), "short compass readout");
+        Equal("5.0 meters northeast", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: false), "full compass readout");
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
         Equal("0,5 meters", Spatial.Meters(0.5), "locale decimal formatting");
+        Equal("5,3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "locale decimal formatting for offsets");
 
         var selection = new ScanSelection();
         var ids = new List<int> { 10, 20, 30 };
@@ -268,9 +266,11 @@ internal static class Program
         Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "outside cone angle is not here");
         Equal(false, ZoneBoundary.InSector(new ZoneBoundary.Point(6, 0), start, facing, 0, 5, 90), "past cone arc is not here");
         Equal(true, ZoneBoundary.InSector(new ZoneBoundary.Point(-3, 0), start, facing, 0, 5, 360), "full circle contains behind caster");
-        Equal("Chest, here, 2 of 3", InkboundAccess.Localization.Loc.T("scanner.item_here",
-            new { name = "Chest", index = 2, count = 3, distance = "99 meters", direction = "north" }),
-            "here item readout omits both distance and direction");
+        Equal("here", InkboundAccess.Localization.Loc.T("scanner.here"), "here is a standalone position field");
+        Equal("8 meters northeast", InkboundAccess.Localization.Loc.T("scanner.target_position",
+            new { distance = "8 meters", direction = "northeast" }), "position reads distance before direction");
+        Equal("2 of 3", InkboundAccess.Localization.Loc.T("scanner.item_index",
+            new { index = 2, count = 3 }), "list position is separate from the label and distance");
         CheckPoint(5, 0, ZoneBoundary.Sector(new ZoneBoundary.Point(7, 0), start, facing, 0, 5, 90), "cone outer arc");
         CheckPoint(2, 2, ZoneBoundary.Sector(new ZoneBoundary.Point(1, 3), start, facing, 0, 5, 90), "cone side outside");
         CheckPoint(1.5, 1.5, ZoneBoundary.Sector(new ZoneBoundary.Point(2, 1), start, facing, 0, 5, 90), "cone inside nearest side");
@@ -396,18 +396,17 @@ internal static class Program
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 2, 6, Math.PI / 2);
         Equal(true, Math.Abs(gridX - 12) < 1e-9 && Math.Abs(gridZ - 20) < 1e-9,
             "minimum range placement at origin follows remembered facing");
-        var grid = new CursorMotion();
-        grid.Reset(10, 25);
-        for (int i = 0; i < 600; i++)
+        gridX = 10; gridZ = 25;
+        for (int i = 0; i < 80; i++)
         {
-            grid.Advance(1, 1, 1.0 / 60);
-            gridX = grid.X; gridZ = grid.Z;
-            if (CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0)) grid.Reset(gridX, gridZ);
+            CursorMotion.GridOffset(3, false, out float x, out float z);
+            gridX += x; gridZ += z;
+            CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
             if (Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) > 6.000001)
                 throw new Exception("Grid aiming escaped placement radius during held movement");
         }
         Equal(true, Math.Abs(Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) - 6) < 1e-9,
-            "held grid aiming stays at ability limit for ten seconds");
+            "repeated grid steps stay at the ability limit");
         gridX = 100; gridZ = -80;
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
         Equal(true, Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) <= 6.000001,

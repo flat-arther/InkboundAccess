@@ -16,24 +16,26 @@ using InputBinding = InkboundAccess.Input.InputBinding;
 
 namespace InkboundAccess.Screens
 {
-    /// <summary>Persistent conversation list and quest dialog; line changes only update text and focus.</summary>
+    /// <summary>One persistent conversation list; native page changes update text and intended focus.</summary>
     [HarmonyPatch]
     public static class NpcDialogueScreen
     {
         private sealed class Conversation
         {
-            public Dialog Dialog;
             public ListWidget List;
-            public StaticText Line, Body;
+            public StaticText Line, Title;
             public Button Advance, Accept, TurnIn;
             public bool Dirty, Voiced, Usable, Pending;
-            public string Title;
+            public string BodyKey, SpeakerId, QuestId, QuestDescriptionKey;
+            public NpcDialogueType Type;
+            public bool Waiting;
         }
 
         private static readonly Dictionary<NpcDialogueScreenVisual, Conversation> Open = new Dictionary<NpcDialogueScreenVisual, Conversation>();
         private static int _nextId;
         private static int _voiceScope;
         private static bool _voicePlayed;
+        internal static bool CurrentLineVoiced => _voiceScope > 0 && _voicePlayed;
 
         private static bool Usable(NpcDialogueScreenVisual visual) =>
             visual != null && visual.IsVisible() && visual.IsInteractable();
@@ -43,32 +45,22 @@ namespace InkboundAccess.Screens
         private static void Build(NpcDialogueScreenVisual visual, Conversation state)
         {
             string id = "conversation:" + ++_nextId;
-            state.Line = new StaticText(id + ":line")
+            state.List = new ListWidget(id + ":list")
             {
-                Label = new Dynamic<string>(() => Line(visual, false)),
+                Layer = 70, TrapInput = true,
+                Hidden = new Dynamic<bool>(() => !Usable(visual)),
             };
-            state.Advance = ActionButton(id + ":advance", visual, state, visual.advanceButton, "conversation.advance");
-            state.List = new ListWidget(id + ":list") { Layer = 70, TrapInput = true, Hidden = true };
-            state.List.Add(state.Line);
-            state.List.Add(state.Advance);
-            state.List.Bind(new InputBinding
+            state.Line = state.List.Add(new StaticText(id + ":line")
             {
-                Id = "Advance", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
-                Action = e =>
-                {
-                    // The focused button handles its own Enter. From the text, use that same activation
-                    // path, including its deferred callback, so one initial key press advances exactly once.
-                    if (state.Advance.HasFocus) return;
-                    e.Prevent();
-                    state.Advance.Activate(e);
-                },
+                Label = new Dynamic<string>(() => Line(visual)),
             });
-            state.Body = new StaticText(id + ":body")
+            state.Title = state.List.Add(new StaticText(id + ":title")
             {
-                Label = new Dynamic<string>(() => Line(visual, true)),
-            };
-            var content = new List<Widget> { state.Body };
-            content.Add(new StaticText(id + ":rewards")
+                Label = new Dynamic<string>(() => GameText.Of(visual.questTitleLabelLocEvent)),
+                Description = new Dynamic<string>(() => GameText.Key(state.QuestDescriptionKey)),
+                Hidden = new Dynamic<bool>(() => !Quest(visual) || visual.isDazzle),
+            });
+            state.List.Add(new StaticText(id + ":rewards")
             {
                 Label = new Dynamic<string>(() => GameText.Of(visual.questRewardsHeaderLabel)),
                 Hidden = new Dynamic<bool>(() => !Quest(visual) || visual.isDazzle),
@@ -77,46 +69,68 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < rewards.Count; i++)
             {
                 var reward = rewards[i];
-                content.Add(new StaticText(id + ":reward:" + i)
+                var row = state.List.Add(new StaticText(id + ":reward:" + i)
                 {
                     Label = new Dynamic<string>(() => Reward(reward)),
                     Hidden = new Dynamic<bool>(() => !Quest(visual) || visual.isDazzle || reward == null || !reward.gameObject.activeInHierarchy),
                 });
-                ItemBufferSources.Inventory(content[content.Count - 1], () => reward);
+                ItemBufferSources.Inventory(row, () => reward);
             }
-            state.Accept = ActionButton(id + ":accept", visual, state, visual.questAcceptButton, "conversation.accept");
-            state.TurnIn = ActionButton(id + ":turnin", visual, state, visual.questTurnInButton, "conversation.turn_in");
-            state.Dialog = Dialog.Make(id,
-                new Dynamic<string>(() => GameText.Of(visual.questTitleLabelLocEvent)),
-                content, new[] { state.Accept, state.TurnIn });
-            state.Dialog.Layer = 70;
-            state.Dialog.Hidden = true;
-            state.Dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
+            state.Advance = state.List.Add(ActionButton(id + ":advance", visual, state,
+                visual.advanceButton, "conversation.advance", () => visual.DialogueType.IsDialogue()));
+            state.Accept = state.List.Add(ActionButton(id + ":accept", visual, state,
+                visual.questAcceptButton, "conversation.accept", () => Quest(visual) && !visual.DialogueType.IsQuestComplete()));
+            state.TurnIn = state.List.Add(ActionButton(id + ":turnin", visual, state,
+                visual.questTurnInButton, "conversation.turn_in", () => visual.DialogueType.IsQuestComplete()));
+            // Enter bubbles from content rows. Buttons consume their own Enter, so the
+            // same deferred activation path runs exactly once from every row.
+            state.List.Bind(new InputBinding
+            {
+                Id = "Advance", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                Action = e =>
+                {
+                    e.Prevent();
+                    CurrentAction(visual, state)?.Activate(e);
+                },
+            });
+            state.List.Bind(new InputBinding
+            {
+                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Action = e => e.Prevent(),
+            });
+            ScreenLifecycle.Track(visual, state.List);
         }
 
-        private static string Line(NpcDialogueScreenVisual visual, bool quest)
+        private static Button CurrentAction(NpcDialogueScreenVisual visual, Conversation state) =>
+            visual.isDazzle ? null : Quest(visual)
+                ? (visual.DialogueType.IsQuestComplete() ? state.TurnIn : state.Accept)
+                : visual.DialogueType.IsDialogue() ? state.Advance : null;
+
+        private static string Line(NpcDialogueScreenVisual visual)
         {
             if (visual.isDazzle) return Loc.T("conversation.waiting");
-            string text = GameText.Of(quest ? visual.questBodyLabelLocEvent : visual.dialogueBodyLabelLocEvent);
+            string text = GameText.Of(Quest(visual) ? visual.questBodyLabelLocEvent : visual.dialogueBodyLabelLocEvent);
             string speaker = GameText.Of(visual.speakerTitleLabelLocEvent);
             return speaker == "" || text == "" ? text : Loc.T("conversation.line", new { speaker, text });
         }
 
-        private static Button ActionButton(string id, NpcDialogueScreenVisual visual, Conversation state, GameUIButton gameButton, string fallback)
+        private static Button ActionButton(string id, NpcDialogueScreenVisual visual, Conversation state, GameUIButton gameButton, string fallback, Func<bool> applicable)
         {
             var button = new Button(id, () => Guard("Activate", () =>
             {
-                if (!Usable(visual) || visual.isDazzle || state.Pending || !Open.ContainsKey(visual)) return;
+                if (!Usable(visual) || !applicable() || visual.isDazzle || state.Pending || !Open.ContainsKey(visual)) return;
                 state.Pending = GameButtons.Click(gameButton);
             }))
             {
                 Label = new Dynamic<string>(() =>
                 {
                     string label = GameText.Label(gameButton);
-                    return label != "" ? label : Loc.T(fallback);
+                    // Native captions can stack words for layout ("Turn\nIn").
+                    return label != "" ? label.Replace('\n', ' ') : Loc.T(fallback);
                 }),
             }.Mirror(gameButton);
-            button.Enabled = new Dynamic<bool>(() => !visual.isDazzle && !state.Pending && gameButton != null && gameButton.CanBeActivated());
+            button.Hidden = new Dynamic<bool>(() => !applicable() || visual.isDazzle || gameButton == null || !gameButton.gameObject.activeInHierarchy);
+            button.Enabled = new Dynamic<bool>(() => Usable(visual) && applicable() && !visual.isDazzle && !state.Pending && gameButton != null && gameButton.CanBeActivated());
             return button;
         }
 
@@ -135,7 +149,7 @@ namespace InkboundAccess.Screens
 
         // Called after game updates, before the UI's deferred focus announcements. Several Set calls in one
         // frame collapse into one focus change. Labels read the latest game text without refreshing or
-        // replacing widgets; both roots and all their children survive mode changes.
+        // replacing widgets; the root and its children survive mode changes.
         internal static void Tick()
         {
             if (Open.Count == 0) return;
@@ -150,31 +164,29 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             bool usable = Usable(visual);
             if (!state.Dirty && state.Usable == usable) return;
-            if (state.Dialog == null) Build(visual, state);
-            bool focus = state.Dirty || !state.Usable;
+            if (state.List == null) Build(visual, state);
             state.Usable = usable;
+            Widget target = visual.isDazzle ? state.Line : Quest(visual) ? state.Title :
+                state.Voiced ? (Widget)state.Advance : state.Line;
             manager.Batch(() =>
             {
-                var action = visual.DialogueType.IsQuestComplete() ? state.TurnIn : state.Accept;
-                state.Dialog.SetDefaultActionWidget(visual.isDazzle ? null : action);
-                if (state.List.Manager == null) manager.Add(state.List);
-                if (state.Dialog.Manager == null) manager.Add(state.Dialog);
-                // Only visibility changes notify the focus manager. Ordinary line changes need no Refresh.
-                state.List.Hidden = !usable || Quest(visual);
-                state.Dialog.Hidden = !usable || !Quest(visual);
-                if (usable && focus)
+                if (state.List.Manager == null)
                 {
-                    Widget target = Quest(visual) ? state.Body :
-                        !visual.isDazzle && state.Voiced ? (Widget)state.Advance : state.Line;
-                    // Silent lines must announce their changed text even when the text retains focus.
-                    // A voiced line leaves an already-focused Advance button alone.
-                    if (target != state.Advance || !state.Advance.HasFocus) target.Focus();
+                    manager.PrepareFocus(state.List, target.EffectiveFocusKey);
+                    manager.Add(state.List, focusTarget: target);
+                }
+                else if (state.Dirty)
+                {
+                    if (manager.GetTop() == state.List)
+                    {
+                        // New text/pages intentionally reread a focused text row. An already-focused
+                        // Advance stays silent while the actor speaks.
+                        if (target.HasFocus && target != state.Advance) manager.Refocus(target);
+                        else target.Focus();
+                    }
+                    else manager.PrepareFocus(state.List, target.EffectiveFocusKey);
                 }
             });
-            string title = state.Dialog.GetLabel();
-            if (usable && focus && state.Title != title && manager.FocusedWidget?.Root == state.Dialog)
-                manager.Refocus(state.Dialog);
-            state.Title = title;
             state.Dirty = false;
         }
 
@@ -183,7 +195,6 @@ namespace InkboundAccess.Screens
             if (!Open.TryGetValue(visual, out var state)) return;
             Open.Remove(visual);
             if (state.List != null && !state.List.Destroyed) state.List.RemoveFromParent(destroy: true);
-            if (state.Dialog != null && !state.Dialog.Destroyed) state.Dialog.RemoveFromParent(destroy: true);
         }
 
         private static void Guard(string operation, Action action)
@@ -194,12 +205,26 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(NpcDialogueScreenVisual), nameof(NpcDialogueScreenVisual.Set))]
-        private static void SetPostfix(NpcDialogueScreenVisual __instance) => Guard("Set", () =>
+        private static void SetPostfix(NpcDialogueScreenVisual __instance, string bodyTextKey,
+            ShinyShoe.Ares.SharedSOs.NpcDialogueData npcData, ShinyShoe.Ares.SharedSOs.QuestData questData) => Guard("Set", () =>
         {
             if (!Open.TryGetValue(__instance, out var state)) Open[__instance] = state = new Conversation();
-            state.Voiced = _voiceScope > 0 && _voicePlayed;
+            bool changed = state.List == null || state.BodyKey != bodyTextKey || state.SpeakerId != npcData?.Guid
+                || state.QuestId != questData?.Guid || state.Type != __instance.DialogueType || state.Waiting != __instance.isDazzle;
+            if (changed || _voiceScope > 0) state.Voiced = _voiceScope > 0 && _voicePlayed;
+            state.BodyKey = bodyTextKey;
+            state.SpeakerId = npcData?.Guid;
+            state.QuestId = questData?.Guid;
+            state.QuestDescriptionKey = questData?.QuestLogDescriptionText;
+            var assets = Exploration.WorldModel.Application?.AssetLibrary;
+            if (questData != null && assets != null
+                && assets.GetQuestRegistry().TryGetQuestSetForQuest(questData, out var questSet)
+                && !string.IsNullOrWhiteSpace(questSet.DescriptionKey))
+                state.QuestDescriptionKey = questSet.DescriptionKey;
+            state.Type = __instance.DialogueType;
+            state.Waiting = __instance.isDazzle;
             state.Pending = false;
-            state.Dirty = true;
+            state.Dirty |= changed;
         });
 
         [HarmonyPostfix]

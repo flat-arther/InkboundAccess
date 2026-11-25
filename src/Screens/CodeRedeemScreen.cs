@@ -17,7 +17,6 @@ namespace InkboundAccess.Screens
         private static Dialog _root;
         private static EditBox _code;
         private static bool _pending, _visible;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled)> States = new Dictionary<Widget, (bool, bool)>();
         private static bool Usable => _visual != null && _visual.IsVisible() && _visual.IsInteractable();
 
         private static void Guard(Action action)
@@ -50,6 +49,8 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
                 Multiline = false, AlwaysEdit = true, EnterToCommit = false,
+                MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
+                    ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
             };
             _code.SetFocusSound(() => Guard(() =>
             {
@@ -59,12 +60,8 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.Label(visual.redeemButton)),
             }.Mirror(visual.redeemButton);
-            var close = new Button("redeem:close", () => Guard(Close))
-            {
-                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
-            }.Mirror(visual.xButton);
             _root = Dialog.Make("redeem", new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
-                new Widget[] { _code }, new[] { redeem, close });
+                new Widget[] { _code }, new[] { redeem });
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>
@@ -73,25 +70,10 @@ namespace InkboundAccess.Screens
                 e.Prevent();
                 Guard(Close);
             });
+            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
             UIManager.Instance.Add(_root);
         }
 
-        internal static void Tick() => Guard(() =>
-        {
-            if (_root == null || _root.Destroyed) return;
-            if (_visual == null) { Shutdown(); return; }
-            if (!Usable) _pending = false;
-            UIManager.Instance?.Batch(() =>
-            {
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
-            });
-        });
 
         internal static void Shutdown()
         {
@@ -100,7 +82,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _code = null;
             _pending = _visible = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.CodeRedeemScreen), nameof(ShinyShoe.CodeRedeemScreen.OnRegisterVisual))]

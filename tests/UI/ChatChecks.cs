@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.IO;
 using BepInEx.Configuration;
+using InkboundAccess.Buffers;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
@@ -11,7 +12,9 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares.Networking;
+using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
 
 // Exercises the installed adapter's real classifier, bounded history and widget reconciliation.
 // No Unity session, networking, screen-reader initialization or desktop input is used.
@@ -63,7 +66,7 @@ public static class ChatChecks
             var fact = describe.Invoke(null, new object[] { body, "Local player", localize });
             object Field(string name) => fact.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fact);
             Check((string)Field("Effect") == "Native notice", "Preserve native notice wording: " + key);
-            Check(Field("Category").ToString() == (key == MsgLocKey.RunQuestAbandoned ? "Quests" : "Progression"), "Events category: " + key);
+            Check(Field("Category").ToString() == (key == MsgLocKey.MutatorActivated ? "Exploration" : "Progression"), "Events category: " + key);
             Check(Field("People").ToString() == (key == MsgLocKey.LeveledUp ? "Allies" : "Self"), "Events participant: " + key);
             if (key == MsgLocKey.LeveledUp)
             {
@@ -77,7 +80,8 @@ public static class ChatChecks
             var body = new MsgLocalizedText { textKey = key.GetKey() };
             Check(find.Invoke(null, new object[] { body, 0 }) == null, "Communication notice was routed to Events: " + key);
             Check(Call("Classify", new ChatUIEntry { channel = "system", locText = body },
-                WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn)?.ToString() == "System", "Communication notice omitted from chat: " + key);
+                WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn)?.ToString()
+                == (key == MsgLocKey.JoinedParty || key == MsgLocKey.LeftParty ? null : "System"), "Communication notice routing: " + key);
         }
         var quoted = new MsgLocalizedText { textKey = MsgLocKey.RawText.GetKey(), textArgs = new[] {
             new MsgLocalizedTextArg { name = "text", value = "FriendshipIncreased: I leveled up!" },
@@ -85,10 +89,119 @@ public static class ChatChecks
         Check(find.Invoke(null, new object[] { quoted, 0 }) == null, "Player-authored quoted notice was routed to Events");
     }
 
+    private static void CheckPartyEvents()
+    {
+        var history = (IList)Get("History");
+        history.Clear();
+        var self = new PartyMember { playerId = "self", characterDisplayName = "Self", isLeader = true };
+        var other = new PartyMember { playerId = "other", characterDisplayName = "Other" };
+        Func<MsgLocKey, string, string> localize = (key, name) => key + ":" + name;
+        string partyName = null;
+        string Text(int index) => (string)history[index].GetType().GetField("Text", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(history[index]);
+        void Update(string id, params PartyMember[] members) => Call("UpdateParty", id, members, "self", partyName, localize);
+        Update("solo", self);
+        Check(history.Count == 0, "Solo startup creates no party notice");
+        Update("party", self, other);
+        Check(history.Count == 1, "Own party join recorded once");
+        Check(Text(0) == "You joined Self's party.", "Own join uses You and player name as fallback");
+        Update("party", self, other);
+        Check(history.Count == 1, "Repeated roster refresh duplicates no notice");
+        var third = new PartyMember { playerId = "third", characterDisplayName = "Third" };
+        Update("party", self, other, third);
+        Check(history.Count == 2, "Another member join recorded");
+        self.isLeader = false; other.isLeader = true;
+        Update("party", self, other, third);
+        Check(history.Count == 3, "Leader change recorded despite mutable native roster");
+        Update("party", self, other);
+        Check(history.Count == 4, "Member departure recorded");
+        Update("solo", self);
+        Check(history.Count == 5, "Own departure recorded");
+        Check(Text(4) == "You left Other's party.", "Own leave retains the departed party's leader name");
+        partyName = "Ink Readers";
+        Update("named", self, other);
+        Check(Text(5) == "You joined Ink Readers.", "Own join prefers explicit party name");
+        partyName = null;
+        Update("solo", self);
+        Check(Text(6) == "You left Ink Readers.", "Own leave keeps the old name after switching to solo");
+        var response = new PartyWrapper { name = "Ink Readers", members = new[] { self, other } };
+        bool completed = false;
+        Action<RequestResult, PartyWrapper> complete = (result, party) => {
+            completed = true;
+            Check(result.Success && ReferenceEquals(party, response), "Name capture forwards original response");
+            Check((string)Call("PartyNameFor", (object)party.members) == "Ink Readers", "Name is available before native completion");
+        };
+        var wrapped = (Action<RequestResult, PartyWrapper>)Call("WithPartyName", complete);
+        wrapped(new RequestResult(true), response);
+        response.name = "Changed later";
+        Check(completed && (string)Call("PartyNameFor", (object)response.members) == "Ink Readers", "Party name copied without retaining mutable response");
+        var failed = new PartyWrapper { name = "Stale", members = new[] { self } };
+        ((Action<RequestResult, PartyWrapper>)Call("WithPartyName", new object[] { null }))(new RequestResult(false), failed);
+        Check(Call("PartyNameFor", (object)failed.members) == null, "Failed response cannot supply a party name");
+        Check((string)Call("PartyTitle", "  ", new[] { other }) == "Other's party", "Blank party name falls back to player name");
+        Check(history.Cast<object>().All(e => e.GetType().GetField("Category", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(e).ToString() == "System"), "Party activity stays in System");
+        history.Clear();
+    }
+
+    private static void CheckNpcRouting()
+    {
+        var receive = Adapter.GetNestedType("ReceiveNpcMessage", BindingFlags.NonPublic);
+        var send = Adapter.GetNestedType("SendChatter", BindingFlags.NonPublic);
+        var source = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(EventShowChatter));
+        var args = new[] { source, null };
+        var chatter = new WebSocketMessage.ChatMessageIncoming { channel = "npcchat" };
+        send.GetMethod("Prefix", Static).Invoke(null, args);
+        Call("CaptureNpcMessage", chatter);
+        send.GetMethod("Finalizer", Static).Invoke(null, new[] { args[1] });
+
+        var incoming = new object[] { chatter, null };
+        receive.GetMethod("Prefix", Static).Invoke(null, incoming);
+        Check(Classify("npcchat", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.NpcChat) == "NpcUnvoiced",
+            "Unvoiced chatter retains its setting after deferred native chat delivery");
+        receive.GetMethod("Finalizer", Static).Invoke(null, new[] { incoming[1] });
+        Check(Classify("npcchat", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.NpcChat) == "Npc",
+            "Chatter delivery cannot change the next NPC message's setting");
+    }
+
+    private static void CheckBufferShortcuts()
+    {
+        var manager = new UIManager();
+        var review = (ReviewBuffers)Activator.CreateInstance(typeof(ReviewBuffers), BindingFlags.Instance | BindingFlags.NonPublic,
+            null, new object[] { manager }, null);
+        var gestures = (System.Collections.Generic.List<InputBinding>)typeof(UIManager)
+            .GetField("_gestures", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
+        var keys = new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6,
+            Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
+        try
+        {
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var binding = gestures.Single(g => g.Id == "Buffers.Select" + i);
+                Check(binding.Key == keys[i] && binding.Alt && !binding.Ctrl && !binding.Shift
+                    && binding.Phase == InputPhase.Press && !binding.AllowRepeat, "Fixed Alt buffer shortcut " + i);
+            }
+        }
+        finally { review.Dispose(); }
+        Check(!gestures.Any(g => g.Id.StartsWith("Buffers.")), "Disposing buffers unregisters review gestures");
+        manager.Destroy();
+    }
+
+    private static void CheckItemPings()
+    {
+        Check((string)Call("PingText", "Sam pinged Item.", null, "Rare\nDescription") == "Sam pinged Item.\nRare\nDescription",
+            "Native inventory/binding announcements include the description without needing a location");
+        Check((string)Call("PingText", "Sam pinged Item.", "North 5 meters", "Rare\nDescription")
+            == "Sam pinged Item.\nNorth 5 meters\nRare\nDescription", "Native ground item includes location and description");
+    }
+
     public static string Run()
     {
         Message.LocalizationResolver = (table, key) => key == "chat.player_message" ? "{channel}, {sender}: {text}"
             : key == "chat.npc_message" ? "{sender}: {text}"
+            : key == "chat.party_you_joined" ? "You joined {party}."
+            : key == "chat.party_you_left" ? "You left {party}."
+            : key == "chat.party_player_name" ? "{player}'s party"
+            : key == "chat.party_unnamed" ? "the party"
             : key == "chat.channel_lobby" ? "Lobby" : key == "chat.channel_party" ? "Party" : key;
         Check(Classify("server", WebSocketMessage.ChatMode.Local, ChatSystemFilterType.AlwaysOn) == "Local", "Local classification");
         Check(Classify("party", WebSocketMessage.ChatMode.Party, ChatSystemFilterType.AlwaysOn) == "Party", "Party classification");
@@ -102,6 +215,9 @@ public static class ChatChecks
         Check(Classify("alert", WebSocketMessage.ChatMode.Alert, 0) == "System", "Alert classification");
         Check(Classify("server", WebSocketMessage.ChatMode.None, 0) == null, "Unknown mode should be omitted");
         CheckNotices();
+        CheckNpcRouting();
+        CheckBufferShortcuts();
+        CheckItemPings();
 
         foreach (var key in new[] { MsgLocKey.EquipmentUnlocked, MsgLocKey.CosmeticUnlocked,
             MsgLocKey.CosmeticBundleUnlocked, MsgLocKey.VaultDustObtained, MsgLocKey.VaultDustRefunded })
@@ -147,7 +263,7 @@ public static class ChatChecks
         string configPath = Path.Combine(Path.GetDirectoryName(typeof(ChatChecks).Assembly.Location), "chat-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(configPath, false);
         Call("InitializeSettings", config);
-        foreach (string category in new[] { "Local", "Party", "Npc", "Pings", "System" })
+        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "System" })
         {
             var setting = config[new ConfigDefinition("Chat announcements", category)];
             Check(setting.BoxedValue.ToString() == (category == "Npc" ? "HistoryOnly" : "HistoryAndSpeech"), "Default chat output: " + category);
@@ -166,6 +282,7 @@ public static class ChatChecks
         Call("InitializeSettings", loaded);
         Check(!(bool)Call("Spoken", Category("Local")) && (bool)Call("Visible", Category("Local")), "History-only survives restart");
         Check(!(bool)Call("Visible", Category("System")), "Disabled survives restart");
+        CheckPartyEvents();
         Check((bool)Call("Spoken", Category("Npc")), "Saved NPC speech choice overrides history-only default");
         var npcSetting = loaded[new ConfigDefinition("Chat announcements", "Npc")];
         npcSetting.BoxedValue = npcSetting.DefaultValue;
@@ -182,6 +299,9 @@ public static class ChatChecks
         try
         {
             Call("Initialize");
+            var itemPing = ModInput.GetGameBindings().Single(binding => binding.Id == "PingEquipment");
+            Check(itemPing.Key == Key.Enter && itemPing.Ctrl && !itemPing.Shift && !itemPing.AllowRepeat,
+                "Item ping preserves its remappable Ctrl+Enter action");
             var bindings = ModInput.GetGameBindings().Where(b => b.Id == "OpenChat" || b.Id == "OpenPartyChat").ToArray();
             Check(bindings.Length == 2, "Missing opening actions");
             foreach (var binding in bindings)
@@ -189,17 +309,41 @@ public static class ChatChecks
                 Check(binding.Key == Key.Backslash && binding.Phase == InputPhase.Press && !binding.AllowRepeat, "Incorrect chat key/phase");
                 Check(binding.Shift == (binding.Id == "OpenPartyChat"), "Incorrect party modifier");
             }
+            var pings = ModInput.GetGameBindings().Where(b => b.Id == "PingCharacter" || b.Id == "PingCursor" || b.Id == "PingScanner").ToArray();
+            Check(pings.Length == 3, "Missing remappable ping actions");
+            foreach (var binding in pings)
+            {
+                Check(binding.Key == Key.J && !binding.AllowRepeat && !binding.Ctrl, "Ping default key and repeat policy");
+                Check(binding.Shift == (binding.Id == "PingCursor") && binding.Alt == (binding.Id == "PingScanner"), "Ping source modifier");
+            }
+            Check((bool)Call("ShouldCapturePing", true, true, true, true), "Local input must enter history immediately");
+            Check(!(bool)Call("ShouldCapturePing", true, true, false, true), "Local authoritative echo must not duplicate history");
+            Check((bool)Call("ShouldCapturePing", true, false, false, true), "Teammate authoritative ping must enter history");
+            Check(!(bool)Call("ShouldCapturePing", true, false, false, false), "Unrelated hub player must not enter party history");
+            Check(!(bool)Call("ShouldCapturePing", false, false, false, true), "World teardown must not inspect stale ping state");
         }
         finally
         {
             rootField.SetValue(null, null);
             gameplay.Destroy();
             ModInput.UnregisterGameAction("OpenChat"); ModInput.UnregisterGameAction("OpenPartyChat");
+            foreach (var id in new[] { "PingCharacter", "PingCursor", "PingScanner", "PingEquipment" }) ModInput.UnregisterGameAction(id);
         }
 
         Record("Local", "First", true);
         Record("Party", "Second", true);
         Record("Npc", "NPC"); Record("Pings", "Ping"); Record("System", "Notice");
+        int beforeNativePing = ((ICollection)Get("History")).Count;
+        Call("Incoming", null, new ChatUIEntry(), WebSocketMessage.ChatMode.Gameplay, ChatSystemFilterType.Pings, null);
+        Check(((ICollection)Get("History")).Count == beforeNativePing, "Native ping text duplicated the event-backed entry");
+        var pingEntry = ((IEnumerable)Get("History")).Cast<object>().ElementAt(3);
+        const BindingFlags EntryFields = BindingFlags.Instance | BindingFlags.NonPublic;
+        string relativeLocation = "North 5 meters";
+        pingEntry.GetType().GetField("ReadText", EntryFields).SetValue(pingEntry,
+            new Func<string>(() => (string)Call("PingText", "Sam pinged Item.", relativeLocation, "Equipment description\nKeywords")));
+        var detailLines = new[] { "Original item", "Original details" };
+        pingEntry.GetType().GetField("Buffers", EntryFields).SetValue(pingEntry,
+            new[] { new ReviewBuffer("fixture:ping", "Original item", () => detailLines) });
         Call("CreatePanel");
         var root = (Panel)Get("_root");
         root.Hidden = false; // No native visual in this offline fixture.
@@ -213,15 +357,27 @@ public static class ChatChecks
         root.OnUnmounted.Subscribe(e => unmounts++);
         try
         {
-            Check(root.Children.Select(c => c.Id).SequenceEqual(new[] { "chat:message", "chat:channel", "chat:history", "chat:filters", "chat:close" }), "Panel order");
+            Check(root.Children.Select(c => c.Id).SequenceEqual(new[] { "chat:message", "chat:channel", "chat:history", "chat:filters" }), "Panel order without a redundant Close button");
             Check(input.AlwaysEdit && input.EnterToCommit && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
             Check(channel.Options.Count == 2 && channel.Options[0].Value.Equals(WebSocketMessage.ChatMode.Local)
                 && channel.Options[1].Value.Equals(WebSocketMessage.ChatMode.Party), "Send-channel choices");
-            Check(filters.Children.Count == 5, "Communication filters must have five entries");
+            Check(filters.Children.Count == 6, "Communication filters include independent voiced and unvoiced NPC settings");
             Call("RefreshHistory");
             manager.Add(root, announce: false, focusTarget: input);
             Check(manager.FocusedWidget == input, "Direct mount did not land on Message");
             Check(history.Children.Count == 5 && history.Children[0] is Button && history.Children[2] is StaticText, "Actionable/static history rows");
+            var pingRow = history.Children[3];
+            Check(pingRow.GetLabel() == "Sam pinged Item.\nNorth 5 meters\nEquipment description\nKeywords", "Ping message includes description and live location");
+            Check(string.IsNullOrEmpty(pingRow.GetDescription()), "Ping details do not repeat in a separate tooltip");
+            relativeLocation = "South 2 meters";
+            Check(pingRow.GetLabel().Contains(relativeLocation) && pingRow.GetLabel().EndsWith("Equipment description\nKeywords"),
+                "Ping location refresh retains copied description in the message");
+            var itemSources = Adapter.Assembly.GetType("InkboundAccess.Buffers.ItemBufferSources");
+            var pingBuffers = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)itemSources.GetMethod("Collect", Static)
+                .Invoke(null, new object[] { pingRow })).ToArray();
+            Check(pingBuffers.Length == 1 && pingBuffers[0].GetLines().SequenceEqual(detailLines), "Ping details missing from custom review buffer");
+            manager.Batch(() => Call("RefreshHistory"), announce: false);
+            Check(ReferenceEquals(pingRow, history.Children[3]), "Ping refresh replaced unchanged row");
             input.SetText("Unsent draft");
             int commits = 0;
             input.OnValueChange.Subscribe(e => commits++);
@@ -234,8 +390,17 @@ public static class ChatChecks
             Record("Local", "Incoming");
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(manager.FocusedWidget == second && history.Children[0] == first && unmounts == 0, "Incoming message moved focus or recreated rows/root");
-            var localFilter = (Dropdown)filters.Children[0];
-            Check(filters.Children.All(c => c is Dropdown) && localFilter.Options.Count == 3, "Three-level output dropdowns");
+            var chatBuffer = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)Call("Buffers")).Single();
+            Check(chatBuffer.DefaultPosition == -1 && chatBuffer.RememberPosition, "Chat opts into bottom default and position memory");
+            Check(chatBuffer.GetLineKeys().Count == chatBuffer.GetLines().Count, "Chat supplies stable IDs for every retained message");
+            var eventSource = Adapter.Assembly.GetType("InkboundAccess.Events.GameEventLog");
+            var eventBuffer = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)eventSource.GetMethod("Buffers", Static).Invoke(null, null)).Single();
+            Check(eventBuffer.DefaultPosition == -1 && eventBuffer.RememberPosition && eventBuffer.GetLineKeys != null,
+                "Events opts into shared position memory with stable entry IDs");
+            Check(chatBuffer.Key == "chat" && chatBuffer.GetLines().SequenceEqual(history.Children.Select(row => row.GetLabel())),
+                "Chat review buffer matches chronological history including dynamic ping readouts");
+            var localFilter = (Checkbox)filters.Children[0];
+            Check(filters.Children.All(c => c is Checkbox) && localFilter.ValueGetter(), "History filters are checked checkboxes");
             var setting = loaded[new ConfigDefinition("Chat announcements", "Local")];
             var settingsScreen = Adapter.Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
             var settingsTree = new Tree("chat-test-settings");
@@ -243,20 +408,21 @@ public static class ChatChecks
             Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
                 && settingsTree.Children[1].Id.EndsWith(":chat"), "F12 groups Events before Chat");
             var chatSettings = (Container)settingsTree.Children[1];
-            Check(chatSettings.Children.Count == 5 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes five chat dropdowns");
+            Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes six chat dropdowns");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
             Check(loaded.All(pair => exposed.Contains(pair.Value)), "Chat preferences participate in settings reset");
             var shared = (Dropdown)chatSettings.Children[0];
             manager.SetFocus(localFilter, announce: false);
-            localFilter.ValueSetter(Mode("Disabled"));
+            localFilter.ValueSetter(false);
+            Check((bool)Call("Spoken", Category("Local")), "Hiding history does not suppress incoming speech");
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 4 && manager.FocusedWidget == localFilter, "Filter refresh moved focus or included hidden category");
+            Check(chatBuffer.GetLines().SequenceEqual(history.Children.Select(row => row.GetLabel())), "Chat buffer follows history checkboxes live");
             Check(input.Buffer == "Unsent draft" && root.Children[0] == input && root.Children[1] == channel, "History refresh recreated unrelated controls");
             shared.ValueSetter(Mode("HistoryOnly"));
-            Check(localFilter.GetValue() == "chat.output.HistoryOnly" && (bool)Get("_dirty"), "Shared preference updates mounted dropdown and marks history dirty");
-            localFilter.Open();
-            Check(localFilter.RawValue.Equals(Mode("HistoryOnly")), "Opening dropdown primes current shared preference");
-            localFilter.Close(silent: true);
+            Check(!localFilter.ValueGetter() && (bool)Get("_dirty"), "Speech setting leaves history checkbox unchanged");
+            Check(!(bool)Call("Spoken", Category("Local")), "F12 changes speech independently");
+            localFilter.ValueSetter(true);
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 6 && manager.FocusedWidget == localFilter, "Re-enabling filter did not restore retained history");
             Record("Local", "History only incoming");
@@ -279,9 +445,10 @@ public static class ChatChecks
             Check(((ICollection)Get("History")).Count == 200 && history.Children.Count == 200, "History bound");
             Check(second.Destroyed && manager.FocusedWidget.Parent == history, "Eviction did not fall back within history");
             Check(history.Children[0].GetLabel() == "Retained 5" && history.Children.Last().GetLabel() == "Retained 204", "History order or eviction");
-            foreach (Dropdown filter in filters.Children) filter.ValueSetter(Mode("Disabled"));
+            foreach (Checkbox filter in filters.Children) filter.ValueSetter(false);
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 1 && history.Children[0].Id == "chat:empty", "Empty filtered history");
+            Check(chatBuffer.GetLines().SequenceEqual(new[] { "chat.empty" }), "Chat buffer remains available with no visible messages");
             Check(unmounts == 0, "Refresh unmounted chat");
         }
         finally { Call("Shutdown"); manager.Destroy(); }

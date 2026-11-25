@@ -16,8 +16,6 @@ namespace InkboundAccess.Screens
         private static RunStartScreenVisual _visual;
         private static Dialog _root;
         private static bool _completed, _closing;
-        private static readonly Dictionary<Widget, (string Text, bool Hidden, bool Enabled)> States =
-            new Dictionary<Widget, (string, bool, bool)>();
 
         private static bool Usable => _visual != null && !_closing && _visual.IsVisible() && _visual.IsInteractable();
 
@@ -59,12 +57,8 @@ namespace InkboundAccess.Screens
                     Hidden = new Dynamic<bool>(() => effect == null || !effect.gameObject.activeSelf),
                 });
             }
-            var close = new Button("run-start:close", () => Guard(Close))
-            {
-                Label = new Dynamic<string>(() => { var label = GameText.Label(visual.closeButton); return label.Length > 0 ? label : GameText.DialogOption("Close"); }),
-            }.Mirror(visual.closeButton);
             _root = Dialog.Make("run-start", new Dynamic<string>(() => { string title = GameText.Of(visual.titleLocEvent);
-                return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, new[] { close });
+                return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, Array.Empty<Button>());
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>
@@ -73,24 +67,10 @@ namespace InkboundAccess.Screens
                 e.Prevent();
                 Guard(Close);
             });
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root);
         }
 
-        internal static void Tick()
-        {
-            if (_root == null) return;
-            if (_visual == null) { Shutdown(); return; }
-            UIManager.Instance?.Batch(() =>
-            {
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.GetLabel(), widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
-            });
-        }
 
         internal static void Shutdown()
         {
@@ -98,7 +78,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _visual = null;
             _completed = _closing = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.RunStartScreen), nameof(ShinyShoe.RunStartScreen.OnRegisterVisual))]

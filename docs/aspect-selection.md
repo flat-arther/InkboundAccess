@@ -9,14 +9,14 @@ Actions run on initial key-down, including Enter/Space and Escape where bound. H
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 The accessible panel contains an aspect tree, followed by the native **Show in Logbook**
-button when offered, then **Close** when offered. The tutorial's native notice precedes
-the tree during the initial selection.
+button when offered. Escape closes when the native screen allows it. The tutorial's native notice is appended
+to the tree label during the initial selection.
 
 - Up/Down browse the visible tree rows. Browsing an aspect updates the native preview without equipping it.
 - Right expands an aspect; Right again enters its children. Left collapses it or returns to its parent.
 - Enter on an aspect equips it through the native selection handler. Enter on a locked aspect says
   "Aspect locked". Enter on a passive or binding does not equip its parent aspect.
-- Tab/Shift+Tab move between the tree and the available buttons.
+- Tab/Shift+Tab move between the tree and Show in Logbook when available.
 - Escape closes only when the native Close button is available. The initial mandatory selection cannot be cancelled.
 - Home/End move within the current tree level; Ctrl+Home/End move to the first/last visible row of the tree.
 
@@ -26,8 +26,8 @@ appears when the native unlock quest can be viewed in the Logbook; the tooltip e
 The tooltip begins with **Complexity: N**, then the native description and any unlock requirement.
 
 Each aspect expands to its passive followed by its starting bindings. The passive includes native
-keyword explanations. Binding labels include the native type represented by the card's type icon;
-tooltips contain Will cost, cooldown where present, base description, and keyword explanations.
+keyword explanations. Binding labels contain the native name; the shared equipment tooltip
+supplies the binding type once, Will cost, cooldown, base description, and keyword explanations.
 Text parts use newlines and the shared localized icon formatter.
 Keyword readout composition is shared with Collection through `GameText.WithKeywords`;
 the aspect's native helper selection and localization contexts remain in use.

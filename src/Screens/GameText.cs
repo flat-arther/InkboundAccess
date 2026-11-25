@@ -30,6 +30,9 @@ namespace InkboundAccess.Screens
 
         public static string WillCost(int amount) => Loc.T("format.resource_cost", new { amount, resource = GameIcons.WillName });
 
+        internal static string BindingName(string name, bool critical) => critical
+            ? Loc.T("binding.critical_name", new { name }) : name;
+
         public static string CurrencyName(CurrencyVisualEntry currency, long amount)
         {
             if (currency == null) return "";

@@ -5,6 +5,7 @@
 - Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
 - Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
 - Maintain a concise, player-facing [changelog](docs/changelog.md), using past tense for the change verb (Added, Changed, Fixed, etc.) while describing current behavior in present tense. Order categories `Added`, `Changed`, then `Fixed`; omit empty categories and include removals under `Changed`. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable.
+- Describe player-visible behavior in the changelog; omit referenced project names and implementation provenance.
 - Increment the SemVer version only when the user requests merging and pushing to `main`, including `fullsend`. At that point, assign the appropriate version and date to the accumulated Unreleased changes, retain an empty `Unreleased` section, and keep the plugin and project versions in sync. Wrapup and other development work keep entries in `Unreleased` without changing versions.
 - Document every added or rebound player control in its relevant topic under `docs/` in the same change.
 - Preserve startup order in `src/Core/Plugin.cs`; use `src/Core/Ticker.cs` for per-frame work and shutdown.
@@ -16,11 +17,21 @@
   selection, reroll or closure so they cannot affect a closed or replacement UI; preserve required
   native completion bookkeeping exactly once. Keep visual animations where they can run independently.
 - Refresh mounted UIs in place: retain the root and unaffected widgets, update only changed text,
-  state or subtrees, and restore focus with `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`).
+  state or subtrees. Use `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`) when replacing
+  controls within a mounted UI, not for ordinary screen closure or unchanged controls.
   Use stable focus keys, restore equivalent controls silently, and never steal focus from another
   root. Do not unmount/remount a UI to refresh it; remove roots only for actual closure, destruction
   or replacement of the native visual. Reference the focus restoration in
   `D:\games\Accessibility-mod-template\Accessibility-Mod-Template\src\UI\uiManager\CAIUIScreenManager.lua`.
+- The UI manager owns queue transitions and remembered focus paths. When a root closes or hides,
+  let the manager select the next root, descend its remembered path and announce once. Do not
+  capture an underlying screen's focus on opening or silently refocus it on closing. Tree collapse
+  likewise changes visibility and lets the manager repair focus once; do not silently move focus
+  and then focus the same control again for speech. Use `Refocus` only for an intentional reread.
+- Drive UI content refresh and root lifecycle notifications from authoritative game state changes
+  and native refresh events. Hidden and Enabled are live predicates read by focus/navigation and
+  activation/input, not cached availability snapshots. Do not poll predicates or rebuild screens
+  per frame to discover changes; retain real loading, modal and transaction locks.
 - Prime the intended tab and build its page before mounting a UI. For direct links, prepare
   the target's ancestors and pass its focus key or widget to `UIManager.Add`; the first
   focus announcement must land on the requested control, without an intermediate tab stop.
@@ -79,8 +90,10 @@
   Format text icons through the shared localized `GameIcons` catalog; extend that catalog for reuse across screens.
 - Compose speech with localized templates and the existing `Message` operations. Do not introduce another
   joining helper or assemble sentences with ad hoc punctuation.
-- When concatenating player-facing text, separate the parts with newlines (`\n`), not periods or commas.
-  Preserve punctuation already present in game-provided text.
+- When concatenating separate player-facing parts (distinct facts or readout lines), separate them with
+  newlines (`\n`), not periods or commas. Do not split one sentence across lines: a localized template
+  may phrase a single fact with commas, e.g. "Line 5 meters, 1.5 wide". Preserve punctuation already
+  present in game-provided text.
 - Game state and game events come from the game's own systems (`ScreenSystem`, GameFsm states, `Signal<T>`,
   ECS events), hooked with Harmony. `EventSource` is only for the mod's widget tree.
 - Accessible UI is built as widgets added to `UIManager.Instance`; don't call `ScreenReader.Say` for anything the

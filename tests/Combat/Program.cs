@@ -59,7 +59,84 @@ internal static class Program
         CheckContext("", "combat1", false, false);
         CheckTeamWarnings();
         CheckSpawnZones();
-        Console.WriteLine($"PASS: {_checks} checks covering enemy identities, overlaps, scaling, blight, clear ground, auras, repeat, arena bounds, team warnings and reset.");
+        CheckCharacterEntries();
+        Console.WriteLine($"PASS: {_checks} checks covering enemy identities, overlaps, scaling, blight, clear ground, auras, repeat, arena bounds, team warnings, character entries and reset.");
+    }
+
+    private static void CheckCharacterEntries()
+    {
+        var entries = new ZoneEntries();
+        var cursor = new ZoneEntries();
+        var current = new List<ZoneTransitions.Zone> { Zone("room:1", "room", false) };
+        void Read(string expected, string off = "", string context = "stage:player")
+        {
+            string actual = string.Join(";", entries.Read(context, current).ConvertAll(zone => zone.Id));
+            if (expected != actual) throw new Exception($"Character entries: expected [{expected}], got [{actual}]");
+            _checks++;
+            actual = string.Join(";", entries.Exited.ConvertAll(zone => zone.Id));
+            if (off != actual) throw new Exception($"Character exits: expected [{off}], got [{actual}]");
+            _checks++;
+        }
+        Read(""); // Loading establishes membership without pretending the character walked in.
+        Read("");
+        foreach (var id in new[] { "passage:2", "arena:3", "intent:4", "ground:5", "hostile-aura:6", "friendly-aura:7", "spawn:8" })
+        {
+            current.Add(Zone(id, id, !id.Contains("friendly")));
+            Read(id); // Every zone type reports entry, even while other zones overlap.
+            Read("");
+        }
+        current[0].Speech = "renamed room";
+        current[2].Damage = "new damage estimate";
+        Read(""); // Content updates are not entries.
+        cursor.Read("stage:player", new List<ZoneTransitions.Zone>());
+        cursor.Read("stage:player", current);
+        Read(""); // Inspecting elsewhere cannot consume or reset character membership.
+        current.RemoveAll(zone => zone.Id == "ground:5");
+        Read("", "ground:5"); // Only the departed zone is off; overlapping memberships stay quiet.
+        current.Add(Zone("ground:5", "ground"));
+        Read("ground:5");
+        current.Add(Zone("ground:5", "duplicate"));
+        Read(""); // Duplicate source records do not repeat an entry.
+        Read("", context: "new-stage:player");
+        entries.Reset();
+        Read("");
+        current.Clear();
+        Read("", "arena:3;friendly-aura:7;ground:5;hostile-aura:6;intent:4;passage:2;room:1;spawn:8");
+        current.Add(Zone("room:9", "room", false));
+        current.Add(Zone("friendly-aura:10", "helpful", false));
+        Read("friendly-aura:10;room:9");
+        current.Clear();
+        current.Add(Zone("line:11", "8"));
+        current.Add(Zone("pool:12", "2"));
+        Read("line:11;pool:12", "friendly-aura:10;room:9"); // One batch contains both sets of changes.
+        current.Reverse();
+        Read(""); // Collection order never manufactures a top zone or transition.
+        current[0].Name = "Pool source";
+        Read("");
+        current[0].Name = "Latest pool source";
+        current.Clear();
+        Read("", "line:11;pool:12");
+        if (entries.Exited.Find(zone => zone.Id == "pool:12").Name != "Pool source")
+            throw new Exception("Exits must retain copied source labels after native objects or records disappear");
+        _checks++;
+
+        var location = new ZoneLocation();
+        void Location(string expected, string id, string name, string context = "stage:player")
+        {
+            string actual = location.Read(context, id, name);
+            if (actual != expected) throw new Exception($"Environment: expected [{expected}], got [{actual}]");
+            _checks++;
+        }
+        Location(null, "room:1", "Room 1");
+        Location(null, "room:1", "Room 1");
+        Location("Passage", "passage:2", "Passage");
+        current.Add(Zone("aura:13", "helpful", false));
+        Read("aura:13");
+        Location(null, "passage:2", "Passage"); // Temporary coverage cannot replace the environment.
+        Location("Room 2", "room:3", "Room 2");
+        Location(null, "room:3", "Room 2", "new-stage:player");
+        location.Reset();
+        Location(null, "room:1", "Room 1");
     }
 
     private static void CheckTeamWarnings()

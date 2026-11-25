@@ -119,7 +119,7 @@ namespace InkboundAccess.Screens
                 var stripTab = _tabs.TabStrip.Children[_tabs.PageCount - 1];
                 stripTab.Description = new Dynamic<string>(() => tab == NativeTab.VictoryBoard ? VictoryProgress() : "");
                 stripTab.SetFocusSound(() => native.PlayHoverAudio());
-                Dirty.Add(tab);
+                MarkDirty(tab);
             }
             // Prime the native initial page before mounting or announcing the UI.
             _tabs.OnSelectionChanged.Subscribe(e =>
@@ -127,9 +127,7 @@ namespace InkboundAccess.Screens
                 if (_building) return;
                 Guard(() => SelectTab((NativeTab)(e.Index + 1)));
             });
-            var close = _root.Add(new Button("logbook:close", () => Guard(Close))
-            { Label = new Dynamic<string>(() => T("close")) });
-            SettingsControls.BindClose(_root, close);
+            SettingsControls.BindClose(_root, () => Guard(Close));
             _root.BindGameAction("OpenLogbook", e => { e.Prevent(); Guard(Close); }, "logbook.close");
             SettingsControls.ResetFocus(_root, _tabs);
             if (Ready) Present();
@@ -143,6 +141,7 @@ namespace InkboundAccess.Screens
             finally { _building = false; }
             BuildPage(_selectedTab);
             _presented = true;
+            ScreenLifecycle.Track(_visual, _root);
             UIManager.Instance.Add(_root, focusKey: _selectedTab == NativeTab.Quests
                 ? QuestFocusKey(Pages[NativeTab.Quests]) : null);
             ScreenOpening.Mark(ScreenName.Logbook, "accessible focus");
@@ -213,7 +212,7 @@ namespace InkboundAccess.Screens
                     case NativeTab.Superlatives: BuildStatistics(page); break;
                 }
             }
-            catch { Dirty.Add(tab); throw; }
+            catch { MarkDirty(tab); throw; }
             finally { _building = false; }
         }
 
@@ -270,6 +269,12 @@ namespace InkboundAccess.Screens
             new DataTableColumn { Key = key, Header = T(header), GetCell = cell, GetDescription = tooltip,
                 SortKey = sort, SortAscendingDescription = "table.sort_ascending", SortDescendingDescription = "table.sort_descending" };
 
+        private static void MarkDirty(NativeTab tab)
+        {
+            Dirty.Add(tab);
+            ScreenLifecycle.Schedule(Tick);
+        }
+
         internal static void Tick() => Guard(() =>
         {
             if (_root == null) return;
@@ -284,8 +289,6 @@ namespace InkboundAccess.Screens
             if (Ready)
             {
                 if (!_presented) Present();
-                if (_collectionFilterHash != _visual.collectionInnerAreaUI.lastFilterHash)
-                { _collectionFilterHash = _visual.collectionInnerAreaUI.lastFilterHash; Dirty.Add(NativeTab.Collection); }
                 if (_tabs.ActiveIndex != (int)_selectedTab - 1)
                 {
                     _building = true;
@@ -297,8 +300,6 @@ namespace InkboundAccess.Screens
                 if (_selectedTab == NativeTab.Leaderboard && _leaderWanted >= 0 && _leaderRequest < 0 && !_leaderError)
                     FocusLeaderboard(_leaderWanted);
             }
-            _tabs.Refresh();
-            _root.Refresh();
         });
 
         internal static void Shutdown()
@@ -313,7 +314,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.OnRegisterVisual))]
-        private static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => Build(__instance, visual, comps));
+        private static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => { Build(__instance, visual, comps); ScreenLifecycle.Schedule(Tick); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.MenuBarScreen), nameof(ShinyShoe.MenuBarScreen.OnRegisterVisual))]
         private static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
@@ -324,22 +325,22 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix, HarmonyPatch(typeof(LogbookScreenVisual), nameof(LogbookScreenVisual.SetQuestsWrapper))]
         private static void QuestsChanged(LogbookScreenVisual __instance) => Guard(() =>
-        { if (__instance == _visual && !_building) { Dirty.Add(NativeTab.Quests); Dirty.Add(NativeTab.Milestones); Dirty.Add(NativeTab.VictoryBoard); _pending = false; } });
+        { if (__instance == _visual && !_building) { MarkDirty(NativeTab.Quests); MarkDirty(NativeTab.Milestones); MarkDirty(NativeTab.VictoryBoard); _pending = false; } });
 
         [HarmonyPostfix, HarmonyPatch(typeof(LogbookScreenVisual), nameof(LogbookScreenVisual.SetSeasonWrapper))]
         private static void SeasonChanged(LogbookScreenVisual __instance, PlayerSeasonWrapper playerSeasonWrapper) => Guard(() =>
         {
             SeasonLevels.GetValue(__instance, _ => new SeasonLevel()).Rank = playerSeasonWrapper.seasonRankProgressWrapper.currentProgress.rank;
-            if (__instance == _visual && !_building) { Dirty.Add(NativeTab.Season); _pending = false; }
+            if (__instance == _visual && !_building) { MarkDirty(NativeTab.Season); _pending = false; }
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(LogbookScreenVisual), nameof(LogbookScreenVisual.SetSuperlativesWrapper))]
         private static void StatsChanged(LogbookScreenVisual __instance) => Guard(() =>
-        { if (__instance == _visual && !_building) Dirty.Add(NativeTab.Superlatives); });
+        { if (__instance == _visual && !_building) MarkDirty(NativeTab.Superlatives); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(LogbookScreenVisual), nameof(LogbookScreenVisual.SetCollectionsWrapper))]
         private static void CollectionChanged(LogbookScreenVisual __instance) => Guard(() =>
-        { if (__instance == _visual && !_building) Dirty.Add(NativeTab.Collection); });
+        { if (__instance == _visual && !_building) MarkDirty(NativeTab.Collection); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.HandleEventOnCurrentLanguageChanged))]
         private static void LanguageChanged(GameScreen __instance) => Guard(() =>
@@ -347,7 +348,7 @@ namespace InkboundAccess.Screens
             if (__instance != _screen) return;
             foreach (var pair in Pages)
             {
-                Dirty.Add(pair.Key);
+                MarkDirty(pair.Key);
             }
         });
     }

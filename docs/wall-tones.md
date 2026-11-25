@@ -16,6 +16,8 @@ Lookahead uses the current collision scene without committing movement or spendi
 predict future motion of other characters or report turn locks, hazards, or the combat movement allowance.
 When the camera follows the navigation cursor, tones instead trace geometric navmesh boundaries
 around that cursor. This lets the cursor inspect edges independently of the character's movement.
+Regular cursor arrow movement stops at navigation walls and floor edges, including when wall tones
+are disabled. Scanner placement and unit tracking still reach their targets directly.
 North and south are centered; east is heard on the right and west on the left. Tones become louder as a
 boundary approaches, using the original squared distance curve and loudness balance. The center is the
 character when the camera follows the character, or the navigation cursor when it follows the cursor.

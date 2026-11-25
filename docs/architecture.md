@@ -12,6 +12,7 @@
 | `decompiled/assets/` | Extracted Unity assets and decoded gameplay definitions (generated, not committed) |
 | `scripts/decompile.ps1` | Regenerates `decompiled/` from the installed game |
 | `scripts/install-bepinex.ps1` | Installs BepInEx and the unstripped core libs into the game |
+| `deploy.ps1` | Installs missing runtime prerequisites, then builds and installs the mod |
 | `scripts/deploy.ps1` | Builds and installs the mod directly into the game |
 
 ## Mod structure
@@ -24,14 +25,19 @@
   - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
     `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
-    `HazardExitSearch` keeps copied clear-area identities; `HazardNavigation` scopes native navmesh
+    `HazardField.TryClosestClear` finds the default single exit using analytic ray crossings and bearing refinement.
+    `HazardExitSearch` keeps copied clear-area identities for the optional sweep and points directly at their entries, without
+    obstacle checks; `HazardNavigation` scopes native navmesh
     queries and collision checks to one tick, including current arena and movement limits.
     `ScannerMovement` follows validated routes using native movement input; `TravelNavigation`
     scopes cross-mesh surface queries and object/zone approaches. `TravelSearch` retains only
     copied points for bounded incremental searches. `NavigationCollision` shares exact filtered
     character-width sweeps with hazard guidance. See [Movement](movement.md).
+    `CursorNavigation` reuses continuous surface checks to clip inspection movement at walls
+    and floor edges without treating units and pickups as cursor obstacles.
   - `Localization/`: `LocalizationManager` (follows the game's selected locale), `Loc.T` for the "ui" table,
     `Message` for deferred/composed strings.
+    Unity initialization and selected-locale notifications reload the mod tables without a frame poll.
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits
     `InputEvent`s and handles repeats. Game actions (`RegisterGameAction`) are remappable through
     `BepInEx/config/InkboundAccess/InputBindings.json`.
@@ -39,6 +45,12 @@
     input dispatch along it and focus announcements; `Widget` and `Widgets/` (lists, panels, dialogs, menus,
     dropdowns, trees, tabs, grids, tables, sliders).
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
+    `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game
+    thread. `Screens/ScreenUpdates` connects native data refresh endpoints to affected adapters.
+    The equipment adapter follows `UpdatePile` inside the native hand's change gate, avoiding
+    the per-frame `UpdateAbilities` wrapper. Quest markers copy native visibility-event facts
+    and localization keys rather than recomputing quest eligibility in periodic world scans.
+    Predicates remain live; unrelated content updates do not reconcile global root ownership.
     `UIPreferences` provides per-role announcement gates and Civ-style navigation preferences;
     `TypeaheadSearch` ports Civ's matching, ranking and candidate providers; `TypeToFind` owns
     persistent queries and their focus/action lifecycle for lists, trees, grids and tables.
@@ -47,16 +59,24 @@
     `Screens/ScreenSceneCleanup` holds named menu-scene unloads until native screen destruction
     finishes, then reissues the unload through the ticker; see the same document for teardown order.
   - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
-    `GameEventLog` separately captures the native ordered presentation stream; `EventJournal` aggregates
+    `GameEventLog` separately captures the native ordered queue before presentation scheduling; `EventJournal` aggregates
     copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
     filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
-    `EventDelivery` combines category and participant output levels; `EventOutputControls` shares
-    their dropdowns between F12 and the Events panel. Log-only delivery does not enter automatic speech.
+    `EventTypes` supplies the shared category catalog. `EventDelivery` combines category and
+    participant output levels; `EventOutputControls` builds F12 delivery dropdowns. The Events
+    panel uses independent checkboxes backed by session-only `EventViewFilters`. Log-only delivery
+    does not enter automatic speech.
     `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
     run-quest abandonment from chat presentation into Events with native wording and filters.
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
-    UI manager. Sources cover Interface, Player, scanner review, navigation objects, individual hazards
-    and run details. The ticker handles silent cursor-context selection; see [review buffers](buffers.md).
+    UI manager. Typed source slots keep Player/Scanner/Navigation cursor first and Run details/Chat/Events
+    last, with fixed Alt number-row selection independent of availability. Other sources include
+    Interface, focused items and individual hazards. The ticker handles silent cursor-context selection;
+    see [review buffers](buffers.md).
+    `ReviewBuffer` exposes a zero-based default position (negative indices count from the end),
+    optional position memory and optional stable line keys. `BufferCollection` owns per-key
+    positions across source reconstruction and focus changes. Chat/Events opt into last-entry
+    defaults and stable-ID memory; other sources retain first-entry defaults.
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
     `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`
@@ -72,7 +92,7 @@
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
-    a separate Tab sequence of glossary/reset/close actions. It also supplies gameplay chord capture.
+    a separate Tab sequence of glossary/reset actions. It also supplies gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
     rewards requiring confirmation using shared dialogs; see [Notifications](notifications.md).
     `EquipmentHud` adds the binding/consumable/vestige/trinket tree alongside the gameplay View and owns
@@ -94,7 +114,7 @@
     sharing the draft tree's set breakdown. See [item replacement](item-swap.md).
     `EndRunScreen` presents collapsed run-results branches and native action buttons, with
     auxiliary party and explicit-card views. See [run results](run-results.md).
-    `RunStartScreen` presents the native run introduction as a dialog of text rows and Close,
+    `RunStartScreen` presents the native run introduction as a dialog of text rows closed with Escape,
     with once-only intro bookkeeping. See [run-start summary](run-start.md).
     `RunConfigScreen` adapts Inkwell Dive Rank with leader-only Rank/Challenge dropdowns
     and one shared live read-only Details list. See [run configuration](run-config.md).
@@ -130,14 +150,21 @@
     `FeedbackScreen` adapts the native report editor, replay choice and submission/cancel
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
-    sender actions and five communication output dropdowns. Its `ChatSettings` partial owns saved
-    history/speech levels and shares controls with F12, Announcements > Chat. Events settings appear
+    sender actions and six session history checkboxes. Its `ChatSettings` partial owns saved
+    history/speech levels exposed in F12, Announcements > Chat. `ChatPartyEvents` records copied
+    roster changes and authoritative current-world party connection changes as mod-only System entries.
+    Events settings appear
     alongside them under Announcements > Events. See [Chat](chat.md).
     `TrinketsScreen` groups the native catalogue into an equipped leaf, Unequipped
     and Locked branches alongside Favorites; GUID-based focus follows state changes.
     It uses native action callbacks, confirmation and UI sounds. See [Trinkets](trinkets.md).
   - `Combat/`: binding availability and targeting, outgoing previews, incoming turn forecasts,
     and cursor telegraph/hazard/aura inspection. Navigation and scanner code call this shared combat layer.
+    `CharacterZones` samples actual character coverage independently of cursor placement and audio,
+    reusing `CursorZones.Collect` and `RoomZones.At`. `ZoneEntries` tracks identity-only On/Off batches
+    independently of the single `ZoneLocation` environment. `ZoneDetails` supplies explicit
+    character coverage, geometry and affected-unit readouts on Space outside targeting;
+    cursor inspection retains its separate content-sensitive `ZoneTransitions` state.
     `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
     `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.
     The incoming forecast waits for the matching real turn entry. See [turns](turns.md).

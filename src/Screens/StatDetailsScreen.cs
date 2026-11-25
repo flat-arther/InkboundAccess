@@ -26,7 +26,6 @@ namespace InkboundAccess.Screens
         private static MenuBarScreenVisual _menu;
         private static Panel _root;
         private static bool _pending;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled)> States = new Dictionary<Widget, (bool, bool)>();
 
         internal static bool BlocksWorldInput => _screen != null && _screen.IsOpen()
             && _visual != null && _visual.IsVisible();
@@ -117,37 +116,19 @@ namespace InkboundAccess.Screens
                 }
                 category.SetExpanded(true, silent: true);
             }
-            var close = _root.Add(new Button("stats:close", () => Guard(Close))
-            { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) }.Mirror(visual.xButton));
-            SettingsControls.BindClose(_root, close);
+            SettingsControls.BindClose(_root, () => Guard(Close));
             // Use the remapped opening chord for toggling as well.
             _root.BindGameAction("OpenPlayerStats", e => { e.Prevent(); Guard(Close); }, "stats.close");
+            ScreenLifecycle.Track(visual, _root, () => { if (!Ready) _pending = false; });
             UIManager.Instance.Add(_root);
         }
 
-        internal static void Tick() => Guard(() =>
-        {
-            if (_root == null) return;
-            if (_visual == null) { Shutdown(); return; }
-            if (!Ready) _pending = false;
-            // Dynamic labels read native updates without rebuilding or announcing background changes.
-            UIManager.Instance?.Batch(() =>
-            {
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var old) && old == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
-            });
-        });
 
         internal static void Shutdown()
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _screen = null; _visual = null; _pending = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), nameof(NativeScreen.OnRegisterVisual))]

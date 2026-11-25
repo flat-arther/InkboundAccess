@@ -4,31 +4,84 @@ Ported from `D:\games\Dos2Access`'s `Client/Buffers/` Lua system. Buffers are na
 read-only lists reviewed without changing accessible focus, selecting equipment or issuing game
 commands. Collection happens again on each review key, and the selected source supplies fresh lines.
 
+Source discovery and text rendering are selective: automatic selection considers sources by
+priority, direct shortcuts resolve their fixed slot, and line review resolves the selected key.
+Cycling discovers adjacent sources until it finds a nonempty buffer. Unrelated `GetLines`
+callbacks, including hazard damage estimates and history text, are skipped.
+Each operation keeps its own consistent snapshot; no availability or text snapshot survives
+into the next operation. Filtering, empty/failing-source fallback, duplicate-key ownership and
+remembered line identities use the same shared navigation rules.
+
+Navigation-subject discovery is shared within a synchronous buffer read. Automatic context
+updates, focus selection and explicit review gestures use `GameBufferSources.BeginRead()`;
+nested readers share the outer scope. The scope retains copied `ScanItem` facts only and
+ends before speech delivery. It never spans a yield or game action. Cursor position/revision,
+world/player context and frame changes invalidate the subject; the next operation recollects
+normally. An absent subject is shared too, and exception disposal releases the scope.
+
+Built-in sources declare conservative key filters through `BufferCollection.Register` so
+requests can skip unrelated world/hazard discovery. A filter must accept every key that source
+can return; omit it for arbitrary keys, including item/ping snapshots. Unfiltered sources remain
+eligible when resolving duplicate ownership in registration order. These filters classify keys,
+not game-state availability; the requested source still reads current authoritative state.
+Focused-item providers still prepare some description text while enumerating their metadata;
+that existing cost remains when those providers are consulted.
+
 | Control | Action |
 | --- | --- |
-| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and first line |
+| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and starting or remembered entry |
 | Alt+Up / Alt+Down | Previous/next line, holding at either end |
 | Alt+Home / Alt+End | First/last line |
+| Alt+1 | Select Player |
+| Alt+2 | Select Scanner |
+| Alt+3 | Select Navigation cursor |
+| Alt+4 through Alt+9 | Select the first through sixth other active buffers, excluding the fixed sources |
+| Alt+0 | Select Run details |
+| Alt+Minus (`-`) | Select Chat |
+| Alt+Equals (`=`) | Select Events |
 
 These are global UI manager gestures, including inside dialogs and text fields that trap input.
 They currently use fixed chords, like other manager gestures, rather than game action remapping.
 Shared dispatch handles speech silencing on the initial press; repeat readouts queue normally.
-With no current buffer, any review key enters the preferred available buffer at its first line.
+Direct selection acts once per press and reads the buffer name and starting or remembered entry. Missing fixed
+sources do not shift shortcuts: for example Alt+2 says `No active scanner buffer` when Scanner
+is unavailable. Missing middle entries say `No active buffer 4` (or the requested number).
+An unavailable shortcut preserves the current review selection. More than six other buffers
+remain reachable through Alt+Left/Right.
+With no current buffer, any review key enters the preferred available buffer at its starting or remembered entry.
 If the selected buffer disappears, the next review key enters the preferred remaining buffer.
 Empty buffers are excluded from selection and cycling, including entries containing only blank
 text or rich-text markup. With none available, review announces No buffers. Content is filtered
 and snapshotted once per collection, so availability and the spoken entry use the same data.
 
-The permanent [Events log](events-log.md) source follows the other sources in the cycle and is also
+Run details, Chat and Events always occupy the final three positions when available, in that order.
+The permanent [Events log](events-log.md) source is last in the cycle and is also
 available outside gameplay. It retains short session history and supplies **No events** when empty
 or fully filtered. Ctrl+L opens its separate panel with descriptions and filter checkboxes; those
 expanded descriptions do not enter the Events buffer.
 
+Chat and Events start at the bottom (newest entry) on first use and independently remember
+your position for the current UI-manager session. Cycling, direct shortcuts and changes of
+UI focus retain that position. New messages do not move it; Alt+End reaches the newest entry
+and Alt+Home reaches the oldest. Stable entry IDs preserve your place when earlier entries
+are filtered or evicted, even when a ping's live location text changes. If the selected entry
+itself disappears, the saved line index is clamped to the retained history. Empty-history
+placeholders remain readable without replacing your saved position.
+
+Other buffers keep their existing first-entry behavior. Each source can set a default position
+and opt into position memory through the shared buffer system; remembering is not hard-coded
+to Chat or Events. Memory clears when the UI manager shuts down or its collection is reset.
+
 ## Sources and cycle order
 
-Focused items first supply their [custom item buffers](item-buffers.md), replacing
-Interface for that context. Trinkets can add related binding buffers immediately
+Player, Scanner and Navigation cursor come first when available. Focused items then supply
+their [custom item buffers](item-buffers.md), replacing Interface for that context.
+Trinkets can add related binding buffers immediately
 after their own. Other controls use Interface as follows.
+
+Chat History [ping entries](pings.md) also replace Interface with copied object/item buffers.
+Object pings include their saved point's distance/direction, refreshed from the scanner's current
+character/cursor origin in the same world. Binding pings include separate augment buffers.
 
 [Cosmetic artwork](cosmetic-artwork.md) appears directly in tooltips for Cosmetics,
 direct Emotes and store entries, including wide nameplates and assignment text.
@@ -38,12 +91,12 @@ None does not inherit the equipped slot's artwork.
 Interface supplies the focused widget's label, value and description, skipping blank fields.
 Each field is one review entry and can contain the source's existing newlines. It uses `GetInfo()`
 so duplicate descriptions are suppressed as in normal widget speech. The gameplay View itself
-and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer from its first line;
+and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer at its starting or remembered entry;
 they do not add a buffer announcement to normal focus speech. Refreshing the same
 focused control, including replacement by an equivalent focus key within the same
 root, preserves the selected buffer and line so Alt navigation can continue.
 
-Entrance objects include the native entrance panel's description in both the Review cursor
+Entrance objects include the native entrance panel's description in both the Scanner
 and Navigation cursor buffers. For example, Binding Empowerment includes its explanation of
 the free Binding Augment and optional purchase. The buffer title identifies the entrance;
 the description is a review entry, available through the existing Alt controls without X.
@@ -52,7 +105,7 @@ expired reward/encounter description. Their description identifies the two conne
 keeping the object buffer available after opening. The Run details buffer includes the current room number;
 see [World scanner](scanner.md) for numbering and return-passage behavior.
 
-Gameplay adds these sources after Interface, in this cycle order:
+The complete cycle follows this order, omitting unavailable sources:
 
 1. Player: aspect, level and rank together in the first entry (`Mosscloak`,
    `Level 14`, `Rank 10`), then Kwillings and Glyphs together in the second
@@ -62,7 +115,10 @@ Gameplay adds these sources after Interface, in this cycle order:
    Party summaries and scanner/navigation review of loaded players use the same
    aspect/level/rank first entry. Rank follows the native best solo/party rank's
    localized tier label, including special labels such as Unranked. Missing aspect
-   data is omitted. Party summaries use the same combined currency/health and Will formatting.
+   data is omitted. Party summaries use the same combined currency/health and Will formatting,
+   with HP expressed as `55% HP left` for anyone other than the local player. Scanner and
+   Navigation cursor buffers apply that same rule to all other players, including players
+   outside the party. Your own HP and enemy HP retain numeric readouts.
    Stackable effects read count before name (`3 Heat`), even
    when it is one and the visual UI hides that numeral. Aspect passives use the native HUD's
    referenced counter status when present (for example Shuriken), including zero when absent.
@@ -74,14 +130,16 @@ Gameplay adds these sources after Interface, in this cycle order:
    the native functional Movement stat converted to meters (10 Movement per meter).
    Movement committed by a binding reduces the current radius, without shrinking the maximum. God mode
    reads unlimited. Outside combat movement is unrestricted, so the combat meter is omitted.
-2. Review cursor: the scanner-selected object, re-resolved by stable ID against current visible
-   scanner state. The title identifies the object; entries contain description, health/shield
+2. Scanner: the scanner-selected object, re-resolved by stable ID against current visible
+   scanner state. The first entry is the object's name, followed by description, health/shield
    and visible effects/mechanics where applicable. **No distance, direction, list position or
-   interaction state is added.** Ordinary scanner navigation retains its existing readouts.
+   interaction state is added.** Scanner browsing includes its own concise description between
+   distance/direction and list position.
 3. Navigation cursor: the object under the navigation cursor, with the same object information
    and the selected binding's native damage/result preview when available. It is independent
    of scanner selection. Object identity and live visibility are rechecked before reading.
-4. One buffer per telegraph, ground hazard, active totem aura or incoming-spawn footprint covering
+4. Focused item buffers or Interface, then one buffer per telegraph, ground hazard,
+   active totem aura or incoming-spawn footprint covering
    the navigation cursor. Spawn buffers describe informational markers without attack damage or
    affected-allies claims; see [Incoming enemy spawns](incoming-spawns.md).
    See the hazard layout below. Auras use native active/unlocked and team filters.
@@ -95,18 +153,31 @@ Gameplay adds these sources after Interface, in this cycle order:
    from the ordinary Player status list. Visible ranked/daily modifiers follow.
    Kwillings/Glyphs are personal and appear in Player instead. Hidden modifiers are excluded. Challenge helpers take precedence
    over difficulty helpers as in the native tooltip. Values refresh on review; background
-   changes do not speak. Use the existing Alt controls above; no new controls are added.
+   changes do not speak. Alt+0 selects this buffer directly.
+6. Chat: retained communication history, oldest first, matching the Chat panel's show/hide
+   checkboxes and saved category output settings. Dynamic ping readouts remain live. It is
+   available outside gameplay and says `No messages` when empty or fully hidden. Alt+Minus
+   selects it without opening Chat or moving accessible focus.
+7. Events: the short session event history described above. Alt+Equals selects it directly.
 
 Movement appears only in Player, with no movement-cost entries in either cursor buffer.
 World item descriptions use the native equipment localization context before entering either
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Both object buffers include the currently exposed enemy attack's name, formatted effect text,
-affected allies and native damage estimate. Enemy entry one groups HP and shield. Entry two is
-one complete upcoming-attack readout: direct/area attack, native range or dimensions/facing,
-exposed timing, direct target where available, currently affected allies, native damage and effect
-description. If no intent is exposed, entry two says No upcoming attack shown. Visible effects
+Invulnerable enemies expose their name and `invulnerable`, without HP, shielding, statuses
+or attack details, including bosses. Normal entries return when invulnerability clears.
+Both object buffers otherwise include the currently exposed enemy attack. Enemy entry one groups HP and
+shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with
+`Attacking hamada: 3 damage`, without separate Target/Affects lists, routine range or a Next enemy
+turn reminder. Status applications follow damage on a new line, for example `applies 2 Poison and
+1 Vulnerable`; repeated additions aggregate and status lists retain localized commas/and.
+Area attacks lead with the shape, then group affected party members with identical damage/status
+results, followed by dimensions/facing. Target names occur once per result group. An explicit
+Immediate timing remains when exposed. A meaningful native attack name and additional native
+effect text follow, omitting generic headings and exact repeated text. No affected party members
+is stated without promising damage to an out-of-range direct target.
+If no intent is exposed, entry two says No upcoming attack shown. Visible effects
 and other mechanics follow the attack, so shield/status counts cannot push it to a later entry.
 Visible enemy challenge buffs and status tooltips
 provide mechanics such as death effects when the game exposes them. The objective boss also
@@ -120,19 +191,36 @@ buffers above. There is no turn-forecast buffer; existing I/Alt+I controls are u
 
 The title is `Hazard: {name}`. It is not repeated as a content entry.
 
-1. Geometry and facing use the [shared shape catalog](targeting.md): Aura/Circle radius, Ring
-   inner-to-outer radius, Line/Projectile length and width, or Cone angle and reach. Positive
-   minimum reach is included; zero minimums are omitted. One facing phrase includes compass
+Focused hazards in Scanner and Navigation cursor use the same entries below, without
+an extra name or generic description entry. Scanner inspection works even outside the
+selected hazard. Navigation cursor reviews a covering hazard when no ordinary object
+is under the cursor; overlapping hazards remain individually available in the hazard buffers.
+
+1. Geometry and facing use the [shared shape catalog](targeting.md) as one sentence, such as
+   `Line 8 meters, 2 wide`, `Cone 60 degrees, 6 meters` or `Ring 2 to 5 meters from center`.
+   Projectiles add `Hits first unit` and charges `Stops at first unit`. One facing phrase includes compass
    direction and clockwise degrees from north. Fully circular shapes have no facing. Scaling circles
-   include their authored/equal native damage-band boundaries. Dynamic shapes use the current
+   include their authored/equal native damage-band boundaries and whether damage is stronger up close. Dynamic shapes use the current
    targeting index and native arc resolution rather than generic ability dimensions.
-2. Affected allies: You first when affected, followed by affected living friendly units in the
-   same combat zone. This uses **actual positions**, native target coverage and team filters.
-   It explicitly says when no party members are affected.
-3. Effects: the native formatted ability/aura description, then native per-target damage with
-   damage-type wording for affected allies. If the player is outside the hazard, an explicitly
-   labeled `At cursor` entry estimates damage to the player there, independently of the actual
-   affected-allies list. Damage calculations use copied worlds and retain native scaling.
+2. Grouped results use the aiming readout's formatter, with one entry per distinct result:
+   `You and Ally: 20 damage`, then `Sparring Dummy 1 and Sparring Dummy 2: Affected`, for example.
+   There is no separate affected-unit list. Equal results group; different damage amounts/types
+   stay separate. Eligible targets without positive estimated damage read `Affected`; this does
+   not claim a future activation. Auras group their eligible targets under `Affected` as well.
+   The local player's group comes first, followed by other groups in ally/enemy order.
+   Target checks use **actual positions**, native coverage, team filters, action status requirements
+   and caster unlock gates. Dead, pending-spawn, despawned, suspended and other-arena units are
+   excluded. No eligible targets says `Affects no units`.
+3. `At cursor` appears only when the player is eligible at the cursor position and that result
+   differs from their actual-position result (including being unaffected there). It is omitted
+   for team-wide effects. Estimates use copied worlds and retain native distance scaling.
+4. The native formatted ability/aura description appears once, last. Team-wide effects retain
+   a separate timing/target-selection entry without repeating geometry, target names or description.
+
+Space outside aiming uses these same geometry-first entries for each zone covering the character,
+with its source identifying the block. It omits cursor estimates and keeps harmful zones before
+helpful ones. Space while aiming retains the binding preview. Spawn markers use geometry and
+their explanation, without affected-unit claims.
 
 Overlapping hazards remain separate buffers. Hazard sources are available during the active
 player turn; direct attacks belong to the source object's buffer. Telegraph keys include their
@@ -141,7 +229,7 @@ Ground hazards use the same shared zone filter as sounds and cursor readouts, in
 blight/lava controllers whose ordinary unit viewer is hidden. Cursor coverage still uses native
 targeting rather than the unit's center.
 
-Team-wide effects use a non-geometric buffer with native timing, eligible allies, effect and
+Team-wide effects use a non-geometric buffer with native timing, eligible units, effect and
 conditional damage. They have no invented local boundary. Aura buffers now share `AuraZones`
 eligibility with scanner and audio, including native removal, active/unlock and team gates.
 
@@ -154,8 +242,8 @@ automatic selection. Keys must be unique and stable for each subject. Collection
 sources and logs errors. Callbacks run synchronously on Unity's thread via UI dispatch.
 
 The ticker silently updates preference when scanner selection or the settled navigation cursor's
-object changes. Scanner selection prefers Review cursor; navigation-object changes prefer Navigation
-cursor. Menu focus prefers Interface. Otherwise the default priority is Interface, Review cursor,
+object changes. Scanner selection prefers Scanner; navigation-object changes prefer Navigation
+cursor. Menu focus prefers Interface. Otherwise the default priority is Interface, Scanner,
 Navigation cursor, Hazards, Player, Run details. Manual buffer cycling is retained while those
 subjects stay unchanged. Collection/read callbacks resolve current state on Unity's thread without
 retaining pooled callback components. Gameplay sources detach outside World.
@@ -165,6 +253,9 @@ retaining pooled callback components. Gameplay sources detach outside World.
 `scripts/test-buffers.ps1` (or `dotnet run --project tests/Buffers/BufferChecks.csproj`) checks live refresh, cycle/wrap order,
 priority and silent selection, bounds, empty/vanished sources, registration disposal and callback
 failure recovery, remaining movement, bearings and cursor preferences.
+`tests/Buffers/test-hazards.ps1` runs the installed hazard target collector against isolated native
+world fixtures, checking mixed-team/status-gated targeting, coverage and unit lifecycle filters
+without launching the game.
 `scripts/probes/VerifyReviewBuffers.cs` additionally exercises isolated Unity-thread UI and native
 model fixtures: trapped-input global gestures, live Interface text, focus preservation, vanished-source
 fallback, initial-press speech silencing, lifecycle, shape dimensions/facing, movement from native stats,

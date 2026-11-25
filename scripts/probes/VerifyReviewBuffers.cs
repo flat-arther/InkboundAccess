@@ -41,6 +41,7 @@ public static class InkboundProbe
             // This fixture isolates Interface/gameplay sources; the permanent Events source has
             // its own capture/UI probe and otherwise intentionally prevents the No buffers case.
             Patch(harmony, assembly.GetType("InkboundAccess.Events.GameEventLog").GetMethod("Buffers", Static), "NoEventBuffers");
+            Patch(harmony, assembly.GetType("InkboundAccess.Screens.ChatScreen").GetMethod("Buffers", Static), "NoEventBuffers");
             manager.Start();
             var buffers = manager.ReviewBuffers;
             var dialog = new Panel("buffer-fixture");
@@ -49,6 +50,11 @@ public static class InkboundProbe
             manager.Add(dialog, announce: false);
             Check(manager.FocusedWidget == control, "Fixture focus");
             var focused = manager.FocusedWidget;
+            Tap(manager, Key.Digit4); Check(Last() == "Interface\nVolume", "Alt+4 selects first other buffer");
+            Tap(manager, Key.Digit2); Check(Last() == "No active scanner buffer", "Absent Scanner reports its fixed slot");
+            Tap(manager, Key.Digit0); Check(Last() == "No active run details buffer", "Absent Run reports its fixed slot");
+            Tap(manager, Key.Minus); Check(Last() == "No active chat buffer", "Absent Chat reports its fixed slot");
+            Tap(manager, Key.Equals); Check(Last() == "No active events buffer", "Absent Events reports its fixed slot");
             Tap(manager, Key.DownArrow); Check(Last() == "50", "Global review through trapped input");
             Tap(manager, Key.DownArrow); Check(Last() == "Master volume", "Interface description");
             Tap(manager, Key.DownArrow); Check(Last() == "Master volume", "End clamps");
@@ -93,7 +99,7 @@ public static class InkboundProbe
             set("Outer", 5.0);
             Check(read() == "Circle\nRadius 5 meters", "Circle radius, not diameter");
             set("Kind", Enum.Parse(kindType, "Ring")); set("Inner", 2.0);
-            Check(read() == "Ring\nRadius 2 to 5 meters", "Ring dimensions");
+            Check(read() == "Ring\nRadius: 2 meters inner, 5 meters outer", "Ring dimensions");
             set("Kind", Enum.Parse(kindType, "Rectangle")); set("Center", point(0, 0)); set("End", point(0, 6)); set("Width", 2.0);
             Check(read().Contains("Length 6, width 2 meters") && read().EndsWith("north 0 degrees"), "North rectangle dimensions/facing");
             set("End", point(6, 0));
@@ -140,10 +146,19 @@ public static class InkboundProbe
             fixture.GetWorldBoardDB().SetEntityPosition(ally, new FixVec2(0, 8));
             var hazardType = assembly.GetType("InkboundAccess.Buffers.HazardBuffers").GetNestedType("Hazard", BindingFlags.NonPublic);
             var hazard = Activator.CreateInstance(hazardType, true);
+            foreach (var target in new[] { player, ally, owner })
+                fixture.GetUnitCombatDB().SetStat(target, "nJj1wHLS", 100);
             var ability = new Data.AbilityData();
             var targetInfo = new Data.TargetInfo(); targetInfo.SetRangeMode(RangeMode.EnemyRadialDistance); targetInfo.SetWidth(4);
             typeof(Data.TargetInfo).GetField("teamAlignment", Instance).SetValue(targetInfo, TeamAlignment.Opponent);
             typeof(Data.AbilityData).GetField("targetInfo", Instance).SetValue(ability, targetInfo);
+            object wrapper = new Data.ActionDataWrapper();
+            typeof(Data.ActionDataWrapper).GetField("teamAlignment", Instance).SetValue(wrapper, TeamAlignment.Opponent);
+            var action = new Data.ActionData();
+            typeof(Data.ActionData).GetField("actionGraph", Instance).SetValue(action, new Data.ActionGraph());
+            typeof(Data.ActionDataWrapper).GetField("actionData", Instance).SetValue(wrapper, action);
+            typeof(Data.AbilityData).GetField("actionDataWrappers", Instance).SetValue(ability,
+                new Data.GenericSerializedListData<Data.ActionDataWrapper>(new List<Data.ActionDataWrapper> { (Data.ActionDataWrapper)wrapper }));
             hazardType.GetField("Owner", Instance).SetValue(hazard, owner);
             hazardType.GetField("Ability", Instance).SetValue(hazard, ability);
             hazardType.GetField("Target", Instance).SetValue(hazard, FixVec2.Zero);
@@ -162,6 +177,17 @@ public static class InkboundProbe
             hazardType.GetField("Creator", Instance).SetValue(hazard, owner);
             set("Kind", Enum.Parse(kindType, "Circle")); set("Outer", 4.0);
             hazardType.GetField("Shape", Instance).SetValue(hazard, shape);
+            // Aura applicability now uses the shared native zone, including the
+            // totem's native radius, rather than the hazard's display shape alone.
+            var totem = new Data.TotemData();
+            typeof(Data.TotemData).GetField("auraRange", Instance).SetValue(totem, (Fix)4);
+            var auraZoneType = assembly.GetType("InkboundAccess.Combat.AuraZones+Zone");
+            var auraZone = Activator.CreateInstance(auraZoneType, true);
+            auraZoneType.GetField("Owner", Instance).SetValue(auraZone, owner);
+            auraZoneType.GetField("Creator", Instance).SetValue(auraZone, owner);
+            auraZoneType.GetField("Data", Instance).SetValue(auraZone, totem);
+            auraZoneType.GetField("Aura", Instance).SetValue(auraZone, aura);
+            hazardType.GetField("AuraZone", Instance).SetValue(hazard, auraZone);
             Check(hit(player) && hit(ally), "Aura coverage");
             fixture.GetWorldBoardDB().SetEntityPosition(ally, new FixVec2(0, 8));
             Check(!hit(ally), "Aura distance boundary");
@@ -186,17 +212,17 @@ public static class InkboundProbe
                 TargetFilterMode.Closest, false, false, 7, 7, 0, 0, true, false);
             var attackGeometry = sources.GetMethod("AttackGeometry", Static);
             var directText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, true });
-            Check(directText == "Direct attack\nRange: 7 meters", "Native direct-attack range");
+            Check(directText == "Direct attack", "Direct attack omits routine range");
             fixture.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn, AIActionIntentTargetOnHitBehavior.Fixed,
                 AIActionIntentType.AlwaysOn, "buffer-fixture:area", FixVec2.Zero, false, false);
             targetInfo.SetRangeMode(RangeMode.EnemyRadialDistance); targetInfo.SetWidth(4);
             var areaText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, false });
-            Check(areaText == "Area attack\nCircle\nRadius 4 meters", "Native AOE dimensions");
+            Check(areaText == "Circle\nRadius 4 meters", "Native AOE dimensions without generic heading");
             targetInfo.SetRangeMode(RangeMode.Cone); targetInfo.SetWidth(60); targetInfo.SetRange(new ShinyShoe.Ares.Range(0, 6));
             fixture.GetAIActionIntentDB().SetIntent(owner, AIActionTimingType.OnNextTurn, AIActionIntentTargetOnHitBehavior.Fixed,
                 AIActionIntentType.ShowOnHover, "buffer-fixture:cone", new FixVec2(6, 0), false, false);
             areaText = (string)attackGeometry.Invoke(null, new object[] { owner, fixture, targetInfo, false });
-            Check(areaText.Contains("Area attack\nCone") && areaText.Contains("Reach 6 meters")
+            Check(areaText.StartsWith("Cone\n") && areaText.Contains("Reach 6 meters")
                 && areaText.EndsWith("east 90 degrees"), "Hover-visible cone intent includes facing");
             overview = (IReadOnlyList<string>)sources.GetMethod("EnemyOverview", Static).Invoke(null,
                 new object[] { owner, fixture, Loc.T("buffers.no_attack_shown") });

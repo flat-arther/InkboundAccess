@@ -25,6 +25,7 @@ namespace InkboundAccess.UI
             internal string Id, Description;
             internal Action<InputEvent> Action;
             internal Func<InputEvent, bool> When;
+            internal Func<bool> Available;
         }
         private readonly List<GameActionBinding> _gameActions = new List<GameActionBinding>();
         private List<Action> _cleanups = new List<Action>();
@@ -93,18 +94,22 @@ namespace InkboundAccess.UI
         public InputBinding GetBinding(string id) => _bindings.Find(b => b.Id == id);
 
         /// <summary>Resolve both player chords live, so rebinding also updates already-mounted screens.</summary>
-        public void BindGameAction(string id, Action<InputEvent> action = null, string description = null, Func<InputEvent, bool> when = null)
+        public void BindGameAction(string id, Action<InputEvent> action = null, string description = null, Func<InputEvent, bool> when = null,
+            Func<bool> available = null)
         {
             CheckAlive();
             _gameActions.RemoveAll(b => b.Id == id);
-            _gameActions.Add(new GameActionBinding { Id = id, Action = action, Description = description, When = when });
+            _gameActions.Add(new GameActionBinding { Id = id, Action = action, Description = description, When = when, Available = available });
         }
+
+        public void UnbindGameAction(string id) => _gameActions.RemoveAll(binding => binding.Id == id);
 
         public virtual IReadOnlyList<InputBinding> GetBindings()
         {
             var result = new List<InputBinding>(_bindings);
             foreach (var source in _gameActions)
             {
+                if (source.Available != null && !source.Available()) continue;
                 int slot = 0;
                 foreach (var binding in ModInput.GetGameBindings().Where(b => b.Id == source.Id))
                 {

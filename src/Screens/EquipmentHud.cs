@@ -31,7 +31,7 @@ namespace InkboundAccess.Screens
         private static TreeItem _bindings, _vestiges, _consumables;
         private static AbilityHandScreenVisual _bindingHand;
         private static InventoryHandScreenVisual _inventoryHand;
-        private static float _nextRefresh;
+
         private static int _player = -1;
         private static int? _moveTo;
         private static EntityHandle _movingItem;
@@ -90,6 +90,7 @@ namespace InkboundAccess.Screens
 
         private static AbilityUI Binding(int slot) => _bindingHand == null ? null
             : _bindingHand.handPileUI.AbilityUIs.FirstOrDefault(ui => ui != null && ui.AbilityLocationIndex == slot);
+
         private static InventoryItemUI Consumable(int slot) => _inventoryHand == null ? null
             : slot == 0 ? _inventoryHand.worldItem1 : _inventoryHand.worldItem2;
         private static InventoryItemUI Vestige(int slot)
@@ -141,12 +142,12 @@ namespace InkboundAccess.Screens
             if (GameButtons.Click(ui.GetGameUIButton())) UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
         }
 
-        private static void DropConsumable(int slot, string identity)
+        private static void DropItem(int slot, bool consumable, string identity)
         {
-            if (!InventoryReady || identity == "" || identity != ItemIdentity(Consumable(slot))) return;
-            var ui = Consumable(slot);
-            if (!CurrentItem(ui)) return;
-            // The native drop command validates combat, CanDrop, and ForceCannotDrop restrictions.
+            if (!InventoryReady || identity == "") return;
+            var ui = consumable ? Consumable(slot) : Vestige(slot);
+            if (identity != ItemIdentity(ui) || !CurrentItem(ui)) return;
+            // The native drop command validates combat, item restrictions, and vestige status effects.
             ui.GetGameUIButton().PlaySelectAudio();
             _inventoryHand.OnItemGamepadDropped?.Invoke(ui);
         }
@@ -198,13 +199,12 @@ namespace InkboundAccess.Screens
             return row;
         }
 
-        internal static void Tick() => Guard(() =>
+        internal static void Refresh() => Guard(() =>
         {
-            if (_tree == null || !Available || Time.unscaledTime < _nextRefresh) return;
-            _nextRefresh = Time.unscaledTime + .2f;
+            if (_tree == null || !Available) return;
             if (_player != Player.Handle) { Reset(); _player = Player.Handle; }
             var manager = UIManager.Instance;
-            var focus = manager.CaptureFocus(_tree);
+            var focus = StructureChanged() ? manager.CaptureFocus(_tree) : null;
             manager.Batch(() =>
             {
                 GameText.Localization = WorldModel.Application.GetLocalizationRo();
@@ -225,6 +225,46 @@ namespace InkboundAccess.Screens
             }
         });
 
+        // Ordinary native value/lock updates keep every control. Focus restoration
+        // is needed only when a slot or one of its detail controls is replaced.
+        private static bool StructureChanged()
+        {
+            bool Changed(TreeItem parent, string id, string identity, IEnumerable<string> children)
+            {
+                var row = parent.Children.FirstOrDefault(w => w.Id == id);
+                return row == null || !Identities.TryGetValue(id, out var old) || old != identity
+                    || !row.Children.Select(w => w.Id).SequenceEqual(children);
+            }
+            for (int slot = 0; slot < 5; slot++)
+            {
+                string id = "equipment:binding:" + slot;
+                var ui = Binding(slot);
+                var children = new List<string>();
+                if (BindingIdentity(slot) != "")
+                    foreach (var upgrade in World.GetAbilityDBRo().GetUpgrades(Player, ui.AbilityHandle))
+                        if (WorldModel.Application.AssetLibrary.TryGetData<ShinyShoe.Ares.SharedSOs.AbilityUpgradeData>(upgrade.GetAbilityUpgradeGuid(), out var unused))
+                            children.Add(id + ":augment:" + children.Count);
+                if (Changed(_bindings, id, BindingIdentity(slot), children)) return true;
+            }
+            for (int slot = 0; slot < 9; slot++)
+            {
+                bool consumable = slot >= 7;
+                int index = consumable ? slot - 7 : slot;
+                var ui = consumable ? Consumable(index) : Vestige(index);
+                string id = "equipment:" + (consumable ? "consumable:" : "vestige:") + index;
+                var children = !consumable && ui?.ItemData is EquipmentData equipment
+                    ? equipment.GetVestigeSetDatas().Select(set => id + ":set:" + set.Guid)
+                    : Enumerable.Empty<string>();
+                if (Changed(consumable ? _consumables : _vestiges, id, ItemIdentity(ui), children)) return true;
+            }
+            return false;
+        }
+
+        internal static void Tick()
+        {
+            if (_moveTo.HasValue && Time.unscaledTime > _moveDeadline) _moveTo = null;
+        }
+
         private static void ReadBinding(int slot)
         {
             string identity = BindingIdentity(slot);
@@ -239,7 +279,9 @@ namespace InkboundAccess.Screens
             var world = World;
             var abilities = world.GetAbilityDBRo();
             var data = ui.AbilityData;
-            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1, name = GameText.Key(data.NameKey) });
+            bool critical = abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged;
+            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1,
+                name = GameText.BindingName(GameText.Key(data.NameKey), critical) });
             var parts = new List<Message>();
             int will = data.GetUnadjustedCostForResource(ResourceType.ManaPoints);
             foreach (var cost in UnitResourceDBHelper.GetAbilityAdjustedResourceCosts(data, Player, world.GetUnitCombatDBRo(), abilities))
@@ -247,8 +289,6 @@ namespace InkboundAccess.Screens
             parts.Add(Message.Raw(GameText.WillCost(will)));
             parts.Add(Message.Raw(GameText.Cooldown(data.CooldownTurnCount)));
             parts.Add(Message.Raw(Loc.T("hud.cooldown_remaining", new { turns = abilities.GetAbilityCooldownTurnCount(Player, ui.AbilityHandle) })));
-            if (abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged)
-                parts.Add(Message.Raw(Loc.T("binding.critical_ready")));
             using (AbilityDataLocalizationContext.GetFromPool(data, ui.AbilityHandle, Player, Player, DamagePreviewType.AbilityState,
                 world, app.GetLocalizationRo(), app.AssetLibrary, out var context))
                 parts.Add(Message.Raw(GameText.Format(data.DescriptionKey, context)));
@@ -285,6 +325,15 @@ namespace InkboundAccess.Screens
             var row = Row(consumable ? _consumables : _vestiges, "equipment:" + (consumable ? "consumable:" : "vestige:") + slot,
                 identity, consumable ? (Action)(() => UseConsumable(slot, identity)) : null, item =>
                 {
+                    if (identity != "")
+                    {
+                        item.Bind(new InputBinding
+                        {
+                            Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
+                            When = e => item.IsFocused,
+                            Action = e => { e.Prevent(); Guard(() => DropItem(slot, consumable, identity)); },
+                        });
+                    }
                     if (!consumable) return;
                     foreach (int direction in new[] { -1, 1 })
                     {
@@ -296,11 +345,6 @@ namespace InkboundAccess.Screens
                             Action = e => { e.Prevent(); Guard(() => MoveConsumable(slot, movement, identity)); },
                         });
                     }
-                    item.Bind(new InputBinding
-                    {
-                        Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
-                        Action = e => { e.Prevent(); Guard(() => DropConsumable(slot, identity)); },
-                    });
                 });
             row.SetFocusSound(() => (consumable ? Consumable(slot) : Vestige(slot))?.GetGameUIButton().PlayHoverAudio());
             ItemBufferSources.Inventory(row, () => consumable ? Consumable(slot) : Vestige(slot), () => Player);
@@ -350,7 +394,7 @@ namespace InkboundAccess.Screens
 
         internal static void Reset()
         {
-            Identities.Clear(); _player = -1; _moveTo = null; _nextRefresh = 0;
+            Identities.Clear(); _player = -1; _moveTo = null;
             if (_bindings == null) return;
             foreach (var category in new[] { _bindings, _vestiges, _consumables })
             {
@@ -365,9 +409,9 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(AbilityHandScreen), "OnRegisterVisual")]
-        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; _nextRefresh = 0; });
+        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(InventoryHandScreen), "OnRegisterVisual")]
-        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; _nextRefresh = 0; });
+        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
     }
 }

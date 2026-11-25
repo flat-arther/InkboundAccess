@@ -2,7 +2,7 @@
 
 `Screens/CosmeticsScreen.cs` adapts the native cosmetic-assignment screen. Open it with the
 Cosmetics button in the [HUD Menu](hud-menu.md), or Manage equipped emotes from [Emotes](emotes.md).
-The panel contains one Slots tree, followed by the native Confirm button and Close.
+The panel contains one Slots tree, followed by the native Confirm button. Escape closes it.
 
 Opening and closing fades are disabled. Content animations remain enabled. Outstanding loading work, other native modal
 screens and the save lock still block interaction. `[screen-opening]` log entries record data/
@@ -25,7 +25,7 @@ Appearance assignments follow the native aspect-specific model; emote assignment
 
 | Control | Action |
 | --- | --- |
-| Tab / Shift+Tab | Move between Slots, Confirm and Close |
+| Tab / Shift+Tab | Move between Slots and Confirm |
 | Up / Down in Slots | Browse expanded categories and their dropdown rows |
 | Right / Left | Expand/enter or collapse/return from a category |
 | Enter on a category | Toggle expansion |
@@ -34,7 +34,7 @@ Appearance assignments follow the native aspect-specific model; emote assignment
 | Enter on an option | Change the pending assignment through the native item handler and return to the slot |
 | Escape in an open dropdown | Dismiss options without changing the assignment |
 | Enter / Space on Confirm | Save all pending assignments through the native handler and close |
-| Escape in the panel, or Close | Use the native unsaved-changes flow |
+| Escape in the panel | Use the native unsaved-changes flow |
 
 Regular openings expand Appearance and focus its first slot. Direct emote management expands
 Emotes and focuses its first dropdown before mounting, so there is no intermediate appearance
@@ -49,7 +49,8 @@ Roots, categories, slot dropdowns and unaffected options are retained. Assignmen
 update selected values; catalogue changes replace only changed option lists, using shared
 scoped focus restoration. Actions re-resolve the native slot/option and recheck compatibility,
 locks and the active root. No pooled Components are retained. Native screen closure/destruction
-removes the accessible root; Ticker owns per-frame and shutdown work.
+removes the accessible root. Native Set/display-item/lifecycle events schedule updates through
+the shared game-thread dispatcher; shutdown releases the adapter.
 
 `scripts/test-hud.ps1` checks native patch targets and exercises the actual owned/slot/aspect
 eligibility query against managed native cosmetic data, native None rules and the shared

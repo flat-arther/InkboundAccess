@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
 
 namespace InkboundAccess.Localization
@@ -12,7 +13,7 @@ namespace InkboundAccess.Localization
     /// follows the game's selected Unity locale code ("en-US", "de-DE", ...). English is always loaded as the
     /// fallback, so an untranslated key reads in English rather than as a raw key.
     ///
-    /// The game's locale is polled every frame (<see cref="Tick"/>) and the tables reload when it changes, so a
+    /// The game's locale notifications reload the tables when it changes, so a
     /// mid-session language swap applies immediately. Game content is already localized by the game; these
     /// tables cover only the mod's own role, state and structural text.
     /// </summary>
@@ -28,6 +29,7 @@ namespace InkboundAccess.Localization
 
         private static string _root;
         private static string _language = Fallback;
+        private static bool _listening;
 
         public static string Language => _language;
 
@@ -38,18 +40,37 @@ namespace InkboundAccess.Localization
             _language = CurrentGameLanguage();
             if (_language != Fallback) LoadLanguage(_language, _tables);
             Message.LocalizationResolver = Get;
+            _listening = true;
+            LocalizationSettings.SelectedLocaleChanged += LocaleChanged;
+            LocalizationSettings.InitializationOperation.Completed += operation =>
+            {
+                if (_listening) Screens.ScreenLifecycle.Schedule(RefreshLocale);
+            };
             Plugin.Log.LogInfo($"[loc] initialized, language {_language}");
         }
 
-        /// <summary>Poll the game's locale and reload when it changes. Ticked every frame.</summary>
-        public static void Tick()
+        private static void LocaleChanged(Locale locale) => Screens.ScreenLifecycle.Schedule(RefreshLocale);
+
+        public static void Shutdown()
         {
+            if (!_listening) return;
+            _listening = false;
+            LocalizationSettings.SelectedLocaleChanged -= LocaleChanged;
+        }
+
+        private static void RefreshLocale()
+        {
+            if (!_listening) return;
             var language = CurrentGameLanguage();
             if (language == _language) return;
             _language = language;
             _tables.Clear();
             if (language != Fallback) LoadLanguage(language, _tables);
             Plugin.Log.LogInfo($"[loc] language changed to {language}");
+            Screens.TrinketsScreen.LanguageChanged();
+            Screens.ClassSelectScreen.LanguageChanged();
+            Screens.ScreenLifecycle.Schedule(Screens.EquipmentHud.Refresh);
+            Screens.ScreenLifecycle.Schedule(Screens.PartyHud.Refresh);
         }
 
         /// <summary>Current language, then English. Null only if both miss the key (a dev error, logged).</summary>
@@ -78,7 +99,7 @@ namespace InkboundAccess.Localization
         private static string CurrentGameLanguage()
         {
             // Unity Localization initializes asynchronously after the plugin loads; until then use English and
-            // let the per-frame poll correct it.
+            // let its initialization/locale notifications update it.
             if (!LocalizationSettings.IsInitialized()) return Fallback;
             return LocalizationSettings.SelectedLocale?.Identifier.Code ?? Fallback;
         }

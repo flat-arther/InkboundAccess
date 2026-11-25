@@ -142,7 +142,8 @@ Focus order:
    includes the current Trinket Keys balance and native currency help text,
    composed with newlines. There is no separate balance/help focus stop.
 2. Favorites list, containing favorites in native order.
-3. Close.
+
+Escape closes the screen.
 
 The main tree has these top-level rows, in order:
 
@@ -200,10 +201,10 @@ readable empty row and its container supplies a navigation sound.
 
 The registration patch captures independent read services, never pooled
 `Components`. Selection uses trinket GUIDs resolved before preview/actions.
-`Ticker.LateUpdate` waits for initialization, first native data and interaction
-readiness, then observes native flags/balance and rebuilds only on changes.
-Visual unregistration and shutdown remove the panel. Only declared native
-`TrinketsScreen.OnRegisterVisual` and `OnUnRegisterVisual` are patched.
+Native `SetSrcList`, `Set`, filter and lifecycle notifications schedule updates after
+initialization/data readiness. There is no periodic identity or availability scan.
+Visual unregistration and shutdown remove the panel. The registration adapter and
+shared update bridge target the actual declared native methods.
 Details cache on first read and invalidate on inventory/language changes. Native
 localization expands data-name references before parameter/icon formatting; shared
 text cleanup preserves TMP line breaks between separate effects.

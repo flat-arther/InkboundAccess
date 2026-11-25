@@ -16,8 +16,8 @@ Total queue length is not displayed by the native visual and is not added here.
 
 Leaving returns to the main menu through the game's handler. Duplicate submissions
 are blocked while leaving; the status remains available for review. Native button
-visibility, eligibility and screen interaction locks are preserved. Queue updates
-refresh existing widgets without moving focus or separately announcing each update.
+visibility, eligibility and screen interaction locks are preserved. Queue status is read live
+without polling widget states or separately announcing each update.
 Scoped silent focus restoration never takes focus from another root. Native
 unregistration/destruction and ticker shutdown release the adapter.
 

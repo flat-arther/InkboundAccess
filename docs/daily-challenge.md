@@ -6,7 +6,7 @@ Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 Interact with **Daily Challenge Details** in the hub to open this panel. It previews
 the daily challenge; there is no Start or Apply action here.
 
-The panel contains Player count, a Details list, Leaderboard and Close, in that order.
+The panel contains Player count, a Details list and Leaderboard, in that order. Escape closes it.
 Player count offers Solo, two, three and four players, initially matching the party.
 Selecting a count previews its daily setup without changing party membership or run
 configuration. All players can use this preview selector.
@@ -25,13 +25,13 @@ panel. Native destruction removes the accessible panel and clears its retained d
 
 ## Controls
 
-- Tab / Shift+Tab: move between Player count, Details, Leaderboard and Close.
+- Tab / Shift+Tab: move between Player count, Details and Leaderboard.
 - Enter / Space on Player count: open its dropdown; Up / Down browse options and
   Enter selects one. Browsing alone does not change the preview.
 - Up / Down in Details: read the text rows.
 - Enter / Space on Leaderboard: use the native action to close this panel and open
   the Logbook leaderboard for the selected player count.
-- Close or Escape: use the native close action. Escape closes an open dropdown first.
+- Escape: use the native close action. Escape closes an open dropdown first.
 
 The handler primes the dropdown and details before mounting, with initial focus on
 Player count. It uses native callbacks and buttons, without synthetic desktop input.

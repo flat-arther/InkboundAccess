@@ -117,6 +117,7 @@ namespace InkboundAccess.Screens
                 _dirty = false;
                 return;
             }
+            ScreenLifecycle.Track(_visual, root);
             try { UIManager.Instance.Add(root); }
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }
             _root = root;

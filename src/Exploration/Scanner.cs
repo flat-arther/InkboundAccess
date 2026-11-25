@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using InkboundAccess.Buffers;
 using InkboundAccess.Combat;
 using ShinyShoe;
 using ShinyShoe.Ares;
@@ -48,10 +50,10 @@ namespace InkboundAccess.Exploration
             Register("ScannerPreviousCategory", Key.PageUp, () => Category(-1), ctrl: true);
             Register("ScannerNextSubcategory", Key.PageDown, () => Subcategory(1), shift: true);
             Register("ScannerPreviousSubcategory", Key.PageUp, () => Subcategory(-1), shift: true);
-            Register("ScannerDescribeTarget", Key.X, Describe, shift: true);
             Register("ScannerPosition", Key.K, WhereAmI, ctrl: true);
             Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
-            Register("ScannerTargetPosition", Key.End, ReadTargetPosition);
+            Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
+            Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
             RegisterReview("Players", Key.Comma, "units.players");
             RegisterReview("Enemies", Key.Period, "units.enemies");
             RegisterReview("Characters", Key.N, "units.characters");
@@ -68,7 +70,7 @@ namespace InkboundAccess.Exploration
 
         private static void Review(string node, int direction)
         {
-            Rebuild();
+            Rebuild(includeZoneDetails: true);
             for (int i = 0; i < ScanTaxonomy.Categories.Length; i++)
             {
                 var category = ScanTaxonomy.Categories[i];
@@ -130,7 +132,7 @@ namespace InkboundAccess.Exploration
             WorldModel.Clear();
         }
 
-        private static void Rebuild()
+        private static void Rebuild(bool includeZoneDetails = false, bool alternateOrigin = false)
         {
             var app = WorldModel.Application;
             string stage = app.GetWorldClientRo().GetPredictedWorldStateRo().GetWorldGenerationDBRo().GetStageGuid();
@@ -139,7 +141,7 @@ namespace InkboundAccess.Exploration
             bool aiming = NavigationCursor.Aiming;
             NormalizeCategory();
             _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
-                comparisonOrigin: NavigationCursor.ScannerOrigin());
+                comparisonOrigin: NavigationCursor.ScannerOrigin(alternateOrigin), includeZoneDetails: includeZoneDetails);
             ValidTargets.Clear();
             if (aiming)
                 foreach (var item in _items)
@@ -171,7 +173,7 @@ namespace InkboundAccess.Exploration
 
         private static void Browse(int direction)
         {
-            Rebuild();
+            Rebuild(includeZoneDetails: true);
             Filter();
             int index = Selection.Browse(Ids, direction);
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
@@ -179,7 +181,7 @@ namespace InkboundAccess.Exploration
 
         private static void Category(int direction)
         {
-            Rebuild();
+            Rebuild(includeZoneDetails: true);
             int count = ScanTaxonomy.CategoryCount(NavigationCursor.Aiming);
             do { _category = (_category + direction + count) % count; }
             while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
@@ -190,7 +192,7 @@ namespace InkboundAccess.Exploration
 
         private static void Subcategory(int direction)
         {
-            Rebuild();
+            Rebuild(includeZoneDetails: true);
             if (_category == 0 || _category == ValidTargetsCategory || ScanTaxonomy.Categories[_category - 1].Children.Count == 0)
             { Announce(Loc.T("scanner.no_subcategories")); return; }
             var children = ScanTaxonomy.Categories[_category - 1].Children;
@@ -206,29 +208,43 @@ namespace InkboundAccess.Exploration
             Filter();
             int index = Selection.Browse(Ids, 0);
             string text = Loc.T("scanner.list", new { category = Label, count = Current.Count });
-            if (index >= 0) text = Loc.T("scanner.join", new { first = text, second = ItemLine(Current[index], index) });
+            if (index >= 0) text = Message.Join("\n", Message.Raw(text), Message.Raw(ItemLine(Current[index], index))).Resolve();
             Announce(text);
         }
 
         private static string ItemLine(ScanItem item, int index)
         {
+            string position = Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count });
+            string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.Raw(TargetPosition(item)),
+                Message.Raw(Describe(item)), Message.Raw(position)).Resolve();
             SonarSystem.Review(item);
-            string label = item.SpokenName;
-            return Loc.T(item.IsHere ? "scanner.item_here" : "scanner.item", new
+            if (NavigationCursor.FollowScanner)
             {
-                name = label,
-                distance = Spatial.Meters(item.DistanceTo(_origin)),
-                direction = Spatial.Direction(item.Position.x - _origin.x, item.Position.z - _origin.z),
-                index = index + 1, count = Current.Count,
-            });
+                NavigationCursor.ScannerTarget(item, text, position);
+                return null;
+            }
+            return text;
         }
 
-        private static void Describe()
+        private static string Describe(ScanItem target)
         {
-            Rebuild(); Filter();
-            int index = Selection.Browse(Ids, 0);
-            Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label })
-                : string.IsNullOrEmpty(Current[index].Description) ? Loc.T("scanner.no_description") : Current[index].Description);
+            var details = new List<string>();
+            var world = NavigationCursor.World;
+            var handle = new EntityHandle(target.Id);
+            var units = world.GetUnitCombatDBRo();
+            if (!target.IsZone && world.GetEntityDBRo().GetEntityType(handle, false) == EntityType.Unit)
+            {
+                GameBufferSources.AddHealth(handle, world, details, false);
+                GameBufferSources.AddStatuses(handle, world, details, !string.IsNullOrEmpty(units.GetPlayerId(handle)),
+                    detailed: false);
+                GameBufferSources.AddBossPhases(handle, world, details, upcomingOnly: true);
+                if (!NavigationCursor.Aiming) details.Add(IncomingThreats.Compact(target.Id));
+            }
+            bool powerOrb = target.In("items.orbs");
+            if (powerOrb) details.Add(target.State);
+            details.Add(target.Description);
+            if (!powerOrb) details.Add(target.State);
+            return Message.Join("\n", details.Select(text => Message.Raw(text)).ToArray()).Resolve();
         }
 
         private static void WhereAmI()
@@ -245,10 +261,10 @@ namespace InkboundAccess.Exploration
         }
 
         // Action keys must not silently pick a replacement when the focused object disappears.
-        private static ScanItem FocusedTarget()
+        private static ScanItem FocusedTarget(bool alternateOrigin = false)
         {
             int? selected = Selection.Selected;
-            Rebuild();
+            Rebuild(alternateOrigin: alternateOrigin);
             if (!selected.HasValue || Selection.Selected != selected) return null;
             if (NodeKey == "validTargets" && !ValidTargets.Contains(selected.Value)) return null;
             return _items.Find(item => item.Id == selected.Value);
@@ -261,18 +277,19 @@ namespace InkboundAccess.Exploration
             NavigationCursor.ScannerTarget(target);
         }
 
-        private static void ReadTargetPosition()
+        private static void ReadTargetPosition(bool alternateOrigin = false)
         {
-            var target = FocusedTarget();
-            Announce(target == null ? Loc.T("scanner.no_target") : target.IsHere ? Loc.T("scanner.here") : Loc.T("scanner.target_position", new
-            {
-                direction = Spatial.Direction(target.Position.x - _origin.x, target.Position.z - _origin.z),
-                distance = Spatial.Meters(target.DistanceTo(_origin)),
-            }));
+            var target = FocusedTarget(alternateOrigin);
+            Announce(target == null ? Loc.T("scanner.no_target") : TargetPosition(target));
         }
+
+        private static string TargetPosition(ScanItem target) =>
+            target.IsHere ? Loc.T("scanner.here") :
+                PositionReadout.Describe(target.Position.x - _origin.x, target.Position.z - _origin.z);
 
         private static void Announce(string text)
         {
+            if (string.IsNullOrWhiteSpace(text)) return;
             _announcement = text;
             _widget.Focus(announce: false);
             _widget.Announce();

@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using FixedPointy;
 using ShinyShoe;
 using ShinyShoe.Ares;
-using UnityEngine;
 
 namespace InkboundAccess.Exploration
 {
@@ -52,20 +51,6 @@ namespace InkboundAccess.Exploration
                     return WorldEngineHelper.AreEntitiesWithinProximityInteractRange(NavigationCursor.Player,
                         entity, candidateType, world, comps.assetLibrary, out var separation);
                 }
-
-                var contacts = new List<EntityHandle>();
-                var camera = Camera.main;
-                if (camera != null)
-                {
-                    var ray = camera.ScreenPointToRay(camera.WorldToScreenPoint(NavigationCursor.Position.FixVec2ToVector3()));
-                    // Use the native mouse selection shapes at our world cursor, without moving
-                    // the physical pointer or submitting input to the desktop.
-                    ((WorldStatePhysics)comps.worldStateRo.GetPhysicsRo()).physicsSystemImpl.RayCast3D(
-                        true, ray.origin, ray.direction, contacts);
-                }
-                contacts.RemoveAll(entity => !InRange(entity) || !items.Exists(item => item.Id == entity.Handle));
-                contacts.Sort((a, b) => SelectionHelper.SortEntityMouseInteractionPriority(comps.entityDbRo, comps.pickupDbRo, a, b));
-                if (contacts.Count > 0) return items.Find(item => item.Id == contacts[0].Handle);
 
                 if (Scanner.SelectedId.HasValue)
                 {

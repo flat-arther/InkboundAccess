@@ -209,14 +209,14 @@ public static class ItemBufferChecks
         var source = assembly.GetType("InkboundAccess.Buffers.ItemBufferSources");
         var subjectType = source.GetNestedType("Subject", BindingFlags.NonPublic);
         var lines = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", "Art description: " + Loc.T("artwork.binding.c1MVGCPC"), 2, 3, 5 });
+            new object[] { "Physical binding", 2, 3, 5 });
         Check(lines.Count == 3, "Binding metadata must have three entries");
-        Check(lines[0].StartsWith("Physical binding\nArt description: "), "Type/art first");
+        Check(lines[0] == "Physical binding", "Binding metadata begins with type alone");
         Check(lines[1].Contains("2") && lines[2] == "3 remaining\n5 turn cooldown", "Will/cooldown order");
         var readyHeader = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", "Art description: Artwork", 2, 0, 5 });
+            new object[] { "Physical binding", 2, 0, 5 });
         var tooltipHeader = (List<string>)source.GetMethod("BindingHeader", Static).Invoke(null,
-            new object[] { "Physical binding", null, 2, 0, 5 });
+            new object[] { "Physical binding", 2, 0, 5 });
         Check(readyHeader[2] == "5 turn cooldown" && tooltipHeader[2] == readyHeader[2],
             "Ready bindings must omit zero remaining in both layouts");
         Check(tooltipHeader[0] == "Physical binding" && !tooltipHeader.Any(line => line.Contains("Art description")),
@@ -323,7 +323,9 @@ public static class ItemBufferChecks
         Check(setKeywords.Select(line => line.Split('\n')[0]).SequenceEqual(
             new[] { "Bleed", "Vigor", "Bleed Damage", "Attack Binding", "Physical Damage" }),
             "Suppressing tiers must preserve all nested statuses and basic definitions once, in order");
-        string fullSet = (string)source.GetMethod("SetEntry", Static).Invoke(null, new object[] { eviscerator, 2, null });
+        var addSetDetails = source.GetMethod("AddSetDetails", Static);
+        var fullSet = new List<string>();
+        addSetDetails.Invoke(null, new object[] { fullSet, eviscerator, 2, null, false });
         var setKeywordsList = Activator.CreateInstance(typeof(List<>).MakeGenericType(graphType.GetNestedType("Entry", BindingFlags.NonPublic)));
         var setSubjectForLines = Activator.CreateInstance(subjectType, true); Set(setSubjectForLines, "Assets", assets);
         var setTooltipLines = new List<string>();
@@ -333,34 +335,52 @@ public static class ItemBufferChecks
         setTooltipLines.Clear();
         source.GetMethod("AddSet", Static).Invoke(null, new object[] { setTooltipLines, setKeywordsList, eviscerator, setSubjectForLines, null, false, true });
         var setChildDefinitions = (IReadOnlyList<string>)graphType.GetMethod("TooltipEntries", Static).Invoke(null, new object[] { setKeywordsList, null });
-        Check(setTooltipLines.Single().Contains("+15 Bleed Damage") && setChildDefinitions.Any(line => line.StartsWith("Vigor\n")),
-            "Full set views must retain tier breakdowns and their status explanations");
+        Check(setTooltipLines.Count == 1 && setTooltipLines[0].StartsWith("Eviscerator\nEarned set count: 0\nSet bonuses:\n")
+            && setTooltipLines[0].Contains("+15 Bleed Damage") && setChildDefinitions.Any(line => line.StartsWith("Vigor\n")),
+            "An item buffer uses one entry per set and retains the tier breakdown and its status explanations");
         setTooltipLines.Clear();
         source.GetMethod("AddSet", Static).Invoke(null, new object[] { setTooltipLines, setKeywordsList, eviscerator, setSubjectForLines, null, false, false });
-        Check(setTooltipLines.Single().StartsWith("Current count:") && !setTooltipLines.Single().StartsWith("Eviscerator\n"),
+        Check(setTooltipLines.First() == "Earned set count: 0",
             "Set child tooltip must begin with count because the row label already names the set");
-        Check(fullSet.Contains("+5 Bleed Damage") && fullSet.Contains("+10 Bleed Damage") && fullSet.Contains("+15 Bleed Damage")
-            && fullSet.Contains("Vigor") && !fullSet.Contains("per stack after an enemy attacks"),
+        Check(fullSet.Count == 4 && fullSet[1].Contains("+5 Bleed Damage") && fullSet[2].Contains("+10 Bleed Damage")
+            && fullSet[3].Contains("+15 Bleed Damage") && fullSet[3].Contains("Vigor")
+            && !fullSet.Any(line => line.Contains("per stack after an enemy attacks")),
             "The breakdown must retain all tiers without merging secondary status definitions into the tier text");
         string setTooltip = GameText.WithKeywords("Trinket effect", evisceratorHelpers, null, sourceKey: "eviscerator.trinket", assets: assets);
         Check(!setTooltip.Contains("Eviscerator 2") && !setTooltip.Contains("+5 Bleed Damage") && setTooltip.Contains("Vigor"),
             "Shared tooltip explanations must omit tier breakdowns while retaining their keywords");
         Check(Loc.T("buffers.movement", new { remaining = "5", max = "8" }) == "Movement: 5 of 8 meters"
             && !Loc.Has("stats.movement_conversion"), "Movement reads remaining distance and allowance without obsolete conversion text");
-        string setEntry = (string)source.GetMethod("SetEntry", Static).Invoke(null, new object[] { set, 4, null });
-        Check(setEntry.StartsWith("Bastion\nCurrent count: 4"), "Set name/count missing");
-        Check(setEntry.Contains("+3 Shielding") && !setEntry.Contains("+1 maximum HP"),
-            "Tier text must match the native first-helper rule; secondary helpers belong to keyword explanations");
-        Check(setEntry.Split(new[] { "Earned" }, StringSplitOptions.None).Length == 4, "Earned thresholds incorrect");
+        var setEntries = new List<string>();
+        addSetDetails.Invoke(null, new object[] { setEntries, set, 4, null, false });
+        Check(setEntries.SequenceEqual(new[] { "Earned set count: 4", "Set bonuses:\n1: +1 Shielding\nEarned",
+            "2: +2 Shielding\nEarned", "3: +3 Shielding\nEarned", "5: +5 Shielding" }),
+            "Dedicated set review must have a count entry and one entry per tier with its own earned status and native tier text");
+        var embeddedSet = new List<string>();
+        addSetDetails.Invoke(null, new object[] { embeddedSet, set, 4, null, true });
+        Check(embeddedSet.Single() == "Bastion\n" + string.Join("\n", setEntries), "Embedded set bonuses share one entry");
+        var draftSets = assembly.GetType("InkboundAccess.Screens.UpgradeDraftScreen").GetMethods(Static)
+            .Single(method => method.Name == "ReadVestigeSets" && method.GetParameters().Length == 4);
+        var vestige = new TreeItem("vestige");
+        var state = new VestigeSetState(set, null);
+        var owner = EntityHandle.InvalidEntity;
+        Check((string)draftSets.Invoke(null, new object[] { vestige, new[] { state }, owner, null }) == "Sets:\nBastion",
+            "Vestige descriptions must introduce their set names with a header");
+        Check((string)draftSets.Invoke(null, new object[] { vestige, Array.Empty<VestigeSetState>(), owner, null }) == "",
+            "Vestiges without sets must omit the header");
         var collection = new BufferCollection();
-        var trinketBuffers = new[] {
-            new ReviewBuffer("trinket", "Trinket", () => new[] { "Art description: Artwork description unavailable", "Description", setEntry }),
+        var buffers = new[] {
+            new ReviewBuffer("set", "Bastion", () => new[] { "Bastion" }.Concat(setEntries).ToArray()),
+            new ReviewBuffer("trinket", "Trinket", () => new[] { "Trinket", "Description", embeddedSet[0] }),
             new ReviewBuffer("binding", "Runic Strike", () => lines) };
-        using (collection.Register(() => trinketBuffers, 0))
+        using (collection.Register(() => buffers, 0))
         {
-            Check(collection.Run(BufferCommand.FirstLine).Text == trinketBuffers[0].GetLines()[0], "Trinket entry priority");
+            Check(collection.Run(BufferCommand.FirstLine).Text == "Bastion", "Dedicated set buffer opens on its name");
+            foreach (string entry in setEntries)
+                Check(collection.Run(BufferCommand.NextLine).Text == entry, "Review moves through each threshold in the dedicated set buffer");
+            Check(collection.Run(BufferCommand.Next).Text == "Trinket", "Review steps into the trinket buffer");
             Check(collection.Run(BufferCommand.NextLine).Text == "Description", "Trinket description second");
-            Check(collection.Run(BufferCommand.NextLine).Text == setEntry, "Set stays in trinket buffer");
+            Check(collection.Run(BufferCommand.NextLine).Text == embeddedSet[0], "Embedded set takes one review step");
             Check(collection.Run(BufferCommand.Next).Label == "Runic Strike", "Related binding cycle order");
         }
         var bindingSubject = Activator.CreateInstance(subjectType, true); Set(bindingSubject, "Binding", binding);
@@ -369,6 +389,10 @@ public static class ItemBufferChecks
         var attach = source.GetMethod("Attach", Static);
         var resolver = typeof(ItemBufferChecks).GetMethod("ResolveSubject", Static).MakeGenericMethod(subjectType);
         Current = bindingSubject;
+        InkboundAccess.Input.ModInput.RegisterGameAction(new InkboundAccess.Input.InputBinding {
+            Id = "PingEquipment", Key = UnityEngine.InputSystem.Key.Enter, AlternateKey = UnityEngine.InputSystem.Key.P,
+            Ctrl = true, AllowRepeat = false, Action = e => e.Prevent(),
+        });
         var resolveDelegate = Delegate.CreateDelegate(typeof(Func<>).MakeGenericType(subjectType), resolver);
         attach.Invoke(null, new object[] { row, resolveDelegate });
         var renderer = row.DescriptionOverride;
@@ -384,13 +408,43 @@ public static class ItemBufferChecks
         Current = bindingSubject;
         manager.Add(root, announce: false, focusTarget: child);
         Check((bool)source.GetMethod("HasSubject", Static).Invoke(null, new object[] { child }), "Detail descendants must inherit typed context");
+        Check(ReferenceEquals(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }), bindingSubject),
+            "Item ping resolves the containing item from detail focus outside Equipment");
+        source.GetMethod("Set", Static).Invoke(null, new object[] { child, new Func<Data.VestigeSetData>(() => set), null });
+        Check(ReferenceEquals(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }), bindingSubject),
+            "Set details resolve their native containing item rather than an unsupported set ping");
+        source.GetMethod("Detach", Static).Invoke(null, new object[] { child });
+        Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "A binding preview without a live native handle exposes no ping action");
+        bool pingAvailable = false;
+        var availableRow = root.Add(new TreeItem("live-availability"));
+        availableRow.BindGameAction("PingEquipment", available: () => pingAvailable);
+        Check(!availableRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Unavailable contextual actions are absent from the binding list");
+        pingAvailable = true;
+        Check(availableRow.GetBindings().Count(b => b.Id.StartsWith("PingEquipment:")) == 2,
+            "Available contextual actions expose both remapped chords without rebuilding the control");
+        pingAvailable = false;
+        Check(!availableRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Both action chords disappear immediately when their native target becomes unavailable");
         Check(row.GetBindings().All(b => b.Key != UnityEngine.InputSystem.Key.F2), "Item buffers must not bind F2");
         Check(manager.FocusedWidget == child, "Buffer registration moved focus");
         Current = null;
         Check(!(bool)source.GetMethod("HasSubject", Static).Invoke(null, new object[] { child }), "Vanished item retained typed context");
+        Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { child }) == null, "Vanished item cannot supply a stale ping subject");
         source.GetMethod("Detach", Static).Invoke(null, new object[] { row });
         Check(row.DescriptionOverride == null && row.GetDescription() == "Refreshed original description",
             "Detaching item context must restore the ordinary widget description");
+        Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Detaching item context removes its ping action");
+        var snapshotRow = root.Add(new TreeItem("snapshot"));
+        source.GetMethod("AttachSnapshot", Static).Invoke(null, new object[] { snapshotRow,
+            new[] { new ReviewBuffer("snapshot-item", "Saved item", () => new[] { "Copied description" }) } });
+        Check(!snapshotRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:"))
+            && source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { snapshotRow }) == null,
+            "Copied snapshots cannot fabricate a native item ping");
+        var trinketRow = root.Add(new TreeItem("trinket"));
+        source.GetMethod("Trinket", Static).Invoke(null, new object[] { trinketRow, new Func<Data.TrinketData>(() => trinket), null });
+        Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { trinketRow }) == null
+            && !trinketRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")),
+            "Trinkets retain their existing controls without a ping action or subject");
+        InkboundAccess.Input.ModInput.UnregisterGameAction("PingEquipment");
         manager.Clear();
         var reviewRoot = new Panel("review-refresh");
         var reviewRow = reviewRoot.Add(new Button("review:item") { Label = "Item", FocusKey = "review:item" });
@@ -405,7 +459,9 @@ public static class ItemBufferChecks
         {
             var capture = manager.CaptureFocus(reviewRoot);
             review.Collection.AutoSelect();
-            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("log.title"), "Enter Events from Interface");
+            Check(review.Collection.SelectShortcut(10).Label == Loc.T("buffers.chat"), "Select Chat directly from Interface");
+            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("log.title"), "Events follows Chat after all item sources");
+            Check(review.Collection.Run(BufferCommand.Next).Label == Loc.T("buffers.interface"), "Events wraps to Interface when gameplay sources are unavailable");
             manager.RestoreFocus(reviewRoot, capture, announce: false);
             Check(review.Collection.Run(BufferCommand.Next).Label == "Trinket", "Refreshing the same focused row must preserve the cycle position");
             manager.RestoreFocus(reviewRoot, capture, announce: false);

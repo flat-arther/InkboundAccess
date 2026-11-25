@@ -16,7 +16,6 @@ namespace InkboundAccess.Screens
         private static PauseScreenVisual _visual;
         private static Panel _root;
         private static bool _pending;
-        private static readonly Dictionary<Widget, (bool Hidden, bool Enabled)> States = new Dictionary<Widget, (bool, bool)>();
 
         private static bool Usable => _visual != null && _visual.IsVisible() && _visual.IsInteractable()
             && _visual.mainArea != null && _visual.mainArea.activeSelf;
@@ -66,27 +65,10 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.Of(visual.buildLocEvent)),
             });
             SettingsControls.BindClose(_root, resume);
+            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
             UIManager.Instance.Add(_root);
         }
 
-        internal static void Tick() => Guard(() =>
-        {
-            if (_root == null || _root.Destroyed) return;
-            if (_visual == null) { Shutdown(); return; }
-            // Queued native actions lock, cover, hide or close this screen. Once that transition
-            // has occurred the guard can be released, including when Settings later uncovers it.
-            if (!Usable) _pending = false;
-            UIManager.Instance?.Batch(() =>
-            {
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var previous) && previous == state) continue;
-                    States[widget] = state;
-                    widget.Refresh();
-                }
-            });
-        });
 
         internal static void Shutdown()
         {
@@ -94,7 +76,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _visual = null;
             _pending = false;
-            States.Clear();
+
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PauseScreen), nameof(ShinyShoe.PauseScreen.OnRegisterVisual))]

@@ -1,6 +1,5 @@
 ﻿using FixedPointy;
 using ShinyShoe.Ares;
-using UnityEngine;
 using Data = ShinyShoe.Ares.SharedSOs;
 using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
 
@@ -10,15 +9,20 @@ namespace InkboundAccess.Exploration
     {
         private static Point PointOf(FixVec2 value) => new Point(value.X.ToFloat(), value.Y.ToFloat());
 
-        internal static bool TryNearest(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
-            Data.TargetInfo.IReadonly info, FixVec2 target, out Vector3 position, out bool isHere)
+        // Ground controllers can use a regular DirectUnit intent as a persistent
+        // radius. Ordinary enemies' direct attacks remain outside the area field.
+        internal static bool TryGroundShape(WorldState.IReadonly world, EntityHandle owner,
+            Data.TargetInfo.IReadonly info, FixVec2 target, out HazardShape shape)
         {
-            position = default; isHere = false;
-            if (!TryShape(world, owner, info, target, out var shape)) return false;
-            var player = PointOf(world.GetWorldBoardDBRo().GetEntityPosition(local));
-            isHere = ShinyShoe.AIIntentUISystemHelper.HasPredictedTargetInRange(world, owner, local, info, target);
-            var edge = shape.Nearest(player);
-            position = new Vector3((float)edge.X, 0, (float)edge.Z);
+            if (info.GetRangeMode() != RangeMode.DirectUnit)
+                return TryShape(world, owner, info, target, out shape);
+            shape = null;
+            if (!TotemHelper.TryGetCasterOrTotemEntityHandle(info, owner, world.GetTotemDBRo(), out var caster)
+                || !world.GetWorldBoardDBRo().GetHasEntity(caster)) return false;
+            // Native DirectUnit tests center distance, without adding player radius.
+            shape = new HazardShape { Kind = HazardShape.ShapeKind.Ring,
+                Center = PointOf(world.GetWorldBoardDBRo().GetEntityPosition(caster)),
+                Inner = info.GetRangeRo().GetMinRange().ToFloat(), Outer = info.GetRangeRo().GetMaxRange().ToFloat() };
             return true;
         }
 
@@ -31,6 +35,24 @@ namespace InkboundAccess.Exploration
                 // Preserve the native dynamic cone's separate body and side-segment ranges.
                 double body = shape.Outer * System.Math.Abs(1 - shape.Inner);
                 HazardFootprint.Add(shape, radius, output, body, info.GetRangeRo().GetMaxRange().ToFloat());
+            }
+            else if (info.GetRangeMode() == RangeMode.RuhnstoneStraightLineTargetLimit)
+            {
+                // The native charge selects its victim before rounding the stopping point
+                // through fixed-point normalization/multiplication. That rounded endpoint
+                // can stop just short of touching the selected victim's radius. Preserve the
+                // drawn boundary, but make its audio footprint inclusive of this precision
+                // loss (12 fractional bits, with error growing along the normalized ray).
+                var delta = shape.End - shape.Center;
+                double length = ZoneBoundary.Length(delta);
+                if (length > 1e-10)
+                {
+                    double padding = (4 + length) / 4096;
+                    var inclusive = new HazardShape { Kind = shape.Kind, Center = shape.Center,
+                        End = shape.End + delta * (padding / length), Width = shape.Width };
+                    HazardFootprint.Add(inclusive, radius, output);
+                }
+                else HazardFootprint.Add(shape, radius, output);
             }
             else HazardFootprint.Add(shape, radius, output);
         }

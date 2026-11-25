@@ -1,7 +1,7 @@
 # Settings
 
 This topic covers native game settings. F12 opens the separate [Mod Settings panel](mod-settings.md),
-with one settings tree followed by Audio glossary, Reset settings and Close buttons.
+with one settings tree followed by Audio glossary and Reset settings buttons. Escape closes it.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.

@@ -8,18 +8,58 @@ using InkboundAccess.Localization;
 
 namespace InkboundAccess { public static class TextUtil { public static string StripRichText(string text) => text?.Trim(); } }
 namespace InkboundAccess.Localization { public static class LocalizationManager { public static bool Has(string table, string key) => true; } }
+// This fixture exercises journal aggregation without a mounted UI or game-thread dispatcher.
+namespace InkboundAccess.Screens
+{
+    internal static class ScreenLifecycle { internal static void Schedule(Action update) { } }
+    internal static class EventLogScreen { internal static void Tick() { } }
+}
 
 internal static class Program
 {
     private static int checks;
     private static LogFact Hit(int target, string name, int amount, string effect = "binding", bool critical = false)
         => new LogFact { Kind = "damage", Source = "Alex", SourceId = 1, TargetId = target, Target = name,
-            EffectId = effect, Amount = amount, Critical = critical, DamageType = "", Category = LogCategory.Combat, People = LogPeople.Self };
+            EffectId = effect, Amount = amount, Critical = critical, DamageType = "", Category = LogCategory.Combat, People = LogPeople.Self, ReadUnits = new[] { 1 } };
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
     private static LogFact Status(string kind, int target, string name, string effect, int amount)
-        => new LogFact { Kind = kind, TargetId = target, Target = name, Effect = effect, EffectId = effect, Amount = amount, Category = LogCategory.Status };
-    public static void Main()
+        => new LogFact { Kind = kind, TargetId = target, Target = name, Effect = effect, EffectId = effect, Amount = amount, Category = LogCategory.Effects, ReadUnits = Array.Empty<int>() };
+    private static LogFact Money(string currency, long amount, long balance, int target = 1)
+        => new LogFact { Kind = "currency_gain", TargetId = target, Target = target == 1 ? "Alex" : "Sam",
+            CurrencyAmount = amount, Balance = balance, Effect = currency, EffectId = currency,
+            Category = LogCategory.Currency, People = target == 1 ? LogPeople.Self : LogPeople.Allies };
+    public static int Main()
     {
+        try { Run(); return 0; }
+        catch (Exception e) { Console.Error.WriteLine(e); return 1; }
+    }
+    private static void Run()
+    {
+        Check(EventTypes.All.Select(t => t.ToString()).SequenceEqual(new[] { "Combat", "Turns", "Actions", "Effects", "Resources", "Currency", "Items", "Upgrades", "Progression", "Exploration" }),
+            "UI and mod settings share exactly the agreed event type catalog");
+        var legacyTypes = EventTypes.Legacy.ToDictionary(k => k, k => EventOutput.LogAndSpeech);
+        legacyTypes["Resources"] = EventOutput.Disabled;
+        legacyTypes["Binding"] = EventOutput.LogOnly;
+        Check(EventTypes.Migrate(LogCategory.Currency, k => legacyTypes[k]) == EventOutput.Disabled,
+            "Old currency settings move from Resources to Currency");
+        Check(EventTypes.Migrate(LogCategory.Resources, k => legacyTypes[k]) == EventOutput.LogOnly,
+            "New Resources preserves Will and critical-charge delivery conservatively");
+        Check(EventTypes.Migrate(LogCategory.Actions, k => legacyTypes[k]) == EventOutput.LogOnly,
+            "Merged action settings do not enable previously silent announcements");
+        legacyTypes["Quests"] = EventOutput.Disabled;
+        Check(EventTypes.Migrate(LogCategory.Progression, k => legacyTypes[k]) == EventOutput.Disabled,
+            "Merged progression preserves disabled quest output");
+        var view = new EventViewFilters();
+        var reviewed = new LogEntry { Category = LogCategory.Combat, People = LogPeople.Self | LogPeople.Enemies };
+        Check(view.Matches(reviewed), "Review filters initially show every type and participant");
+        view.Set(LogCategory.Combat, false);
+        Check(!view.Matches(reviewed), "UI type checkbox hides matching recorded messages");
+        view.Set(LogCategory.Combat, true); view.Set(LogPeople.Self, false);
+        Check(view.Matches(reviewed), "Participant review filters preserve any-matching-participant semantics");
+        view.Set(LogPeople.Enemies, false);
+        Check(!view.Matches(reviewed), "Hiding all involved participants hides the row");
+        view.Set(LogPeople.Self, true);
+        Check(view.Matches(reviewed), "Rechecking a review filter restores retained messages");
         EventOutput Output(EventOutput category, LogPeople people, EventOutput self, EventOutput enemy = EventOutput.Disabled)
             => EventDelivery.Resolve(category, people, p => p == LogPeople.Self ? self : p == LogPeople.Enemies ? enemy : EventOutput.Disabled);
         Check(Output(EventOutput.Disabled, LogPeople.Self, EventOutput.LogAndSpeech) == EventOutput.Disabled, "Disabled category blocks log and speech");
@@ -33,7 +73,16 @@ internal static class Program
         using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
         Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
         var journal = new EventJournal();
-        journal.Add(new LogFact { Kind = "use", Source = "Alex", Effect = "Smash", Category = LogCategory.Binding,
+        journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, Effect = "Max HP",
+            StatDelta = 5, People = LogPeople.Self });
+        journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, Effect = "Max HP",
+            StatDelta = -3, People = LogPeople.Self });
+        var stats = journal.Flush();
+        Check(stats.Select(row => row.Text).SequenceEqual(new[] { "Gained 5 Max HP.", "Lost 3 Max HP." }),
+            "Stat gain and loss use the native stat name and omit the player name");
+        Check(stats.Count == 2 && stats.All(row => row.Category == LogCategory.Upgrades && row.People == LogPeople.Self),
+            "Stat changes retain their Events filters");
+        journal.Add(new LogFact { Kind = "use", Source = "Alex", Effect = "Smash", Category = LogCategory.Actions,
             Detail = "Binding description\nKeyword explanation", People = LogPeople.Self });
         journal.Add(Hit(2, "Enemy 1", 12)); journal.Add(Hit(3, "Enemy 2", 12));
         var rows = journal.Flush();
@@ -43,6 +92,47 @@ internal static class Program
         Check(!rows[1].Text.Contains("each"), "Requested damage wording");
         Check(!rows[0].Text.Contains("description") && rows[0].Detail.Contains("Keyword"), "Details separate from short readout");
         Check(journal.Flush().Count == 0, "Flushed facts cannot replay");
+
+        journal.Add(new LogFact { Kind = "critical_charge", Effect = "Bonk", Category = LogCategory.Resources,
+            People = LogPeople.Self, Detail = "Binding description" });
+        rows = journal.Flush();
+        Check(rows.Count == 1 && rows[0].Text == "Bonk gained critical charge.", "Critical charge names the binding");
+        Check(rows[0].Category == LogCategory.Resources && rows[0].People == LogPeople.Self
+            && rows[0].Detail == "Binding description", "Critical charge retains filters and panel description");
+
+        LogFact Charge(int owner, string name, string binding = null) => new LogFact
+        {
+            Kind = "critical_charge", Category = LogCategory.Resources, TargetId = owner, Target = name,
+            People = owner == 1 ? LogPeople.Self : LogPeople.Allies, Effect = binding,
+            ReadUnits = Array.Empty<int>(),
+            Detail = binding == null ? null : binding + " details"
+        };
+        var charges = new EventJournal();
+        charges.HoldTurnStartCharge(Charge(1, "Alex", "Bonk"));
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.Add(Hit(4, "Enemy 1", 3));
+        Check(charges.Flush().Count == 1, "Other events can flush during turn setup");
+        charges.HoldTurnStartCharge(Charge(1, "Alex", "Smash"));
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.HoldTurnStartCharge(Charge(3, "Lee"));
+        Check(charges.Flush().Count == 0, "Held charge gains stay silent during setup");
+        charges.Add(new LogFact { Kind = "notification", Effect = "Turn 2", Category = LogCategory.Combat, People = LogPeople.Self });
+        Check(charges.Flush().Single().Text == "Turn 2", "Turn entry flushes before the held gains");
+        charges.ReleaseTurnStartCharges();
+        rows = charges.Flush();
+        Check(rows.Select(row => row.Text).SequenceEqual(new[] { "Bonk and Smash gained critical charge.",
+            "Sam gained 2 critical charges.", "Lee gained critical charge." }), "Held gains group per player across intervening flushes");
+        Check(rows[0].People == LogPeople.Self && rows[0].Detail == "Bonk details\nSmash details"
+            && rows[1].People == LogPeople.Allies && string.IsNullOrEmpty(rows[1].Detail), "Only local gains expose binding details");
+        charges.ReleaseTurnStartCharges();
+        Check(charges.Flush().Count == 0, "Held gains release once");
+        charges.HoldTurnStartCharge(Charge(2, "Sam"));
+        charges.ClearTurnStartCharges();
+        charges.ReleaseTurnStartCharges();
+        Check(charges.Flush().Count == 0, "Abandoned turn setup drops stale gains");
+        charges.Add(Charge(2, "Sam"));
+        charges.Add(Charge(2, "Sam"));
+        Check(charges.Flush().Single().Text == "Sam gained 2 critical charges.", "In-action gains also group");
 
         var objectives = new EventJournal();
         const string instruction = "Try walking before committing movement\nPress R to check movement";
@@ -78,28 +168,28 @@ internal static class Program
         journal.Add(shield);
         Check(journal.Flush().Single().Text.Contains("3 shield and 2 health lost"), "Damage preserves shield and health losses");
 
-        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 5, Category = LogCategory.Status });
-        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Frostbite", EffectId = "frost", Amount = 4, Category = LogCategory.Status });
-        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Status });
+        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 5, Category = LogCategory.Effects });
+        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Frostbite", EffectId = "frost", Amount = 4, Category = LogCategory.Effects });
+        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Effects });
         rows = journal.Flush();
         Check(rows.Count == 2 && rows[0].Text.Contains("+5 Burn and +4 Frostbite"), "Status gains aggregate");
         Check(rows[1].Text.Contains("2 Burn"), "Gains and losses never net together");
-        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 0, Category = LogCategory.Status });
+        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 0, Category = LogCategory.Effects });
         Check(journal.Flush().Single().Text == "Alex lost Burn.", "Complete removal omits zero stacks");
-        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 5, Category = LogCategory.Status });
-        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 4, Category = LogCategory.Status });
-        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Status });
+        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 5, Category = LogCategory.Effects });
+        journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 4, Category = LogCategory.Effects });
+        journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Effects });
         rows = journal.Flush();
         Check(rows.Count == 3 && rows[0].Text.Contains("+5 Burn") && rows[1].Text.Contains("4 Burn") && rows[2].Text.Contains("+2 Burn"), "Opposing status changes are chronological barriers");
 
         foreach (int id in new[] { 2, 3, 4 }) journal.Add(new LogFact { Kind = "death", Target = "Enemy " + id, TargetId = id, Category = LogCategory.Combat });
         Check(journal.Flush().Single().Text == "Enemy 2, Enemy 3, and Enemy 4 died.", "Deaths group completely");
         journal.Add(new LogFact { Kind = "heal", SourceId = 1, Target = "Alex", Amount = 6, EffectId = "potion", Category = LogCategory.Combat });
-        journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Potion", EffectId = "potion", Category = LogCategory.Consumable });
+        journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Potion", EffectId = "potion", Category = LogCategory.Actions });
         rows = journal.Flush();
         Check(rows[0].Text == "Alex used Potion." && rows[1].Text == "Alex healed 6.", "Native consumption reordered ahead of its effects");
         journal.Add(new LogFact { Kind = "shield", SourceId = 1, Target = "Alex", Amount = 8, Category = LogCategory.Combat });
-        journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Shield potion", EffectId = "shield-potion", Category = LogCategory.Consumable });
+        journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Shield potion", EffectId = "shield-potion", Category = LogCategory.Actions });
         rows = journal.Flush();
         Check(rows[0].Text == "Alex used Shield potion." && rows[1].Text == "Alex gained 8 shield.", "Consumption precedes shield effects without effect metadata");
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Flush(); journal.Add(Hit(2, "Enemy 1", 5)); journal.Flush();
@@ -111,7 +201,7 @@ internal static class Program
 
         // Reproduce the player's Stitch transcript, including different health removed by lethal hits.
         var stitch = new EventJournal();
-        stitch.Add(new LogFact { Kind = "use", Source = "FlatArther", Effect = "Stitch", Category = LogCategory.Binding });
+        stitch.Add(new LogFact { Kind = "use", Source = "FlatArther", Effect = "Stitch", Category = LogCategory.Actions });
         var jabber1 = Hit(2, "Inkling Jabber 1", 70); jabber1.Source = "FlatArther"; jabber1.DamageType = "Magic Binding"; jabber1.HealthLoss = 18;
         var jabber2 = Hit(3, "Inkling Jabber 2", 70); jabber2.Source = "FlatArther"; jabber2.DamageType = "Magic Binding"; jabber2.HealthLoss = 25;
         stitch.Add(jabber1); stitch.Add(jabber2);
@@ -138,6 +228,267 @@ internal static class Program
         Check(rows.Select(e => e.Text).SequenceEqual(expected), "Exact player Stitch transcript uses natural past-tense sentences and correct grouping");
         Check(rows.All(e => !e.Text.Contains('\n')), "Short messages have no newline concatenation");
         var statusJournal = new EventJournal();
+        LogFact Outcome(string kind, int target, string name, int amount = 0, params int[] reads)
+            => new LogFact { Kind = kind, TargetId = target, Target = name, Amount = amount,
+                ReadUnits = reads, Category = LogCategory.Combat };
+        var independent = new EventJournal();
+        LogFact CausedHit(int target, int amount, string effect, string cause, params int[] reads)
+        {
+            var fact = Hit(target, "Unit " + target, amount, effect);
+            fact.Cause = cause; fact.AdditiveDamage = true; fact.ReadUnits = reads;
+            return fact;
+        }
+        var causal = new EventJournal();
+        for (int target = 2; target <= 4; target++)
+        {
+            causal.Add(CausedHit(target, 100, "binding", "cast", 1));
+            causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, target, 9));
+            causal.Add(CausedHit(target, 50, "onhit", "cast/onhit", 1, target));
+            var loss = Status("loss", target, "Unit " + target, "On-hit status", 1); loss.Cause = "cast/onhit";
+            causal.Add(loss);
+            causal.Add(CausedHit(9, 50, "transfer", "cast/onhit/transfer", 1, target, 9));
+        }
+        rows = causal.Flush();
+        Check(rows.Count == 5 && rows[1].Text.Contains("300 damage") && rows[4].Text.Contains("150 damage")
+            && rows[2].Text.Contains("Unit 2, Unit 3, and Unit 4") && rows[3].Text.Contains("Unit 2, Unit 3, and Unit 4"),
+            "Generic causal branches group shared-target additive damage without mixing triggers");
+        foreach (string boundary in new[] { "order_barrier", "immune", "no_longer_immune", "death", "heal", "gain", "shield" })
+        {
+            causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 2, 9));
+            causal.Add(CausedHit(9, 50, "transfer", "cast/onhit/transfer", 1, 2, 9));
+            var fact = Outcome(boundary, 9, "Unit 9", 1); fact.Effect = "Changed"; fact.EffectId = "changed";
+            causal.Add(fact);
+            causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 3, 9));
+            rows = causal.Flush();
+            Check(rows.Count == (boundary == "order_barrier" ? 3 : 4)
+                && rows[0].Text.Contains("100 damage") && rows.Last().Text.Contains("100 damage"),
+                "Causal regrouping respects intervening " + boundary);
+        }
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 2, 9));
+        var absorbed = CausedHit(9, 50, "transfer", "cast/onhit/transfer", 1, 2, 9);
+        absorbed.AdditiveDamage = false; absorbed.ShieldLoss = 50;
+        causal.Add(absorbed);
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 3, 9));
+        Check(causal.Flush().Count == 3, "Shield absorption cannot be reordered as additive health damage");
+        causal.Add(CausedHit(9, 100, "transfer", "cast1/transfer", 1, 2, 9));
+        causal.Add(CausedHit(9, 50, "transfer", "cast1/onhit/transfer", 1, 2, 9));
+        causal.Add(CausedHit(9, 100, "transfer", "cast2/transfer", 1, 3, 9));
+        Check(causal.Flush().Count == 3, "Different initiating actions never share a transfer group");
+        causal.Add(CausedHit(9, 100, "binding", "cast", 1, 9));
+        causal.Add(CausedHit(9, 50, "transfer", "cast/transfer", 1, 9));
+        causal.Add(CausedHit(9, 100, "binding", "cast", 1, 9));
+        Check(causal.Flush().Count == 3, "A child effect cannot move ahead of or behind its same-target parent hits");
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 2, 9));
+        var capped = CausedHit(9, 39, "transfer", "cast/onhit/transfer", 1, 2, 9); capped.AdditiveDamage = false;
+        causal.Add(capped);
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 3, 9));
+        Check(causal.Flush().Count == 3, "HP-limited damage is not treated as freely additive");
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 2, 9));
+        causal.Add(CausedHit(9, 50, "transfer", "cast/onhit/transfer", 1, 2, 9));
+        var rewarded = Status("gain", 1, "Alex", "Kill reward", 1); rewarded.Cause = "cast/onkill";
+        causal.Add(rewarded);
+        causal.Add(CausedHit(9, 100, "transfer", "cast/transfer", 1, 3, 9));
+        Check(causal.Flush().Count == 4, "A caster reward still blocks later damage even when shared-target damage could otherwise commute");
+        independent.Add(Hit(2, "Jabber 1", 150, "Flurry"));
+        independent.Add(Outcome("death", 2, "Jabber 1"));
+        independent.Add(Hit(3, "Jabber 2", 150, "Flurry"));
+        independent.Add(Outcome("death", 3, "Jabber 2"));
+        rows = independent.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Alex dealt 150 damage to Jabber 1 and Jabber 2.", "Jabber 1 and Jabber 2 died." }),
+            "Independent Flurry target chains group damage and deaths with no death-specific exception");
+        independent.Add(Hit(2, "Enemy 1", 10));
+        independent.Add(Outcome("immune", 2, "Enemy 1"));
+        independent.Add(Hit(3, "Enemy 2", 10));
+        independent.Add(Outcome("immune", 3, "Enemy 2"));
+        rows = independent.Flush();
+        Check(rows.Count == 3 && rows[0].Text.Contains("Enemy 1 and Enemy 2"), "Immunity on one target does not split independent target damage");
+        independent.Add(Hit(2, "Enemy 1", 10));
+        independent.Add(Hit(2, "Enemy 1", 5, "Frostbite"));
+        independent.Add(Hit(3, "Enemy 2", 10));
+        independent.Add(Hit(3, "Enemy 2", 5, "Frostbite"));
+        rows = independent.Flush();
+        Check(rows.Count == 2 && rows[0].Text.Contains("10 damage to Enemy 1 and Enemy 2")
+            && rows[1].Text.Contains("5 damage to Enemy 1 and Enemy 2"), "Independent binding/on-hit chains group by effect without reversing target dependencies");
+        independent.Add(Outcome("shield", 1, "Alex", 1));
+        independent.Add(Outcome("shield", 1, "Alex", 1));
+        independent.Add(Outcome("shield", 1, "Alex", 1));
+        Check(independent.Flush().Single().Text == "Alex gained 3 shield.", "Consecutive shield procs sum rather than repeating identical entries");
+        independent.Add(Outcome("shield", 1, "Alex", 1));
+        var incoming = Hit(1, "Alex", 1); incoming.SourceId = 9; incoming.Source = "Enemy"; incoming.ReadUnits = new[] { 9 };
+        independent.Add(incoming);
+        independent.Add(Outcome("shield", 1, "Alex", 1));
+        Check(independent.Flush().Count == 3, "An intervening hit prevents shield gains merging across shield consumption");
+        independent.Add(Hit(2, "Enemy 1", 10));
+        independent.Add(Outcome("death", 2, "Enemy 1"));
+        independent.Add(Status("gain", 1, "Alex", "Bounty reward", 1));
+        independent.Add(Hit(3, "Enemy 2", 20));
+        Check(independent.Flush().Count == 4, "An on-kill caster reward prevents later damage moving ahead of that reward");
+        // Exercise the scheduling invariant across every ordering of multiple independent
+        // chains, cross-unit reactions and unknown-context fences. Every conflicting pair
+        // must remain ordered, even if a different compatible event is ready first.
+        var model = new[] { Hit(2, "A", 10), Hit(3, "B", 10), Outcome("death", 2, "A"),
+            Outcome("shield", 1, "Alex", 1, 2), Hit(3, "B", 5, "Frostbite"),
+            new LogFact { Kind = "notification", Effect = "Fence" } };
+        int simulations = 0;
+        void Permute(int start)
+        {
+            if (start == model.Length)
+            {
+                var pending = model.ToList(); var positions = new System.Collections.Generic.Dictionary<LogFact, int>();
+                int groupIndex = 0;
+                while (pending.Count > 0)
+                {
+                    var first = pending[0];
+                    var group = EventOrder.Select(pending, f => f.Kind == first.Kind && f.EffectId == first.EffectId);
+                    if (group.Count == 0) throw new Exception("Dependency scheduler stalled");
+                    foreach (var fact in group) { positions.Add(fact, groupIndex); pending.Remove(fact); }
+                    groupIndex++;
+                }
+                for (int left = 0; left < model.Length; left++)
+                    for (int right = left + 1; right < model.Length; right++)
+                        if (EventOrder.Depends(model[left], model[right]) && positions[model[left]] > positions[model[right]])
+                            throw new Exception("A simulation reversed a dependency");
+                simulations++;
+                return;
+            }
+            for (int index = start; index < model.Length; index++)
+            {
+                var temp = model[start]; model[start] = model[index]; model[index] = temp;
+                Permute(start + 1);
+                temp = model[start]; model[start] = model[index]; model[index] = temp;
+            }
+        }
+        Permute(0);
+        Check(simulations == 720, "All 720 simulated interleavings preserve dependencies and conserve every fact");
+        independent.Add(Status("gain", 2, "A", "Burn", 1));
+        independent.Add(Status("gain", 4, "C", "Burn", 1));
+        var dependentStatus = Status("gain", 2, "A", "Spiked", 1); dependentStatus.ReadUnits = new[] { 4 };
+        independent.Add(dependentStatus);
+        independent.Add(Status("gain", 3, "B", "Burn", 1));
+        independent.Add(Status("gain", 3, "B", "Spiked", 1));
+        rows = independent.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] { "A gained +1 Burn.", "C gained +1 Burn.",
+            "A gained +1 Spiked.", "B gained +1 Burn and +1 Spiked." }),
+            "Dependency pruning cannot attach an incomplete subject to another subject's full status set");
+        var ordered = new EventJournal();
+        ordered.Add(Hit(2, "Tentacle", 219));
+        var transfer1 = Hit(3, "Boss", 219, "Leviathan"); transfer1.ReadUnits = new[] { 1, 2 };
+        ordered.Add(transfer1);
+        ordered.Add(Hit(2, "Tentacle", 177, "Frostbite"));
+        var transfer2 = Hit(3, "Boss", 177, "Leviathan"); transfer2.ReadUnits = new[] { 1, 2 };
+        ordered.Add(transfer2);
+        rows = ordered.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Alex dealt 219 damage to Tentacle.", "Alex dealt 219 damage to Boss.",
+            "Alex dealt 177 damage to Tentacle.", "Alex dealt 177 damage to Boss." }),
+            "Transferred damage cannot jump ahead of the intervening on-hit effect");
+        ordered.Add(Hit(2, "Enemy 1", 5));
+        ordered.Add(new LogFact { Kind = "heal", Target = "Alex", Amount = 2 });
+        ordered.Add(Hit(2, "Enemy 1", 7));
+        Check(ordered.Flush().Count == 3, "Damage cannot aggregate across healing");
+        ordered.Add(Hit(2, "Enemy 1", 5));
+        ordered.Add(Status("gain", 2, "Enemy 1", "Marked", 1));
+        ordered.Add(Hit(2, "Enemy 1", 10));
+        Check(ordered.Flush().Count == 3, "A target's status change separates its earlier and later hits");
+        for (int dummy = 1; dummy <= 3; dummy++)
+        {
+            ordered.Add(Status("loss", dummy, "Dummy " + dummy, "Stunned", 0));
+            ordered.Add(Status("gain", dummy, "Dummy " + dummy, "Stunned", 1));
+        }
+        rows = ordered.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Dummy 1, Dummy 2, and Dummy 3 lost Stunned.",
+            "Dummy 1, Dummy 2, and Dummy 3 gained +1 Stunned." }),
+            "Per-dummy loss/reapplication groups across other dummies without netting Stunned");
+        for (int dummy = 6; dummy >= 3; dummy--)
+        {
+            var removed = Status("loss", dummy, "Dummy " + dummy, "Stunned", 0);
+            removed.Cause = "turn/expiry-" + dummy;
+            removed.ReadUnits = new[] { dummy };
+            ordered.Add(removed);
+            ordered.Add(new LogFact { Kind = "order_barrier", TargetId = dummy,
+                ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+            var applied = Status("gain", dummy, "Dummy " + dummy, "Stunned", 1);
+            applied.Cause = "turn/reapply-" + dummy;
+            applied.ReadUnits = new[] { dummy };
+            ordered.Add(applied);
+        }
+        rows = ordered.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 lost Stunned.",
+            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 gained +1 Stunned." }),
+            "Per-recipient causes and native scoped bookkeeping retain grouped Stunned stages");
+        foreach (string effectName in new[] { "Marked", "Dazed", "Dormant" })
+        {
+            foreach (string kind in new[] { "gain", "loss" })
+            {
+                for (int dummy = 2; dummy <= 3; dummy++)
+                {
+                    var status = Status(kind, dummy, "Dummy " + dummy, effectName, kind == "gain" ? 1 : 0);
+                    status.Cause = "turn/proc-" + dummy;
+                    ordered.Add(status);
+                    ordered.Add(new LogFact { Kind = "order_barrier", TargetId = dummy,
+                        ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+                }
+                rows = ordered.Flush();
+                Check(rows.Count == 1 && rows[0].Text.StartsWith("Dummy 2 and Dummy 3 "),
+                    effectName + " " + kind + " groups across independent native bookkeeping");
+            }
+        }
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 2,
+            ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        Check(ordered.Flush().Count == 2, "Scoped bookkeeping still separates changes on its own recipient");
+        ordered.Add(Status("gain", 2, "Dummy 2", "Marked", 1));
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 2,
+            ReadUnits = Array.Empty<int>(), ScopedBarrier = true });
+        var scopedDependentStatus = Status("gain", 3, "Dummy 3", "Marked", 1);
+        scopedDependentStatus.ReadUnits = new[] { 2 };
+        ordered.Add(scopedDependentStatus);
+        Check(ordered.Flush().Count == 2, "Status cannot cross bookkeeping of a participant its action reads");
+        var firstStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
+        firstStatusStage.Cause = "cast/onhit";
+        var secondStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
+        secondStatusStage.Cause = "cast/retaliation";
+        ordered.Add(firstStatusStage); ordered.Add(secondStatusStage);
+        Check(ordered.Flush().Count == 2, "Distinct causes on the same recipient retain separate status stages");
+        ordered.Add(Status("loss", 6, "Dummy 6", "Stunned", 0));
+        ordered.Add(Status("gain", 6, "Dummy 6", "Stunned", 1));
+        ordered.Add(Status("loss", 5, "Dummy 5", "Stunned", 0));
+        ordered.Add(Status("gain", 5, "Dummy 5", "Stunned", 1));
+        ordered.Add(Status("loss", 4, "Dummy 4", "Marked", 0));
+        ordered.Add(Status("loss", 4, "Dummy 4", "Stunned", 0));
+        ordered.Add(Status("gain", 4, "Dummy 4", "Stunned", 1));
+        ordered.Add(Status("loss", 3, "Dummy 3", "Stunned", 0));
+        ordered.Add(Status("gain", 3, "Dummy 3", "Stunned", 1));
+        rows = ordered.Flush();
+        Check(rows.Any(e => e.Text == "Dummy 6, Dummy 5, and Dummy 3 lost Stunned.")
+            && rows.Any(e => e.Text == "Dummy 4 lost Marked and Stunned."),
+            "An extra Marked loss preserves accurate effect sets without splitting other dummies");
+        LogFact Counter(string kind, int before, int after)
+        {
+            var fact = Status(kind, 1, "FlatArther", "Thread Count", kind == "loss" && after == 0 ? 0 : Math.Abs(after - before));
+            fact.Counter = true; fact.PreviousStacks = before; fact.NewStacks = after;
+            return fact;
+        }
+        ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 3));
+        Check(ordered.Flush().Count == 0, "Unchanged counter refresh is silent and absent from history");
+        ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 4));
+        Check(ordered.Flush().Single().Text == "FlatArther gained +1 Thread Count.", "Counter refresh reports only the gained stack");
+        ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 2));
+        Check(ordered.Flush().Single().Text == "FlatArther lost 1 Thread Count.", "Counter refresh reports only the lost stack");
+        ordered.Add(Counter("loss", 3, 0));
+        Check(ordered.Flush().Single().Text == "FlatArther lost Thread Count.", "Complete counter removal retains existing wording");
+        ordered.Add(Counter("loss", 4, 3)); ordered.Add(Counter("gain", 3, 4));
+        Check(ordered.Flush().Count == 2, "Ordinary partial counter consumption and gain remain separate");
+        ordered.Add(new LogFact { Kind = "immune", Target = "Enemy 1", Category = LogCategory.Combat });
+        ordered.Add(Hit(2, "Enemy 1", 0));
+        ordered.Add(new LogFact { Kind = "no_longer_immune", Target = "Enemy 1", Category = LogCategory.Combat });
+        rows = ordered.Flush();
+        Check(rows[0].Text == "Enemy 1 is immune." && rows[2].Text == "Enemy 1 is no longer immune.",
+            "Immunity transitions use the requested wording in event order");
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 5));
         Check(statusJournal.Flush().Single().Text == "Alex and Sam gained +5 Burn.", "Shared status gains preserve the amount per subject");
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 4));
@@ -145,8 +496,8 @@ internal static class Program
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 1, "Alex", "Frostbite", 4));
         statusJournal.Add(Status("gain", 2, "Sam", "Frostbite", 4)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 5));
         Check(statusJournal.Flush().Single().Text == "Alex and Sam gained +5 Burn and +4 Frostbite.", "Matching effect sets group without doubling stacks");
-        statusJournal.Add(new LogFact { Kind = "upgrade", Source = "Alex", Effect = "Stitch", OtherEffect = "Augment", Category = LogCategory.Equipment });
-        statusJournal.Add(new LogFact { Kind = "ascend", Source = "Alex", Effect = "Stitch", OtherEffect = "Ascended Stitch", Category = LogCategory.Equipment });
+        statusJournal.Add(new LogFact { Kind = "upgrade", Source = "Alex", Effect = "Stitch", OtherEffect = "Augment", Category = LogCategory.Items });
+        statusJournal.Add(new LogFact { Kind = "ascend", Source = "Alex", Effect = "Stitch", OtherEffect = "Ascended Stitch", Category = LogCategory.Items });
         rows = statusJournal.Flush();
         Check(rows[0].Text == "Alex upgraded Stitch with Augment." && rows[1].Text == "Alex ascended Stitch to Ascended Stitch.", "Upgrade and ascension values form single sentences");
         var critical = Hit(2, "Enemy 1", 8, critical: true); critical.DamageType = "Magic Binding";
@@ -155,8 +506,8 @@ internal static class Program
 
         // Audit every emitted event kind, including non-combat equipment notifications.
         var cases = new (LogFact Fact, string Expected)[] {
-            (new LogFact { Kind = "use", Source = "Alex", Effect = "Stitch", Category = LogCategory.Binding }, "Alex used Stitch."),
-            (new LogFact { Kind = "use", Source = "Alex", Effect = "Potion", Category = LogCategory.Consumable }, "Alex used Potion."),
+            (new LogFact { Kind = "use", Source = "Alex", Effect = "Stitch", Category = LogCategory.Actions }, "Alex used Stitch."),
+            (new LogFact { Kind = "use", Source = "Alex", Effect = "Potion", Category = LogCategory.Actions }, "Alex used Potion."),
             (Hit(2, "Enemy 1", 12), "Alex dealt 12 damage to Enemy 1."),
             (Hit(2, "Enemy 1", 12, critical: true), "Alex dealt 12 critical damage to Enemy 1."),
             (new LogFact { Kind = "dodge", Target = "Alex", Source = "Enemy 1", Category = LogCategory.Combat }, "Alex dodged Enemy 1's attack."),
@@ -167,12 +518,14 @@ internal static class Program
             (Status("loss", 1, "Alex", "Burn", 0), "Alex lost Burn."),
             (new LogFact { Kind = "death", Target = "Enemy 1", TargetId = 2, Category = LogCategory.Combat }, "Enemy 1 died."),
             (new LogFact { Kind = "will", Target = "Alex", Amount = 4, Category = LogCategory.Combat }, "Alex gained 4 Will."),
-            (new LogFact { Kind = "draft_binding", Source = "Alex", Effect = "Stitch", Category = LogCategory.Equipment }, "Alex chose binding Stitch."),
-            (new LogFact { Kind = "upgrade", Source = "Alex", Effect = "Stitch", OtherEffect = "Augment", Category = LogCategory.Equipment }, "Alex upgraded Stitch with Augment."),
-            (new LogFact { Kind = "ascend", Source = "Alex", Effect = "Stitch", OtherEffect = "Ascended Stitch", Category = LogCategory.Equipment }, "Alex ascended Stitch to Ascended Stitch."),
-            (new LogFact { Kind = "draft_vestige", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Equipment }, "Alex chose vestige Test Vestige."),
-            (new LogFact { Kind = "pickup", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Equipment }, "Alex picked up vestige Test Vestige."),
-            (new LogFact { Kind = "drop", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Equipment }, "Alex dropped vestige Test Vestige.")
+            (new LogFact { Kind = "draft_binding", Source = "Alex", Effect = "Stitch", Category = LogCategory.Items }, "Alex chose binding Stitch."),
+            (new LogFact { Kind = "upgrade", Source = "Alex", Effect = "Stitch", OtherEffect = "Augment", Category = LogCategory.Items }, "Alex upgraded Stitch with Augment."),
+            (new LogFact { Kind = "ascend", Source = "Alex", Effect = "Stitch", OtherEffect = "Ascended Stitch", Category = LogCategory.Items }, "Alex ascended Stitch to Ascended Stitch."),
+            (new LogFact { Kind = "draft_vestige", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Items }, "Alex chose vestige Test Vestige."),
+            (new LogFact { Kind = "pickup", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Items }, "Alex picked up vestige Test Vestige."),
+            (new LogFact { Kind = "drop", Source = "Alex", Effect = "Test Vestige", Category = LogCategory.Items }, "Alex dropped vestige Test Vestige."),
+            (new LogFact { Kind = "pickup_consumable", Source = "Alex", Effect = "Healing Potion", Category = LogCategory.Items }, "Alex picked up consumable Healing Potion."),
+            (new LogFact { Kind = "drop_consumable", Source = "Sam", Effect = "Healing Potion", Category = LogCategory.Items }, "Sam dropped consumable Healing Potion.")
         };
         foreach (var test in cases)
         {
@@ -184,17 +537,79 @@ internal static class Program
         var listAudit = new EventJournal();
         var resources = new EventJournal();
         resources.Add(new LogFact { Kind = "currency_gain", Target = "Alex", CurrencyAmount = 3000000000L,
-            Balance = 3000000050L, Effect = "Kwillings", Category = LogCategory.Resources, People = LogPeople.Self });
+            Balance = 3000000050L, Effect = "Kwillings", Category = LogCategory.Currency, People = LogPeople.Self });
         resources.Add(new LogFact { Kind = "currency_loss", Target = "Alex", CurrencyAmount = 50,
-            Balance = 3000000000L, Effect = "Kwillings", Category = LogCategory.Resources, People = LogPeople.Self });
+            Balance = 3000000000L, Effect = "Kwillings", Category = LogCategory.Currency, People = LogPeople.Self });
         resources.Add(new LogFact { Kind = "currency_gain", Target = "Alex", CurrencyAmount = 2,
-            Balance = 4, Effect = "Glyphs", Category = LogCategory.Resources, People = LogPeople.Self });
+            Balance = 4, Effect = "Glyphs", Category = LogCategory.Currency, People = LogPeople.Self });
         rows = resources.Flush();
         Check(rows.Select(e => e.Text).SequenceEqual(new[] { "Alex gained 3000000000 Kwillings. Balance: 3000000050.",
             "Alex lost 50 Kwillings. Balance: 3000000000.", "Alex gained 2 Glyphs. Balance: 4." }),
             "Currency gains, losses and long balances preserve order without netting");
-        Check(rows.All(e => e.Category == LogCategory.Resources && e.People == LogPeople.Self), "Resources retain category and participant filters");
+        Check(rows.All(e => e.Category == LogCategory.Currency && e.People == LogPeople.Self), "Resources retain category and participant filters");
         Check(resources.Flush().Count == 0, "Resource events cannot replay on another flush");
+        resources.Add(Money("Kwillings", 3000000000L, 3000000050L));
+        resources.Add(Money("Glyphs", 2, 4));
+        resources.Add(Money("Kwillings", 25, 3000000075L));
+        var currencyReward = resources.Flush().Single();
+        Check(currencyReward.Text == "Alex gained 3000000025 Kwillings and 2 Glyphs. Balance: 3000000075 Kwillings and 4 Glyphs.",
+            "Reward gains share one entry with long totals and the final balance of each currency");
+        Check(currencyReward.Category == LogCategory.Currency && currencyReward.People == LogPeople.Self,
+            "Combined currency reward retains output filters");
+        Check(resources.Flush().Count == 0, "Combined currency gains cannot replay");
+        resources.Add(Money("Glyphs", 1, 5)); resources.Add(Money("Glyphs", 2, 7));
+        Check(resources.Flush().Single().Text == "Alex gained 3 Glyphs. Balance: 7.", "Repeated gains of one currency sum");
+        resources.Add(Money("Glyphs", 1, 8)); resources.Add(Money("Kwillings", 5, 20, 2));
+        resources.Add(Money("Kwillings", 10, 3000000085L));
+        rows = resources.Flush();
+        Check(rows.Count == 2 && rows[0].Text.Contains("1 Glyphs and 10 Kwillings")
+            && rows[1].Text.StartsWith("Sam gained") && rows[1].People == LogPeople.Allies,
+            "Alternating players share one reward entry per recipient and retain participant filters");
+        resources.Add(Money("Glyphs", 1, 9));
+        resources.Add(new LogFact { Kind = "notification", Effect = "Reward claimed", Category = LogCategory.Progression });
+        resources.Add(Money("Kwillings", 10, 3000000095L));
+        rows = resources.Flush();
+        Check(rows.Count == 2 && rows[0].Text == "Reward claimed" && rows[1].Text.Contains("1 Glyphs and 10 Kwillings"),
+            "Progression notices remain immediate without splitting the collected reward");
+        resources.Add(Money("Glyphs", 1, 10)); resources.Flush();
+        resources.Add(Money("Kwillings", 10, 3000000105L));
+        Check(resources.Flush().Single().Text == "Alex gained 10 Kwillings. Balance: 3000000105.",
+            "Explicit reward completion starts a separate currency summary");
+        var coopRewards = new EventJournal();
+        for (int index = 1; index <= 3; index++)
+        {
+            coopRewards.Add(Money("Kwillings", 10, index * 10));
+            coopRewards.Add(Money("Kwillings", 20, index * 20, 2));
+            coopRewards.Add(new LogFact { Kind = "notification", Effect = "Quest progress " + index, Category = LogCategory.Progression });
+            coopRewards.Add(Money("Glyphs", 2, index * 2));
+            Check(coopRewards.FlushImmediate().Single().Text == "Quest progress " + index,
+                "Quest flush does not publish or split alternating co-op currency gains");
+        }
+        rows = coopRewards.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] {
+            "Alex gained 30 Kwillings and 6 Glyphs. Balance: 30 Kwillings and 6 Glyphs.",
+            "Sam gained 60 Kwillings. Balance: 60." }), "Co-op reward burst retains sums and final balances across presentation flushes");
+        Check(!coopRewards.HasCurrencyGains && coopRewards.Flush().Count == 0, "Published currency summaries are retired exactly once");
+        coopRewards.Add(Money("Kwillings", 10, 10)); coopRewards.Add(Money("Kwillings", 20, 20, 2));
+        coopRewards.Add(new LogFact { Kind = "currency_loss", TargetId = 1, Target = "Alex", Effect = "Kwillings", EffectId = "Kwillings",
+            CurrencyAmount = 5, Balance = 5, Category = LogCategory.Currency, People = LogPeople.Self });
+        rows = coopRewards.FlushImmediate();
+        Check(rows.Count == 2 && rows[0].Text.Contains("gained 10") && rows[1].Text.Contains("lost 5")
+            && coopRewards.HasCurrencyGains, "Spending closes only that player's gains before the loss");
+        coopRewards.Add(Money("Kwillings", 2, 7)); coopRewards.Add(Money("Kwillings", 3, 23, 2));
+        rows = coopRewards.Flush();
+        Check(rows.Count == 2 && rows.Any(e => e.Text == "Sam gained 23 Kwillings. Balance: 23.")
+            && rows.Any(e => e.Text == "Alex gained 2 Kwillings. Balance: 7."),
+            "Another player's reward continues across teammate spending without netting the spender's later gains");
+        var burstClock = new CurrencyBurst();
+        burstClock.Gain(0, false);
+        Check(!burstClock.Due(.49f) && burstClock.Due(.5f), "Currency burst completes after its own half-second quiet period");
+        burstClock.Gain(.4f, true);
+        Check(!burstClock.Due(.8f) && burstClock.Due(.91f), "A later gain extends the quiet period across players");
+        burstClock.Gain(1.9f, true);
+        Check(burstClock.Due(2f), "Continuous rewards publish at the two-second bound");
+        burstClock.Gain(10f, false);
+        Check(!burstClock.Due(10.1f), "New reward burst resets the previous collection deadline");
         for (int id = 1; id <= 3; id++) listAudit.Add(Status("loss", id, "Enemy " + id, "Threaded", 0));
         Check(listAudit.Flush().Single().Text == "Enemy 1, Enemy 2, and Enemy 3 lost Threaded.", "Three-subject status list uses natural conjunction");
         listAudit.Add(Status("gain", 1, "Alex", "Burn", 5)); listAudit.Add(Status("gain", 1, "Alex", "Frostbite", 4));
@@ -202,12 +617,12 @@ internal static class Program
         Check(listAudit.Flush().Single().Text == "Alex gained +5 Burn, +4 Frostbite, and +1 Threaded.", "Three-effect status list uses natural conjunction");
         var notifications = new EventJournal();
         notifications.Add(new LogFact { Kind = "notification", Effect = "Level up", Category = LogCategory.Progression, People = LogPeople.Self });
-        notifications.Add(new LogFact { Kind = "notification", Effect = "Find the pages\n3 / 4", Category = LogCategory.Quests, People = LogPeople.Self });
+        notifications.Add(new LogFact { Kind = "notification", Effect = "Find the pages\n3 / 4", Category = LogCategory.Progression, People = LogPeople.Self });
         notifications.Add(new LogFact { Kind = "notification", Effect = "Level up", Category = LogCategory.Progression, People = LogPeople.Self });
         rows = notifications.Flush();
         Check(rows.Select(e => e.Text).SequenceEqual(new[] { "Level up", "Find the pages\n3 / 4", "Level up" }),
             "Presented banners preserve text, progress counts, ordering and later repeated notifications");
-        Check(rows.Select(e => e.Category).SequenceEqual(new[] { LogCategory.Progression, LogCategory.Quests, LogCategory.Progression }),
+        Check(rows.Select(e => e.Category).SequenceEqual(new[] { LogCategory.Progression, LogCategory.Progression, LogCategory.Progression }),
             "Notification categories survive journal collection for independent filtering");
         Check(rows.All(e => e.People == LogPeople.Self) && rows.Select(e => e.Id).Distinct().Count() == 3,
             "Passive notifications retain self eligibility and individual stable history IDs");
@@ -226,7 +641,14 @@ internal static class Program
         Check(spawns.Flush().Count == 0, "Incoming-spawn batch is not replayed by later flushes");
         var turns = new TurnAnnouncementState();
         Check(!turns.ForecastReady("arena:5"), "Forecast waits for real turn announcement");
-        Check(turns.Player("arena:5") && turns.ForecastReady("arena:5"), "Real turn enables subsequent forecast");
+        Check(turns.StartPlayer("arena:5") && !turns.ForecastReady("arena:5"), "Turn setup announces the number without enabling the forecast");
+        Check(!turns.StartPlayer("arena:5"), "Repeated setup phase does not duplicate the turn number");
+        var setupLog = new EventJournal();
+        setupLog.Add(new LogFact { Kind = "notification", Effect = "Turn 5", Category = LogCategory.Combat });
+        setupLog.Add(Hit(2, "Enemy 1", 50, "Smite"));
+        var setupRows = setupLog.Flush();
+        Check(setupRows[0].Text == "Turn 5" && setupRows[1].Text.Contains("50 damage"), "Turn number precedes turn-start damage in journal delivery");
+        Check(!turns.Player("arena:5") && turns.ForecastReady("arena:5"), "Actionable player phase enables the forecast without repeating the turn number");
         Check(!turns.Player("arena:5"), "Repeated player phase does not duplicate turn event");
         Check(turns.Completed("arena:5", true), "Confirmed end is announced");
         Check(!turns.Completed("arena:5", true), "Duplicate confirmed end is silent");
@@ -241,6 +663,11 @@ internal static class Program
         turns.Seed("arena:6", false, true, true);
         Check(!turns.Enemy("arena:6"), "Enemy-phase reconnect does not manufacture enemy turn event");
         Check(turns.Player("other-arena:6"), "Arena identity separates same-numbered turns");
+        turns.Seed("arena:7", false, false, false, starting: true);
+        Check(!turns.StartPlayer("arena:7") && !turns.ForecastReady("arena:7"), "Reconnect during setup seeds the announcement silently but keeps forecast locked");
+        Check(!turns.Player("arena:7") && turns.ForecastReady("arena:7"), "Setup reconnect becomes ready without replaying the turn announcement");
+        Check(turns.StartPlayer("arena:8") && !turns.ForecastReady("arena:8"), "A subsequent setup invalidates the previous turn's readiness");
+        Check(!turns.ForecastReady("arena:8"), "Combat ending during setup never becomes forecast-ready");
         var turnLog = new EventJournal();
         turnLog.Add(new LogFact { Kind = "notification", Category = LogCategory.Combat, People = LogPeople.Self,
             Effect = Loc.T("incoming.turn", new { turn = 5 }) });

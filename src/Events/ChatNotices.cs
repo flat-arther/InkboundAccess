@@ -34,7 +34,7 @@ namespace InkboundAccess.Events
                         && string.Equals(arg.value, localPlayerName, StringComparison.Ordinal)) return null;
             return new LogFact {
                 Kind = "notification", Effect = TextUtil.StripRichText(localize(notice)),
-                Category = notice.textKey == MsgLocKey.RunQuestAbandoned.GetKey() ? LogCategory.Quests : LogCategory.Progression,
+                Category = notice.textKey == MsgLocKey.MutatorActivated.GetKey() ? LogCategory.Exploration : LogCategory.Progression,
                 People = level ? LogPeople.Allies : LogPeople.Self,
             };
         }

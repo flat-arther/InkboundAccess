@@ -81,10 +81,8 @@ namespace InkboundAccess.Exploration
                 for (int i = 0; i < Sounds.Length; i++)
                 {
                     float t = Mathf.Clamp01(1 - Distances[i] / range);
-                    // The WAVs have identical stereo channels. Miniaudio balances those;
-                    // WotR downmixes to mono and uses constant-power pan (0.707 per ear
-                    // for N/S, 1 for E/W). Preserve that balance without changing shared audio.
-                    Volumes[i] = t * t * _volume.Value * (i < 2 ? .70710677f : 1f);
+                    // The shared backend supplies equal-power gains for every direction.
+                    Volumes[i] = t * t * _volume.Value;
                 }
                 if (!_playing)
                 {

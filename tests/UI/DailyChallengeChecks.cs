@@ -47,6 +47,13 @@ public static class DailyChallengeChecks
         Call("BeginLoading");
         Call("SyncDetails");
         Check(manager.FocusedWidget == button, "Background update stole modal focus");
+        Adapter.GetMethod("RefreshFinished", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { null, 2 });
+        Check(!(bool)Field("_pending").GetValue(null) && rows.Count == 1 && rows[0].Item1 == "unavailable",
+            "A missing-data completion must replace loading with the unavailable result");
+        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
+        var updates = (HashSet<Action>)lifecycle.GetField("Updates", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        Check(System.Linq.Enumerable.Any(updates, action => action.Method.DeclaringType == Adapter && action.Method.Name == "Tick"),
+            "A missing-data completion must schedule its accessible update without another visual event");
         Call("Shutdown");
         Check(root.Destroyed && !(bool)Field("_pending").GetValue(null) && rows.Count == 0,
             "Shutdown retained panel or pending data");

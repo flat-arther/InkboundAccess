@@ -1,5 +1,24 @@
 # Keyboard input and remapping
 
+Global review shortcuts: Alt+1 selects Player, Alt+2 Scanner, Alt+3 Navigation cursor,
+and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt+Minus Chat,
+and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed
+gestures also work in dialogs and text fields; see [Review buffers](buffers.md).
+
+Space (`BindingReadPreview`) reads the temporary hazards and beneficial effects covering the
+character when no binding is being aimed. It includes source, shape, dimensions, compass bearing
+for directional shapes, damage/effect and affected names. While aiming it repeats the short binding
+preview. Shift+Space (`BindingReadDetailedPreview`) repeats the detailed binding preview, including
+predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
+menus retain their own Space activation. See [Movement](movement.md).
+
+Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
+normal typing, selection, clipboard and cursor commands. Up/Down stay editing commands while
+the field is active; use Tab/Shift+Tab to leave it. A newline-only insertion preserves the selection.
+Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors all
+read their character limits from their corresponding native input field; zero means unlimited.
+The same limit applies to typing and paste, including selection replacement.
+
 During the first combat's short movement lesson, the current Read movement binding
 (default R) advances to anchor return. The current Return to anchor binding (default
 Alt+R), followed by confirmed native anchor position, releases the temporary gate on
@@ -14,7 +33,7 @@ remain in chronological history. No tutorial-specific shortcut is added.
 See [Tutorials](tutorials.md).
 
 F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
-Audio glossary, Reset settings and Close buttons reached with Tab/Shift+Tab. Escape clears
+Audio glossary and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
 an active search before cancelling the current dropdown or closing the panel. Closing restores
 the previous focus. Holding F12 does not
 reopen or duplicate the panel. The Controls branch supports immediate rebinding, unbinding and
@@ -37,6 +56,11 @@ report that no anchor is available. R reports unlimited movement outside combat.
 Scanner item review uses M/Shift+M; the old R scanner-repeat action is removed.
 All of these gameplay actions use the existing GameActions remapping mechanism.
 
+End or apostrophe (`'`) reads the scanner selection's distance and direction
+(`ScannerTargetPosition`). Shift+End or Shift+apostrophe uses the other distance origin
+(`ScannerAlternateTargetPosition`): character when scanner distances use the cursor,
+cursor when they use the character. Both binding slots are remappable. See [Scanner](scanner.md).
+
 F8 opens or closes the online [Feedback form](feedback.md). The editor uses Enter
 for newlines and Tab/Shift+Tab to reach replay, Submit and Cancel; Escape cancels.
 F8 follows the native default and is a fixed global mod gesture, outside GameActions.
@@ -56,12 +80,12 @@ Game View's Tab order is gameplay, Equipment, Party, then the [Menu list](hud-me
 includes Chat, Events and an always-present End turn button/status as its last row.
 
 F4 opens the [cosmetic store](store.md) (`OpenStore`); its configured chord or Escape closes it.
-The panel has a catalogue tree, type/aspect/ownership filters and Close. Focus previews visually;
+The panel has a catalogue tree and type/aspect/ownership filters. Focus previews visually;
 Enter on an available item opens purchase confirmation. Object sonar is configured through F12.
 
 F2 opens [Player Stats](player-stats.md) from gameplay or equipment focus
 (`OpenPlayerStats`). The configured chord or Escape closes it. Up/Down browse its
-stat tree, Right/Left expand or collapse categories, and Tab moves to Close.
+stat tree and Right/Left expand or collapse categories.
 
 Focused bindings, ascensions, augments, vestiges, consumables and trinkets use
 [custom item buffers](item-buffers.md) through the existing Alt review controls.
@@ -94,7 +118,7 @@ typing/paste, Enter to redeem, Tab between controls and Escape to close while ed
 
 [Review buffers](buffers.md) use global Alt+Left/Right to cycle buffers, Alt+Up/Down to review
 entries, and Alt+Home/End for the first/last entry. They work through trapped dialogs without
-moving focus. Sources are Interface, Player, Review cursor (scanner selection), Navigation cursor,
+moving focus. Sources are Interface, Player, Scanner, Navigation cursor,
 individual hazards/auras and Run details. Movement appears only in Player, remaining before total.
 
 Speech readouts always queue without requesting interruption. Shared input dispatch silences the screen
@@ -109,12 +133,15 @@ legacy slot. Key names are Input System `Key` values.
 
 The two-slot format is `{"GameActions":{"ActionId":{"Binding1":{"Key":"F1"},"Binding2":{"Key":"F2"}}}}`.
 Either slot can be `false` to unbind it; omitting a slot keeps its default. Legacy single-chord entries
-remain Binding 1. F12 edits apply immediately, including shortcuts copied to other UI scopes;
+remain the primary binding. Mod Settings calls the slots Primary binding and Secondary binding
+and includes both current chords in each action's label. Symbol keys use localized words such as
+Backslash and Left bracket in shortcut readouts; numpad keys retain their Numpad prefix.
+F12 edits apply immediately, including shortcuts copied to other UI scopes;
 manual file edits still require reload/restart. Reset controls removes only known action overrides,
 preserving unknown actions and unrelated JSON properties.
 
 In Game View, WASD keeps compass movement while aiming. Arrows explore with the cursor both inside
-and outside combat. Home or `/` (Binding 1 / Binding 2 of `ScannerMoveToTarget`) places it on the
+and outside combat. Home or `/` (primary / secondary binding of `ScannerMoveToTarget`) places it on the
 scanner selection; while aiming at a unit, it attaches aim until arrows release it for ground aiming.
 Backspace travels toward the cursor without interaction; C returns it to the character and resumes following.
 The scanner's Valid targets category is available through Ctrl+Page Up/Down while aiming, with
@@ -122,10 +149,18 @@ Page Up/Down browsing and the same Home or `/` placement. Period and Shift+perio
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
-Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Shift+X describes the scanner target, Space reads binding results, and Ctrl+Space ends the turn. Shift+K is unbound,
+Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. Shift+X is reserved for visual descriptions. Shift+K is unbound,
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.
+J (`PingCharacter`), Shift+J (`PingCursor`) and Alt+J (`PingScanner`) send party pings from the
+character, navigation cursor and scanner selection. Ctrl+Enter (`PingEquipment`) pings the focused
+binding, consumable or vestige from any screen exposing its shared item context and a valid
+native instance. The action is absent from data-only previews, new-binding drafts and augment
+drafts, and remains on valid consumable/vestige drafts. Trinket Ctrl+Enter Favorite is unchanged.
+Shift+P (`CursorModeToggle`) switches grid/polar aiming.
+These controls are remappable; see [Multiplayer pings](pings.md) for chat history and review buffers.
+
 Ctrl+Space uses the native End turn / Resume turn flow, including the remaining-Will warning.
 Confirmed actions announce Turn ended / Turn resumed; co-op end feedback hints at resuming while
 it remains available. Turn starts and enemy phases are Events entries; forecasts omit turn numbers.
@@ -135,13 +170,15 @@ See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-t
 [hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
 audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
 The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
-Configure shared sonar modes and category overrides through F12.
+Configure sonar profiles and independent focus, loop and tracking preferences through F12.
+Tracking follows scanner focus automatically when enabled for that category; no separate key is needed.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
 1â€“5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
 (`UseConsumable1` / `UseConsumable2`). Tree rows activate on Enter/Space; consumable slots use
-Shift+Up/Down to exchange adjacent occupied slots and Delete to drop through the game handler.
+Shift+Up/Down to exchange adjacent occupied slots. Delete drops the focused consumable or vestige
+when the game allows it.
 
 The [Party tree](party-hud.md) follows Equipment in Tab order. Right/Left expand teammate builds;
 your own entry expands into [Tracked quests](objectives.md). Enter on a tracked quest opens it in
@@ -153,9 +190,9 @@ use Up/Down, Enter/Space for native buttons and checkboxes, and Tab to enter/lea
 
 Scanner category cycling (Ctrl+Page Up/Down) includes Quest interactions after Environment.
 Scanner and cursor object readouts announce the current native quest/dialogue marker after the
-object label. Existing Page keys, R, Home or /, Shift+X and K retain their usual review/placement roles.
+object label. Existing Page keys, R, Home or / and K retain their usual review/placement roles.
 
-In [Trinkets](trinkets.md), Tab/Shift+Tab move between the main tree, Favorites and Close.
+In [Trinkets](trinkets.md), Tab/Shift+Tab move between the main tree and Favorites.
 Up/Down browse; Right/Left expand/collapse tree categories and navigate parents.
 Home/End move within a tree level, Ctrl+Home/End to the first/last visible tree row;
 Favorites uses Home/End for its endpoints. Shared Page Up/Down navigation remains available.

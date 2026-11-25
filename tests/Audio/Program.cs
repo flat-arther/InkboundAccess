@@ -102,6 +102,23 @@ static class Program
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             var loop = new PlaybackOptions { Loop = true };
+            foreach (var id in new[] { "HazardBedLeft", "HazardBedRight" })
+            {
+                float pan = id == "HazardBedLeft" ? -.5f : .5f;
+                manager.SetVolume(id, .7f);
+                Check(manager.Play(id, new PlaybackOptions { Loop = true, Pan = pan, Pitch = 1 }), "Bed loop starts");
+                var bed = ManagedSound(manager, id);
+                foreach (float pitch in new[] { 2f, 4f, 1f })
+                {
+                    manager.SetPitch(id, pitch);
+                    manager.Tick();
+                    Near(bed.Pitch, pitch);
+                    Near(bed.Volume, .7f);
+                    Near(bed.Pan, pan);
+                    Check(bed.IsPlaying && bed.Looping, "Pitch changes preserve the bed loop and steady volume");
+                }
+                manager.Stop(id);
+            }
             Check(manager.Play("ObjectEnter", loop), "Managed cue plays");
             Check(!manager.Play("ObjectEnter", new PlaybackOptions { SkipIfPlaying = true }), "SkipIfPlaying preserves playback");
             manager.SetTagVolume("General", .3f);
@@ -176,6 +193,39 @@ static class Program
             manager.PlayVoiceAt("right", "ObjectEnter", new Vector3(6, 0, 0), .8f, fixedLoop);
             manager.StopTag("General"); Check(!rightVoice.IsPlaying, "Tag stop reaches independent voices");
             manager.ReleaseVoice("right"); manager.ReleaseVoice("right");
+            var bands = new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0), CompassPitchBands = true };
+            Check(manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, -10), 1, bands), "Banded voice starts");
+            var bandVoice = VoiceSound(manager, "bands");
+            foreach (float z in new[] { -10f, -2f, -.25f, -.101f, -.1f, -.05f, 0, .25f, 2f, 10f })
+            {
+                manager.UpdateVoicePosition("bands", new Vector3(2, 0, z)); manager.Tick();
+                Near(bandVoice.Pitch, MathF.Pow(2, (z < -.1f ? -4 : 0) / 12f));
+                Check(manager.IsVoicePlaying("bands"), "Moving between pitch bands preserves playback");
+            }
+            manager.StopVoice("bands");
+            bands.Pitch = 1.03f;
+            manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, 10), 1, bands);
+            Near(bandVoice.Pitch, 1.03f);
+            manager.UpdateVoicePosition("bands", new Vector3(0, 0, -10)); manager.Tick();
+            Near(bandVoice.Pitch, 1.03f * MathF.Pow(2, -4f / 12));
+            manager.StopVoice("bands");
+            bands.Pitch = 1;
+            listener = new Vector3(0, 0, 0);
+            manager.PlayVoiceAt("snapshot", "ObjectEnter", new Vector3(3, 0, -10), 1,
+                new PlaybackOptions { Loop = true, CompassPitchBands = true, SnapshotPosition = true });
+            var snapshot = VoiceSound(manager, "snapshot");
+            float snapshotPitch = snapshot.Pitch, snapshotPan = snapshot.Pan, snapshotVolume = snapshot.Volume;
+            listener = new Vector3(100, 0, 100);
+            manager.UpdateVoicePosition("snapshot", new Vector3(-10, 0, 10)); manager.Tick();
+            Near(snapshot.Pitch, snapshotPitch); Near(snapshot.Pan, snapshotPan); Near(snapshot.Volume, snapshotVolume);
+            Check(snapshot.IsPlaying, "Snapshot pulse preserves its original pitch and position while listener/source move");
+            manager.ReleaseVoice("snapshot");
+            Check(!manager.IsVoicePlaying("bands") && !manager.IsVoicePlaying("missing"), "Stopped and missing voices do not block groups");
+            manager.StopVoice("missing");
+            manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, 6), 1, fixedLoop);
+            Near(bandVoice.Pitch, MathF.Pow(2, .5f));
+            manager.ReleaseVoice("bands");
+            Check(!manager.IsVoicePlaying("bands"), "Released voice no longer blocks its group");
             Throws<ArgumentException>(() => manager.Play("NotInCatalog"));
             manager.Queue("ObjectEnter", 10000, loop);
             manager.Dispose();

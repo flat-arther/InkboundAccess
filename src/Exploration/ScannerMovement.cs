@@ -67,7 +67,6 @@ namespace InkboundAccess.Exploration
             if (item.In("items") && Screens.ModTutorialScreen.BlockCommit()) return;
             var entity = new EntityHandle(item.Id);
             WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, true));
-            NavigationCursor.Announce(Loc.T("nav.interacting", new { name = item.SpokenName }));
         }
 
         private static bool AllowedPoint(FixVec2 point, RunSimSystem.Components comps)
@@ -106,6 +105,8 @@ namespace InkboundAccess.Exploration
                     {
                         navigation.Approaches(entity, start, Goals);
                         if (Goals.Count == 0) Goals.Add(_targetPosition);
+                        navigation.ProjectApproaches(Goals, InteractableHelper.GetInteractionDistance(entity,
+                            comps.entityDbRo.GetEntityType(entity), true, comps.worldStateRo, comps.assetLibrary));
                         Goals.RemoveAll(p => !ObjectRange(comps, entity, p));
                     }
                 }

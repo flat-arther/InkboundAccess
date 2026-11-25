@@ -25,7 +25,6 @@ namespace InkboundAccess.Screens
         private static Dialog _resume, _name;
         private static EditBox _nameBox;
         private static ResumeRunInfo.RunDescription _run;
-        private static bool _usable;
 
         private static void Build(MainMenuScreenVisual visual)
         {
@@ -58,7 +57,7 @@ namespace InkboundAccess.Screens
                     return label.Length > 0 ? label : GameText.UI("UI_MainMenu_DLCUpsell"); }),
             }.Mirror(visual.dlcUpsellButton));
             _root.Add(new StaticText("mainmenu:version") { Label = new Dynamic<string>(() => GameText.Of(visual.versionLocEvent)) });
-            _usable = Usable(visual);
+            ScreenLifecycle.Track(_visual, _root);
             manager.Add(_root);
             Sync();
         }
@@ -106,18 +105,11 @@ namespace InkboundAccess.Screens
         /// </summary>
         private static bool Usable(MainMenuScreenVisual visual) => visual != null && visual.IsVisible() && visual.IsInteractable();
 
-        /// <summary>Per frame: follows the Resume Run panel and whether the screen is usable.</summary>
-        private static void Sync()
+        /// <summary>Follows native resume/name operations without polling visibility.</summary>
+        internal static void Sync()
         {
             if (_visual == null) return;
-            bool usable = Usable(_visual);
-            if (usable != _usable)
-            {
-                _usable = usable;
-                _root?.Refresh();
-                _resume?.Refresh();
-                _name?.Refresh();
-            }
+
             bool resumeOpen = _visual.IsVisible() && _visual.resumeRunUI.gameObject.activeSelf;
             if (resumeOpen && _resume == null) ShowResume();
             else if (!resumeOpen && _resume != null) CloseResume();
@@ -167,6 +159,7 @@ namespace InkboundAccess.Screens
                     ui.OnExitedResumeRunUI?.Invoke();
                 });
             });
+            ScreenLifecycle.Track(_visual, _resume);
             manager.Add(_resume);
         }
 
@@ -237,9 +230,9 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Fallback(GameText.Of(container.titleLocEvent), "main_menu.character_name")),
                 AlwaysEdit = true,
+                Multiline = false,
                 EnterToCommit = false,
                 MaxCharacters = limit > 0 ? limit : (int?)null,
-                Description = new Dynamic<string>(() => GameText.UI("UI_MainMenu_NameWarning")),
             };
             _nameBox.SetText(container.Text);
             _nameBox.SetFocusSound(() => container.Button.PlayHoverAudio());
@@ -257,6 +250,7 @@ namespace InkboundAccess.Screens
                 if (e.When == EventWhen.Before) e.Prevent();
                 CloseNameDialog();
             });
+            ScreenLifecycle.Track(_visual, _name);
             manager.Add(_name);
         }
 
@@ -312,8 +306,8 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(MainMenuScreenVisual), "Update")]
-        private static void UpdatePostfix(MainMenuScreenVisual __instance) => Guard("Update", () =>
+        [HarmonyPatch(typeof(MainMenuScreenVisual), nameof(MainMenuScreenVisual.CloseResumeRunUI))]
+        private static void ResumeClosed(MainMenuScreenVisual __instance) => Guard("Resume closed", () =>
         {
             if (__instance == _visual) Sync();
         });

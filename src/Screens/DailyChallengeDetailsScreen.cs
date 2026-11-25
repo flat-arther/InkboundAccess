@@ -25,8 +25,6 @@ namespace InkboundAccess.Screens
         private static readonly List<(string Id, string Text)> Rows = new List<(string, string)>();
         private static readonly Dictionary<string, ShinyShoe.Ares.SharedSOs.TrinketData> Trinkets = new Dictionary<string, ShinyShoe.Ares.SharedSOs.TrinketData>();
         private static EntityHandle _owner;
-        private static readonly Dictionary<Widget, (string, string, bool, bool)> States =
-            new Dictionary<Widget, (string, string, bool, bool)>();
 
         private static void Guard(Action action)
         {
@@ -53,7 +51,7 @@ namespace InkboundAccess.Screens
             _pending = true;
             UIManager.Instance.Batch(() =>
             {
-                foreach (var row in _details.GetChildren()) States.Remove(row);
+
                 _details.ReplaceChildren(new[] { new StaticText(_details.Id + ":loading")
                 { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) } });
             });
@@ -100,8 +98,6 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !_visual.leaderboardButton.gameObject.activeInHierarchy),
                 Enabled = new Dynamic<bool>(() => Ready && !_pending && _visual.leaderboardButton.CanBeActivated()),
             });
-            _root.Add(new Button("daily-challenge:close", Close)
-            { Label = new Dynamic<string>(() => GameText.DialogOption("Close")) }.Mirror(visual.xButton));
             _root.Bind(new InkboundAccess.Input.InputBinding
             {
                 Id = "Cancel", Key = UnityEngine.InputSystem.Key.Escape,
@@ -109,6 +105,7 @@ namespace InkboundAccess.Screens
                 Action = e => { e.Prevent(); Close(); },
             });
             SyncDetails();
+            ScreenLifecycle.Track(visual, _root);
             UIManager.Instance.Add(_root, focusTarget: _players);
         }
 
@@ -127,7 +124,7 @@ namespace InkboundAccess.Screens
                 if (row.IndexInParent != i) _details.ReorderChild(row, i);
             }
             foreach (var row in _details.GetChildren())
-                if (!wanted.Any(id => id == row.Id)) { States.Remove(row); _details.Remove(row, destroy: true); }
+                if (!wanted.Any(id => id == row.Id)) { _details.Remove(row, destroy: true); }
             if (focus != null) UIManager.Instance.RestoreFocus(_details, focus, announce: false);
             _dirty = false;
         }
@@ -140,12 +137,6 @@ namespace InkboundAccess.Screens
             {
                 if (_dirty && !_pending) SyncDetails();
                 if (!_pending && !_players.IsOpen) _players.SetValue(_playerCount, silent: true);
-                foreach (var widget in _root.Walk())
-                {
-                    var state = (widget.GetLabel(), widget.GetValue(), widget.IsHidden(), widget.IsEnabled());
-                    if (States.TryGetValue(widget, out var old) && old == state) continue;
-                    States[widget] = state; widget.Refresh();
-                }
             });
         }
 
@@ -153,7 +144,7 @@ namespace InkboundAccess.Screens
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _visual = null; _players = null; _details = null;
-            _playerCount = 0; _pending = _dirty = _closing = false; Rows.Clear(); States.Clear();
+            _playerCount = 0; _pending = _dirty = _closing = false; Rows.Clear();
             Trinkets.Clear(); _owner = EntityHandle.InvalidEntity;
         }
 
@@ -204,6 +195,7 @@ namespace InkboundAccess.Screens
             if (_visual != visual || _closing || (!_pending && _playerCount != 0)) return;
             _playerCount = playerCount; _pending = false;
             Rows.Clear(); Rows.Add(("unavailable", Loc.T("daily_challenge.unavailable"))); _dirty = true;
+            ScreenLifecycle.Schedule(Tick);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DailyChallengeDetailsScreen), "OnRegisterVisual")]

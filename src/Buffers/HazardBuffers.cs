@@ -51,10 +51,15 @@ namespace InkboundAccess.Buffers
             }
         }
 
-        private static List<Hazard> Find(WorldState.IReadonly inspectionWorld)
+        internal static IReadOnlyList<string> ObjectLines(ScanItem item)
+        {
+            var hazard = Find(GameBufferSources.World, coveringOnly: false).Find(h => h.Key == item.HazardKey);
+            return hazard == null ? Array.Empty<string>() : Lines(hazard);
+        }
+
+        private static List<Hazard> Find(WorldState.IReadonly inspectionWorld, bool coveringOnly = true)
         {
             var hazards = new List<Hazard>();
-            var app = WorldModel.Application;
             var local = GameBufferSources.Player;
             var units = inspectionWorld.GetUnitCombatDBRo();
             var zone = units.GetCombatZoneEntityHandle(local);
@@ -64,8 +69,9 @@ namespace InkboundAccess.Buffers
             foreach (var threat in ThreatZones.Collect(inspectionWorld, local).OrderBy(z => z.Owner.Handle))
             {
                 var intent = threat.Intent;
-                if (!intent.Hits || (threat.TeamWide && !TeamThreats.Affects(threat, local, inspectionWorld, out var unused))) continue;
-                var name = GameText.Key(intent.Ability.NameKey);
+                if (coveringOnly && (!intent.Hits || (threat.TeamWide && !TeamThreats.Affects(threat, local, inspectionWorld, out var unused)))) continue;
+                var name = threat.Unit?.IsCombatZoneBlight == true
+                    ? ThreatZones.Label(threat, inspectionWorld) : GameText.Key(intent.Ability.NameKey);
                 if (string.IsNullOrWhiteSpace(name)) name = IncomingThreats.SourceName(threat.Owner, inspectionWorld);
                 int turn = combat.GetTurnPhaseStateMachineRo().GetCurrentTurn();
                 hazards.Add(new Hazard { Key = "hazard:" + threat.Owner.Handle + ":" + intent.Ability.Guid + ":" + turn,
@@ -73,13 +79,13 @@ namespace InkboundAccess.Buffers
             }
             foreach (var aura in AuraZones.Collect(inspectionWorld, local).OrderBy(a => a.Owner.Handle))
             {
-                if (!AuraZones.Affects(aura, local, inspectionWorld)) continue;
+                if (coveringOnly && !AuraZones.Affects(aura, local, inspectionWorld)) continue;
                 hazards.Add(new Hazard { Key = aura.Key, Owner = aura.Owner, Creator = aura.Creator,
                     Aura = aura.Aura, AuraZone = aura, Name = GameText.Key(aura.Aura.NameKey), Shape = aura.Shape });
             }
             var position = inspectionWorld.GetWorldBoardDBRo().GetEntityPosition(local);
             foreach (var spawn in IncomingSpawns.Collect(inspectionWorld, local))
-                if (spawn.Shape.Contains(new Point(position.X.ToFloat(), position.Y.ToFloat())))
+                if (!coveringOnly || spawn.Shape.Contains(new Point(position.X.ToFloat(), position.Y.ToFloat())))
                     hazards.Add(new Hazard { Key = spawn.Key, Owner = spawn.Owner, Spawn = spawn,
                         Name = IncomingSpawns.Name(spawn.Owner, inspectionWorld, local), Shape = spawn.Shape });
             return hazards;
@@ -88,45 +94,84 @@ namespace InkboundAccess.Buffers
         private static bool Affects(Hazard hazard, EntityHandle target, WorldState.IReadonly world)
         {
             if (hazard.Ability != null)
-                return (hazard.Ability.GetTargetInfo().GetRangeMode() != RangeMode.TeamImmediate
-                    || TeamThreats.Eligible(hazard.Owner, target, hazard.Ability, world, out var unused))
+                return TeamThreats.Eligible(hazard.Owner, target, hazard.Ability, world, out var unused)
                     && AIIntentUISystemHelper.HasPredictedTargetInRange(world, hazard.Owner, target, hazard.Ability.GetTargetInfo(), hazard.Target);
             return AuraZones.Affects(hazard.AuraZone, target, world);
         }
 
+        private static List<EntityHandle> AffectedTargets(Hazard hazard, WorldState.IReadonly world, EntityHandle local)
+        {
+            var units = world.GetUnitCombatDBRo();
+            var board = world.GetWorldBoardDBRo();
+            var zone = units.GetCombatZoneEntityHandle(local);
+            return units.GetUnits()
+                .Where(target => !units.GetIsDead(target) && !units.IsPreSpawned(target)
+                    && !units.GetIsDespawned(target) && !units.GetIsUnitSuspended(target)
+                    && units.GetCombatZoneEntityHandle(target) == zone && board.GetHasEntity(target)
+                    && Affects(hazard, target, world))
+                .OrderBy(target => target == local ? 0 : units.GetTeam(target).HasFlag(Team.Friendly) ? 1 : 2)
+                .ThenBy(target => target.Handle).ToList();
+        }
+
         private static IReadOnlyList<string> Lines(Hazard hazard)
         {
-            if (hazard.Spawn != null) return new[] { Loc.T("spawns.description") };
+            var world = new WorldState();
+            WorldModel.Application.WorldClient.GetPredictedWorldStateCopy(world);
+            return Lines(hazard, world, includeCursor: true);
+        }
+
+        internal static IReadOnlyList<string> ThreatLines(ThreatZones.Zone threat, WorldState world)
+            => Lines(new Hazard { Owner = threat.Owner, Ability = threat.Intent.Ability,
+                Target = threat.Target, Shape = threat.Shape }, world, includeCursor: false);
+
+        internal static IReadOnlyList<string> AuraLines(AuraZones.Zone aura, WorldState world)
+            => Lines(new Hazard { Owner = aura.Owner, Creator = aura.Creator, Aura = aura.Aura,
+                AuraZone = aura, Shape = aura.Shape }, world, includeCursor: false);
+
+        private static IReadOnlyList<string> Lines(Hazard hazard, WorldState world, bool includeCursor)
+        {
+            if (hazard.Spawn != null) return new[] { Geometry(hazard.Shape), Loc.T("spawns.description") };
             var app = WorldModel.Application;
-            var world = GameBufferSources.World;
             GameText.Localization = app.GetLocalizationRo();
-            var affected = GameBufferSources.Party(world).Where(target => Affects(hazard, target, world)).ToList();
+            var affected = AffectedTargets(hazard, world, GameBufferSources.Player);
             bool teamWide = hazard.Ability?.GetTargetInfo().GetRangeMode() == RangeMode.TeamImmediate;
             var lines = new List<string> { hazard.Aura != null ? ZoneShapeText.Describe(hazard.Shape, aura: true)
-                    : teamWide ? Loc.T("threat.team_wide") : Geometry(hazard.Shape, hazard.Ability.GetTargetInfo()),
-                affected.Count == 0 ? Loc.T("buffers.affects_none") : Loc.T("buffers.affects", new
-                { names = Message.Join("\n", affected.Select(target => Message.Raw(GameBufferSources.PartyName(target, world))).ToArray()) }) };
+                    : teamWide ? Loc.T("threat.team_wide") : Geometry(hazard.Shape, hazard.Ability.GetTargetInfo()) };
+            var intent = new IncomingThreats.Intent { Owner = hazard.Owner, Ability = hazard.Ability };
+            var targets = affected.Select(target => new PreviewReadout.Target { Id = target.Handle,
+                Name = GameBufferSources.PartyName(target, world), Result = hazard.Ability == null ? Loc.T("zones.affected")
+                    : CursorZones.DamageAtCursor(intent, world, target, affectedFallback: true) }).ToList();
+            if (targets.Count == 0) lines.Add(Loc.T("buffers.affects_no_units"));
+            else lines.AddRange(new PreviewReadout().Entries(targets, repeat: true));
             if (hazard.Ability != null)
             {
-                if (teamWide) lines.Add(TeamThreats.Description(new ThreatZones.Zone { Owner = hazard.Owner,
-                    Intent = new IncomingThreats.Intent { Ability = hazard.Ability }, Target = hazard.Target }, world));
+                if (includeCursor && !teamWide)
+                {
+                    var player = GameBufferSources.Player;
+                    var board = world.GetWorldBoardDB();
+                    var position = board.GetEntityPosition(player);
+                    // This world is an isolated copy. Restore actual coverage before descriptions.
+                    try
+                    {
+                        board.SetEntityPosition(player, NavigationCursor.Position);
+                        if (Affects(hazard, player, world))
+                        {
+                            string result = CursorZones.DamageAtCursor(intent, world, player, affectedFallback: true);
+                            if (result != targets.Find(target => target.Id == player.Handle)?.Result)
+                                lines.Add(Loc.T("buffers.cursor_damage", new { damage = result }));
+                        }
+                    }
+                    finally { board.SetEntityPosition(player, position); }
+                }
+                if (teamWide)
+                {
+                    var threat = new ThreatZones.Zone { Owner = hazard.Owner, Intent = intent, Target = hazard.Target };
+                    bool independent = affected.Count > 0 && affected.All(target => TeamThreats.Eligible(hazard.Owner,
+                        target, hazard.Ability, world, out bool value) && value);
+                    lines.Add(Message.Join("\n", Message.Raw(TeamThreats.Timing(threat, world)),
+                        Message.Raw(TeamThreats.Movement(independent))).Resolve());
+                }
                 lines.Add(GameBufferSources.AbilityDescription(hazard.Ability, hazard.Owner, world));
-                // Native damage evaluation receives a copy, retaining the existing distance-scaling fix.
-                var copy = new WorldState();
-                app.WorldClient.GetPredictedWorldStateCopy(copy);
-                foreach (var target in affected)
-                {
-                    var intent = new IncomingThreats.Intent { Owner = hazard.Owner, Ability = hazard.Ability };
-                    lines.Add(Loc.T("buffers.target_effect", new { name = GameBufferSources.PartyName(target, world),
-                        effect = CursorZones.DamageAtCursor(intent, copy, target) }));
-                }
-                if (!affected.Contains(GameBufferSources.Player))
-                {
-                    copy.GetWorldBoardDB().SetEntityPosition(GameBufferSources.Player, NavigationCursor.Position);
-                    var intent = new IncomingThreats.Intent { Owner = hazard.Owner, Ability = hazard.Ability };
-                    lines.Add(Loc.T("buffers.cursor_damage", new
-                    { damage = CursorZones.DamageAtCursor(intent, copy, GameBufferSources.Player) }));
-                }
             }
             else
             {

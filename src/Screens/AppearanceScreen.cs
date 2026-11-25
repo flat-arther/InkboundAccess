@@ -26,13 +26,14 @@ namespace InkboundAccess.Screens
     {
         private static CharacterCustomizationScreen _screen;
         private static CharacterCustomizationScreenVisual _visual;
-        private static CharacterCustomizationScreen.Components _comps;
+        private static ShinyShoe.SharedDataLoader.AssetLibrary _assets;
+        private static ShinyShoe.Ares.SharedSOs.GlobalGameData _global;
         private static Panel _root;
         private static TabControl _tabs;
         private static Dropdown _presets, _skin, _hair, _layers, _design;
         private static readonly List<Action> SyncControls = new List<Action>();
         private static readonly List<Preset> Presets = new List<Preset>();
-        private static bool _usable, _syncing;
+        private static bool _syncing;
         private static int _presetHash;
         private static string _presetId;
         private static CharacterDecalsPanel Paint => _visual.decalsPanel;
@@ -196,7 +197,6 @@ namespace InkboundAccess.Screens
             _root.Add(_tabs);
             _root.Add(new Button("appearance:confirm", () => Run(() => GameButtons.Click(v.confirmButton))) { Label = new Dynamic<string>(() => GameText.Label(v.confirmButton)) }.Mirror(v.confirmButton));
             _root.Add(new Button("appearance:change-name", () => Run(() => GameButtons.Click(v.nameChangeButton))) { Label = new Dynamic<string>(() => GameText.Label(v.nameChangeButton)) }.Mirror(v.nameChangeButton));
-            _root.Add(new Button("appearance:close", () => Run(() => GameButtons.Click(v.xButton))) { Label = Label("close") }.Mirror(v.xButton));
             _root.Add(new StaticText("appearance:summary") { Label = Label("summary"), Value = new Dynamic<string>(Summary) });
             _root.Bind(new InputBinding
             {
@@ -217,7 +217,7 @@ namespace InkboundAccess.Screens
             });
             v.SetPanel(PanelType.Skin);
             Flush();
-            _usable = Usable;
+            ScreenLifecycle.Track(v, _root);
             UIManager.Instance.Add(_root);
             Sync();
         }
@@ -255,7 +255,12 @@ namespace InkboundAccess.Screens
                 FocusSound(slider, () => native);
                 parent.Add(slider);
             }
-            var hex = new EditBox("appearance:" + id + ":hex") { Label = Label("hex"), Multiline = false, Description = Label("hex_help") };
+            int limit = area.HexInputField.inputField.InputField.characterLimit;
+            var hex = new EditBox("appearance:" + id + ":hex")
+            {
+                Label = Label("hex"), Multiline = false, Description = Label("hex_help"),
+                MaxCharacters = limit > 0 ? (int?)limit : null,
+            };
             hex.CommitValidator = text => AppearanceColors.TryHex(text, out _) ? null : Loc.T("appearance.hex_invalid");
             FocusSound(hex, () => area.HexInputField.Button);
             hex.OnInput.Subscribe(e =>
@@ -380,8 +385,6 @@ namespace InkboundAccess.Screens
             {
                 if (_presetId != null && _visual.GetVerifyHash() != _presetHash) _presetId = null;
                 foreach (var sync in SyncControls) sync();
-                bool usable = Usable;
-                if (_usable != usable) { _usable = usable; _root.Refresh(); }
             }
             finally { _syncing = false; }
         }
@@ -400,7 +403,7 @@ namespace InkboundAccess.Screens
                 designs = Decals.Count == 0 ? Loc.T("appearance.no_paint") : string.Join("; ", Decals.Select(d =>
                     Loc.T("appearance.design_color", new
                     {
-                        design = _comps.assetLibrary.TryGetData<DecalData>(d.DataId, out var data, expectToFind: false) ? DesignName(data) : Loc.T("appearance.unknown_design"),
+                        design = _assets.TryGetData<DecalData>(d.DataId, out var data, expectToFind: false) ? DesignName(data) : Loc.T("appearance.unknown_design"),
                         color = AppearanceColors.Describe(d.DecalTint.ToColor()),
                     }))),
             });
@@ -412,7 +415,7 @@ namespace InkboundAccess.Screens
 
         private static void ReadPresets()
         {
-            var global = _comps.globalGameData;
+            var global = _global;
             foreach (var definition in _visual.presetsPanel.presetDefinitions)
             {
                 var json = Json.Parse(definition.GetJson());
@@ -426,7 +429,7 @@ namespace InkboundAccess.Screens
                 };
                 foreach (var item in Array(Field(json, "inv")))
                     foreach (var equipment in Array(Field(Field(item, "equ"), "eqp")))
-                        if (Field(equipment, "id") is string id && _comps.assetLibrary.TryGetData<EquipmentData>(id, out var data, expectToFind: false) && data.EquipmentType == EquipmentType.Hair) preset.Hair = data;
+                        if (Field(equipment, "id") is string id && _assets.TryGetData<EquipmentData>(id, out var data, expectToFind: false) && data.EquipmentType == EquipmentType.Hair) preset.Hair = data;
                 foreach (var decal in Array(Field(json, "cfd")))
                 {
                     var tint = Field(decal, "dt");
@@ -435,7 +438,7 @@ namespace InkboundAccess.Screens
                         tint == null ? null : new FixColor3Raw(Number(tint, "r"), Number(tint, "g"), Number(tint, "b")),
                         Field(decal, "ed") is bool mirrored && mirrored, Number(decal, "in"))));
                 }
-                CharacterFaceDecalHelper.ConvertDecalPlacementsToUI(preset.Decals, _comps.assetLibrary);
+                CharacterFaceDecalHelper.ConvertDecalPlacementsToUI(preset.Decals, _assets);
                 Presets.Add(preset);
             }
         }
@@ -447,29 +450,39 @@ namespace InkboundAccess.Screens
             _visual.CharacterPreview.SetHairOverride(preset.Hair);
             _visual.SetHairMainColor(preset.Primary);
             _visual.SetHairAccentColor(preset.Accent);
-            _visual.SetFaceDecals(preset.Decals, _comps.assetLibrary);
+            _visual.SetFaceDecals(preset.Decals, _assets);
         }
 
         private static void Teardown()
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(true);
-            _root = null; _visual = null; _screen = null; _comps = null; _tabs = null;
+            _root = null; _visual = null; _screen = null; _assets = null; _global = null; _tabs = null;
             _presetId = null; SyncControls.Clear(); Presets.Clear();
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CharacterCustomizationScreen), nameof(CharacterCustomizationScreen.OnRegisterVisual))]
         private static void Register(CharacterCustomizationScreen __instance, CharacterCustomizationScreenVisual visual, CharacterCustomizationScreen.Components comps) => Guard("register", () =>
         {
-            Teardown(); _screen = __instance; _visual = visual; _comps = comps; GameText.Localization = comps.localizationRo;
+            Teardown(); _screen = __instance; _visual = visual; _assets = comps.assetLibrary; _global = comps.globalGameData; GameText.Localization = comps.localizationRo;
+            ScreenLifecycle.Schedule(NativeRefresh);
         });
 
-        [HarmonyPostfix, HarmonyPatch(typeof(CharacterCustomizationScreen), nameof(CharacterCustomizationScreen.UpdateInternalWithVisual))]
-        private static void UpdateScreen(CharacterCustomizationScreen __instance) => Guard("update", () =>
+        internal static void NativeRefresh() => Guard("native update", () =>
         {
-            if (_screen != __instance || _visual == null || UIManager.Instance == null) return;
-            if (_root == null && __instance.isSet && __instance.originalHash != -1) Build();
+            if (_screen == null || _visual == null || UIManager.Instance == null) return;
+            if (!_screen.IsOpen()) return;
+            if (_root == null)
+            {
+                if (!_screen.isSet || _screen.originalHash == -1)
+                {
+                    if (_screen.IsOpen()) ScreenLifecycle.Schedule(NativeRefresh);
+                    return;
+                }
+                Build();
+            }
             else Sync();
         });
+
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard("destroy", () => { if (__instance == _visual) Teardown(); });

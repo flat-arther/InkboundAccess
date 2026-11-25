@@ -1,58 +1,66 @@
 # Object sonar
 
-Object sonar and scanner selection sounds share one set of preferences under
-F12 > Audio cues > Object sonar. Shared controls appear directly in Object sonar, followed
-by In combat and Outside combat. There is no separate global-settings branch, automatic-pulse
-checkbox, scanner-sound branch or category-enable checkbox.
+Object sonar has three independent behaviors: one-time scanner focus cues, looping nearby
+objects, and tracking of the scanner-focused object. Configure them in F12 > Audio cues > Object sonar.
 
-## Settings tree
+## Controls and playback
 
-```text
-Object sonar
-  Mode: Selected only
-  Volume: 60%
-  Detection range: 25 m
-  Near pulse interval: 0.5 s
-  Far pulse interval: 1.6 s
-  In combat
-    Enemies
-      Mode: Inherit (Selected only)
-      Sound: Enemy
-      Volume: Default (60%)
-      Detection range: Default (25 m)
-    ...other categories
-  Outside combat
-    ...applicable categories, without Enemies
-```
-
-The shared Mode offers Disabled, Selected only and Always. Every category defaults to Inherit
-and can override the mode with Disabled, Selected only or Always. Category rows summarize the
-current mode; inherited choices include the effective shared mode. Both context branches are
-always available for configuration, regardless of the current context or nearby objects.
-
-| Effective mode | Scanner selection/review | Repeating pulses |
+| Behavior | Trigger | Sound |
 | --- | --- | --- |
-| Disabled | Silent | None |
-| Selected only | Immediate positional cue | Scanner-selected object only |
-| Always | Immediate positional cue | All eligible nearby objects in the category |
+| Scanner focus | Browse or review an object, with focus cues on and looping off | Its category sound once |
+| Looping | Nearby eligible objects in categories with looping on | Independent repeating sources, using their category intervals |
+| Tracking | Scanner focus, when tracking is enabled for that category | tracking.wav over looping objects; otherwise their category sound |
 
-Disabled applies to both scanner cues and repetition. Shared Disabled is a default, so an
-explicit category override can still sound. Scanner browsing and speech remain available even
-when sounds are disabled. Selection changes, category browsing, direct review and R use the
-same category sound, volume and detection range as repeating pulses. Reviewing an object uses
-its existing entity voice and delays its next pulse by a full interval to avoid a doubled cue.
-Disappearing targets stop sounding; another object is not silently substituted.
+Tracking automatically follows scanner focus. Browsing or reviewing another object replaces
+the tracked target and releases the previous tracking voices. There is no separate tracking key.
+A focus cue doubles as the first tracking pulse when looping is off, so focus produces one sound.
+When looping is on, scanner focus starts the extra tracking cue over the ordinary loop.
 
-Category volume and range initially show Default with the inherited value. Adjusting the
-slider stores a custom value; it remains custom even if it equals the shared value. **Delete**
-on either category slider restores inheritance and announces the current default. Changing a
-shared value updates inheriting controls in place, preserving the mounted tree and focus.
-Pulse timing stays shared. Sound choices are independent for each category and context;
-choosing a sound previews it at the category's effective volume.
+With tracking off and looping off, the focus-cue setting controls a single category sound.
+Disabling focus cues does not disable tracking. Ordinary world refreshes do not replay focus
+cues or restart an unchanged target's tracking timer. Clearing the scanner selection, focusing
+an unsupported or non-tracking category, losing the object, stage/player replacement or world
+exit stops the previous tracking. No replacement object is silently selected. Outside detection
+range, tracking pauses until the same scanner target is in range again. Native visibility and
+combat-fence filtering still apply.
 
-The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
-Use the Mode dropdowns in F12. Old saved bindings for those action IDs are inert; unrelated
-keyboard bindings are preserved.
+## Profiles and settings
+
+The first control is **Profile**, offering Global, In the Atheneum, In run, and Inside combat.
+Only the selected profile's settings follow it; there are no expandable branches for other profiles.
+Changing the dropdown edits preferences, without changing which gameplay profile is active.
+Gameplay uses Inside combat whenever the native combat-zone handle is active, independently of
+whose turn it is; otherwise it uses the native hub state to choose Atheneum or In run.
+
+Each profile contains volume, loop detection range, fastest/slowest tracking intervals and
+Tracking response distance. Each applicable category then offers:
+
+- Play sound on scanner focus
+- Loop nearby objects
+- Track scanner-focused object
+- Sound
+- Volume
+- Loop detection range
+- Loop interval (ordinary categories)
+
+Global supplies defaults. Context behavior and sound dropdowns can inherit the matching Global
+category; Global behavior controls are checkboxes. Context profile numbers inherit Global profile
+numbers. A category volume/loop-range override wins, followed by an explicit context profile value,
+then the Global category override and Global profile value. **Delete** on an inheritable numeric
+slider restores its current default. Inherited values update in place without rebuilding controls.
+Selecting a sound previews it at the category's effective volume. The settings root and profile
+dropdown remain mounted when changing profiles, preserving focus on the dropdown.
+
+Fresh defaults enable focus cues and tracking. The Atheneum loops only Quest objectives;
+In run loops every applicable category except Allies, which inherits Global looping off;
+Inside combat loops nothing. Global looping is off.
+Explicit category choices remain configurable. Global volume is 40%, loop detection range is
+40 m. Loop intervals belong to ordinary object categories, with context overrides.
+Loop detection range does not limit scanner tracking or focus cues.
+
+All three behaviors off silences a category; Sound: Silent also silences it. Enemies appears
+only under Global and Inside combat. The retired Ctrl+F3/Ctrl+F4 sonar toggles remain inert;
+use F12 to configure tracking on scanner focus.
 
 ## Categories and sounds
 
@@ -63,61 +71,124 @@ keyboard bindings are preserved.
 | Characters | UnitsNeutral | NPCs and other non-enemy units |
 | Rewards | LootChest | Chests, vestige drafts, binding drafts/upgrades and stat rewards |
 | Healing | LootSingle | Healing and revival objects |
-| Services | Mechanism | Merchants, modifications and services |
-| Travel | Transition | Portals, route choices and passage zones |
+| Services | Mechanism | Services and quest/environment interactions |
+| Travel | Transition / Passage | Portals and route choices use exit.wav; open passage zones use passage.wav |
 | Pickups | LootGeneric | Loose loot, orbs and other pickups |
-| Mechanisms | Mechanism | Quest/environment mechanisms |
 | Destructibles | LootEnvironment | Breakable objects |
 | Other | Unknown | Remaining visible environment objects |
+| Quest objectives | Underlying object sound | Objects with quest acceptance, turn-in, objective, special dialogue or dialogue markers |
 
 Enemies has no exploration settings and cannot emit sonar in that context. Other categories
 can be represented by visible scanner objects in either context. Native visibility and the
 shared scanner filters remain authoritative. Objects in several groups use one cue, with
-priority units, travel, healing, services, rewards, pickups, then environment.
+priority units, travel, healing, services, destructibles, rewards, pickups, then other environment.
+Breakables with loot tables also carry a chest tag, but retain Destructibles settings rather
+than using Rewards sounds or timing. Quest-marked breakables retain that same underlying identity.
+Services combines the former Services and Mechanisms controls. Existing Services settings win;
+saved Mechanisms values are adopted only where no Services preference exists. The sound picker
+and glossary call the shared cue Services.
 Room zones remain silent. Passage zones use their nearest navigation-boundary point for audio.
+The default Travel sound (Transition, labeled Exits) selects the Passage cue for open passages
+in both automatic pulses and scanner selection pings. Other chosen Travel sounds apply to both.
 Hazards, telegraphs, ground gunk, blight, totems and combat areas use separate
 [hazard audio](hazard-audio.md), not ordinary object sonar.
 
+Quest objectives uses the existing native quest/dialogue marker projection (`quests` membership).
+Generic Interaction available prompts do not qualify. Marked objects use this category's behavior,
+volume and loop range while keeping their ordinary category's selected sound and loop interval, including passage
+versus exit sounds. There is no separate quest cue, Sound control or Loop interval control. A marked object emits once
+per loop cycle, without a duplicate from its ordinary category. Marker clearing returns it to its
+ordinary category on the next world refresh. Native visibility and eligibility filters still apply.
+
 ## Position and timing
 
-The listener follows the character, or the navigation cursor when Shift+C selects cursor follow.
-East pans right, west left, north raises pitch and south lowers it. Camera rotation does not
-change the compass. Distance reduces volume and increases pulse interval logarithmically from
-one meter to the category's effective detection range; it does not also alter pitch. Range is
-measured to object centers, not route length, and applies to scanner cues as well as repetition.
+The listener follows the character or the navigation cursor according to Shift+C camera/audio
+follow. East pans right and west left. Category sounds use a rear-only compass pitch cue:
+south/behind is four semitones lower once the object is more than 0.1 m behind the listener.
+North/ahead and aligned objects keep their base pitch; there is no forward pitch increase.
+Each object's category sound also has a deterministic ID-derived offset within +/-0.75 semitones.
+That small offset is stable as the object moves, making simultaneous sources easier to distinguish.
+Tracking overlays use the same rear-only pitch cue without an identity offset. Changing tracking cadence
+does not change the recording's playback speed. Distance also reduces volume.
 
-Sources have stable entity IDs and independent voices, even when they share a sound. Positions
-and visibility refresh every 100 ms. Stable ID-derived initial phases and at least 60 ms between
-same-cue starts prevent a dense crowd from sounding simultaneously. The oldest overdue source
-runs first. Short visibility/radius gaps preserve phase for 1.5 seconds; stalls do not cause
-catch-up bursts. The effective far interval is at least the near interval.
+Each object owns an independent timer and random stream. Initial phases are randomized for the
+session without spatial ordering; collection order and other objects cannot change its deadlines.
+There is no category queue, shared cycle, minimum spacing or collision-avoidance postponement.
+Each repeat uses its category interval with independent +/-5% timing variation, so equal-category
+sources do not settle into a fixed repeating sequence. Distance affects volume, not loop timing.
+Sources may play simultaneously, and separate voices let notes finish their tails. Scanner focus
+and tracking do not reset or rearrange loop timers. Short range/visibility gaps retain the pending
+timer for 1.5 seconds; stalls emit once per source without replaying a missed backlog.
 
-Menus, focus loss, cinematics, world exit and changes of stage, player, listening mode or combat
-context release old voices and scheduling. Setting changes also release obsolete voices.
-Combat context uses the native combat-zone handle, independently of whose turn it is.
+| Ordinary category | Default loop interval |
+| --- | --- |
+| Pickups | 0.45 s |
+| Healing and revival objects | 0.6 s |
+| Enemies | 0.65 s |
+| Rewards | 0.8 s |
+| Allies | 1.0 s |
+| Destructibles | 1.2 s |
+| Characters | 0.55 s |
+| Travel | 1.6 s |
+| Services and Other | 1.8 s |
+
+Global category intervals supply defaults for their context counterparts. Context interval sliders
+support Delete to restore the current Global category value. Quest objectives reuses each marked
+object's underlying category interval, including context overrides. The former shared profile
+Loop interval is retired; existing explicit per-category intervals are preserved.
+
+Tracking uses a separate clock with normalized progress through the current interval. It measures
+distance and updates progress every frame, including the tracked entity's authoritative position;
+world collection and passage boundary positions refresh every 100 ms. Approaching accelerates
+the pending pulse and retreating slows it without resetting progress.
+
+**Tracking response distance** controls how far you walk through most of the pulse-rate change.
+Global defaults to 40 m, inherited by the Atheneum and In run. Inside combat defaults to 20 m. Smaller values make tracking slow down over a shorter walk away from an
+object; larger values spread the change over more distance. Configure it independently in each
+profile, or use Global inheritance. Delete on a context slider restores the current Global value.
+It changes responsiveness, not how far objects can be heard. Loop range is independent too.
+Default fastest tracking intervals are 0.2 s globally and 0.1 s in combat; the slowest interval
+defaults to 1.6 s in every context. Reset settings restores these saved-profile defaults, including
+the Run Destructibles sound override and Run Allies inheritance. Existing saved preferences win.
+
+The curve applies an exponential distance falloff to frequency (pulses per second). Ninety percent
+of the frequency change occurs by the response distance; it keeps approaching the slowest rate
+beyond that distance without a fixed-speed zone or sudden boundary. Fastest and slowest interval
+settings define the endpoint rates. Every frame applies current distance to pending pulse progress,
+without temporal smoothing or waiting for an old interval to finish. Selecting a new scanner
+object starts a fresh tracking clock; pauses preserve progress. Playback allows overlapping tails.
+
+Each pulse snapshots its pitch, pan and distance gain at its start. Movement changes later pulses
+without bending an already playing note. Stalls produce at most one pulse per source on return.
+Menus, focus loss and cinematics release voices and freeze tracking progress. Switching listening
+mode or gameplay profile releases old voices; tracking follows the current scanner selection while eligible.
+Setting changes release old voices and rebuild loop scheduling while retaining the scanner target.
+World exit or stage/player replacement clears both timers and tracking.
 
 ## Persistence and migration
 
-Preferences live in `BepInEx/config/inkbound.access.cfg`. Shared values use `[Object sonar]`.
-Category sections are named, for example, `[Object sonar in combat Enemies]` or
-`[Object sonar outside combat Travel]`. Category Mode defaults to `Inherit`; numeric overrides
-use `-1` for inheritance. Volume accepts 0-1 and range accepts 1-60 meters. Shared defaults are
-SelectedOnly, volume 0.6, range 25, near interval 0.5 and far interval 1.6 seconds.
+Preferences live in `BepInEx/config/inkbound.access.cfg`, in sections such as
+`[Object sonar profile Global]` and `[Object sonar profile Combat Enemies]`.
+Context behavior overrides use Inherit/Off/On, inherited sounds use an empty string, and inherited
+numbers use -1. Volume accepts 0-1, loop range 1-90 m and intervals have a minimum of 0.1 s.
 
-The one-time migration adopts exploration volume, range, pulse timing and selected-only mode
-as shared defaults. Existing combat differences become category overrides; enemy volume is
-preserved separately in the combat Enemies category. Enabled categories map to their former
-selected-only/all-object behavior, while disabled categories/profiles and silent cues map to
-Disabled. A muted selection category maps to Disabled when its old automatic mode was
-selected-only. Independent scanner/automatic enable combinations cannot all be represented by
-the unified model. Existing new-format values win migration, and reset restores clean inherited
-defaults. Old bound sonar sections are retired after migration.
+A one-time migration reads the retired shared/category settings and earlier split formats.
+Always becomes looping plus focus/tracking permission; Selected only becomes focus/tracking
+permission with looping off; Disabled turns all three off. Focus remains silent while looping.
+Former outside-combat category settings populate both Atheneum and In run. Existing sounds,
+volume, range and tracking cadence are retained where representable; explicitly saved new profile
+values win. Context volume, sound and tracking defaults remain inherited. Reset settings resets all four profiles,
+including profiles not currently displayed. Retired settings sections are removed after migration.
+The quest/range migration replaces inherited context loop values with the new context defaults
+once, preserving explicit On/Off choices. The previous shared Range keys become LoopRange;
+the previous stock Global 25 m becomes 40 m, while custom ranges survive as loop overrides.
+Saved interval and sound choices remain. Tracking response distance is a separate per-profile preference; the internal audibility limit is not exposed in settings.
 
 ## Verification
 
-Offline settings checks cover the tree structure, applicable contexts, mode inheritance,
-matching custom/global values, live defaults, Delete reset, context independence, saved values
-and legacy migration. Scheduler checks cover category-specific range/cadence and scanner-review
-pulse postponement, alongside stable phases, same-cue spacing, stalls, grace and crowded fields.
-The native audio suite separately covers independent positional voices. The revised settings
-have not yet had an in-game listening test.
+Offline checks cover profile selection and focus preservation, inheritance and override priority,
+independent behaviors, Delete reset, saved values, migration, tracking overlay/fallback selection,
+voice cleanup and stable identity pitch. Scheduler checks cover live approach/retreat timing,
+pause/resume, independent category intervals, order independence, simultaneous starts, timing variation, stalls and crowded fields. Muted native audio
+checks exercise the tracking asset and combine identity pitch with the rear-only positional cue.
+In-game listening and physical keyboard testing remain unverified.

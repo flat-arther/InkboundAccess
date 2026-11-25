@@ -104,7 +104,7 @@ namespace InkboundAccess.UI.Widgets
             set => _enterToCommit = value;
         }
 
-        /// <summary>Up/Down move between lines (the default). When off they bubble, so a single-line box sits in a list.</summary>
+        /// <summary>Allows newline input. Single-line fields keep all cursor and selection commands.</summary>
         public bool Multiline
         {
             get => _multiline;
@@ -280,7 +280,7 @@ namespace InkboundAccess.UI.Widgets
         {
             if (!_active) return false;
             if (_readOnly || !IsEnabled()) return true;
-            if (!CharAllowed(Mode, text)) return true;
+            if (string.IsNullOrEmpty(text) || !CharAllowed(Mode, text)) return true;
             if (!InsertText(text)) return true;
             Say(PasswordMask ? "*" : SpeakableChar(text));
             FireTextChanged();
@@ -328,7 +328,10 @@ namespace InkboundAccess.UI.Widgets
         /// <summary>Inserts at the cursor, replacing any selection, within MaxCharacters and the Validator.</summary>
         public bool InsertText(string text)
         {
-            text = text.Replace("\r\n", "\n");
+            text = (text ?? "").Replace("\r\n", "\n").Replace("\r", "\n");
+            if (!_multiline) text = text.Replace("\n", "");
+            // A rejected newline must not delete the current selection.
+            if (text.Length == 0) return false;
             // Snapshot so a rejection rolls back the selection delete too.
             var origBuffer = _buffer;
             var origCursor = _cursor;
@@ -640,10 +643,10 @@ namespace InkboundAccess.UI.Widgets
             BindEdit("SelectToDocumentEnd", Key.End, true, true, "action.select_to_document_end",
                 () => MoveToEdge(_buffer.Length, true));
 
-            BindEdit("LineUp", Key.UpArrow, false, false, "action.line_up", () => MoveLine(-1, false), multiline: true);
-            BindEdit("LineDown", Key.DownArrow, false, false, "action.line_down", () => MoveLine(1, false), multiline: true);
-            BindEdit("SelectLineUp", Key.UpArrow, true, false, "action.select_line_up", () => MoveLine(-1, true), multiline: true);
-            BindEdit("SelectLineDown", Key.DownArrow, true, false, "action.select_line_down", () => MoveLine(1, true), multiline: true);
+            BindEdit("LineUp", Key.UpArrow, false, false, "action.line_up", () => MoveLine(-1, false));
+            BindEdit("LineDown", Key.DownArrow, false, false, "action.line_down", () => MoveLine(1, false));
+            BindEdit("SelectLineUp", Key.UpArrow, true, false, "action.select_line_up", () => MoveLine(-1, true));
+            BindEdit("SelectLineDown", Key.DownArrow, true, false, "action.select_line_down", () => MoveLine(1, true));
 
             BindEdit("Copy", Key.C, false, true, "action.copy", Copy);
             BindEdit("Paste", Key.V, false, true, "action.paste", Paste, write: true);
@@ -652,12 +655,12 @@ namespace InkboundAccess.UI.Widgets
 
         /// <summary>A press binding (so held keys repeat) that only acts, and only claims the key, while editing.</summary>
         private void BindEdit(string id, Key key, bool shift, bool ctrl, string description, Action action,
-            bool write = false, bool multiline = false)
+            bool write = false)
         {
             Bind(new InputBinding
             {
                 Id = id, Key = key, Shift = shift, Ctrl = ctrl, Description = description,
-                When = _ => _active && (!write || !_readOnly) && (!multiline || _multiline),
+                When = _ => _active && (!write || !_readOnly),
                 Action = e =>
                 {
                     e.Prevent();

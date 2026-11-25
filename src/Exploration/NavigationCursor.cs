@@ -1,6 +1,7 @@
 using InkboundAccess.Combat;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using BepInEx.Configuration;
 using FixedPointy;
 using HarmonyLib;
@@ -11,6 +12,7 @@ using InkboundAccess.UI;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
+using ShinyShoe.Ares.Navigation;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,7 +26,7 @@ namespace InkboundAccess.Exploration
         private static string _announcement, _stage;
         private static int _hoveredId = -1;
         private static int _soundObjectId = -1;
-        private static string _hoveredText, _hoveredHealth, _hoveredPreview;
+        private static string _hoveredText, _hoveredHealth, _hoveredIntent;
         private static int _player = -1;
         private static bool _initialized;
         private static float _nextHover;
@@ -35,16 +37,20 @@ namespace InkboundAccess.Exploration
         private static FixVec2 _travelZonePosition;
         private static string _interactionTargetText;
         private static readonly CursorFeedback Feedback = new CursorFeedback();
-        private static readonly CursorMotion Motion = new CursorMotion();
         private static readonly PolarCursorMotion PolarMotion = new PolarCursorMotion();
         private static ConfigEntry<bool> _polar;
+        private static ConfigEntry<bool> _bindingRangeLock;
         private static ConfigEntry<bool> _aimRelativeWalking;
         private static ConfigEntry<bool> _followCursorWhileAiming;
         private static ConfigEntry<bool> _useCastingOriginForCursorDistance;
+        private static ConfigEntry<bool> _useCursorOriginForScannerDistance;
+        private static ConfigEntry<bool> _followScanner;
+        internal static bool FollowScanner => _followScanner.Value;
         private static bool _followCursor;
         private static bool? _aimFollowOverride;
         private static readonly CursorAnchor Anchor = new CursorAnchor();
         private static bool _wasAiming;
+        private static bool _wasInCombat;
         private static bool _teleported;
         private static int _polarReadout = 3; // distance=1, angle=2; track input rather than quantization noise.
         private static FixVec2? _polarOrigin;
@@ -52,16 +58,16 @@ namespace InkboundAccess.Exploration
         internal static int PolarReadout => _polarReadout;
         internal static double PolarHeading => PolarMotion.Heading;
         internal static void ConsumePolarReadout() { _polarReadout = 0; }
-        private static readonly bool[] CursorFine = new bool[4];
         private static readonly bool[] CursorHeld = new bool[4];
         private static readonly Key[] CursorKeys = new Key[4];
-        private static readonly float[] NextPolarStep = new float[4];
+        private static readonly float[] NextCursorStep = new float[4];
         private static readonly bool[] Walking = new bool[4];
         private static readonly Key[] WalkKeys = new Key[4];
         public static FixVec2 Position { get; private set; }
         public static bool FollowCursor => Aiming && _followCursorWhileAiming.Value
             ? _aimFollowOverride ?? true : _followCursor;
         internal static int CursorRevision => Feedback.Revision;
+        internal static bool CursorPositionReadRequired => Feedback.PositionReadRequired;
         internal static bool Inspecting => Aiming || !Anchor.FollowsPlayer;
         internal static bool CursorSettled => Feedback.IsSettled(Array.Exists(CursorHeld, held => held));
         internal static bool InitializedForWorld => WorldModel.Available && _initialized && _player == Player.Handle
@@ -85,10 +91,44 @@ namespace InkboundAccess.Exploration
         }
         internal static FixVec2 DistanceOrigin => _useCastingOriginForCursorDistance.Value ? CastingOrigin : PlayerPosition;
 
-        internal static Vector3 ScannerOrigin()
+        internal static Vector3 ScannerOrigin(bool alternate = false)
         {
+            if (_useCursorOriginForScannerDistance.Value == alternate) return PlayerPosition.FixVec2ToVector3();
             Ensure();
             return Position.FixVec2ToVector3();
+        }
+
+        private static void BindFollowScanner(ConfigFile config)
+        {
+            const string section = "Navigation";
+            const string key = "FollowScanner";
+            bool hasSavedScannerSetting = false;
+            if (File.Exists(config.ConfigFilePath))
+            {
+                bool inNavigation = false;
+                foreach (string raw in File.ReadLines(config.ConfigFilePath))
+                {
+                    string line = raw.Trim();
+                    if (line.StartsWith("[") && line.EndsWith("]")) inNavigation = line == "[" + section + "]";
+                    int separator = line.IndexOf('=');
+                    if (!inNavigation || separator < 0 || line.Substring(0, separator).Trim() != key) continue;
+                    hasSavedScannerSetting = true;
+                    break;
+                }
+            }
+
+            bool save = config.SaveOnConfigSet;
+            config.SaveOnConfigSet = false;
+            try
+            {
+                var legacy = config.Bind(section, "FollowReviewCursor", false);
+                _followScanner = config.Bind(section, key, false,
+                    "Place the navigation cursor on each scanner selection, as with Home. While aiming, attach aim to selected units.");
+                if (!hasSavedScannerSetting) _followScanner.Value = legacy.Value;
+                config.Remove(legacy.Definition);
+            }
+            finally { config.SaveOnConfigSet = save; }
+            if (save) config.Save();
         }
 
         public static void Initialize(ConfigFile config)
@@ -97,10 +137,16 @@ namespace InkboundAccess.Exploration
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
             _polar = config.Bind("Navigation", "PolarCursor", true,
                 "Use polar combat cursor movement: left/right rotate, up/down change distance. Toggle with Shift+P.");
-            _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", true,
+            _bindingRangeLock = config.Bind("Navigation", "BindingRangeLock", false,
+                "Keep arrow adjustments within the active binding's range while aiming.");
+            _followCursorWhileAiming = config.Bind("Navigation", "FollowCursorWhileAiming", false,
                 "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
             _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
+            _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", false,
+                "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
+            BindFollowScanner(config);
+            PositionReadout.Initialize(config);
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
                 Role = "silent", Label = new Dynamic<string>(() => _announcement ?? Loc.T("nav.ready")),
@@ -119,23 +165,31 @@ namespace InkboundAccess.Exploration
                     Action = e =>
                     {
                         e.Prevent();
-                        if (e.IsRepeat && !PolarMode) return;
                         Ensure();
-                        CursorHeld[direction] = e.Phase == InputPhase.Press;
-                        CursorKeys[direction] = e.Key;
-                        CursorFine[direction] = fine;
-                        if (CursorHeld[direction])
+                        if (e.Phase == InputPhase.Release)
                         {
+                            if (CursorKeys[direction] == e.Key) CursorHeld[direction] = false;
+                            return;
+                        }
+                        if (!Active) return;
+                        if (e.IsRepeat)
+                        {
+                            if (!CursorHeld[direction] || CursorKeys[direction] != e.Key
+                                || Time.unscaledTime < NextCursorStep[direction]) return;
+                        }
+                        else
+                        {
+                            CursorHeld[direction] = true;
+                            CursorKeys[direction] = e.Key;
                             _travelZoneId = null;
                             Anchor.Place();
                             ScannerMovement.Clear();
                             WorldModel.Application.Input.CurrentInputDeviceMode = InputDeviceType.MouseKeyboard;
-                            if (PolarMode && Active && (!e.IsRepeat || Time.unscaledTime >= NextPolarStep[direction]))
-                            {
-                                StepPolar(direction, fine);
-                                NextPolarStep[direction] = Time.unscaledTime + .2f;
-                            }
                         }
+                        bool polar = PolarMode;
+                        if (polar) StepPolar(direction, fine);
+                        else StepGrid(direction, fine);
+                        NextCursorStep[direction] = Time.unscaledTime + (polar ? .2f : .125f);
                     },
                 });
             }
@@ -171,7 +225,6 @@ namespace InkboundAccess.Exploration
             {
                 Place(PlayerPosition);
                 Anchor.Reset();
-                if (!Aiming) Announce(Loc.T("nav.cursor_following"));
             });
             Bind("ListenerToggle", Key.C, () =>
             {
@@ -182,7 +235,12 @@ namespace InkboundAccess.Exploration
             }, shift: true);
             Bind("CursorReadPosition", Key.K, ReadPosition);
             Bind("CursorReadZones", Key.X, () => Announce(CursorZones.Read(true) ?? Loc.T("cursor.no_zones")));
-            Bind("BindingReadPreview", Key.Space, BindingPreview.RequestPreview);
+            Bind("BindingReadPreview", Key.Space, () =>
+            {
+                if (Aiming) BindingPreview.RequestPreview();
+                else Announce(ZoneDetails.Read());
+            });
+            Bind("BindingReadDetailedPreview", Key.Space, () => BindingPreview.RequestPreview(detailed: true), shift: true);
             var keys = new[] { Key.W, Key.S, Key.A, Key.D };
             var ids = new[] { "MoveNorth", "MoveSouth", "MoveWest", "MoveEast" };
             for (int i = 0; i < keys.Length; i++)
@@ -252,7 +310,6 @@ namespace InkboundAccess.Exploration
         {
             Array.Clear(Walking, 0, Walking.Length);
             Array.Clear(CursorHeld, 0, CursorHeld.Length);
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             ScannerMovement.Clear();
             CursorTargeting.CancelPending();
@@ -268,8 +325,8 @@ namespace InkboundAccess.Exploration
             Position = PlayerPosition; _followCursor = false; _aimFollowOverride = null;
             _travelZoneId = null;
             Anchor.Reset(); _wasAiming = false;
+            _wasInCombat = InCombat;
             _polarReadout = 3; _polarOrigin = null;
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             Feedback.MoveTo(Position, force: true);
             _teleported = false;
@@ -292,45 +349,38 @@ namespace InkboundAccess.Exploration
             if (!Aiming && _wasAiming) Anchor.EndAim();
             if (!Aiming) _aimFollowOverride = null;
             _wasAiming = Aiming;
+            bool inCombat = InCombat;
+            if (inCombat != _wasInCombat)
+            {
+                _wasInCombat = inCombat;
+                ClearMotion();
+                BindingPreview.ResetWalkReadout();
+                _travelZoneId = null;
+                Anchor.Reset();
+                ResetHoveredObject();
+                _objects = null;
+                // FollowPlayer applies the current character position without placement speech.
+                BindingPreview.SilenceCursorRelocation();
+            }
             FollowPlayer();
             for (int i = 0; i < Walking.Length; i++)
                 if (Walking[i] && !ModInput.IsPressed(WalkKeys[i])) Walking[i] = false;
             if (!Active) { ClearMotion(); Plugin.Audio?.ClearQueued("ObjectEnter"); return; }
             for (int i = 0; i < CursorHeld.Length; i++)
                 if (CursorHeld[i] && !ModInput.IsPressed(CursorKeys[i])) CursorHeld[i] = false;
-            // Exploration uses the same independent grid cursor as combat without a selected binding.
+            if (PolarMode)
             {
-                int horizontal = (CursorHeld[3] ? 1 : 0) - (CursorHeld[2] ? 1 : 0);
-                int vertical = (CursorHeld[0] ? 1 : 0) - (CursorHeld[1] ? 1 : 0);
-                bool fine = ModInput.IsPressed(Key.LeftShift) || ModInput.IsPressed(Key.RightShift);
-                for (int i = 0; i < CursorHeld.Length; i++) fine |= CursorHeld[i] && CursorFine[i];
-                float seconds = Math.Min(Time.unscaledDeltaTime, .1f);
-                if (PolarMode)
-                {
-                    var origin = CastingOrigin;
-                    if (!_polarOrigin.HasValue || _polarOrigin.Value != origin) _polarReadout = 3;
-                    _polarOrigin = origin;
-                    if (horizontal != 0) _polarReadout |= 2;
-                    if (vertical != 0) _polarReadout |= 1;
-                    // Only explicit arrow adjustments constrain placement. Walking or switching
-                    // bindings must preserve the intended world point, even outside cast range.
-                    PolarMotion.Constrain(origin.X.ToFloat(), origin.Y.ToFloat());
-                    Position = new FixVec2(((float)PolarMotion.X).ToFix(), ((float)PolarMotion.Z).ToFix());
-                    Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
-                }
-                else
-                {
-                    Motion.Advance(horizontal, vertical, seconds, fine ? PolarCursorMotion.FineScale : 1);
-                    Position = new FixVec2(((float)Motion.X).ToFix(), ((float)Motion.Z).ToFix());
-                    PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
-                }
-                if (horizontal != 0 || vertical != 0) ConstrainAim();
-                Feedback.MoveTo(Position);
+                var origin = CastingOrigin;
+                if (!_polarOrigin.HasValue || _polarOrigin.Value != origin) _polarReadout = 3;
+                _polarOrigin = origin;
+                // Update the bearing as the origin moves, preserving the chosen world point.
+                PolarMotion.Constrain(origin.X.ToFloat(), origin.Y.ToFloat());
             }
             if (Time.unscaledTime >= _nextHover)
             {
                 _nextHover = Time.unscaledTime + .15f;
                 if (Inspecting) UpdateObjectSounds();
+                BindingEdge.UpdateSound();
                 if (!Aiming) UpdateInteractionTarget();
                 else ResetInteractionTarget();
             }
@@ -338,19 +388,27 @@ namespace InkboundAccess.Exploration
 
         private static void FollowPlayer()
         {
-            if (_teleported) { Anchor.Reset(); _travelZoneId = null; }
+            if (_teleported)
+            {
+                Anchor.Reset();
+                _travelZoneId = null;
+                BindingPreview.ResetWalkReadout();
+            }
             _teleported = false;
             var next = Position;
             if (Anchor.TargetId.HasValue && Aiming)
             {
                 var handle = new EntityHandle(Anchor.TargetId.Value);
-                var units = World.GetUnitCombatDBRo();
-                if (World.GetEntityDBRo().GetHasEntity(handle) && units.GetUnits().Contains(handle)
+                var world = World;
+                var units = world.GetUnitCombatDBRo();
+                var board = world.GetWorldBoardDBRo();
+                if (world.GetEntityDBRo().GetHasEntity(handle) && board.GetHasEntity(handle) && units.GetUnits().Contains(handle)
                     && !units.GetIsDead(handle) && !units.GetIsDespawned(handle) && !units.IsPreSpawned(handle)
                     && !units.GetIsUnitSuspended(handle) && UnitCombatDBHelper.GetUnitIsVisible(handle, units)
+                    && CombatArea.ForPlayer(world, Player).Allows(board.GetEntityPosition(handle))
                     && WorldModel.Application.GetAppViewersDBRo().TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual)
                     && WorldModel.IsVisible(visual))
-                    next = World.GetWorldBoardDBRo().GetEntityPosition(handle);
+                    next = board.GetEntityPosition(handle);
                 else
                 {
                     Anchor.Place();
@@ -361,7 +419,6 @@ namespace InkboundAccess.Exploration
             if (next == Position) return;
             // Do not call Place: automatic tracking must not cancel an aim or announce coordinates.
             Position = next;
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             _polarOrigin = null; _polarReadout = 3;
             CursorTargeting.CancelPending();
@@ -383,16 +440,29 @@ namespace InkboundAccess.Exploration
             }
         }
 
+        private static void StepGrid(int direction, bool fine)
+        {
+            var previousPosition = Position;
+            CursorMotion.GridOffset(direction, fine, out float x, out float z);
+            Position += new FixVec2(x.ToFix(), z.ToFix());
+            ConstrainAim();
+            StopAtWall(previousPosition);
+            PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
+            Feedback.MoveTo(Position, positionReadRequired: true);
+        }
+
         private static void StepPolar(int direction, bool fine)
         {
+            var previousPosition = Position;
             var origin = CastingOrigin;
-            AimRange(out double min, out double max);
+            double min = 0, max = double.PositiveInfinity;
+            if (_bindingRangeLock.Value) AimRange(out min, out max);
             int turn = direction == 3 ? 1 : direction == 2 ? -1 : 0;
             int outward = direction == 0 ? 1 : direction == 1 ? -1 : 0;
             if (!PolarMotion.Step(turn, outward, origin.X.ToFloat(), origin.Y.ToFloat(), fine, min, max)) return;
             _polarReadout |= turn != 0 ? 2 : 1;
             Position = new FixVec2(((float)PolarMotion.X).ToFix(), ((float)PolarMotion.Z).ToFix());
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
+            StopAtWall(previousPosition);
             Feedback.MoveTo(Position, force: true);
         }
 
@@ -422,14 +492,12 @@ namespace InkboundAccess.Exploration
 
         private static void ConstrainAim()
         {
-            if (!Aiming) return;
+            if (!Aiming || !_bindingRangeLock.Value) return;
             var origin = CastingOrigin;
             AimRange(out double min, out double max);
             double x = Position.X.ToFloat(), z = Position.Y.ToFloat();
             if (!CursorMotion.ClampRadius(ref x, ref z, origin.X.ToFloat(), origin.Y.ToFloat(), min, max, PolarMotion.Heading)) return;
             Position = new FixVec2(((float)x).ToFix(), ((float)z).ToFix());
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
-            PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
         }
 
         internal static Vector2 WalkDirection
@@ -451,14 +519,13 @@ namespace InkboundAccess.Exploration
             Anchor.Place();
             _polarReadout = 3;
             Array.Clear(CursorHeld, 0, CursorHeld.Length);
-            Motion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
             Feedback.MoveTo(Position, force: true);
             WorldModel.Application.Input.CurrentInputDeviceMode = InputDeviceType.MouseKeyboard;
             if (Active) UpdateObjectSounds();
         }
 
-        public static void ScannerTarget(ScanItem target)
+        public static void ScannerTarget(ScanItem target, string scannerReadout = null, string scannerIndex = null)
         {
             var destination = new FixVec2(target.Position.x.ToFix(), target.Position.z.ToFix());
             // A deliberate scanner jump inspects the destination even when it has not changed.
@@ -471,7 +538,37 @@ namespace InkboundAccess.Exploration
             {
                 Anchor.Place(target.Id);
             }
-            BindingPreview.RequestRead();
+            BindingPreview.RequestRead(scannerReadout, scannerIndex, scannerReadout == null ? (int?)null : target.Id);
+        }
+
+        private static FixVec2 ClipToMap(FixVec2 start, FixVec2 end)
+        {
+            if (start == end) return end;
+            using (var navigation = new TravelNavigation(World, Player, WorldModel.Application.GetWorldClientRo().GetNavigationRo()))
+                return CursorNavigation.Clip(navigation, start, end);
+        }
+
+        private static void StopAtWall(FixVec2 previous)
+        {
+            var clipped = ClipToMap(previous, Position);
+            if (clipped == Position) return;
+            Position = clipped;
+            PolarMotion.Reset(Position.X.ToFloat(), Position.Y.ToFloat());
+        }
+
+        [HarmonyPatch(typeof(WorldStateNavigation), nameof(WorldStateNavigation.UnloadNavMeshAssetAll))]
+        private static class MapResetPatch
+        {
+            [HarmonyPostfix]
+            private static void After(WorldStateNavigation __instance)
+            {
+                try
+                {
+                    if (WorldModel.Application != null && ReferenceEquals(__instance,
+                        WorldModel.Application.GetWorldClientRo().GetNavigationRo())) _initialized = false;
+                }
+                catch (Exception error) { Plugin.Log.LogError("[navigation:map-reset] " + error); }
+            }
         }
 
         private static List<ScanItem> Objects()
@@ -503,29 +600,37 @@ namespace InkboundAccess.Exploration
 
         internal static ScanItem Hit()
         {
-            var objects = Objects();
+            return HitAt(Position, Objects(), CombatArea.ForPlayer(World, Player));
+        }
+
+        internal static ScanItem HitAt(FixVec2 position, IEnumerable<ScanItem> objects, CombatArea area = default)
+        {
+            var world = World;
+            var board = world.GetWorldBoardDBRo();
             var contacts = new List<EntityHandle>();
-            World.GetPhysicsRo().OverlapPointCollision2D(Position, contacts);
+            world.GetPhysicsRo().OverlapPointCollision2D(position, contacts);
             ScanItem best = null;
             float distance = float.MaxValue;
             foreach (var item in objects)
             {
                 if (item.IsZone) continue;
                 var handle = new EntityHandle(item.Id);
-                if (!World.GetEntityDBRo().GetHasEntity(handle)) continue;
-                var type = World.GetEntityDBRo().GetEntityType(handle);
+                if (!world.GetEntityDBRo().GetHasEntity(handle)) continue;
+                // Cached candidates can cross the fence before the next object refresh.
+                if (area.Active && (!board.GetHasEntity(handle) || !area.Allows(board.GetEntityPosition(handle)))) continue;
+                var type = world.GetEntityDBRo().GetEntityType(handle);
                 // Zones and ground hazards are deliberately left for the zone navigation work.
                 if (type == EntityType.CombatZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 var point = new Vector2(item.Position.x, item.Position.z);
-                float d = (point - Position.ToVector2()).sqrMagnitude;
-                float radius = type == EntityType.Unit ? World.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
+                float d = (point - position.ToVector2()).sqrMagnitude;
+                float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
                 if (!contacts.Contains(handle) && d > radius * radius) continue;
                 if (d < distance) { best = item; distance = d; }
             }
             return best;
         }
 
-        internal static void ResetHoveredObject() { _hoveredId = -1; _hoveredText = _hoveredHealth = _hoveredPreview = null; }
+        internal static void ResetHoveredObject() { _hoveredId = -1; _hoveredText = _hoveredHealth = _hoveredIntent = null; }
 
         private static void UpdateObjectSounds()
         {
@@ -557,18 +662,20 @@ namespace InkboundAccess.Exploration
             var fresh = WorldModel.Collect(out var unused).Find(current => current.Id == item.Id);
             if (fresh == null) { ResetHoveredObject(); return null; }
             bool newObject = _hoveredId != fresh.Id || _hoveredText != fresh.SpokenName;
-            string health = Aiming ? null : BindingPreview.HoverHealth(fresh.Id, false);
-            string preview = groupedPreview ? null : BindingPreview.HoverPreview(fresh.Id, false);
-            bool ready = !Aiming || BindingPreview.Ready;
+            string health = BindingPreview.HoverHealth(fresh.Id, true);
+            string intent = Aiming ? null : IncomingThreats.Compact(fresh.Id);
             bool healthChanged = newObject || _hoveredHealth != health;
-            bool previewChanged = ready && (newObject || _hoveredPreview != preview);
+            bool intentChanged = newObject || _hoveredIntent != intent;
             _hoveredId = fresh.Id; _hoveredText = fresh.SpokenName; _hoveredHealth = health;
-            if (newObject || ready) _hoveredPreview = preview;
-            if (repeat) return BindingPreview.AppendHovered(fresh.SpokenName, fresh.Id, detailed: true, includeOutcome: !groupedPreview);
-            if (!newObject && !healthChanged && !previewChanged) return null;
-            if (!newObject && !healthChanged && string.IsNullOrEmpty(preview)) return null;
+            _hoveredIntent = intent;
+            // The grouped result already identifies every affected object. Still update the hover
+            // baseline so a later idle tick cannot append the same name and current health.
+            if (groupedPreview && BindingPreview.IncludesTarget(fresh.Id)) return null;
+            if (!repeat && !newObject && !healthChanged && !intentChanged) return null;
+            if (!repeat && !newObject && !healthChanged && string.IsNullOrEmpty(intent)) return null;
             return Message.Join("\n", Message.Raw(fresh.SpokenName),
-                Message.Raw(healthChanged ? health : null), Message.Raw(previewChanged ? preview : null)).Resolve();
+                Message.Raw((repeat || healthChanged) ? health : null),
+                Message.Raw((repeat || intentChanged) ? intent : null)).Resolve();
         }
 
         private static void Travel()
@@ -614,7 +721,8 @@ namespace InkboundAccess.Exploration
             var item = Hit();
             Announce(Message.Join("\n", Message.Raw(BindingPreview.PositionText()),
                 Message.Raw(item == null ? Loc.T("preview.empty") : item.SpokenName),
-                Message.Raw(item == null ? null : BindingPreview.HoverHealth(item.Id, true))).Resolve());
+                Message.Raw(item == null ? null : BindingPreview.HoverHealth(item.Id, true)),
+                Message.Raw(item == null || Aiming ? null : IncomingThreats.Compact(item.Id))).Resolve());
         }
 
         internal static FixVec2 AudioCenter => FollowCursor ? Position : PlayerPosition;
