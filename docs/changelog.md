@@ -6,6 +6,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-25
+
 ### Added
 
 - Added Shift+End to read the scanner selection's distance and direction from the other origin: character when scanner distances use the cursor, cursor when they use the character. Apostrophe and Shift+apostrophe are alternate bindings for End and Shift+End.
