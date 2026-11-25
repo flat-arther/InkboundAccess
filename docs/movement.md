@@ -70,8 +70,9 @@ origin preserves the cursor's world position. Explicit arrow adjustments can mov
 active binding's range by default. F12 > Navigation > Binding range lock, saved as
 `Navigation.BindingRangeLock`, is off by default; enabling it clamps grid and polar arrows to
 the active range, including minimum placement distance where applicable. While aiming,
-automatic position readouts and K append "Out of range" after distance/direction when the cursor
-is outside that range. This check always uses the actual casting point.
+crossing the binding's area edge plays InBinding/OutOfBinding, and the next position readout says
+"Past reach", "Within reach", "Outside aura" or similar once; see [targeting.md](targeting.md).
+This check always uses the actual casting point.
 Scanner placement, walking and
 binding changes preserve the intended point even outside casting range; native validation still
 decides whether Enter can cast. Abilities that

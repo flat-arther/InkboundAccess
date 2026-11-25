@@ -68,7 +68,7 @@ internal static class Program
             percent = 50 }), "Phase Shift at 50% HP", "Scanner phase readout uses the native status name");
         Equal(Loc.T("zones.source_shape", new { name = "Figment 1", shape = Loc.T("zone.name.aura") }),
             "Figment 1 Aura", "Scanner zone label uses the cursor's short shape name");
-        Equal(Loc.T("zone.circle", new { radius = 5 }), "Radius 5 meters", "Zone dimensions omit the shape label");
+        Equal(Loc.T("zone.size.radius", new { radius = 5 }), "Radius 5 meters", "Zone dimensions omit the shape label");
         Equal(Loc.T("scanner.turn_remaining", new { turns = 1 }), "1 turn remaining", "Orb expiration uses singular turn");
         Equal(Loc.T("spawns.description"), "Enemy spawn point", "Spawn marker description stays brief");
         Equal(Format("<sprite name=\"RunCurrency\">Kwilling"), "Kwilling", "Printed singular already labels icon");

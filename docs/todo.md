@@ -28,3 +28,4 @@ Double check the object sonar timer, it is not resettting properly
 Rework the quests in logbook
 scaling circles should be divided in to zones based on damage bands
 Explain movement stat in its description
+story fragments don't disappear from scanner after interact

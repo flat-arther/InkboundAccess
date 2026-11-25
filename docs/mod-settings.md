@@ -56,8 +56,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
 - Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
   Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
-  the active binding's range. Aiming position readouts append "Out of range" after the direction
-  when the cursor is outside range, independently of this setting.
+  the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
+  sounds) play independently of this setting.
   When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
   Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
   by existing gameplay shortcuts; they do not change native movement eligibility.

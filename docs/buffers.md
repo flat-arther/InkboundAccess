@@ -196,11 +196,11 @@ an extra name or generic description entry. Scanner inspection works even outsid
 selected hazard. Navigation cursor reviews a covering hazard when no ordinary object
 is under the cursor; overlapping hazards remain individually available in the hazard buffers.
 
-1. Geometry and facing use the [shared shape catalog](targeting.md): Aura/Circle radius, Ring
-   inner-to-outer radius, Line/Projectile length and width, or Cone angle and reach. Positive
-   minimum reach is included; zero minimums are omitted. One facing phrase includes compass
+1. Geometry and facing use the [shared shape catalog](targeting.md) as one sentence, such as
+   `Line 8 meters, 2 wide`, `Cone 60 degrees, 6 meters` or `Ring 2 to 5 meters from center`.
+   Projectiles add `Hits first unit` and charges `Stops at first unit`. One facing phrase includes compass
    direction and clockwise degrees from north. Fully circular shapes have no facing. Scaling circles
-   include their authored/equal native damage-band boundaries. Dynamic shapes use the current
+   include their authored/equal native damage-band boundaries and whether damage is stronger up close. Dynamic shapes use the current
    targeting index and native arc resolution rather than generic ability dimensions.
 2. Grouped results use the aiming readout's formatter, with one entry per distinct result:
    `You and Ally: 20 damage`, then `Sparring Dummy 1 and Sparring Dummy 2: Affected`, for example.

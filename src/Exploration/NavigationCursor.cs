@@ -380,6 +380,7 @@ namespace InkboundAccess.Exploration
             {
                 _nextHover = Time.unscaledTime + .15f;
                 if (Inspecting) UpdateObjectSounds();
+                BindingEdge.UpdateSound();
                 if (!Aiming) UpdateInteractionTarget();
                 else ResetInteractionTarget();
             }
@@ -465,7 +466,7 @@ namespace InkboundAccess.Exploration
             Feedback.MoveTo(Position, force: true);
         }
 
-        private static void AimRange(out double min, out double max, bool inset = true)
+        private static void AimRange(out double min, out double max)
         {
             var info = WorldModel.Application.Targeting.GetTargetInfo();
             var mode = info.GetRangeMode();
@@ -481,11 +482,11 @@ namespace InkboundAccess.Exploration
                 if (index >= 0 && index < values.Count) max = values[index].Y.ToFloat();
             }
             // Keep converted fixed-point coordinates inside the native validity boundary.
-            max = Math.Max(0, max - (inset ? .001 : 0));
+            max = Math.Max(0, max - .001);
             if (mode == RangeMode.RadialDistance || mode == RangeMode.SelectUnit || mode == RangeMode.StraightLineVariableRange)
             {
                 double minimum = info.GetRangeRo().GetMinRange().ToFloat();
-                min = minimum > 0 ? Math.Min(max, minimum + (inset ? .001 : 0)) : 0;
+                min = minimum > 0 ? Math.Min(max, minimum + .001) : 0;
             }
         }
 
@@ -497,14 +498,6 @@ namespace InkboundAccess.Exploration
             double x = Position.X.ToFloat(), z = Position.Y.ToFloat();
             if (!CursorMotion.ClampRadius(ref x, ref z, origin.X.ToFloat(), origin.Y.ToFloat(), min, max, PolarMotion.Heading)) return;
             Position = new FixVec2(((float)x).ToFix(), ((float)z).ToFix());
-        }
-
-        internal static bool OutsideBindingRange()
-        {
-            if (!Aiming) return false;
-            AimRange(out double min, out double max, inset: false);
-            double distance = (Position - CastingOrigin).GetMagnitude().ToFloat();
-            return distance < min || distance > max;
         }
 
         internal static Vector2 WalkDirection

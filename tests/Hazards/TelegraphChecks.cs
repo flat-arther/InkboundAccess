@@ -184,7 +184,7 @@ internal static class TelegraphChecks
             string circle = (string)describe.Invoke(null, new object[] { shape, null, true, true });
             Check(!circle.Contains("degrees") && !circle.Contains("Facing"), "Aura omits directional bearing");
             var dimensions = describe.DeclaringType.GetMethod("Dimensions", BindingFlags.Static | BindingFlags.NonPublic);
-            Check(circle == "Aura\nRadius 3 meters", "Full aura description retains its shape name");
+            Check(circle == "Aura 3 meters", "Full aura description retains its shape name");
             Check((string)dimensions.Invoke(null, new object[] { shape, null, true }) == "Radius 3 meters",
                 "Scanner aura dimensions omit the shape name");
             var resolvedName = describe.DeclaringType.GetMethod("ResolvedName", BindingFlags.Static | BindingFlags.NonPublic);
@@ -195,10 +195,10 @@ internal static class TelegraphChecks
                     Fix.Zero, TeamAlignment.Opponent, Fix.Zero, Fix.Zero, null, null, null, false);
                 Set(shape, "Inner", (double)inner);
                 string expectedName = inner == 0 ? "Circle" : "Ring";
-                string expectedSize = inner == 0 ? "Radius 3 meters" : "Radius: 1 meters inner, 3 meters outer";
+                string expectedDescription = inner == 0 ? "Circle radius 3 meters" : "Ring 1 to 3 meters from center";
                 Check((string)resolvedName.Invoke(null, new object[] { shape, pool, false }) == expectedName,
                     "Pool label uses the resolved footprint");
-                Check((string)describe.Invoke(null, new object[] { shape, pool, false, true }) == expectedName + "\n" + expectedSize,
+                Check((string)describe.Invoke(null, new object[] { shape, pool, false, true }) == expectedDescription,
                     "Pool details state the shape and radius");
             }
             var blightInfo = new Data.TargetInfo(new ShinyShoe.Ares.Range(F(0), F(0)), RangeMode.DynamicTorus,
@@ -207,10 +207,10 @@ internal static class TelegraphChecks
             foreach (int inner in new[] { 11, 9, 0, 15 })
             {
                 Set(shape, "Inner", (double)inner);
-                string expected = "Radius: " + inner + " meters inner, 11 meters outer";
+                string expected = inner + " to 11 meters from center";
                 Check((string)dimensions.Invoke(null, new object[] { shape, blightInfo, true }) == expected,
                     "Blight dimensions report both native radii");
-                Check((string)describe.Invoke(null, new object[] { shape, blightInfo, false, true }) == "Ring\n" + expected,
+                Check((string)describe.Invoke(null, new object[] { shape, blightInfo, false, true }) == "Ring " + expected,
                     "Blight details preserve the ring shape");
             }
             Set(shape, "Inner", 0d);

@@ -27,28 +27,46 @@ for example **Bonk, critical**.
 Equipment's binding rows and their live item buffers expose the same native
 per-binding state. Selecting or inspecting a charged binding does not consume it.
 
-Select a binding with 1–5. Once the game accepts the selection, speech gives its name, native
-targeting shape and dimensions, team filter, required status effect, and any secondary shape.
-`Combat/ZoneShapeText.cs` supplies the same shape names and concise dimensions to binding targeting,
-scanner telegraphs, hazard buffers, enemy attack entries and short incoming/cursor reads. Full-circle
-cones and totem effects are Aura; placed areas are Circle; distance-banded areas are Scaling circle.
-A full-circle shape with an inner exclusion is Ring. Lines stay Line rather than Rectangle, and
-projectiles retain their Projectile name. Geometry omits trailing decimal zeroes, zero minimums
-and duplicate facing labels. Examples after speech filtering:
+Select a binding with 1–5. Once the game accepts the selection, speech gives its name, a one-line
+shape sentence, any extra behavior, the casting totem, a required status effect, and any secondary
+shape. The broad team filter is not read: it does not mean friendly fire (Scavenger's Dash collects
+allies but only affects enemies), and the cast preview names every affected unit. Single-unit
+selection names allies or enemies directly instead.
 
-- `Aura, Radius 5 meters`
-- `Cone, 60 degrees, Reach 6 meters`
-- `Line, Length 6, width 2 meters, east 90 degrees`
-- `Ring, Radius 2 to 5 meters`
+`Combat/ZoneShapeText.cs` words each native range mode by how the game resolves it
+(`TargetSelector.FindTargetPosition` / `FindAndAddTargets`). Own bindings read:
 
-Positive minimum reach, placement range, variable length, first-hit and beyond-impact behavior
-remain readable where relevant. Dynamic arc parameters are arena angles/percentages; dimensions
-are resolved through native world geometry, rather than reading a percentage as meters. Without
-the required world context, those dimensions explicitly read unavailable.
-Additional shapes say "At endpoint", "Around target", "At aim", "At caster" or "At totem" when
-native positioning supports it; other modes say "Additional area". Shapes extending beyond impact
-retain that description. Full targeting dimensions, filters and requirements remain available.
-Totem bindings identify their casting origin. Mutation replacements use the active targeting data.
+| Native mode | Example | Readout |
+|---|---|---|
+| Fixed line (always full range; aim sets direction) | Throw | `Line 5 meters, 1.5 wide` |
+| Variable line (ends at aim, clamped to range) | Scavenger's Dash | `Line to aim, up to 6 meters, 1.5 wide` |
+| Charge (stops at first unit or arena edge) | Charger Ram | `Line up to 9 meters, 5 wide` / `Stops at first unit` |
+| Projectile (first unit along the line) | | `Projectile 8 meters, 1 wide` / `Hits first unit` |
+| Follow-on line/projectile (starts at aim) | Infused Fist upgrades | `Line from aim, 7 meters onward, 1 wide`; projectiles add `Hits first unit past aim` |
+| Placed circle | | `Circle radius 1.5 meters` / `Within 5 meters` |
+| Cone | | `Cone 90 degrees, 4 meters` |
+| Full-circle cone or caster-centered scaling circle | Whirlwind | `Aura around you, 5 meters` |
+| Totem aura | | `Aura around totem, 3 meters` |
+| Ring (full circle with an inner gap) | | `Ring around you, 2 to 5 meters out` |
+| Unit selection | | `Select enemy, within 5 meters`, `Select ally, any distance` |
+| Units around the caster / every unit | | `Around you, 5 meters`, `Every enemy` |
+| Bouncing / spreading projectile | | `Bouncing projectile 8 meters` / `Up to 2 bounces within 3 meters` |
+
+Positive minimums read as spans (`Line from 2 to 8 meters`, `Within 2 to 5 meters`). Distance damage
+bands read `Damage bands at 2 and 4 meters`, then `Stronger up close` or `Stronger farther away`,
+following `DamageHelper.GetAppliedScaledDistanceSegments` (measured from the caster in fractions of
+the targeting width). Enemy attacks and hazards use caster-neutral wording (`Aura 3 meters`,
+`Ring 2 to 5 meters from center`, `Around caster, 5 meters`, `Select unit`), and resolved telegraphs
+read their actual drawn length followed by facing. Scanner descriptions use the same dimensions
+without the shape word, because their label already names it (`Radius 5 meters`,
+`8 meters, 2 wide`). Cursor zones keep their short names, including Scaling circle.
+
+Dynamic arc parameters are arena angles/percentages; dimensions are resolved through native world
+geometry, rather than reading a percentage as meters. Without the required world context, those
+dimensions explicitly read unavailable. Secondary shapes say "Then at line end", "Then around
+target", "Then at aim", "Then around you" or "Then at totem" when native positioning supports it;
+other modes say "Then another area". Totem bindings say "Cast from" their totem. Mutation
+replacements use the active targeting data.
 
 K and automatic cursor distance/direction readouts use the current casting point by default,
 including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
@@ -68,8 +86,14 @@ Polar movement applies only while aiming. Arrow adjustments can move beyond the 
 range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
 default) restricts grid and polar arrow adjustments to the active binding's range, including
 minimum placement distance where applicable; native unlimited targeting remains unrestricted.
-Automatic position readouts and K append "Out of range" after the distance/direction when the
-aiming cursor is outside that range, measured from the actual casting point.
+Leaving the binding's area plays OutOfBinding and returning plays InBinding, measured from the
+actual casting point (`Combat/BindingEdge.cs`). The next position readout states the change once:
+lines, projectiles, cones and charges say "Past reach", "Too close to hit" (inside a starting gap)
+or "Within reach"; caster-centered auras say "Outside aura"/"Inside aura"; totem auras say
+"Outside totem aura"/"Inside totem aura". These describe the cursor, not cast failure: directional
+bindings still cast toward the cursor. K repeats an outside state. Placed circles and unit
+selection have no edge cue, because the cursor is the aim point; when such a cast is invalid, the
+native validity readout says "Out of range" or "Too close" instead.
 Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
 After the character stops walking while aiming, changed cursor coordinates are announced once.

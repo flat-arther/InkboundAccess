@@ -90,8 +90,10 @@
   Format text icons through the shared localized `GameIcons` catalog; extend that catalog for reuse across screens.
 - Compose speech with localized templates and the existing `Message` operations. Do not introduce another
   joining helper or assemble sentences with ad hoc punctuation.
-- When concatenating player-facing text, separate the parts with newlines (`\n`), not periods or commas.
-  Preserve punctuation already present in game-provided text.
+- When concatenating separate player-facing parts (distinct facts or readout lines), separate them with
+  newlines (`\n`), not periods or commas. Do not split one sentence across lines: a localized template
+  may phrase a single fact with commas, e.g. "Line 5 meters, 1.5 wide". Preserve punctuation already
+  present in game-provided text.
 - Game state and game events come from the game's own systems (`ScreenSystem`, GameFsm states, `Signal<T>`,
   ECS events), hooked with Harmony. `EventSource` is only for the mod's widget tree.
 - Accessible UI is built as widgets added to `UIManager.Instance`; don't call `ScreenReader.Say` for anything the

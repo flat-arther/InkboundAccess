@@ -18,7 +18,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Shift+Space to repeat detailed binding previews, including predicted remaining HP and shields.
 - Added spoken Events entries when players pick up or drop potions and fish, with native item names and descriptions.
 - Added Events entries stating when an enemy is immune or is no longer immune.
-- Added Binding range lock under F12 > Navigation, off by default. When on, arrow adjustments while aiming stay within the binding's range. Aiming position readouts say "Out of range" when the cursor is beyond it.
+- Added Binding range lock under F12 > Navigation, off by default. When on, arrow adjustments while aiming stay within the binding's range.
+- Added sounds and speech when the aiming cursor leaves or re-enters a binding's area. Lines, projectiles and cones say "Past reach", "Too close to hit" or "Within reach"; auras say "Outside aura" or "Inside aura". Directional bindings still cast toward the cursor, so these do not mean the cast will fail. K repeats an outside state. Placed areas and unit selection still say "Out of range" only when the cast is invalid.
 - Added Cardinal directions under F12 > Navigation with Off, Grid aiming only (default), and Always. Offsets read north or south first, then east or west, in meters, such as "5.3 N, 4 W". Shorten directions is on by default and can be turned off for full direction names.
 - Added party pings on J for the character location, Shift+J for the navigation cursor, Alt+J for the scanner selection and Ctrl+Enter for supported item views, including valid consumable and vestige draft choices. Chat messages and announcements include item descriptions, rarity and current distance/direction; copied item details remain available in review buffers. Unsupported catalogue and preview entries have no ping action.
 - Added Events entries stating whether a newly opened passage leads north or east.
@@ -36,6 +37,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed binding aiming readouts to one shape sentence, such as "Line 5 meters, 1.5 wide" for fixed lines that always reach full range, "Line to aim, up to 6 meters, 1.5 wide" for lines that stop where you aim, "Line up to 9 meters, 5 wide" then "Stops at first unit" for charges, and "Projectile 8 meters, 1 wide" then "Hits first unit". Caster-centered areas such as Whirlwind read "Aura around you, 5 meters". Unit selection names enemies or allies. The separate "Enemies only" or "Allies and enemies" line is gone; the cast preview names everyone affected.
+- Changed hazard, enemy attack and scanner shape details to the same concise wording, such as "Cone 60 degrees, 6 meters" and "Ring 2 to 5 meters from center". Damage bands read on one line with whether damage is stronger up close or farther away.
 - Changed review buffers to avoid preparing unrelated descriptions and repeat navigation scans within one update, reducing buffer selection and review overhead while keeping content live.
 - Changed Mod Settings to give dropdown options their own explanations, with shorter setting and category tooltips.
 - Changed Chat and Events review buffers to start at the newest entry and independently remember your place across buffer and focus changes. New entries do not move your position; Alt+End jumps to the newest.

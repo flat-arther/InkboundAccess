@@ -658,8 +658,7 @@ namespace InkboundAccess.Combat
                 ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
                 : PositionReadout.Describe(delta, gridAiming);
             return Message.Join("\n", Message.Raw(position),
-                gridAiming && NavigationCursor.OutsideBindingRange()
-                    ? Message.Raw(Loc.T("binding.too_far")) : null,
+                gridAiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
                 !gridAiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
         }
@@ -691,8 +690,6 @@ namespace InkboundAccess.Combat
             var parts = new List<string> { GameText.BindingName(GameText.Key(data.NameKey), critical), Shape(info) };
             if (info.TryGetCastFromTotemType(out var totem))
                 parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
-            if (info.GetRangeMode() != RangeMode.SelfImmediate)
-                parts.Add(Loc.T("binding.affects." + info.GetTeamAlignment()));
             if (info.TryGetRequiredStatusEffect(out var status))
                 parts.Add(Loc.T("binding.requires", new { name = GameText.Key(status.NameKey) }));
             if (info.SecondaryTargetAbility != null)
@@ -722,47 +719,65 @@ namespace InkboundAccess.Combat
                 || extra.GetRangeMode() == RangeMode.SecondaryStraightLine) return Shape(extra);
             // An anchored extra circle has no separately chosen casting distance.
             string shape = extra.GetRangeMode() == RangeMode.RadialDistance
-                ? ZoneShapeText.Targeting(extra, 0, includePlacement: false)
+                ? ZoneShapeText.Targeting(extra, 0, includePlacement: false, own: true)
                 : Shape(extra);
             return Loc.T(key, new { shape });
         }
 
         private static string Shape(Data.TargetInfo.IReadonly info) => ShapeFor(info,
-            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player));
+            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player), own: true);
 
-        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex)
+        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex, bool own = false)
         {
             return WorldModel.Available
-                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos())
-                : ShapeForOwner(info, dynamicIndex, null, default, default);
+                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos(), own)
+                : ShapeForOwner(info, dynamicIndex, null, default, default, own);
         }
 
-        internal static string ShapeForOwner(Data.TargetInfo.IReadonly info, int dynamicIndex, WorldState.IReadonly world, EntityHandle owner, FixVec2 target)
+        internal static string ShapeForOwner(Data.TargetInfo.IReadonly info, int dynamicIndex, WorldState.IReadonly world,
+            EntityHandle owner, FixVec2 target, bool own = false)
         {
-            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target);
+            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own);
             if (zone != null) return zone;
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
             double min = info.GetRangeRo().GetMinRange().ToFloat();
+            string range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", culture);
+            string minimum = min.ToString("0.#", culture);
+            // Alignment is relative to the caster, so it only names allies/enemies for the player's own bindings.
+            var alignment = info.GetTeamAlignment();
+            string kind = Loc.T("binding.kind." + (!own ? "unit" : alignment == TeamAlignment.Friendly ? "ally"
+                : alignment == TeamAlignment.Opponent ? "enemy" : "unit"));
             var args = new
             {
-                range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", System.Globalization.CultureInfo.CurrentCulture),
-                bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
+                range, min = minimum, kind, bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
             };
-            string key;
+            var parts = new List<Message>();
+            bool span = min > 0;
             switch (info.GetRangeMode())
             {
-                case RangeMode.SelectUnit: key = info.GetDoesIgnoreRange() ? "unit_unlimited" : "unit"; break;
-                case RangeMode.Bounce_PlayerOnly: key = "bounce"; break;
-                case RangeMode.Spread_PlayerOnly: key = "spread"; break;
-                case RangeMode.SelfImmediate: key = "self"; break;
-                case RangeMode.TeamImmediate: key = "team"; break;
-                case RangeMode.DirectUnit: key = "direct"; break;
-                case RangeMode.DirectUnitIgnoreRange: key = "direct_unlimited"; break;
-                case RangeMode.PathDistance: key = "path"; break;
-                default: key = "none"; break;
+                case RangeMode.SelectUnit:
+                    parts.Add(Text(info.GetDoesIgnoreRange() ? "binding.shape.unit_unlimited"
+                        : span ? "binding.shape.unit_span" : "binding.shape.unit", args));
+                    span = false; break;
+                case RangeMode.Bounce_PlayerOnly:
+                    parts.Add(Text("binding.shape.bounce", args)); parts.Add(Text("binding.shape.bounces", args)); break;
+                case RangeMode.Spread_PlayerOnly:
+                    parts.Add(Text("binding.shape.spread", args)); parts.Add(Text("binding.shape.spreads", args)); break;
+                case RangeMode.SelfImmediate: parts.Add(Text("binding.shape.self", args)); break;
+                case RangeMode.TeamImmediate: parts.Add(Text("binding.shape.team", args)); break;
+                case RangeMode.DirectUnit:
+                    parts.Add(Text("binding.shape.direct" + (own ? "_you" : "_caster") + (span ? "_span" : ""), args));
+                    span = false; break;
+                case RangeMode.DirectUnitIgnoreRange: parts.Add(Text("binding.shape.every", args)); break;
+                case RangeMode.PathDistance: parts.Add(Text("binding.shape.path", args)); break;
+                default: parts.Add(Text("binding.shape.none", args)); break;
             }
-            return Message.Join("\n", Message.Raw(Loc.T("binding.shape." + key, args)),
-                min > 0 ? Message.Raw(Loc.T("zone.minimum", new { min = min.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) })) : null).Resolve();
+            if (span) parts.Add(Text("zone.minimum", args));
+            return Message.Join("\n", parts.ToArray()).Resolve();
         }
+
+        private static Message Text(string key, object args) => Message.Raw(Loc.T(key, args));
+
         internal static string TargetFailure()
         {
             var app = WorldModel.Application;

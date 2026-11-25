@@ -7,7 +7,6 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
-using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
 
 namespace InkboundAccess.Combat
 {
@@ -49,105 +48,181 @@ namespace InkboundAccess.Combat
                 : shape.Kind == HazardShape.ShapeKind.Sector ? (shape.Width >= 360 ? "aura" : "cone") : "circle"));
         }
 
+        /// <summary>Named resolved geometry, e.g. "Line 8 meters, 2 wide".</summary>
         internal static string Describe(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool aura = false, bool facing = true)
-            => Message.Join("\n", Message.Raw(ResolvedName(shape, info, aura)), Message.Raw(Dimensions(shape, info, facing))).Resolve();
+            => Resolved(shape, info, facing, aura, named: true);
+
+        /// <summary>Resolved geometry without the shape name, for scanner entries whose label already names it.</summary>
+        internal static string Dimensions(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool facing = true)
+            => Resolved(shape, info, facing, aura: false, named: false);
 
         // A DirectUnit ground footprint uses the ring geometry even when its center is covered.
         private static bool IsRing(HazardShape shape, Data.TargetInfo.IReadonly info)
             => (shape.Kind == HazardShape.ShapeKind.Ring && (shape.Inner > 0 || info?.GetRangeMode() != RangeMode.DirectUnit))
             || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width >= 360 && shape.Inner > 0);
 
-        internal static string Dimensions(HazardShape shape, Data.TargetInfo.IReadonly info = null, bool facing = true)
+        // Resolved geometry: the actual drawn length, with its world facing.
+        private static string Resolved(HazardShape shape, Data.TargetInfo.IReadonly info, bool facing, bool aura, bool named)
         {
             var parts = new List<Message>();
-            bool ring = IsRing(shape, info);
-            if (ring)
-                parts.Add(Message.Raw(Loc.T("zone.ring", new { inner = Number(shape.Inner), outer = Number(shape.Outer) })));
+            var mode = info?.GetRangeMode();
+            if (!named) parts.Add(Size(shape, info));
+            else if (IsRing(shape, info))
+                parts.Add(Text("zone.ring", new { inner = Number(shape.Inner), outer = Number(shape.Outer) }));
             else if (shape.Kind == HazardShape.ShapeKind.Rectangle)
-                parts.Add(Message.Raw(Loc.T("zone.line", new { length = Number(ZoneBoundary.Length(shape.End - shape.Center)), width = Number(shape.Width) })));
+            {
+                bool projectile = mode == RangeMode.SkillShot || mode == RangeMode.SecondarySkillshot;
+                parts.Add(Text(projectile ? "zone.projectile" : "zone.line", new
+                    { length = Number(ZoneBoundary.Length(shape.End - shape.Center)), width = Number(shape.Width) }));
+            }
             else if (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width < 360)
-                parts.Add(Message.Raw(Loc.T("zone.cone", new { angle = Number(shape.Width), reach = Number(shape.Outer) })));
-            else parts.Add(Message.Raw(Loc.T("zone.circle", new { radius = Number(shape.Outer) })));
-            if (!ring && shape.Inner > 0) parts.Add(Message.Raw(Loc.T("zone.minimum", new { min = Number(shape.Inner) })));
+                parts.Add(Cone(shape.Width, shape.Inner, shape.Outer));
+            else if (mode == RangeMode.TotemRadialDistance)
+                parts.Add(Text("zone.aura_totem", new { radius = Number(shape.Outer) }));
+            else if (aura || shape.Kind == HazardShape.ShapeKind.Sector)
+                parts.Add(Text("zone.aura", new { radius = Number(shape.Outer) }));
+            else parts.Add(Text("zone.circle", new { radius = Number(shape.Outer) }));
+            if (shape.Kind == HazardShape.ShapeKind.Rectangle)
+            {
+                if (mode == RangeMode.SkillShot) parts.Add(Text("zone.first_unit"));
+                else if (mode == RangeMode.SecondarySkillshot) parts.Add(Text("zone.first_unit_past_aim"));
+                else if (mode == RangeMode.RuhnstoneStraightLineTargetLimit) parts.Add(Text("zone.stops_first_unit"));
+            }
             if (facing && (shape.Kind == HazardShape.ShapeKind.Rectangle || (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width < 360)))
             {
                 var direction = shape.Kind == HazardShape.ShapeKind.Rectangle ? shape.End - shape.Center : shape.End;
                 if (ZoneBoundary.Length(direction) > 1e-10)
                 {
                     double degrees = (Math.Atan2(direction.X, direction.Z) * 180 / Math.PI + 360) % 360;
-                    parts.Add(Message.Raw(Loc.T("zone.facing", new { direction = Spatial.Direction(direction.X, direction.Z), degrees = Number(degrees) })));
+                    parts.Add(Text("zone.facing", new { direction = Spatial.Direction(direction.X, direction.Z), degrees = Number(degrees) }));
                 }
-                else parts.Add(Message.Raw(Loc.T("zone.facing_unavailable")));
+                else parts.Add(Text("zone.facing_unavailable"));
             }
-            if (info?.UseDistanceDamageScaling == true && info.NumSegments > 1)
-            {
-                var boundaries = info.UseCustomSegments ? info.CustomSegments.Select(p => shape.Outer * p / 100.0)
-                    : Enumerable.Range(1, info.NumSegments - 1).Select(i => shape.Outer * i / info.NumSegments);
-                parts.Add(Message.Raw(Loc.T("zone.bands", new { boundaries = Message.Join("\n", boundaries.Select(p => Message.Raw(Number(p))).ToArray()) })));
-            }
+            parts.AddRange(Bands(info));
             return Message.Join("\n", parts.ToArray()).Resolve();
         }
 
         // Binding/scanner descriptions have an intended maximum reach but no fixed world facing.
         // Resolved zones use TelegraphBoundary.TryShape and Describe with the actual native geometry.
+        // Own shapes are described relative to the player ("around you", "to aim").
         internal static string Targeting(Data.TargetInfo.IReadonly info, int index, bool includePlacement = true,
-            WorldState.IReadonly world = null, EntityHandle owner = default, FixVec2 target = default)
+            WorldState.IReadonly world = null, EntityHandle owner = default, FixVec2 target = default, bool own = false)
         {
             double min = info.GetRangeRo().GetMinRange().ToFloat(), max = info.GetRangeRo().GetMaxRange().ToFloat();
             double width = info.GetWidth().ToFloat();
             var mode = info.GetRangeMode();
-            if (mode == RangeMode.TeamImmediate) return Name(info);
-            bool dynamic = mode == RangeMode.DynamicTorus || mode == RangeMode.DynamicCone
-                || mode == RangeMode.DynamicStraightLine || mode == RangeMode.DynamicEnemyRadialDistance;
-            FixVec2 parameter = default;
-            if (dynamic)
+            if (mode == RangeMode.TeamImmediate) return own ? Loc.T("binding.shape.team") : Name(info);
+            if (mode == RangeMode.DynamicCone || mode == RangeMode.DynamicStraightLine || mode == RangeMode.DynamicEnemyRadialDistance)
             {
-                var values = info.GetTargetingParamsFixVec2();
-                if (index < 0 || index >= values.Count) return Loc.T("zone.unknown");
-                parameter = values[index]; max = parameter.Y.ToFloat();
-                if (mode != RangeMode.DynamicTorus)
-                {
-                    // Arc parameters are an arena angle and percentage, not meters.
-                    if (world != null && owner.IsValid && TelegraphBoundary.TryShape(world, owner, info, target, out var resolved))
-                        return Describe(resolved, info, facing: false);
-                    return Message.Join("\n", Message.Raw(Name(info)), Message.Raw(Loc.T("zone.dimensions_unavailable"))).Resolve();
-                }
+                // Arc parameters are an arena angle and percentage, not meters.
+                if (world != null && owner.IsValid && TelegraphBoundary.TryShape(world, owner, info, target, out var resolved))
+                    return Describe(resolved, info, facing: false);
+                return Message.Join("\n", Message.Raw(Name(info)), Text("zone.dimensions_unavailable")).Resolve();
             }
-            var shape = new HazardShape();
-            bool placement = false;
+            var parts = new List<Message>();
+            string w = Number(width);
             switch (mode)
             {
-                case RangeMode.RadialDistance: shape.Outer = width / 2; placement = true; break;
-                case RangeMode.TotemRadialDistance: shape.Outer = width / 2; break;
-                case RangeMode.EnemyRadialDistance: shape.Outer = width; break;
-                case RangeMode.DynamicEnemyRadialDistance: shape.Outer = width; placement = true; break;
-                case RangeMode.ScaledRadialDistance: shape.Outer = width; placement = true; break;
+                case RangeMode.RadialDistance:
+                    parts.Add(Text("zone.circle", new { radius = Number(width / 2) }));
+                    if (includePlacement) parts.Add(Within(min, max));
+                    break;
+                case RangeMode.TotemRadialDistance:
+                    parts.Add(Text("zone.aura_totem", new { radius = Number(width / 2) })); break;
+                case RangeMode.EnemyRadialDistance:
+                    parts.Add(Text("zone.circle", new { radius = Number(width) })); break;
+                case RangeMode.ScaledRadialDistance:
+                    // Without a casting distance the circle is centered on its caster.
+                    if (max <= 0 && own) { parts.Add(Text("zone.aura_you", new { radius = Number(width) })); break; }
+                    parts.Add(Text("zone.circle", new { radius = Number(width) }));
+                    if (includePlacement && max > 0) parts.Add(Within(min, max));
+                    break;
                 case RangeMode.DynamicTorus:
-                    shape.Kind = HazardShape.ShapeKind.Ring; shape.Inner = parameter.X.ToFloat(); shape.Outer = max; break;
-                case RangeMode.Cone: case RangeMode.DynamicCone:
-                    shape.Kind = HazardShape.ShapeKind.Sector; shape.Inner = min; shape.Outer = max; shape.Width = width; break;
-                case RangeMode.StraightLine: case RangeMode.StraightLineVariableRange: case RangeMode.DynamicStraightLine:
-                case RangeMode.RuhnstoneStraightLineTargetLimit: case RangeMode.SecondaryStraightLine:
-                case RangeMode.SkillShot: case RangeMode.SecondarySkillshot:
-                    shape.Kind = HazardShape.ShapeKind.Rectangle; shape.End = new Point(0, Math.Max(0, max - min)); shape.Width = width; break;
+                {
+                    var values = info.GetTargetingParamsFixVec2();
+                    if (index < 0 || index >= values.Count) return Loc.T("zone.unknown");
+                    parts.Add(Text(own ? "zone.ring_you" : "zone.ring",
+                        new { inner = Number(values[index].X.ToFloat()), outer = Number(values[index].Y.ToFloat()) }));
+                    break;
+                }
+                case RangeMode.Cone:
+                    if (width < 360) parts.Add(Cone(width, min, max));
+                    else if (min > 0) parts.Add(Text(own ? "zone.ring_you" : "zone.ring", new { inner = Number(min), outer = Number(max) }));
+                    else parts.Add(Text(own ? "zone.aura_you" : "zone.aura", new { radius = Number(max) }));
+                    break;
+                case RangeMode.StraightLine:
+                    parts.Add(min > 0 ? Text("zone.line_span", new { min = Number(min), max = Number(max), width = w })
+                        : Text("zone.line", new { length = Number(max), width = w }));
+                    break;
+                case RangeMode.StraightLineVariableRange:
+                    parts.Add(!own ? Text("zone.line_up_to", new { max = Number(max), width = w })
+                        : min > 0 ? Text("zone.line_aim_span", new { min = Number(min), max = Number(max), width = w })
+                        : Text("zone.line_aim", new { max = Number(max), width = w }));
+                    break;
+                case RangeMode.RuhnstoneStraightLineTargetLimit:
+                    parts.Add(Text("zone.line_up_to", new { max = Number(max), width = w }));
+                    parts.Add(Text("zone.stops_first_unit"));
+                    break;
+                case RangeMode.SkillShot:
+                    parts.Add(min > 0 ? Text("zone.projectile_span", new { min = Number(min), max = Number(max), width = w })
+                        : Text("zone.projectile", new { length = Number(max), width = w }));
+                    parts.Add(Text("zone.first_unit"));
+                    break;
+                case RangeMode.SecondaryStraightLine:
+                    parts.Add(min > 0 ? Text("zone.line_past_aim_span", new { min = Number(min), max = Number(max), width = w })
+                        : Text("zone.line_past_aim", new { max = Number(max), width = w }));
+                    break;
+                case RangeMode.SecondarySkillshot:
+                    parts.Add(min > 0 ? Text("zone.projectile_past_aim_span", new { min = Number(min), max = Number(max), width = w })
+                        : Text("zone.projectile_past_aim", new { max = Number(max), width = w }));
+                    parts.Add(Text("zone.first_unit_past_aim"));
+                    break;
                 default: return null;
             }
-            var parts = new List<Message> { Message.Raw(Describe(shape, info, facing: false)) };
-            if (placement && includePlacement)
-            {
-                parts.Add(Message.Raw(Loc.T("zone.range", new { range = Number(max) })));
-                if (min > 0) parts.Add(Message.Raw(Loc.T("zone.minimum", new { min = Number(min) })));
-            }
-            else if (shape.Kind == HazardShape.ShapeKind.Rectangle && min > 0)
-                parts.Add(Message.Raw(Loc.T("zone.minimum", new { min = Number(min) })));
-            if (mode == RangeMode.TotemRadialDistance) parts.Add(Message.Raw(Loc.T("zone.at_totem")));
-            if (mode == RangeMode.StraightLineVariableRange || mode == RangeMode.RuhnstoneStraightLineTargetLimit)
-                parts.Add(Message.Raw(Loc.T("zone.variable_length")));
-            if (mode == RangeMode.SkillShot || mode == RangeMode.SecondarySkillshot)
-                parts.Add(Message.Raw(Loc.T("zone.first_target")));
-            if (mode == RangeMode.SecondaryStraightLine || mode == RangeMode.SecondarySkillshot)
-                parts.Add(Message.Raw(Loc.T("zone.beyond_impact")));
+            parts.AddRange(Bands(info));
             return Message.Join("\n", parts.ToArray()).Resolve();
+        }
+
+        private static Message Size(HazardShape shape, Data.TargetInfo.IReadonly info)
+        {
+            if (IsRing(shape, info))
+                return Text("zone.size.ring", new { inner = Number(shape.Inner), outer = Number(shape.Outer) });
+            if (shape.Kind == HazardShape.ShapeKind.Rectangle)
+                return Text("zone.size.line", new { length = Number(ZoneBoundary.Length(shape.End - shape.Center)), width = Number(shape.Width) });
+            if (shape.Kind == HazardShape.ShapeKind.Sector && shape.Width < 360)
+                return shape.Inner > 0
+                    ? Text("zone.size.cone_span", new { angle = Number(shape.Width), min = Number(shape.Inner), reach = Number(shape.Outer) })
+                    : Text("zone.size.cone", new { angle = Number(shape.Width), reach = Number(shape.Outer) });
+            return Text("zone.size.radius", new { radius = Number(shape.Outer) });
+        }
+
+        private static Message Text(string key, object args = null) => Message.Raw(Loc.T(key, args));
+
+        private static Message Cone(double angle, double min, double reach) => min > 0
+            ? Text("zone.cone_span", new { angle = Number(angle), min = Number(min), reach = Number(reach) })
+            : Text("zone.cone", new { angle = Number(angle), reach = Number(reach) });
+
+        private static Message Within(double min, double max) => min > 0
+            ? Text("zone.within_span", new { min = Number(min), range = Number(max) })
+            : Text("zone.within", new { range = Number(max) });
+
+        // Matches DamageHelper.GetAppliedScaledDistanceSegments: bands are measured from the caster
+        // in fractions of the targeting width; the multiplier falls with distance unless reversed.
+        private static IEnumerable<Message> Bands(Data.TargetInfo.IReadonly info)
+        {
+            if (info == null || !info.UseDistanceDamageScaling || info.NumSegments <= 1) yield break;
+            double width = info.GetWidth().ToFloat();
+            var boundaries = (info.UseCustomSegments ? info.CustomSegments.Select(p => width * p / 100.0)
+                : Enumerable.Range(1, info.NumSegments - 1).Select(i => width * i / info.NumSegments))
+                .Select(p => Message.Raw(Number(p))).ToArray();
+            if (boundaries.Length == 0) yield break;
+            var list = boundaries.Length < 2 ? boundaries[0] : Message.Localized(Loc.Table,
+                boundaries.Length == 2 ? "log.list_pair" : "log.list_last", new
+                { head = Message.Join(", ", boundaries.Take(boundaries.Length - 1).ToArray()), tail = boundaries.Last() });
+            yield return Message.Localized(Loc.Table, "zone.bands", new Dictionary<string, Message> { ["boundaries"] = list });
+            var low = info.ScaledMinMultiplier;
+            var high = info.ScaledMaxMultiplier;
+            if (low != high) yield return Text(high > low ? "zone.stronger_close" : "zone.stronger_far");
         }
     }
 }
