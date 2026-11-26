@@ -93,10 +93,10 @@ namespace InkboundAccess.Combat
                 if (!ThreatZones.Covers(zone, world, local, position)) continue;
                 string damage = DamageAtCursor(intent, world, local);
                 string name = ThreatZones.Label(zone, world);
-                string speech = zone.Unit?.IsCombatZoneBlight == true
-                    ? Message.Join("\n", Message.Raw(name), Message.Raw(damage)).Resolve()
-                    : AttackAreaText(IncomingThreats.SourceName(owner, world),
-                        IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()), damage, zone.Ground, concise);
+                // Ground hazards read like telegraphs, e.g. "Cursor in Blight Pool's Circle", and add their damage.
+                string speech = AttackAreaText(zone.Unit?.IsCombatZoneBlight == true ? name : IncomingThreats.SourceName(owner, world),
+                    ZoneShapeText.ResolvedName(zone.Shape, intent.Ability.GetTargetInfo()), damage, concise);
+                if (zone.Ground && !concise) speech = Message.Join("\n", Message.Raw(speech), Message.Raw(damage)).Resolve();
                 // Zone changes belong to hazard inspection, never the binding's in/out list.
                 // Disappearing telegraphs do not imply that an entity left targeting range.
                 zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid, Name = name,
@@ -112,8 +112,8 @@ namespace InkboundAccess.Combat
             return zones;
         }
 
-        internal static string AttackAreaText(string name, string shape, string damage, bool ground, bool character)
-            => Loc.T(ground || character ? "cursor.zone" : "cursor.attack_area", new { name, shape, damage });
+        internal static string AttackAreaText(string name, string shape, string damage, bool character)
+            => Loc.T(character ? "cursor.zone" : "cursor.attack_area", new { name, shape, damage });
 
         internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local, bool affectedFallback = false)
         {

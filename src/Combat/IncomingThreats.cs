@@ -398,6 +398,6 @@ namespace InkboundAccess.Combat
             return string.Join(", ", amounts);
         }
 
-        internal static string ShortShape(Data.TargetInfo.IReadonly info) => ZoneShapeText.Name(info);
+        internal static string ShortShape(Data.TargetInfo.IReadonly info) => ZoneShapeText.HazardName(info);
     }
 }

@@ -38,6 +38,13 @@ namespace InkboundAccess.Combat
             return Loc.T("zone.name." + key);
         }
 
+        /// <summary>A hazard's shape from its targeting alone. A DirectUnit hazard such as a blight
+        /// pool covers a circle (or ring) around its caster; for bindings DirectUnit is a single target.</summary>
+        internal static string HazardName(Data.TargetInfo.IReadonly info)
+            => info?.GetRangeMode() == RangeMode.DirectUnit
+                ? Loc.T(info.GetRangeRo().GetMinRange() > Fix.Zero ? "zone.name.ring" : "zone.name.circle")
+                : Name(info);
+
         internal static string ResolvedName(HazardShape shape, Data.TargetInfo.IReadonly info, bool aura = false)
         {
             if (shape != null && IsRing(shape, info)) return Loc.T("zone.name.ring");
