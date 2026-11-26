@@ -466,7 +466,7 @@
   "log.filter.Allies": "Allies",
   "log.filter.Enemies": "Enemies",
   "log.unknown": "Unknown source",
-  "unit.enemy_identity": "{name} {id}",
+  "object.identity": "{name} {id}",
   "log.list_pair": "{head} and {tail}",
   "log.list_last": "{head}, and {tail}",
   "log.use": "{source} used {effect}.",

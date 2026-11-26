@@ -48,7 +48,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Chat](docs/chat.md)
 - [Multiplayer pings](docs/pings.md)
 - [Notifications and reward popups](docs/notifications.md)
-- [Shared enemy names](docs/enemy-names.md)
+- [Shared object names](docs/object-names.md)
 - [World scanner](docs/scanner.md)
 - [Movement, navigation cursor, and interaction](docs/movement.md)
 - [Binding targeting and combat previews](docs/targeting.md)

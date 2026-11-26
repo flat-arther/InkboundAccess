@@ -165,7 +165,7 @@ to FlatArther.”
 Short event messages use past-tense sentences (except the requested immunity state wording), spaces within sentences, and localized lists with
 commas and "and". This is the user's exception to the general newline composition rule. Panel-only
 descriptions and keyword explanations remain separated with newlines.
-Enemy names use the shared [enemy identities](enemy-names.md) across all readouts.
+Object names use the shared [object identities](object-names.md) across all readouts.
 Per-kind numbers persist through combat cleanup and reset at combat end; retained
 history keeps its original names. Removing one enemy never renumbers another.
 

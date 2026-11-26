@@ -97,6 +97,10 @@ namespace InkboundAccess.Exploration
                         item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
                     }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
+                    // Units are numbered by UnitNames; other objects free their numbers once gone.
+                    if (type != EntityType.Unit)
+                        item.Name = Combat.IdentityNames.Object(handle, item.Name, world,
+                            other => StillPresent(other, world, local, library));
                     if (type == EntityType.Interactable)
                         item.Name = VotingChoices.Annotate(item.Name, handle,
                             app.GetWorldClientRo().GetWorldStateRo(), local, library);
@@ -193,17 +197,10 @@ namespace InkboundAccess.Exploration
                     break;
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
-                    // Check all authored states so a Sea Breach choice stays hidden after it is used.
-                    if (interactable.TryGetInteractionStateMachine(out var interaction, false)
-                        && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
-                        && !interaction.GetStates().Exists(entry => entry.CanInteract())) return null;
+                    if (InteractableUsedUp(handle, interactable, world, local)) return null;
                     if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
-                    // Resolve native per-player state, rather than treating a retained mesh as
-                    // an available interaction. Open passages are handled separately above.
                     bool hasState = InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
                         world.GetInteractableDBRo(), out var machine, out var state);
-                    if (hasState && machine.TryGetStateWrapper(state, out var wrapper, false)
-                        && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
                     ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
                     if (hasState && interactable.HasCurrencyCost() && machine.ShouldShowCost(state))
                         item.Description = Message.Join("\n", Message.Raw(InteractableCost(interactable)),
@@ -279,6 +276,51 @@ namespace InkboundAccess.Exploration
             return item;
         }
 
+        // Whether an object still exists for numbering. Mirrors Build's removal rules only;
+        // temporary hiding (combat area, hidden for combat, out of view) keeps its number.
+        internal static bool StillPresent(EntityHandle handle, WorldState.IReadonly world, EntityHandle local, AssetLibrary library)
+        {
+            try
+            {
+                if (!world.GetWorldBoardDBRo().GetHasEntity(handle)) return false;
+                switch (world.GetEntityDBRo().GetEntityType(handle, false))
+                {
+                    case EntityType.Interactable:
+                        return InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data)
+                            && !InteractableUsedUp(handle, data, world, local);
+                    case EntityType.Loot:
+                        return Application != null && LootFilterHelper.ShouldLootBeVisibleToPlayer(local, handle,
+                            Application.GetWorldClientRo().GetWorldEngineRo(), world, library);
+                    case EntityType.Pickup:
+                        return !(world.GetPickupDBRo().TryGetIsRemoved(handle, out bool removed) && removed);
+                    case EntityType.CombatZone:
+                        return !CombatZoneDBHelper.IsCombatFinished(handle, world.GetCombatZoneDBRo());
+                    default:
+                        return true;
+                }
+            }
+            catch (Exception e)
+            {
+                if (LoggedFailures.Add(handle.Handle)) Plugin.Log.LogError($"[scanner:present {handle}] {e}");
+                return true;
+            }
+        }
+
+        private static bool InteractableUsedUp(EntityHandle handle, Data.InteractableData interactable,
+            WorldState.IReadonly world, EntityHandle local)
+        {
+            // Check all authored states so a Sea Breach choice stays hidden after it is used.
+            if (interactable.TryGetInteractionStateMachine(out var interaction, false)
+                && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
+                && !interaction.GetStates().Exists(entry => entry.CanInteract())) return true;
+            // Resolve native per-player state, rather than treating a retained mesh as
+            // an available interaction. Open passages are handled separately.
+            return InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
+                    world.GetInteractableDBRo(), out var machine, out var state)
+                && machine.TryGetStateWrapper(state, out var wrapper, false)
+                && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract());
+        }
+
         internal static string DescribeItem(EntityHandle handle, Data.IItemable item, EntityHandle local,
             WorldState.IReadonly world, AssetLibrary library)
         {
@@ -328,7 +370,9 @@ namespace InkboundAccess.Exploration
             if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(data.Guid, out var key))
                 item.Name = Loc.T(key);
             if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote?.Stage?.NameKey);
-            return item.Name;
+            var local = Application?.GetNetworkRo().LocalEntityHandleInWorld ?? default;
+            return Combat.IdentityNames.Object(handle, item.Name, world,
+                other => StillPresent(other, world, local, library));
         }
 
         private static void ReadInteractableText(EntityHandle handle, Data.InteractableData data,

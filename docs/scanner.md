@@ -38,8 +38,9 @@ Level 14, Rank 10. Parts use newlines within the entry. The heading resolves the
 current character class and native best solo/party rank on each review; missing
 aspect data is omitted. This does not add level/rank to scanner cycling announcements.
 
-Enemy entries use the same [numbered identities](enemy-names.md) as cursor inspection,
-targeting, forecasts and Events. Numbers remain stable until combat ends.
+Entries use the same [numbered identities](object-names.md) as cursor inspection,
+targeting, forecasts and Events: objects sharing a name read `Name`, `Name 2`, `Name 3`.
+Unit numbers remain stable until combat ends; other objects keep theirs until they are gone.
 
 The **Cabinet of Trinkets** is mapped to Items / Services, but the hub object
 starts hidden until its native purchase-unlock record is set. The mapping alone

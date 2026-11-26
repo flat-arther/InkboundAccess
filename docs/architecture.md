@@ -170,8 +170,8 @@
     The incoming forecast waits for the matching real turn entry. See [turns](turns.md).
     PreviewOutcome holds copied native damage/healing/shield/status facts; PreviewReadout groups
     completed results and compares stable entity IDs for concise in/out and outcome updates.
-    `UnitNames` supplies shared enemy identities across scanner, cursor, forecasts, buffers and Events;
-    entity mappings and per-name counters reset at combat end. See [enemy names](enemy-names.md).
+    `UnitNames` and `IdentityNames` supply shared object identities across scanner, cursor, forecasts,
+    buffers and Events; unit numbers reset at combat end, other objects free theirs once gone. See [object names](object-names.md).
     `ThreatZones` supplies shared ground-hazard/enemy-area eligibility and geometry to audio,
     cursor inspection, scanner boundary entries and review buffers. Cast confirmation separates
     native external damage consequences from the binding's outgoing hits.
