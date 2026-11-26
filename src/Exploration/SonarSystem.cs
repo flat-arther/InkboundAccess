@@ -52,7 +52,7 @@ namespace InkboundAccess.Exploration
             if (item.In("units.characters")) return 2;
             if (item.In("travel")) return 6;
             if (item.In("items.healing") || item.In("items.revival")) return 4;
-            if (item.In("items.merchants") || item.In("items.modifications") || item.In("items.services") || item.In("environment.mechanisms")) return 5;
+            if (item.In("items.merchants") || item.In("items.modifications") || item.In("items.services")) return 5;
             // Breakables can have loot tables, which also adds the generic chest tag.
             // Keep their authored identity and its configured sound/timer ahead of rewards.
             if (item.In("environment.destructibles")) return 8;

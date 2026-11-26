@@ -318,7 +318,25 @@ namespace InkboundAccess.Exploration
             return InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
                     world.GetInteractableDBRo(), out var machine, out var state)
                 && machine.TryGetStateWrapper(state, out var wrapper, false)
-                && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract());
+                && (InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())
+                    || IsFinalState(machine, wrapper));
+        }
+
+        // A non-interactable state the machine enters through a transition and never leaves,
+        // such as an opened Stylish Treasure or a used healing fountain. States without incoming
+        // transitions (portal, run entrance and purchase states) are set directly by the game
+        // and may be temporary, so they are not treated as used up.
+        private static bool IsFinalState(Data.InteractionStateMachine machine, Data.InteractionStateWrapper wrapper)
+        {
+            if (wrapper.CanInteract()) return false;
+            var state = wrapper.GetHandle();
+            bool entered = false;
+            foreach (var transition in machine.transitions)
+            {
+                if (transition.GetStateHandleFrom().Equals(state)) return false;
+                if (transition.GetStateHandleTo().Equals(state)) entered = true;
+            }
+            return entered;
         }
 
         internal static string DescribeItem(EntityHandle handle, Data.IItemable item, EntityHandle local,
@@ -450,18 +468,50 @@ namespace InkboundAccess.Exploration
                 _npcLibrary = library;
             }
             if (CharacterInteractables.Contains(data.Guid)) nodes.Add("units.characters");
-            if (data.IsSegmentPortal || data.StageToTransitionTo != null) nodes.Add("travel.portals");
+            bool hasMachine = data.TryGetInteractionStateMachine(out var machine, false);
+            // Narrative area exits (Leave) return to the previous stage without a stage reference.
+            if (data.IsSegmentPortal || data.StageToTransitionTo != null
+                || (hasMachine && HasCommand(machine, SequencingEventCommand.ForInstigatorClient_ExitNarrativeStage)))
+                nodes.Add("travel.portals");
             if (data.TryGetMerchantData(out var merchant)) nodes.Add("items.merchants");
             if (data.EquipmentModificationActionWrappers.Count > 0) nodes.Add("items.modifications");
             if (data.ItemDraftData != null) nodes.Add("items.vestiges");
             if (data.PassiveUpgradeDraftData != null) nodes.Add("items.stats");
             if (data.AbilityDraftData != null || data.AbilityUpgradeDraftData != null || data.AbilityAscensionDraftData != null)
                 nodes.Add("items.bindings");
-            if (data.GetExclusiveLootTableData() != null || data.GetSharedLootTableData() != null) nodes.Add("items.chests");
-            if (data.TryGetInteractionStateMachine(out var machine, false) && machine.IsVotingChoice()
+            // The Stylish Treasure grants a cosmetic vault reward instead of rolling a loot table.
+            if (data.GetExclusiveLootTableData() != null || data.GetSharedLootTableData() != null
+                || (hasMachine && HasCommand(machine, SequencingEventCommand.ForInstigatorClient_GrantCosmeticVaultReward)))
+                nodes.Add("items.chests");
+            if (hasMachine && machine.IsVotingChoice()
                 && !nodes.Contains("travel.portals")) nodes.Add("travel.choices");
             if (AuthoredCategories.TryGetValue(data.Guid, out string authored) && !nodes.Contains(authored)) nodes.Add(authored);
-            if (nodes.Count == 0) nodes.Add("environment.other");
+            if (nodes.Count > 0) return;
+            // Environment holds only objects the player cannot interact with (hub scenery,
+            // cinematics). Remaining interactables are NPCs or services.
+            if (!hasMachine || !IsPlayerInteractable(machine)) nodes.Add("environment.other");
+            else nodes.Add(data.IsNpcInteractable ? "units.characters" : "items.services");
+        }
+
+        // Whether the player can trigger the machine: a player input or collision transition
+        // leaving a state the authored machine marks interactable.
+        private static bool IsPlayerInteractable(Data.InteractionStateMachine machine)
+        {
+            foreach (var transition in machine.transitions)
+            {
+                var trigger = transition.GetTriggerSource();
+                if ((trigger == InteractionStateTransitionTrigger.PlayerInput || trigger == InteractionStateTransitionTrigger.PlayerCollision)
+                    && machine.CanInteractInState(transition.GetStateHandleFrom())) return true;
+            }
+            return false;
+        }
+
+        private static bool HasCommand(Data.InteractionStateMachine machine, SequencingEventCommand command)
+        {
+            foreach (var transition in machine.transitions)
+                foreach (var sequencing in transition.GetSequencingEvents())
+                    if (sequencing != null && sequencing.GetCommand() == command) return true;
+            return false;
         }
     }
 

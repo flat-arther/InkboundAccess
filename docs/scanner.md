@@ -239,9 +239,16 @@ the broad NPC-interactable flag is also set on battle route markers and is not u
 The six main categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
 Environment, and Quest interactions. The latter includes current native quest and dialogue destinations;
 generic interaction prompts remain in their ordinary categories. Subcategories retain characters/allies/enemies; portals/route choices; rewards, healing,
-pickups and services; combat areas/hazards/blight/auras; and destructibles/quest mechanisms/other objects. Classification
+pickups and services; combat areas/hazards/blight/auras; and destructibles/rooms/other objects. Classification
 uses game flags and data fields plus `assets/scanner-interactables.json`, a small data-ID map for authored healing,
-destructible, service, and quest objects confirmed in the extracted definitions. Hidden/unloaded entities and
+destructible, service and character objects confirmed in the extracted definitions. The Stylish Treasure grants a
+cosmetic vault reward and is listed with Chests; narrative area exits (Leave) are portals. Environment's other
+objects are only things the player cannot interact with: an object is interactable when its state machine has a
+player input or collision transition from an interactable state. Any other interactable without a specific category
+is a character when the game flags it as an NPC interactable (story NPCs, lore objects, Inkbound's Study), and
+otherwise an Other service (quest strongboxes and documents, doors and controls, event choices). The hub summoners
+Call the Tinkerer and Call the Spooler are mapped by data ID to Characters. Quest interactions additionally list
+anything with a quest marker. Hidden/unloaded entities and
 loot the game hides from the local player are excluded. Combat areas and attack telegraph zones use the
 boundary point nearest the cursor for distance/direction and Home. Inside a zone, speech says "here"
 while Home still selects the nearest edge; rings choose the closer inner or outer edge. Combat areas use the game's fence radius.
@@ -300,7 +307,11 @@ vaults, binding/augment/ascension drafts and vestige modification services. A re
 collision does not keep a spent interaction in scanner, cursor, sonar or object buffers. Native HiddenState
 is excluded even if visual children remain active. Other completion states are scoped to their authored
 state-machine families: ActivatedState means a usable potion supply but a completed reward draft.
-Reusable NPCs, locked vaults, purchased but unfinished tuners, cancelled extractor screens and temporarily
+Any machine's non-interactable state that is entered through a transition and has no outgoing transition
+is also spent, for example an opened Stylish Treasure, a used healing fountain or a finished shop. Final
+states without an incoming transition (portal, run entrance and purchase states) are set directly by the
+game and stay governed by their own rules. Quest-linked Listen objects stay interactable in QuestAvailable
+until the native quest system moves them to HiddenState. Reusable NPCs, locked vaults, purchased but unfinished tuners, cancelled extractor screens and temporarily
 disabled ascension tuners remain discoverable when visually present. State is resolved afresh for the
 local player; another player's claimed reward does not consume it for this player. Existing route filtering
 still removes rejected choices and retains adjacent opened passages. No controls change.

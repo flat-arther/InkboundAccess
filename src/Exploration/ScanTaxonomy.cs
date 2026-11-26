@@ -23,7 +23,7 @@ namespace InkboundAccess.Exploration
             new Node("items", "chests", "vestiges", "bindings", "stats", "loot", "healing",
                 "orbs", "revival", "pickups", "merchants", "modifications", "services"),
             new Node("combat", "areas", "anchor", "ground", "blight", "telegraphs", "team", "auras", "spawns"),
-            new Node("environment", "destructibles", "mechanisms", "rooms", "other"),
+            new Node("environment", "destructibles", "rooms", "other"),
             new Node("quests"),
         };
 

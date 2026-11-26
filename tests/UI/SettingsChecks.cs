@@ -443,8 +443,8 @@ public static class SettingsChecks
         nodes.Remove("quests");
         itemType.GetField("QuestMarker").SetValue(marked, "Interaction available");
         Check((int)Call(sonarType, "CategoryOf", marked) == 2, "Cleared quest markers and generic interaction prompts use the ordinary category");
-        nodes.Clear(); nodes.Add("environment.mechanisms");
-        Check((int)Call(sonarType, "CategoryOf", marked) == Array.IndexOf(names, "Services"), "Environment interactions share the Services category");
+        nodes.Clear(); nodes.Add("items.services");
+        Check((int)Call(sonarType, "CategoryOf", marked) == Array.IndexOf(names, "Services"), "Other services use the Services category");
         Check(Category("Mechanisms", "Run") == null && !config.Any(p => p.Key.Section.EndsWith(" Mechanisms")), "Separate Mechanisms settings are retired");
         var breakable = Activator.CreateInstance(itemType, true);
         var breakableNodes = (List<string>)itemType.GetField("Nodes").GetValue(breakable);
