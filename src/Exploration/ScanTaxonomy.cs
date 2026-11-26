@@ -18,11 +18,11 @@ namespace InkboundAccess.Exploration
 
         public static readonly Node[] Categories =
         {
-            new Node("units", "characters", "players", "enemies"),
+            new Node("units", "characters", "allies", "enemies"),
             new Node("travel", "portals", "choices", "passages"),
             new Node("items", "chests", "vestiges", "bindings", "stats", "loot", "healing",
                 "orbs", "revival", "pickups", "merchants", "modifications", "services"),
-            new Node("combat", "areas", "anchor", "ground", "blight", "totems", "telegraphs", "team", "auras", "spawns"),
+            new Node("combat", "areas", "anchor", "ground", "blight", "telegraphs", "team", "auras", "spawns"),
             new Node("environment", "destructibles", "mechanisms", "rooms", "other"),
             new Node("quests"),
         };

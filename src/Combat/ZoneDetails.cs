@@ -62,6 +62,9 @@ namespace InkboundAccess.Combat
                 if (!board.GetHasEntity(target) || units.GetIsDead(target) || units.GetIsDespawned(target)
                     || units.IsPreSpawned(target) || units.GetIsUnitSuspended(target)
                     || units.GetCombatZoneEntityHandle(target) != combat) continue;
+                // Ground hazards and blight are units natively, but not anyone an area affects.
+                var data = WorldModel.GetData<ShinyShoe.Ares.SharedSOs.UnitData>(target, world, app.AssetLibrary);
+                if (data != null && (data.IsGroundGunk || data.IsCombatZoneBlight)) continue;
                 if (target != local && (!app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(target, out var viewer)
                     || !WorldModel.IsVisible(viewer))) continue;
                 if (affects(target)) names.Add(Message.Raw(GameBufferSources.PartyName(target, world)));

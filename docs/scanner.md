@@ -67,6 +67,11 @@ has an unlocalized development name in its totem definition; when that cannot be
 the shared naming helper reads the native default cosmetic's "Clairvoyant's Shardglobe" label.
 Cursor, scanner, aura and binding-origin/failure readouts share this name. Raw development text
 is not spoken, and a valid localized totem name takes precedence.
+Totems are listed with their creator's side: your and teammates' totems under Units / Allies,
+enemy totems under Units / Enemies. A totem's description gives the shared aura radius first
+("Aura radius 3 meters"), then each active, unlocked aura's native name followed by the units it
+currently affects (`AuraZones.Active`, `ZoneDetails.Affecting`), then the native totem text. The
+scanner review buffer adds each aura's native name and description as keyword entries.
 
 Entrances within runs match the native entrance panel's title and description, including pending-route
 chunk title overrides and route-type labels. For example, Binding Empowerment retains its title and
@@ -175,12 +180,12 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Page Down / Page Up | `ScannerNextItem` / `ScannerPreviousItem` | Browse objects |
 | Ctrl+Page Down / Ctrl+Page Up | `ScannerNextCategory` / `ScannerPreviousCategory` | Browse categories |
 | Shift+Page Down / Shift+Page Up | `ScannerNextSubcategory` / `ScannerPreviousSubcategory` | Browse subcategories |
-| Comma / Shift+Comma | `ScannerReviewNextPlayers` / `ScannerReviewPreviousPlayers` | Review players |
+| Comma / Shift+Comma | `ScannerReviewNextPlayers` / `ScannerReviewPreviousPlayers` | Review allies: you, other players and allied totems |
 | Period / Shift+Period | `ScannerReviewNextEnemies` / `ScannerReviewPreviousEnemies` | Review enemies |
 | N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review NPC characters |
 | M / Shift+M | `ScannerReviewNextItems` / `ScannerReviewPreviousItems` | Review items and services |
 | V / Shift+V | `ScannerReviewNextTravel` / `ScannerReviewPreviousTravel` | Review portals and route choices |
-| B / Shift+B | `ScannerReviewNextCombat` / `ScannerReviewPreviousCombat` | Review combat areas, hazards, blight, totems and telegraph zones |
+| B / Shift+B | `ScannerReviewNextCombat` / `ScannerReviewPreviousCombat` | Review combat areas, hazards, blight, auras and telegraph zones |
 | R | `ReadMovement` | Read remaining/max movement |
 | Shift+R | `ReadMovementAnchor` | Read movement anchor distance and direction |
 | Alt+R | `ReturnMovementAnchor` | Native return to movement anchor during your active turn |
@@ -227,12 +232,13 @@ speeds are about 10.3 m/s outside combat and 8.7 m/s in combat: roughly 0.515 m 
 at full input, before fixed-point rounding, acceleration, movement limits, and collision. A keyboard tap can span
 multiple ticks. The scanner reads actual world positions and does not convert meters into guessed steps.
 
-Units contains Characters, Players, and Enemies. Characters are identified by their NPC dialogue definitions;
+Units contains Characters, Allies, and Enemies. Allies lists you by your display name, other players and
+allied totems; you appear only there and under Valid targets, not in All or Units. Characters are identified by their NPC dialogue definitions;
 the broad NPC-interactable flag is also set on battle route markers and is not used for character classification.
 The six main categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
 Environment, and Quest interactions. The latter includes current native quest and dialogue destinations;
-generic interaction prompts remain in their ordinary categories. Subcategories retain characters/players/enemies; portals/route choices; rewards, healing,
-pickups and services; combat areas/hazards/blight/totems; and destructibles/quest mechanisms/other objects. Classification
+generic interaction prompts remain in their ordinary categories. Subcategories retain characters/allies/enemies; portals/route choices; rewards, healing,
+pickups and services; combat areas/hazards/blight/auras; and destructibles/quest mechanisms/other objects. Classification
 uses game flags and data fields plus `assets/scanner-interactables.json`, a small data-ID map for authored healing,
 destructible, service, and quest objects confirmed in the extracted definitions. Hidden/unloaded entities and
 loot the game hides from the local player are excluded. Combat areas and attack telegraph zones use the
@@ -251,8 +257,8 @@ the zone, using the same expanded geometry as hazard audio. Distance and Home
 refer to the drawn boundary; hazard audio
 uses the expanded hit footprint instead.
 Telegraphs use current native centers, widths, ranges, directions and dynamic targeting parameters for circles,
-rings, rectangular strips and cones. Totems retain object entries, with separate active aura
-boundaries under Combat and hazards / Aura zones. Aura entries include the native effect and
+rings, rectangular strips and cones. Totems keep their unit entries, with separate active aura
+boundaries under Combat and hazards / Aura zones for auras that can affect you. Aura entries include the native effect and
 friendly/hostile team relationship; their distance and Home destination use the nearest circle edge.
 Ground hazard entries during the player turn use their
 native nearest boundary, including controllers with hidden unit viewers; these replace the

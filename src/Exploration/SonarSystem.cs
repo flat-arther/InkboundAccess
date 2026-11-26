@@ -48,7 +48,7 @@ namespace InkboundAccess.Exploration
         {
             if (item.In("combat") || item.IsZone && !item.In("travel.passages")) return -1;
             if (item.In("units.enemies")) return 0;
-            if (item.In("units.players")) return 1;
+            if (item.In("units.allies")) return 1;
             if (item.In("units.characters")) return 2;
             if (item.In("travel")) return 6;
             if (item.In("items.healing") || item.In("items.revival")) return 4;

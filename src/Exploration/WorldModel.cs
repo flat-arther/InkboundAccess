@@ -154,7 +154,7 @@ namespace InkboundAccess.Exploration
             return world.GetWorldBoardDBRo().GetEntityPosition(handle).FixVec2ToVector3();
         }
 
-        private static T GetData<T>(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library) where T : class
+        internal static T GetData<T>(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library) where T : class
         {
             if (world.GetScriptableObjectDBRo().TryGetGuid(handle, out string id) && library.TryGetData<T>(id, out var data, false))
                 return data;
@@ -187,7 +187,7 @@ namespace InkboundAccess.Exploration
                         item.Nodes.Add(unit.IsCombatZoneBlight ? "combat.blight" : "combat.ground");
                     else
                     {
-                        item.Nodes.Add(player ? "units.players"
+                        item.Nodes.Add(player ? "units.allies"
                             : units.GetTeam(handle).HasFlag(Team.Enemy) ? "units.enemies" : "units.characters");
                     }
                     break;
@@ -240,11 +240,32 @@ namespace InkboundAccess.Exploration
                 case EntityType.Totem:
                     if (!world.GetTotemDBRo().TryGetTotemDataGuid(handle, out var totemId)
                         || !library.TryGetData<Data.TotemData>(totemId, out var totem, false)) return null;
+                {
                     item.Name = WorldObjectNames.Totem(totem);
+                    string native;
                     using (UnitEntityLocalizationContext.GetFromPool(local, local, DamagePreviewType.TotemState, library, world, out var totemContext))
-                        item.Description = GameText.Format(totem?.DescriptionKey, totemContext);
-                    item.Nodes.Add("combat.totems");
+                        native = GameText.Format(totem?.DescriptionKey, totemContext);
+                    // Totems sit with their creator's side: the shared aura range first, then each
+                    // active aura and who it currently affects.
+                    var combatUnits = world.GetUnitCombatDBRo();
+                    bool owned = world.GetTotemDBRo().TryGetCreatorUnitHandle(handle, out var creator) && combatUnits.GetHasEntity(creator);
+                    var parts = new List<Message>();
+                    if (owned)
+                    {
+                        var auras = new List<Combat.AuraZones.Zone>(Combat.AuraZones.Active(world, handle, creator, totem));
+                        if (auras.Count > 0) parts.Add(Message.Raw(Loc.T("scanner.totem_aura_range", new { radius = totem.AuraRange.ToFloat().ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) })));
+                        foreach (var aura in auras)
+                        {
+                            parts.Add(Message.Raw(GameText.Key(aura.Aura.NameKey)));
+                            parts.Add(Message.Raw(Combat.ZoneDetails.Affecting(world, target => Combat.AuraZones.Affects(aura, target, world))));
+                        }
+                    }
+                    parts.Add(Message.MaybeRaw(native));
+                    item.Description = Message.Join("\n", parts.ToArray()).Resolve();
+                    bool enemy = owned && TeamAlignmentHelper.GetTeamAlignment(combatUnits.GetTeam(creator), combatUnits.GetTeam(local)) == TeamAlignment.Opponent;
+                    item.Nodes.Add(enemy ? "units.enemies" : "units.allies");
                     break;
+                }
                 case EntityType.CombatZone:
                     // An area entry, not an interactable. Do not expose future enemy waves or rewards.
                     // Finished zones can retain their viewer/root. Keep initial and active zones,

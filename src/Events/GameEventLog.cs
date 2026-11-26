@@ -482,19 +482,7 @@ namespace InkboundAccess.Events
             // Resolve the active icon through authoritative status data, including when the
             // counter itself has just been removed. Do not expose unrelated hidden effects.
             // Party inspection shows the icon, but does not expose its referenced numeral.
-            if (target == _local)
-            {
-                var statuses = _world.GetStatusEffectDBRo();
-                foreach (var state in statuses.GetStatusEffects(target))
-                {
-                    if (state.Stacks <= 0 || !statuses.TryFindStatusEffectDataId(target, state.InstanceHandle, out var id)
-                        || !_library.TryGetData<Data.StatusEffectData>(id, out var icon, false)
-                        || icon.GetVisualizeInUILocation() != VisualizeInUILocation.ClassPassiveHudIcon
-                        || icon.ClassPassiveStatusEffectNumeralReferenceGuid != data.Guid) continue;
-                    counter = true;
-                    break;
-                }
-            }
+            if (target == _local) counter = GameBufferSources.AspectCounter(target, data, _world, _library);
             if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
                 team == Team.Friendly, caster == _local))) return;
             // Native combat cleanup removes statuses from dead enemies still in the DB.

@@ -203,6 +203,7 @@ namespace InkboundAccess.Buffers
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
             if (!equipment && !string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
+            AddTotemAuras(handle, world, lines);
             if (unit)
             {
                 if (!enemy) AddHealth(handle, world, lines, false);
@@ -326,6 +327,23 @@ namespace InkboundAccess.Buffers
             || (!player && location == VisualizeInUILocation.EnemyChallengeBuff)
             || (player && location == VisualizeInUILocation.ClassPassiveHudIcon);
 
+        /// <summary>
+        /// Whether a hidden status is the stack count behind the local player's aspect icon (Heat,
+        /// Psionic Charge): an active ClassPassiveHudIcon status references it as its numeral.
+        /// </summary>
+        internal static bool AspectCounter(EntityHandle target, Data.StatusEffectData data, WorldState.IReadonly world, ShinyShoe.SharedDataLoader.AssetLibrary library)
+        {
+            var statuses = world.GetStatusEffectDBRo();
+            foreach (var state in statuses.GetStatusEffects(target))
+            {
+                if (state.Stacks <= 0 || !statuses.TryFindStatusEffectDataId(target, state.InstanceHandle, out var id)
+                    || !library.TryGetData<Data.StatusEffectData>(id, out var icon, false)) continue;
+                if (icon.GetVisualizeInUILocation() == VisualizeInUILocation.ClassPassiveHudIcon
+                    && icon.ClassPassiveStatusEffectNumeralReferenceGuid == data.Guid) return true;
+            }
+            return false;
+        }
+
         internal static bool InvulnerableEnemy(EntityHandle handle, WorldState.IReadonly world)
         {
             var units = world.GetUnitCombatDBRo();
@@ -334,6 +352,26 @@ namespace InkboundAccess.Buffers
 
         internal static bool UsePercentHealth(EntityHandle handle, EntityHandle local, WorldState.IReadonly world)
             => handle != local && UnitCombatDBHelper.GetUnitIsPlayer(world.GetUnitCombatDBRo(), handle);
+
+        // A totem's active auras as keyword entries: the scanner description names them and who
+        // they affect; the buffer adds what each one does.
+        private static void AddTotemAuras(EntityHandle handle, WorldState.IReadonly world, List<string> lines)
+        {
+            var totems = world.GetTotemDBRo();
+            var library = WorldModel.Application.AssetLibrary;
+            if (handle.Handle < 0 || !totems.TryGetTotemDataGuid(handle, out var id)
+                || !library.TryGetData<Data.TotemData>(id, out var data, false)
+                || !totems.TryGetCreatorUnitHandle(handle, out var creator)
+                || !world.GetUnitCombatDBRo().GetHasEntity(creator)) return;
+            foreach (var aura in AuraZones.Active(world, handle, creator, data))
+            {
+                string description;
+                using (TotemAuraDataLocalizationContext.GetFromPool(aura.Aura, Player, creator, handle,
+                    DamagePreviewType.TotemAuraState, world, library, out var context))
+                    description = GameText.Format(aura.Aura.DescriptionKey, context);
+                lines.Add(Message.Join("\n", Message.Raw(GameText.Key(aura.Aura.NameKey)), Message.MaybeRaw(description)).Resolve());
+            }
+        }
 
         internal static string AbilityDescription(Data.AbilityData ability, EntityHandle owner, WorldState.IReadonly world)
         {

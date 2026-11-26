@@ -14,12 +14,15 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Changed binding shape readouts to give fixed sizes plainly and to describe lengths that follow the cursor as "Line, up to 5 meters" or "Line, from 2 to 5 meters". Shapes cast from a totem name it, such as "Line from Shardglobe, 6 meters, 1.5 wide"; placement and selection ranges say "within 6.5 meters of you"; a minimum range reads "Starts 2 meters out". Follow-up areas say where they sit, such as "At line end:", "Around target:" or "Past impact:", and "Past cursor" replaces "past aim".
 - Changed Telekinesis and other bindings that move a totem to read where the totem's aura will end up, such as "Shardglobe aura at line end", instead of presenting the circle as part of the cast. Units only inside that aura read "in aura" in the aim preview and "In aura" in the scanner's Valid targets.
-
+- Changed the scanner's Players group to Allies. It lists your own character by name, other players and your team's totems; enemy totems are listed under Enemies. Totem descriptions give the aura radius, then each active aura and who it is affecting; the review buffer adds what each aura does. Totem auras remain under Combat and hazards. Allied totems use the Allies sonar sound.
+- Changed binding previews to include changes to your aspect counter, such as "+1 Psionic Charge".
 - Changed scanner distances, nearest-first order, sonar sounds and spawn announcements to measure to the nearest edge of each enemy, character or object instead of its centre. Units use the body size the game uses for hits and binding ranges, so a unit 2 meters away is reached by a 2-meter circle or range. Objects use their solid outline; aiming and walking still target their centre.
 
 ### Fixed
 
 - Fixed Smash and other projectile bindings saying nothing when selected. Enemy projectile warnings read their shape again.
+- Fixed Psychic Pulse listing you and allies as affected before its ally upgrades are taken. Binding previews and Valid targets now only list units one of the binding's unlocked actions can reach.
+- Fixed area "Affecting" lists naming blight and ground hazards.
 
 ## [0.3.0] - 2026-11-25
 

@@ -360,9 +360,12 @@ namespace InkboundAccess.Combat
             Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units, int chance = 100)
         {
             var target = new EntityHandle(targetId);
-            if (data == null || data.HideNotification || amount <= 0 || !units.GetHasEntity(target)
-                || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(), units.GetTeam(target) == Team.Friendly,
-                    casterId == NavigationCursor.Player.Handle)) return;
+            if (data == null || amount <= 0 || !units.GetHasEntity(target)) return;
+            // The local aspect counter (Psionic Charge, Heat) is hidden natively but shown on the aspect icon.
+            bool counter = target == NavigationCursor.Player
+                && GameBufferSources.AspectCounter(target, data, NavigationCursor.World, WorldModel.Application.AssetLibrary);
+            if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
+                units.GetTeam(target) == Team.Friendly, casterId == NavigationCursor.Player.Handle))) return;
             var result = Result(results, targetId);
             string key = chance < 100 ? data.Guid + ":chance:" + removed + ":" + chance : data.Guid + (removed ? ":loss" : ":gain");
             if (!result.Effects.TryGetValue(key, out var effect))
@@ -838,6 +841,9 @@ namespace InkboundAccess.Combat
             // from the cast itself (the engine never applies a totem-aura secondary).
             var auraOnly = new HashSet<int>(targeting.GetTargetUnitsAffectedByAurasHandles().Select(h => h.Handle));
             auraOnly.ExceptWith(targeting.GetTargetUnitHandles().Select(h => h.Handle));
+            // Native selection covers the binding's whole alignment; drop units no unlocked action applies to.
+            ids.RemoveWhere(id => !auraOnly.Contains(id) && !BindingTargets.ActionReaches(new EntityHandle(id)));
+            nativeIds.IntersectWith(ids);
             if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
             if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
             var result = new List<PreviewReadout.Target>();

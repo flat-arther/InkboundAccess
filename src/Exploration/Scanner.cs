@@ -55,7 +55,8 @@ namespace InkboundAccess.Exploration
             Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
             Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
             Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
-            RegisterReview("Players", Key.Comma, "units.players");
+            // The action keeps its Players id so saved bindings still apply.
+            RegisterReview("Players", Key.Comma, "units.allies");
             RegisterReview("Enemies", Key.Period, "units.enemies");
             RegisterReview("Characters", Key.N, "units.characters");
             RegisterReview("Items", Key.M, "items");
@@ -142,7 +143,7 @@ namespace InkboundAccess.Exploration
             if (_stage != stage || _player != player) { Reset(); _stage = stage; _player = player; }
             bool aiming = NavigationCursor.Aiming;
             NormalizeCategory();
-            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
+            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: true,
                 comparisonOrigin: NavigationCursor.ScannerOrigin(alternateOrigin), includeZoneDetails: includeZoneDetails);
             ValidTargets.Clear();
             AuraTargets.Clear();
@@ -155,9 +156,7 @@ namespace InkboundAccess.Exploration
                     ValidTargets.Add(item.Id);
                     if (reach == BindingTargets.Reach.AuraOnly) AuraTargets.Add(item.Id);
                 }
-            // Self is present for bindings which can affect the player, without adding a new
-            // self entry to the ordinary scanner groups or changing their existing controls.
-            _items.RemoveAll(item => item.Id == player && !ValidTargets.Contains(player));
+            // You are listed under Allies by your display name, and under Valid targets when a binding can affect you.
             _items.Sort((a, b) =>
             {
                 int distance = a.DistanceTo(_origin).CompareTo(b.DistanceTo(_origin));
@@ -176,7 +175,8 @@ namespace InkboundAccess.Exploration
             Current.Clear();
             Ids.Clear();
             foreach (var item in _items)
-                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id) : item.Id != _player && item.In(NodeKey))
+                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id)
+                    : (item.Id != _player || NodeKey == "units.allies") && item.In(NodeKey))
                 { Current.Add(item); Ids.Add(item.Id); }
         }
 

@@ -151,7 +151,7 @@ internal static class Program
         Equal("quests.complete", new InkboundAccess.Screens.QuestProgress(0, 0, false, false, false).StatusKey, "zero requirement follows native completion comparison");
         Equal(3, ScanTaxonomy.Categories[0].Children.Count, "Units has three subcategories");
         Equal("units.characters", ScanTaxonomy.Categories[0].Children[0].Key, "Characters is under Units");
-        Equal("units.players", ScanTaxonomy.Categories[0].Children[1].Key, "Players is under Units");
+        Equal("units.allies", ScanTaxonomy.Categories[0].Children[1].Key, "Allies is under Units");
         Equal("units.enemies", ScanTaxonomy.Categories[0].Children[2].Key, "Enemies is under Units");
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
         Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
