@@ -365,7 +365,11 @@ namespace InkboundAccess.UI
         }
 
         /// <summary>Swaps the children, keeping focus on the equivalent widget (by focus key, then position).</summary>
-        public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool announce = false)
+        /// <remarks>
+        /// By default an equivalent (matching key) restore is silent and a move to a different control is announced.
+        /// Pass false for background refreshes the player is not meant to notice; true always announces a move.
+        /// </remarks>
+        public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool? announce = null)
         {
             var list = children.ToList();
             var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
@@ -380,7 +384,7 @@ namespace InkboundAccess.UI
                 ClearChildren(destroy);
                 AddChildren(list);
                 if (capture != null) manager.RestoreFocus(this, capture, announce);
-            }, announce);
+            }, announce ?? true);
         }
 
         // Events and lifecycle.

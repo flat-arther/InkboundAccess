@@ -47,7 +47,6 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Loc.T("party.title")),
                 Hidden = new Dynamic<bool>(() => !Available),
-                Enabled = new Dynamic<bool>(() => CanAct),
             });
             _tree.Bind(new InputBinding
             {
@@ -167,7 +166,7 @@ namespace InkboundAccess.Screens
                         });
                         keep.Add(row.Id);
                         row.Hidden = new Dynamic<bool>(() => Utility(cancel) == null);
-                        row.Enabled = new Dynamic<bool>(() => Utility(cancel)?.CanBeActivated() == true);
+                        row.Enabled = new Dynamic<bool>(() => CanAct && Utility(cancel)?.CanBeActivated() == true);
                         if (row.GetBinding("Utility") == null)
                         {
                             row.Unbind("Activate");

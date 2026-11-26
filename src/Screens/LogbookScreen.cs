@@ -100,11 +100,9 @@ namespace InkboundAccess.Screens
             {
                 Layer = 50, Label = new Dynamic<string>(() => T("title")),
                 Hidden = new Dynamic<bool>(() => !BlocksWorldInput || (!_presented && !_visual.IsInteractable())),
-                Enabled = new Dynamic<bool>(() => BlocksWorldInput && _visual.IsInteractable()),
             };
             _tabs = _root.Add(new TabControl("logbook:tabs") {
-                Hidden = new Dynamic<bool>(() => !_presented && !Ready),
-                Enabled = new Dynamic<bool>(() => Ready) });
+                Hidden = new Dynamic<bool>(() => !_presented && !Ready) });
             foreach (NativeTab tab in Enum.GetValues(typeof(NativeTab)))
             {
                 if (tab == NativeTab.NONE) continue;
@@ -112,11 +110,11 @@ namespace InkboundAccess.Screens
                 var page = _tabs.AddPage(new TabPage("logbook:" + tab)
                 {
                     Label = new Dynamic<string>(() => GameText.Label(native)),
-                    Enabled = new Dynamic<bool>(() => tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled),
                     Hidden = new Dynamic<bool>(() => tab == NativeTab.Leaderboard && _visual.isOfflineMode),
                 }, new Dynamic<string>(() => Message.Join("\n", new[] { GameText.Label(native), Attention(tab) ? T("attention") : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve()));
                 Pages.Add(tab, page);
-                var stripTab = _tabs.TabStrip.Children[_tabs.PageCount - 1];
+                var stripTab = _tabs.GetTab(_tabs.PageCount - 1);
+                stripTab.Enabled = new Dynamic<bool>(() => Ready && (tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled));
                 stripTab.Description = new Dynamic<string>(() => tab == NativeTab.VictoryBoard ? VictoryProgress() : "");
                 stripTab.SetFocusSound(() => native.PlayHoverAudio());
                 MarkDirty(tab);

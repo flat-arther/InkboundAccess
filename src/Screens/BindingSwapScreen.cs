@@ -50,7 +50,6 @@ namespace InkboundAccess.Screens
             {
                 Layer = 50,
                 Label = GameText.Of(_visual.abilitySwapLabel),
-                Enabled = new Dynamic<bool>(() => Ready),
             };
             var list = root.Add(new ListWidget("bindingswap:choices"));
             var incoming = _visual.GetAbilityCardUI();

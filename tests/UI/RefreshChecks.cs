@@ -91,6 +91,8 @@ public static class RefreshChecks
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
         WithTestLog(CheckConversationEnter);
+        WithTestLog(CheckContainerAvailability);
+        WithTestLog(CheckOvertRefreshSpeech);
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
     }
 
@@ -187,6 +189,72 @@ public static class RefreshChecks
             finally { field.SetValue(null, previous); }
         }
     }
+    private static void CheckContainerAvailability()
+    {
+        var manager = new UIManager();
+        int activations = 0;
+        // Only the row is locked; its container stays enabled and navigable.
+        var root = new Panel("availability");
+        var tree = root.Add(new Tree("availability:tree"));
+        var item = tree.Add(new TreeItem("availability:item") { Enabled = false });
+        item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) activations++; });
+        var set = item.Add(new TreeItem("availability:set"));
+        var next = tree.Add(new TreeItem("availability:next"));
+        var action = root.Add(new Button("availability:action"));
+        manager.Add(root, announce: false, focusTarget: item);
+        Check(tree.IsEnabled() && action.IsEnabled() && next.IsEnabled(), "A disabled row must not lock its siblings");
+        Check(!item.IsEnabled() && !set.IsEnabled(), "A disabled row disables its children");
+        Send(manager, Key.Enter);
+        Check(activations == 0 && !item.Expanded, "A disabled row must not activate");
+        Send(manager, Key.RightArrow);
+        Check(item.Expanded && manager.FocusedWidget == item, "A disabled row must still expand for inspection");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == set, "Navigation must enter a disabled row's children");
+        Send(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == next, "Navigation must continue past a disabled row");
+        Send(manager, Key.UpArrow); Send(manager, Key.LeftArrow);
+        Check(manager.FocusedWidget == item, "Left must return from a disabled row's child");
+        Send(manager, Key.LeftArrow);
+        Check(!item.Expanded, "A disabled row must still collapse");
+        manager.Destroy();
+    }
+
+    private static void CheckOvertRefreshSpeech()
+    {
+        var manager = new UIManager();
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
+        void Flush() { manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick(); }
+        var root = new Panel("overt");
+        var list = root.Add(new ListWidget("overt:list"));
+        var waiting = list.Add(new StaticText("overt:waiting"));
+        var reroll = root.Add(new Button("overt:reroll"));
+        manager.Add(root, announce: false, focusTarget: waiting);
+        Flush();
+        list.ReplaceChildren(new[] { new Button("overt:first"), new Button("overt:second") });
+        Check(manager.FocusedWidget.Id == "overt:first" && announcement.GetValue(manager) != null,
+            "Replacing the focused control must announce where focus lands");
+        Flush();
+        list.ReplaceChildren(new[] { new Button("overt:first"), new Button("overt:second") });
+        Check(manager.FocusedWidget.Id == "overt:first" && announcement.GetValue(manager) == null,
+            "Equivalent restoration must stay silent");
+        list.ReplaceChildren(new[] { new Button("overt:third") }, announce: false);
+        Check(manager.FocusedWidget.Id == "overt:third" && announcement.GetValue(manager) == null,
+            "Background replacement must move focus silently");
+        manager.SetFocus(reroll, announce: false);
+        Flush();
+        manager.Batch(() =>
+        {
+            list.ReplaceChildren(new[] { new StaticText("overt:placeholder") });
+            manager.SetFocus(list.Children[0]);
+            list.ReplaceChildren(new[] { new Button("overt:choice"), new Button("overt:other") }, announce: true);
+            manager.SetFocus(list.Children[1]);
+            manager.SetFocus(list.Children[1], announce: false);
+        });
+        Check(manager.FocusedWidget.Id == "overt:other" && announcement.GetValue(manager) != null,
+            "A later silent equivalent focus must not cancel a batch's announcement");
+        manager.Destroy();
+    }
+
     private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false)
     {
         var input = new InputEvent();

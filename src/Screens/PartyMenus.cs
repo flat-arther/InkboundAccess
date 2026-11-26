@@ -35,7 +35,6 @@ namespace InkboundAccess.Screens
         {
             Layer = 60, TrapInput = true, Label = new Dynamic<string>(title),
             Hidden = new Dynamic<bool>(() => visual == null || !visual.IsVisible()),
-            Enabled = new Dynamic<bool>(() => visual != null && visual.IsInteractable()),
         };
 
         private static Button ActionButton(ListWidget list, string key, GameUIButton native, Action action)
@@ -66,7 +65,6 @@ namespace InkboundAccess.Screens
                 Layer = 60, TrapInput = true,
                 Label = new Dynamic<string>(() => GameText.Of(visual.playerNameLabel)),
                 Hidden = new Dynamic<bool>(() => visual == null || !visual.IsVisible()),
-                Enabled = new Dynamic<bool>(() => visual != null && visual.IsInteractable()),
             };
             var list = _actionsRoot;
             foreach (var native in new GameUIButton[] { visual.inviteButton, visual.blockButton, visual.reportButton })
@@ -76,7 +74,7 @@ namespace InkboundAccess.Screens
                     if (Ready(visual, _actionsRoot) && !_actionsPending && TargetPresent()
                         && (native != visual.inviteButton || CanKick())) _actionsPending = GameButtons.Click(native);
                 });
-                row.Enabled = new Dynamic<bool>(() => native != null && native.CanBeActivated() && TargetPresent()
+                row.Enabled = new Dynamic<bool>(() => visual.IsInteractable() && native != null && native.CanBeActivated() && TargetPresent()
                     && (native != visual.inviteButton || CanKick()));
             }
             SettingsControls.BindClose(_actionsRoot, () => Guard(() =>

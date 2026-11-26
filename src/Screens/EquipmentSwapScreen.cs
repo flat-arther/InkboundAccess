@@ -69,7 +69,6 @@ namespace InkboundAccess.Screens
                 Layer = 50,
                 Label = GameText.Of(_modification ? _visual.vestigeActionLabel
                     : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel),
-                Enabled = new Dynamic<bool>(() => Ready),
             };
             Container choices = vestige ? (Container)new Tree("equipmentswap:choices") : new ListWidget("equipmentswap:choices");
             root.Add(choices);

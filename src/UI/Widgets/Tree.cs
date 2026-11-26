@@ -75,9 +75,9 @@ namespace InkboundAccess.UI.Widgets
             LastFocusedKey = null;
         }
 
+        /// <summary>Expansion is inspection, not activation, so it is available on disabled rows.</summary>
         public bool SetExpanded(bool value, bool silent = false, bool announce = true)
         {
-            if (!silent && !IsEnabled()) return false;
             if (value && ChildrenProvider != null)
             {
                 // Materialize detached children first. A failed factory remains retryable.
@@ -220,7 +220,7 @@ namespace InkboundAccess.UI.Widgets
             if (!(node is TreeItem item) || item.IsLeaf()) return false;
             if (!item.Expanded)
             {
-                item.Expand(false, SimplifyNavigation);
+                if (!item.Expand(false, SimplifyNavigation)) return false;
                 if (!SimplifyNavigation) return true;
             }
             return FocusRow(item.GetVisibleChildren().FirstOrDefault());

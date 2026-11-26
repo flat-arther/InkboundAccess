@@ -25,6 +25,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed Psychic Pulse listing you and allies as affected before its ally upgrades are taken. Binding previews and Valid targets now only list units one of the binding's unlocked actions can reach.
 - Fixed blight pools, Creeping Blight and other ground hazards being treated as targets. Binding previews no longer predict damage or effects on them, the Events log no longer reports them taking damage or gaining effects, and area "Affecting" lists no longer name them. Damage they deal is still reported.
 - Fixed totem aura descriptions, including blight pools and Creeping Blight, missing words such as damage and the effect inflicted, for example Hex.
+- Fixed rerolling a draft disabling the whole list. Focus moves to a Rerolling entry in the choices, the Reroll button reads Rerolling while waiting, and the first new choice is announced when the reroll finishes.
+- Fixed screens that are loading or busy, such as Cosmetics, emotes, the logbook, party menus and the store, reading as disabled and blocking navigation. Only their actions are unavailable until ready.
+- Fixed disabled tree rows, such as a vestige you cannot afford in the store or a draft, refusing to expand. Their sets can be read, though they stay unavailable.
+- Fixed Manage on the emote wheel not opening Cosmetics.
 
 ## [0.3.0] - 2026-11-25
 

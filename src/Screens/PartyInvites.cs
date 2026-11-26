@@ -95,7 +95,7 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < 2; i++)
             {
                 var native = i == 0 ? visual.partiesButton : visual.friendsButton;
-                _inviteTabs.GetPage(i).Enabled = new Dynamic<bool>(() => native != null && native.Button.IsInteractable()
+                _inviteTabs.GetTab(i).Enabled = new Dynamic<bool>(() => native != null && native.Button.IsInteractable()
                     && (native.State == GameUIButton.StateType.Enabled || native.State == GameUIButton.StateType.Activated));
                 _inviteTabs.TabStrip.Children[i].SetFocusSound(() => native.PlayHoverAudio());
             }

@@ -65,10 +65,12 @@ namespace InkboundAccess.Screens
             var buttons = new List<Button>();
             void Add(string id, GameUIButton native)
             {
-                buttons.Add(new Button("desync:" + id, () => Guard(() => Click(visual, native)))
+                var button = new Button("desync:" + id, () => Guard(() => Click(visual, native)))
                 {
                     Label = new Dynamic<string>(() => GameText.Label(native)),
-                }.Mirror(native));
+                }.Mirror(native);
+                button.Enabled = new Dynamic<bool>(() => !_pending && native != null && native.CanBeActivated());
+                buttons.Add(button);
             }
             Add("cancel", visual.cancelButton);
             Add("continue", visual.continueButton);
@@ -81,7 +83,6 @@ namespace InkboundAccess.Screens
             _root = Dialog.Make("desync", "", new Widget[] { text }, buttons);
             _root.Layer = SimpleDialogScreen.Layer;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
-            _root.Enabled = new Dynamic<bool>(() => !_pending);
             _root.OnCancel.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;

@@ -95,12 +95,11 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.Of(visual.screenTitleLocEvent)),
                 Layer = 50,
-                Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && _visual == visual),
             };
             root.Add(list);
             var choices = CreateChoices(vestiges);
-            FillList(list, choices);
-            AddAction(root, "reroll", visual.rerollButton, () => Message.Join("\n",
+            FillList(list, choices, announce: false);
+            AddAction(root, "reroll", visual.rerollButton, () => _rerollPending ? Loc.T("draft.rerolling") : Message.Join("\n",
                 Message.Raw(GameText.Label(visual.rerollButton)), Message.Raw(GameText.Of(visual.rerollCostTextLocEvent))).Resolve());
             AddAction(root, "pass", visual.passButton, () => Message.Join("\n",
                 Message.Raw(GameText.Label(visual.passButton)), Message.Raw(GameText.Of(visual.passHealthTextLocEvent))).Resolve());
@@ -108,7 +107,7 @@ namespace InkboundAccess.Screens
             root.Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
-                // Keep the chord claimed while the disabled panel is waiting, without activating or silencing.
+                // Keep the chord claimed while rerolling, without activating.
                 When = e => _rerollPending || Ready && visual.leaveButton.CanBeActivated(),
                 Action = e => { e.Prevent(); if (!_rerollPending) Guard(() => Activate(visual.leaveButton)); },
             });
@@ -179,17 +178,18 @@ namespace InkboundAccess.Screens
             return choices;
         }
 
-        private static void FillList(Container list, List<Choice> choices)
+        /// <summary>Replaces the choices; <paramref name="announce"/> follows <see cref="Widget.ReplaceChildren"/>.</summary>
+        private static void FillList(Container list, List<Choice> choices, bool? announce)
         {
             var expanded = new HashSet<string>(list.Walk().OfType<TreeItem>().Where(w => w.Expanded).Select(w => w.Id));
             foreach (var row in choices.SelectMany(choice => choice.Widget.Walk()).OfType<TreeItem>())
                 if (expanded.Contains(row.Id)) row.Expand(silent: true, skipAnnouncement: true);
             list.DefaultIndex = 0;
             if (choices.Count == 0)
-                list.ReplaceChildren(new[] { new StaticText("upgradedraft:empty") { Label = GameText.Of(_visual.screenNoneAvailableText) } });
+                list.ReplaceChildren(new[] { new StaticText("upgradedraft:empty") { Label = GameText.Of(_visual.screenNoneAvailableText) } }, announce: announce);
             else
             {
-                list.ReplaceChildren(choices.Select(choice => choice.Widget));
+                list.ReplaceChildren(choices.Select(choice => choice.Widget), announce: announce);
                 // The original ascension binding stays at the top; initial focus starts on a choice.
                 for (int i = 0; i < choices.Count; i++)
                     if (choices[i].Widget is IActivatable && Resolve(choices[i].Id)?.Button.CanBeActivated() == true) { list.DefaultIndex = i; break; }
@@ -225,10 +225,9 @@ namespace InkboundAccess.Screens
                 _rerollHasChoices = false;
                 _generation++;
                 Choices.Clear();
+                // The choices stay navigable; their placeholder takes (and announces) focus while waiting.
                 _list.ClearChildren();
                 var waiting = _list.Add(new StaticText("upgradedraft:waiting") { Label = Loc.T("draft.rerolling") });
-                waiting.Speech.State = false;
-                _root.Refresh();
                 waiting.Focus();
             });
         }
@@ -236,15 +235,17 @@ namespace InkboundAccess.Screens
         private static void FinishReroll()
         {
             var choices = CreateChoices(_list is Tree);
-            UIManager.Instance.Batch(() =>
+            var manager = UIManager.Instance;
+            manager.Batch(() =>
             {
+                // Land on the first choice only while the player is still waiting in the choices.
+                bool waiting = _list.Contains(manager.FocusedWidget);
                 _rerollPending = _rerollHasChoices = false;
-                FillList(_list, choices);
+                FillList(_list, choices, announce: true);
                 Choices.Clear();
                 Choices.AddRange(choices);
                 _dirty = false;
-                _root.Refresh();
-                _list.Children[_list.DefaultIndex].Focus();
+                if (waiting) _list.Children[_list.DefaultIndex].Focus();
             });
         }
 
@@ -410,11 +411,12 @@ namespace InkboundAccess.Screens
                         _list = vestiges ? (Container)new Tree("upgradedraft:choices") : new ListWidget("upgradedraft:choices");
                         _root.Add(_list, 0);
                     }
-                    FillList(_list, choices);
+                    FillList(_list, choices, announce: null);
                     Choices.Clear(); Choices.AddRange(choices);
                     _choicesPending = _dirty = false;
-                    if (focus != null) UIManager.Instance.RestoreFocus(_root, focus, announce: false);
-                }, announce: false);
+                    // Equivalent choices restore silently; a removed focused choice announces where focus lands.
+                    if (focus != null) UIManager.Instance.RestoreFocus(_root, focus);
+                });
             }
             if (!_dirty) return;
             UIManager.Instance.Batch(() =>

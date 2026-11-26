@@ -8,6 +8,14 @@ Escape follows the independent cancellation mapping. Hidden or disabled defaults
 
 `Hidden` and `Enabled` are live predicates, not cached availability values. Focus and navigation
 read visibility; activation and input dispatch read availability. Disabled controls remain readable.
+
+Screens never disable their containers (panels, lists, trees, dialogs, tab controls and pages).
+`Enabled` is inherited, so a disabled container would swallow navigation into it and read every
+control as disabled. Each UI instead puts its loading, modal and transaction locks on the individual
+activatable controls (buttons, values, tree and table rows, dropdowns, tabs); lock a tab page through
+`TabControl.GetTab(index).Enabled`. A disabled control still disables its own children, such as a
+vestige's set rows. A disabled tree row cannot be activated (Enter and Space are consumed) but still
+expands and collapses, because expansion is inspection rather than activation.
 Input dispatch also checks that the current focus path is still valid before delivering input.
 There is no periodic scan of widget predicates or text to discover changes.
 
@@ -74,7 +82,15 @@ existing widgets, reconcile changed rows, or replace only the affected subtree. 
 reserved for actual closure, destruction or a different native visual.
 
 For structural updates, capture focus before mutation, batch the changes, then restore focus.
-`Widget.ReplaceChildren` already performs this capture/batch/restore for its subtree. Stable
+`Widget.ReplaceChildren` already performs this capture/batch/restore for its subtree.
+
+Restoration announces according to how overt the refresh is. By default (`announce: null`) an
+equivalent restore (matching focus key) is silent and a move to a different control is announced,
+since event-driven refreshes usually follow the player's own action. Pass `announce: true` to always
+announce the landing control (for example after a reroll), and `announce: false` only for background
+refreshes the player is not meant to notice (HUD, chat, events, native re-sends). Within one batch,
+any announced focus move speaks the final path once; a later silent equivalent restore does not
+cancel it. Stable
 `FocusKey` values (or stable widget IDs) let `UIManager.RestoreFocus` restore an equivalent control
 silently. If it disappeared, restoration follows the captured child positions, clamping and skipping
 hidden controls. A collapsed surviving ancestor is the positional fallback boundary. Matching a

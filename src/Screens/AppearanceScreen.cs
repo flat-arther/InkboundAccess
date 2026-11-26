@@ -160,7 +160,8 @@ namespace InkboundAccess.Screens
                 () => (Paint.activeDecalButton ?? designs[0]).GetGameUIButton(), value => designs[(int)value].GetGameUIButton());
             paintList.Add(_design);
             var colorMenu = ColorMenu(paintList, "paint:color", "paint_color", Paint.colorPreviewArea);
-            colorMenu.Enabled = new Dynamic<bool>(() => HasPaint);
+            // The menu stays expandable; its editors are unavailable without paint.
+            foreach (var editor in colorMenu.Children) editor.Enabled = new Dynamic<bool>(() => HasPaint);
             AddPaintSlider(paintList, "horizontal", () => Eyes ? Loc.T("appearance.eye_spacing") : Loc.T("appearance.horizontal"), Paint.widthSlider,
                 Percent,
                 () => Loc.T(Eyes ? "appearance.spacing_help" : "appearance.horizontal_help"));

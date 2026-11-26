@@ -87,6 +87,9 @@ namespace InkboundAccess.UI.Widgets
         public Widget ActivePage => ActiveIndex >= 0 && ActiveIndex < _pages.Count ? _pages[ActiveIndex].Page : null;
         public Widget GetPage(int index) => index >= 0 && index < _pages.Count ? _pages[index].Page : null;
         public Widget GetPageById(string id) => _pages.Find(p => p.Page.Id == id).Page;
+        /// <summary>The page's tab; set its Enabled to lock selection of that page.</summary>
+        public Tab GetTab(int index) => _pages[index].Tab;
+
         public int GetPageIndex(Widget page) => _pages.FindIndex(p => p.Page == page);
 
         public override bool IsChildVisible(Widget child) => child == TabStrip || child == ActivePage;

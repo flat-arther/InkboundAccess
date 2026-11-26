@@ -28,6 +28,7 @@ namespace InkboundAccess.Screens
             new Rule(typeof(LogbookScreenVisual), LogbookScreen.Tick, "SetQuestsWrapper", "SetSeasonWrapper", "SetSuperlativesWrapper", "SetCollectionsWrapper", "SetNextTab", "SetTabActive", "SetLeaderboardEntries", "SetLeaderboardErrorState"),
             new Rule(typeof(CollectionInnerAreaUI), LogbookScreen.CollectionRefreshed, "RenderCurrentPage"),
             new Rule(typeof(CosmeticsScreenVisual), CosmeticsScreen.Tick, "Set", "SetLocked", "UpdateDisplayItems"),
+            new Rule(typeof(MenuBarScreenVisual), CosmeticsScreen.MenuChanged, "SetLocked", "SetCanReadInputs"),
             new Rule(typeof(EmotePlayScreenVisual), EmoteScreen.Tick, "Set", "Clear", "SetLocked"),
             new Rule(typeof(StoreScreenVisual), StoreScreen.DataChanged, "RefreshItems", "SetPremiumCurrency", "SetCosmeticSets"),
             new Rule(typeof(StoreBuyItemScreenVisual), StoreScreen.DataChanged, "Set", "SetLocked"),

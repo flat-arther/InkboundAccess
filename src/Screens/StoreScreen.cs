@@ -81,7 +81,7 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             _root = new Panel("store") { Layer = 65, TrapInput = true, Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_LevelPassStoreTitle")),
-                Hidden = new Dynamic<bool>(() => !BlocksWorldInput), Enabled = new Dynamic<bool>(() => Ready) };
+                Hidden = new Dynamic<bool>(() => !BlocksWorldInput) };
             _tree = _root.Add(new Tree("store:tree") { Label = new Dynamic<string>(() => HasBalance
                 ? Loc.T("store.tree_balance", new { amount = Balance.ToString("N0"), currency = CurrencyName(Balance) }) : Loc.T("store.tree_loading")) });
             _filters = _root.Add(new ListWidget("store:filters") { Label = new Dynamic<string>(() => Loc.T("store.filters")) });
@@ -91,6 +91,7 @@ namespace InkboundAccess.Screens
                 _filters.Add(new Checkbox("store:aspect:" + radio.classType)
                 {
                     Label = new Dynamic<string>(() => GameText.Key(_assets.GetOrLoadGlobalGameData().AllCharacterClassData.FirstOrDefault(a => a.ClassType == radio.classType)?.NameKey)),
+                    Enabled = new Dynamic<bool>(() => Ready),
                     ValueGetter = () => native.IsChecked,
                     ValueSetter = value => Guard(() =>
                     {
@@ -102,7 +103,7 @@ namespace InkboundAccess.Screens
                 });
             }
             var hide = _store.hideFullyOwnedCosmeticPagesCheckbox;
-            _filters.Add(new Checkbox("store:hide-owned") { Label = new Dynamic<string>(() => GameText.UI("UI_StoreScreen_OwnedCosmeticsFilter")), ValueGetter = () => hide.IsChecked,
+            _filters.Add(new Checkbox("store:hide-owned") { Label = new Dynamic<string>(() => GameText.UI("UI_StoreScreen_OwnedCosmeticsFilter")), Enabled = new Dynamic<bool>(() => Ready), ValueGetter = () => hide.IsChecked,
                 ValueSetter = value => Guard(() =>
                 {
                     if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == hide.IsChecked) return;
@@ -134,16 +135,6 @@ namespace InkboundAccess.Screens
                 if (e.When == EventWhen.Before && e.Direction == FocusDirection.Enter && UIManager.Instance?.ActiveRoot == _root)
                 { _previewId = id; UpdatePreview(); }
             }));
-            // Disabled bundles must still expand for read-only inspection.
-            row.Bind(new InputBinding { Id = "ExpandContents", Key = UnityEngine.InputSystem.Key.RightArrow, AllowDisabled = true, Description = "action.expand",
-                When = e => row.IsFocused && row.Children.Count > 0, Action = e =>
-                {
-                    e.Prevent();
-                    if (!row.Expanded) { row.Expand(silent: true); row.Announce(SpeechElement.Value); }
-                    else UIManager.Instance.SetFocus(row.Children[0]);
-                } });
-            row.Bind(new InputBinding { Id = "CollapseContents", Key = UnityEngine.InputSystem.Key.LeftArrow, AllowDisabled = true, Description = "action.collapse",
-                When = e => row.IsFocused && row.Expanded, Action = e => { e.Prevent(); row.Collapse(silent: true); row.Announce(SpeechElement.Value); } });
             return row;
         }
 
@@ -157,7 +148,7 @@ namespace InkboundAccess.Screens
                 string id = "store:type:" + type;
                 if (_filters.Children.Any(w => w.Id == id)) continue;
                 var filter = type;
-                _filters.Add(new Checkbox(id) { Label = new Dynamic<string>(() => TypeName(filter)), ValueGetter = () => Types.Contains(filter),
+                _filters.Add(new Checkbox(id) { Label = new Dynamic<string>(() => TypeName(filter)), Enabled = new Dynamic<bool>(() => Ready), ValueGetter = () => Types.Contains(filter),
                     ValueSetter = enabled => { if (enabled) Types.Add(filter); else Types.Remove(filter); DataChanged(); } }, _filters.Children.Count - 1);
             }
             var nextTargets = new Dictionary<string, Target>();

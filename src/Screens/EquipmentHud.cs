@@ -50,7 +50,6 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Loc.T("hud.equipment")),
                 Hidden = new Dynamic<bool>(() => !Available),
-                Enabled = new Dynamic<bool>(() => CanAct),
             });
             _bindings = _tree.Add(new TreeItem("equipment:bindings") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsAbilityHeader")) });
             _consumables = _tree.Add(new TreeItem("equipment:consumables") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsConsumableHeader")) });
@@ -185,6 +184,7 @@ namespace InkboundAccess.Screens
             row = new TreeItem(id);
             if (activate != null)
             {
+                row.Enabled = new Dynamic<bool>(() => CanAct);
                 row.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) Guard(activate); });
                 var current = row;
                 row.Bind(new InputBinding

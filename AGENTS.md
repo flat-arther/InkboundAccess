@@ -20,8 +20,11 @@
   state or subtrees. Use `CaptureFocus`/`RestoreFocus` (or `ReplaceChildren`) when replacing
   controls within a mounted UI, not for ordinary screen closure or unchanged controls.
   Use stable focus keys, restore equivalent controls silently, and never steal focus from another
-  root. Do not unmount/remount a UI to refresh it; remove roots only for actual closure, destruction
-  or replacement of the native visual. Reference the focus restoration in
+  root. An overt refresh (a result of the player's action, such as a reroll, filter or purchase)
+  announces where focus lands when the focused control was replaced by a different one; this is the
+  `ReplaceChildren`/`RestoreFocus` default. Pass `announce: false` only for background refreshes
+  the player is not meant to notice. Do not unmount/remount a UI to refresh it; remove roots only
+  for actual closure, destruction or replacement of the native visual. Reference the focus restoration in
   `D:\games\Accessibility-mod-template\Accessibility-Mod-Template\src\UI\uiManager\CAIUIScreenManager.lua`.
 - The UI manager owns queue transitions and remembered focus paths. When a root closes or hides,
   let the manager select the next root, descend its remembered path and announce once. Do not
@@ -32,6 +35,11 @@
   and native refresh events. Hidden and Enabled are live predicates read by focus/navigation and
   activation/input, not cached availability snapshots. Do not poll predicates or rebuild screens
   per frame to discover changes; retain real loading, modal and transaction locks.
+- When building a UI, never disable its containers (panels, lists, trees, tab pages, dialogs); a
+  disabled container blocks navigation into it. Disable the individual activatable controls instead,
+  so navigation and reading stay available. Express loading, modal and transaction locks on those
+  controls (lock a tab through `TabControl.GetTab`). A disabled control still disables its children,
+  and a disabled tree row still expands for inspection.
 - Prime the intended tab and build its page before mounting a UI. For direct links, prepare
   the target's ancestors and pass its focus key or widget to `UIManager.Add`; the first
   focus announcement must land on the requested control, without an intermediate tab stop.

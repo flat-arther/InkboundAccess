@@ -525,7 +525,8 @@ namespace InkboundAccess.UI
 
             bool speak = _pendingFocus == null && PathValid(path) && announce;
             if (speak) PlayFocusSound(path, divergence);
-            if (_batchDepth > 0 || _finishingBatch) _pendingAnnouncement = speak;
+            // Any announced move in a batch speaks the final path once; a later silent equivalent restore keeps it.
+            if (_batchDepth > 0 || _finishingBatch) _pendingAnnouncement |= speak;
             else if (speak) QueueAnnouncement(divergence);
         }
 

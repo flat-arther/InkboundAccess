@@ -65,7 +65,6 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => visual == null || !visual.IsVisible()
                     || (visual is CardScreenVisual card && !card.FromExplicitClick)
                     || (state.Screen != null && !state.Screen.IsOpen())),
-                Enabled = new Dynamic<bool>(() => visual != null && visual.IsInteractable() && !state.Pending),
             };
             state.Tree = state.Root.Add(new Tree(id + ":tree") { Label = title });
             ScreenLifecycle.Track(visual, state.Root);

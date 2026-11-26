@@ -38,7 +38,9 @@ Appearance assignments follow the native aspect-specific model; emote assignment
 
 Regular openings expand Appearance and focus its first slot. Direct emote management expands
 Emotes and focuses its first dropdown before mounting, so there is no intermediate appearance
-announcement. Native slot selection prepares its options; option focus only hovers. Selecting
+announcement. Manage waits until the emote wheel has closed and the native menu bar accepts input
+again (closing a menu screen locks it for a few ticks), then presses the native Cosmetics button
+once. Reopening the wheel first cancels the request. Native slot selection prepares its options; option focus only hovers. Selecting
 an option updates the native character preview and pending cosmetic wrappers. Assigning an
 emote already used elsewhere moves it to the selected slot, matching the game. Confirm is
 required to save. Closing with changes preserves the native Yes/No/Cancel dialog for saving,

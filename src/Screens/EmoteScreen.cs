@@ -58,7 +58,6 @@ namespace InkboundAccess.Screens
             {
                 Layer = 60, TrapInput = true, Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_EmoteTitle")),
                 Hidden = new Dynamic<bool>(() => _visual == null || !_visual.IsVisible()),
-                Enabled = new Dynamic<bool>(() => Ready),
             };
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "emotes.close", Action = e => { e.Prevent(); Guard(Close); } });
@@ -70,7 +69,7 @@ namespace InkboundAccess.Screens
                 CosmeticsScreen.RequestEmotes();
                 Close();
             })) { Label = new Dynamic<string>(() => Loc.T("emotes.manage")),
-                Enabled = new Dynamic<bool>(() => HudMenu.CosmeticsAvailable) });
+                Enabled = new Dynamic<bool>(() => Ready && HudMenu.CosmeticsAvailable) });
         }
 
         private static void Reconcile()
@@ -99,7 +98,7 @@ namespace InkboundAccess.Screens
                     {
                         Label = new Dynamic<string>(() => Loc.T("emotes.entry", new { name = GameText.Key(data.NameKey), slot = SlotName(selectedSlot) })),
                         Description = new Dynamic<string>(() => GameText.Key(data.DescriptionKey)),
-                        Enabled = new Dynamic<bool>(() => Native(selectedSlot)?.CanBeActivated() == true),
+                        Enabled = new Dynamic<bool>(() => Ready && Native(selectedSlot)?.CanBeActivated() == true),
                     };
                     CosmeticArtwork.Bind(row, () => Assigned.TryGetValue(selectedSlot, out var current)
                         && current == guid && _library != null && _library.TryGetData<Data.CosmeticData>(current, out var selected)
@@ -139,6 +138,7 @@ namespace InkboundAccess.Screens
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _populated = _mounted = _closing = false;
             Assigned.Clear();
+            CosmeticsScreen.MenuChanged();
         }
         internal static void Shutdown() { Remove(); _visual = null; _library = null; }
 
@@ -154,7 +154,12 @@ namespace InkboundAccess.Screens
                 var slot = cosmetic.GetAttachedSlot(characterClassType);
                 if (slot.IsEmoteSlot()) Assigned[slot] = cosmetic.GetCosmeticGuid();
             }
-            if (_root == null) Build();
+            if (_root == null)
+            {
+                // A fresh opening supersedes an unfinished Manage request.
+                CosmeticsScreen.CancelRequest();
+                Build();
+            }
             var manager = _root.Manager ?? UIManager.Instance;
             manager.Batch(Reconcile, announce: false);
             _populated = true;
