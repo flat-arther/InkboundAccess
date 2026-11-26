@@ -276,6 +276,8 @@ namespace InkboundAccess.Combat
                 foreach (var handle in current.GetUnits())
                 {
                     if (!predicted.GetHasEntity(handle) || current.GetIsDead(handle)) continue;
+                    // Blight pools and Creeping Blight are native units the simulation hits, not targets.
+                    if (BlightHelper.IsGroundGunk(handle, comps.predictedWorldStateRo, WorldModel.Application.AssetLibrary)) continue;
                     var before = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current);
                     var after = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted);
                     bool despawns = predicted.GetIsDespawned(handle);
@@ -385,7 +387,8 @@ namespace InkboundAccess.Combat
             if (Ready && Outcomes.TryGetValue(id, out var result)) return result;
             var units = NavigationCursor.World.GetUnitCombatDBRo();
             var handle = new EntityHandle(id);
-            if (!units.GetHasEntity(handle)) return null;
+            if (!units.GetHasEntity(handle)
+                || BlightHelper.IsGroundGunk(handle, NavigationCursor.World, WorldModel.Application.AssetLibrary)) return null;
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
             return new Outcome { Hp = health.hp, MaxHp = health.maxHp, Shield = health.energyShield,
                 PercentHealth = GameBufferSources.UsePercentHealth(handle, NavigationCursor.Player, NavigationCursor.World),

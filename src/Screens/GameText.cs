@@ -186,7 +186,10 @@ namespace InkboundAccess.Screens
             {
                 var icon = InkboundAccess.Localization.GameIcons.Keyword(name);
                 if (icon != null) return icon;
-                if (context != null && context.TryGetLocalizationParameterReplacementText(name, out var value))
+                // Totem aura contexts report every parameter as handled, with empty text for
+                // keyword replacements such as damage or Hex. Fall through to the native lookup.
+                if (context != null && context.TryGetLocalizationParameterReplacementText(name, out var value)
+                    && !string.IsNullOrEmpty(value))
                     return value;
                 int colon = name.IndexOf(':');
                 if (context != null && colon > 0 && context.TryGetLocalizationParameterPluralAmount(name.Substring(0, colon), out int amount))

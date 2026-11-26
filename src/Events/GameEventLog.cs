@@ -211,6 +211,10 @@ namespace InkboundAccess.Events
                 ? LogPeople.Allies : LogPeople.Enemies;
         }
 
+        // Blight pools and Creeping Blight are native units, but not combatants: actions that
+        // reach them are not reported as damage or effects on them. Damage they deal still is.
+        private static bool Ground(EntityHandle entity) => BlightHelper.IsGroundGunk(entity, _world, _library);
+
         private static string Name(EntityHandle entity)
             => Combat.UnitNames.Get(entity, _world, _library);
 
@@ -324,7 +328,7 @@ namespace InkboundAccess.Events
                     break;
                 case WorldStateChangeDamageUnit damage:
                     if (!Report(damage.UnitTeam, damage.IsInActiveCombat) || !units.GetHasEntity(damage.UnitEntityHandle)
-                        || !units.GetHasEntity(damage.SourceEntityHandle)) break;
+                        || !units.GetHasEntity(damage.SourceEntityHandle) || Ground(damage.UnitEntityHandle)) break;
                     var hit = Fact(damage.WasDodged ? "dodge" : "damage", LogCategory.Combat, damage.UnitEntityHandle, damage.SourceEntityHandle);
                     hit.Amount = damage.DamageAmount; hit.Critical = damage.IsCriticalHit;
                     hit.Cause = Causes.Damage(damage);
@@ -346,7 +350,8 @@ namespace InkboundAccess.Events
                     break;
                 case WorldStateChangeHealUnit heal:
                     if (heal.HealAmount > 0) Barrier(heal.UnitEntityHandle);
-                    if (!Report(heal.UnitTeam, heal.IsInActiveCombat) || heal.SuppressNotification || heal.HealAmount <= 0) break;
+                    if (!Report(heal.UnitTeam, heal.IsInActiveCombat) || heal.SuppressNotification || heal.HealAmount <= 0
+                        || Ground(heal.UnitEntityHandle)) break;
                     if (heal.AbilityData == null && heal.LootableData == null && heal.StatusEffectData == null && heal.InteractableData == null
                         && (heal.GameplayContext == GameplayChangeContext.Initialization || heal.GameplayContext == GameplayChangeContext.Respawn
                         || heal.GameplayContext == GameplayChangeContext.StartOfCombatTurn || heal.GameplayContext == GameplayChangeContext.StatusEffectAdded)) break;
@@ -360,7 +365,8 @@ namespace InkboundAccess.Events
                     Add(healing);
                     break;
                 case WorldStateChangeAddEnergyShieldToUnit shield:
-                    if (!Report(shield.UnitTeam, shield.IsInActiveCombat) || shield.AddEnergyShield <= 0) break;
+                    if (!Report(shield.UnitTeam, shield.IsInActiveCombat) || shield.AddEnergyShield <= 0
+                        || Ground(shield.UnitEntityHandle)) break;
                     var shielding = Fact("shield", LogCategory.Combat, shield.UnitEntityHandle, shield.UnitEntityHandle);
                     shielding.Amount = shield.AddEnergyShield; Add(shielding); break;
                 case WorldStateChangeUnitAddStatusEffectStacks gain:
@@ -476,7 +482,7 @@ namespace InkboundAccess.Events
         private static void Status(Data.StatusEffectData data, EntityHandle target, Team team, bool combat, EntityHandle caster, int amount, int newStacks, bool loss, bool removed = false)
         {
             var units = _world.GetUnitCombatDBRo();
-            if (!Report(team, combat) || !units.GetHasEntity(target) || amount <= 0) return;
+            if (!Report(team, combat) || !units.GetHasEntity(target) || amount <= 0 || Ground(target)) return;
             bool counter = false;
             // The native local aspect icon exposes a hidden status's stack count.
             // Resolve the active icon through authoritative status data, including when the
