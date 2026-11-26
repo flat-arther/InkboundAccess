@@ -6,7 +6,14 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added a separate sound when the aiming cursor moves too far or too close for a placed circle to be cast, and the usual return sound when it comes back in range. The existing leave sound now only means the cursor is outside but the binding still casts toward it.
+
 ### Changed
+
+- Changed binding shape readouts to give fixed sizes plainly and to describe lengths that follow the cursor as "Line, up to 5 meters" or "Line, from 2 to 5 meters". Shapes cast from a totem name it, such as "Line from Shardglobe, 6 meters, 1.5 wide"; placement and selection ranges say "within 6.5 meters of you"; a minimum range reads "Starts 2 meters out". Follow-up areas say where they sit, such as "At line end:", "Around target:" or "Past impact:", and "Past cursor" replaces "past aim".
+- Changed Telekinesis and other bindings that move a totem to read where the totem's aura will end up, such as "Shardglobe aura at line end", instead of presenting the circle as part of the cast. Units only inside that aura read "in aura" in the aim preview and "In aura" in the scanner's Valid targets.
 
 - Changed scanner distances, nearest-first order, sonar sounds and spawn announcements to measure to the nearest edge of each enemy, character or object instead of its centre. Units use the body size the game uses for hits and binding ranges, so a unit 2 meters away is reached by a 2-meter circle or range. Objects use their solid outline; aiming and walking still target their centre.
 

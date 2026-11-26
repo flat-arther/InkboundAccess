@@ -7,13 +7,14 @@ namespace InkboundAccess.Combat
 {
     /// <summary>
     /// Whether the aim cursor lies within the active binding's area. Shapes that follow the aim
-    /// direction (lines, projectiles, cones) report reach; caster- or totem-centered shapes report
-    /// their aura. Placed shapes and unit selection have no edge: the cursor is the aim point, and
-    /// invalid placement is reported by the native validity readout instead.
+    /// direction (lines, projectiles, cones) and units around the caster report reach; caster- or
+    /// totem-centered auras report their aura; these still cast when the cursor is outside. Placed
+    /// circles fail outside their range, so they play a distinct cue and leave speech to the native
+    /// validity readout. Unit selection has no edge: the cursor is the aim point.
     /// </summary>
     internal static class BindingEdge
     {
-        private enum State { None, Within, PastReach, TooClose, InsideAura, OutsideAura, InsideTotemAura, OutsideTotemAura }
+        private enum State { None, Within, PastReach, TooClose, InsideAura, OutsideAura, InsideTotemAura, OutsideTotemAura, Placeable, TooFarToCast, TooCloseToCast }
 
         private static string _aim;
         private static State _sounded, _spoken;
@@ -31,6 +32,7 @@ namespace InkboundAccess.Combat
                     // A full circle around the caster; a minimum range leaves a gap in the middle.
                     return distance > max || distance < min ? State.OutsideAura : State.InsideAura;
                 case RangeMode.Cone:
+                case RangeMode.DirectUnit:
                 case RangeMode.StraightLine:
                 case RangeMode.StraightLineVariableRange:
                 case RangeMode.RuhnstoneStraightLineTargetLimit:
@@ -38,10 +40,11 @@ namespace InkboundAccess.Combat
                 case RangeMode.Bounce_PlayerOnly:
                 case RangeMode.Spread_PlayerOnly:
                     return distance > max ? State.PastReach : distance < min ? State.TooClose : State.Within;
+                case RangeMode.RadialDistance:
+                    // Native validity rejects the raw cursor outside min..max of the casting origin.
+                    return distance > max ? State.TooFarToCast : distance < min ? State.TooCloseToCast : State.Placeable;
                 case RangeMode.ScaledRadialDistance when max <= 0:
                     return distance > width ? State.OutsideAura : State.InsideAura;
-                case RangeMode.DirectUnit:
-                    return distance > max || distance < min ? State.OutsideAura : State.InsideAura;
                 case RangeMode.TotemRadialDistance:
                     return distance > width / 2 ? State.OutsideTotemAura : State.InsideTotemAura;
                 default: return State.None;
@@ -49,7 +52,9 @@ namespace InkboundAccess.Combat
         }
 
         private static bool Outside(State state) => state == State.PastReach || state == State.TooClose
-            || state == State.OutsideAura || state == State.OutsideTotemAura;
+            || state == State.OutsideAura || state == State.OutsideTotemAura || CannotCast(state);
+
+        private static bool CannotCast(State state) => state == State.TooFarToCast || state == State.TooCloseToCast;
 
         private static string Key(State state)
         {
@@ -86,7 +91,7 @@ namespace InkboundAccess.Combat
             bool wasOutside = Outside(_sounded), outside = Outside(state);
             _sounded = state;
             if (state == State.None || wasOutside == outside) return;
-            Plugin.Audio?.Play(outside ? "OutOfBinding" : "InBinding");
+            Plugin.Audio?.Play(!outside ? "InBinding" : CannotCast(state) ? "OutOfBindingRange" : "OutOfBinding");
         }
 
         /// <summary>

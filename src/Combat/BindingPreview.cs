@@ -687,9 +687,8 @@ namespace InkboundAccess.Combat
             var info = targeting.GetTargetInfo();
             bool critical = NavigationCursor.World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(NavigationCursor.Player,
                 targeting.AbilityHandle, out var charged) && charged;
+            // A casting totem is named in the shape line itself.
             var parts = new List<string> { GameText.BindingName(GameText.Key(data.NameKey), critical), Shape(info) };
-            if (info.TryGetCastFromTotemType(out var totem))
-                parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
             if (info.TryGetRequiredStatusEffect(out var status))
                 parts.Add(Loc.T("binding.requires", new { name = GameText.Key(status.NameKey) }));
             if (info.SecondaryTargetAbility != null)
@@ -699,70 +698,83 @@ namespace InkboundAccess.Combat
 
         private static string AdditionalShape(Data.TargetInfo.IReadonly info)
         {
-            // Match TargetingSystem.FindAndAddTargets and TargetSelector.FindTargetPosition.
-            string key;
+            // Match TargetingSystem.FindAndAddTargets and TargetSelector.FindTargetPosition: the follow-up
+            // is positioned at the first unit a projectile or selection hits, otherwise at the first
+            // shape's end point. Follow-on lines and projectiles continue past that point.
+            var extra = info.SecondaryTargetAbility.GetTargetInfo();
+            var extraMode = extra.GetRangeMode();
+            bool past = extraMode == RangeMode.SecondarySkillshot || extraMode == RangeMode.SecondaryStraightLine;
+            string anchor;
             switch (info.GetRangeMode())
             {
-                case RangeMode.SkillShot:
-                case RangeMode.SelectUnit: key = "binding.around_target"; break;
+                case RangeMode.SkillShot: anchor = "impact"; break;
+                case RangeMode.SelectUnit: anchor = "target"; break;
                 case RangeMode.StraightLine:
-                case RangeMode.StraightLineVariableRange: key = "binding.at_endpoint"; break;
-                case RangeMode.RadialDistance: key = "binding.at_aim"; break;
+                case RangeMode.StraightLineVariableRange: anchor = "line_end"; break;
+                case RangeMode.RadialDistance: anchor = "cursor"; break;
                 case RangeMode.SelfImmediate:
-                case RangeMode.TeamImmediate: key = "binding.at_caster"; break;
-                case RangeMode.TotemRadialDistance: key = "binding.at_totem"; break;
-                default: key = "binding.additional"; break;
+                case RangeMode.TeamImmediate: anchor = past ? null : "caster"; break;
+                case RangeMode.TotemRadialDistance: anchor = past ? null : "totem"; break;
+                default: anchor = null; break;
             }
-            var extra = info.SecondaryTargetAbility.GetTargetInfo();
-            // These modes already describe their position relative to impact.
-            if (extra.GetRangeMode() == RangeMode.SecondarySkillshot
-                || extra.GetRangeMode() == RangeMode.SecondaryStraightLine) return Shape(extra);
-            // An anchored extra circle has no separately chosen casting distance.
-            string shape = extra.GetRangeMode() == RangeMode.RadialDistance
-                ? ZoneShapeText.Targeting(extra, 0, includePlacement: false, own: true)
-                : Shape(extra);
+            string shape = Shape(extra, followUp: true);
+            // A totem-aura secondary only previews where the moved totem's aura will sit; the cast
+            // applies nothing there (TargetingSystem.FindAndAddTargets fills the aura highlight set).
+            if (extra.IsTotemAura && (extra.TryGetCastFromTotemType(out var totem) || info.TryGetCastFromTotemType(out totem)))
+                return Loc.T(anchor == "line_end" ? "binding.totem_aura_line_end" : "binding.totem_aura",
+                    new { totem = WorldObjectNames.Totem(totem), shape });
+            string key = anchor == null ? "binding.additional" : "binding." + (past ? "past_" : "at_") + anchor;
             return Loc.T(key, new { shape });
         }
 
-        private static string Shape(Data.TargetInfo.IReadonly info) => ShapeFor(info,
-            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player), own: true);
+        private static string Shape(Data.TargetInfo.IReadonly info, bool followUp = false) => ShapeFor(info,
+            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player), own: true, followUp: followUp);
 
-        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex, bool own = false)
+        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex, bool own = false, bool followUp = false)
         {
             return WorldModel.Available
-                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos(), own)
-                : ShapeForOwner(info, dynamicIndex, null, default, default, own);
+                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos(), own, followUp)
+                : ShapeForOwner(info, dynamicIndex, null, default, default, own, followUp);
         }
 
         internal static string ShapeForOwner(Data.TargetInfo.IReadonly info, int dynamicIndex, WorldState.IReadonly world,
-            EntityHandle owner, FixVec2 target, bool own = false)
+            EntityHandle owner, FixVec2 target, bool own = false, bool followUp = false)
         {
-            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own);
+            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own, followUp: followUp);
             if (zone != null) return zone;
+            string origin = own && !followUp ? ZoneShapeText.Origin(info) : null;
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             double min = info.GetRangeRo().GetMinRange().ToFloat();
             string range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", culture);
             string minimum = min.ToString("0.#", culture);
+            string length = (info.GetRangeRo().GetMaxRange().ToFloat() - min).ToString("0.#", culture);
             // Alignment is relative to the caster, so it only names allies/enemies for the player's own bindings.
             var alignment = info.GetTeamAlignment();
             string kind = Loc.T("binding.kind." + (!own ? "unit" : alignment == TeamAlignment.Friendly ? "ally"
                 : alignment == TeamAlignment.Opponent ? "enemy" : "unit"));
             var args = new
             {
-                range, min = minimum, kind, bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
+                range, length, min = minimum, kind, origin, bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
             };
             var parts = new List<Message>();
             bool span = min > 0;
             switch (info.GetRangeMode())
             {
                 case RangeMode.SelectUnit:
+                    // Selection range is measured from the caster.
                     parts.Add(Text(info.GetDoesIgnoreRange() ? "binding.shape.unit_unlimited"
-                        : span ? "binding.shape.unit_span" : "binding.shape.unit", args));
+                        : (span ? "binding.shape.unit_span" : "binding.shape.unit") + (own ? "_you" : ""), args));
                     span = false; break;
                 case RangeMode.Bounce_PlayerOnly:
-                    parts.Add(Text("binding.shape.bounce", args)); parts.Add(Text("binding.shape.bounces", args)); break;
                 case RangeMode.Spread_PlayerOnly:
-                    parts.Add(Text("binding.shape.spread", args)); parts.Add(Text("binding.shape.spreads", args)); break;
+                {
+                    // The first projectile is fixed length; a minimum range leaves a gap before it.
+                    string kindKey = info.GetRangeMode() == RangeMode.Bounce_PlayerOnly ? "bounce" : "spread";
+                    parts.Add(Text("binding.shape." + kindKey + (origin != null ? "_from" : ""), args));
+                    ZoneShapeText.AddGap(parts, min);
+                    parts.Add(Text("binding.shape." + kindKey + "s", args));
+                    span = false; break;
+                }
                 case RangeMode.SelfImmediate: parts.Add(Text("binding.shape.self", args)); break;
                 case RangeMode.TeamImmediate: parts.Add(Text("binding.shape.team", args)); break;
                 case RangeMode.DirectUnit:
@@ -822,6 +834,10 @@ namespace InkboundAccess.Combat
             var ids = new HashSet<int>(targeting.GetTargetUnitHandles().Select(h => h.Handle));
             foreach (var handle in targeting.GetTargetUnitsAffectedByAurasHandles()) ids.Add(handle.Handle);
             var nativeIds = new HashSet<int>(ids);
+            // Units only inside a moved totem's aura are highlighted natively but receive nothing
+            // from the cast itself (the engine never applies a totem-aura secondary).
+            var auraOnly = new HashSet<int>(targeting.GetTargetUnitsAffectedByAurasHandles().Select(h => h.Handle));
+            auraOnly.ExceptWith(targeting.GetTargetUnitHandles().Select(h => h.Handle));
             if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
             if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
             var result = new List<PreviewReadout.Target>();
@@ -829,16 +845,16 @@ namespace InkboundAccess.Combat
             {
                 if (item.IsZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 if (!ids.Contains(item.Id)) continue;
-                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id));
+                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id), auraOnly.Contains(item.Id));
             }
             int local = NavigationCursor.Player.Handle;
             if (ids.Contains(local) && !result.Any(t => t.Id == local))
-                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local));
+                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local), auraOnly.Contains(local));
             return result;
         }
 
         private static void AddTargetResult(List<PreviewReadout.Target> targets, int id, string name,
-            bool available, bool detailed, bool nativeTarget)
+            bool available, bool detailed, bool nativeTarget, bool auraOnly)
         {
             var outcome = CurrentOutcome(id) ?? new Outcome();
             if (available && outcome.Consequences.Count > 0)
@@ -849,7 +865,8 @@ namespace InkboundAccess.Combat
             }
             targets.Add(new PreviewReadout.Target { Id = id, Name = name, Priority = outcome.Immune ? 1 : 0,
                 Result = available || (outcome.Immune && ImmuneTargets.Contains(id))
-                    ? outcome.Describe(detailed, includeConsequences: false) : Loc.T("preview.unavailable") });
+                    ? outcome.Describe(detailed, includeConsequences: false, empty: auraOnly ? "preview.in_aura" : "preview.affects")
+                    : Loc.T(auraOnly ? "preview.in_aura" : "preview.unavailable") });
         }
 
         private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);

@@ -27,7 +27,8 @@ namespace InkboundAccess.Combat
         public readonly SortedDictionary<string, string> Consequences = new SortedDictionary<string, string>();
         internal bool HasBindingEffect => Hit || Dodges || HealingAttempt || ShieldGain > 0 || Effects.Count > 0;
 
-        internal string Describe(bool detailed = false, bool includeConsequences = true)
+        /// <param name="empty">Locale key read when the cast changes nothing for the unit.</param>
+        internal string Describe(bool detailed = false, bool includeConsequences = true, string empty = "preview.affects")
         {
             if (Immune) return Loc.T("preview.immune");
             var parts = includeConsequences ? Consequences.Values.Select(text => Message.Raw(text)).ToList() : new List<Message>();
@@ -52,7 +53,7 @@ namespace InkboundAccess.Combat
                 {
                     parts.Add(effect.Describe());
                 }
-            if (parts.Count == 0) return Loc.T("preview.affects");
+            if (parts.Count == 0) return Loc.T(empty);
             return (parts.Count < 2 ? Message.Join("", parts.ToArray()) : Message.Localized(Loc.Table,
                 parts.Count == 2 ? "log.list_pair" : "log.list_last", new
                 { head = Message.Join(", ", parts.Take(parts.Count - 1).ToArray()), tail = parts.Last() })).Resolve();

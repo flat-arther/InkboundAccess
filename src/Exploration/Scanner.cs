@@ -31,6 +31,7 @@ namespace InkboundAccess.Exploration
         private static string _announcement;
         private static Vector3 _origin;
         private static readonly HashSet<int> ValidTargets = new HashSet<int>();
+        private static readonly HashSet<int> AuraTargets = new HashSet<int>();
         private static int ValidTargetsCategory => ScanTaxonomy.ValidTargetsCategory;
         internal static int? SelectedId => WorldModel.Available && _player == NavigationCursor.Player.Handle
             && _stage == NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() ? Selection.Selected : null;
@@ -129,6 +130,7 @@ namespace InkboundAccess.Exploration
             Current.Clear();
             Ids.Clear();
             ValidTargets.Clear();
+            AuraTargets.Clear();
             WorldModel.Clear();
         }
 
@@ -143,9 +145,16 @@ namespace InkboundAccess.Exploration
             _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
                 comparisonOrigin: NavigationCursor.ScannerOrigin(alternateOrigin), includeZoneDetails: includeZoneDetails);
             ValidTargets.Clear();
+            AuraTargets.Clear();
             if (aiming)
                 foreach (var item in _items)
-                    if (item.Id >= 0 && BindingTargets.CanAimAt(new EntityHandle(item.Id))) ValidTargets.Add(item.Id);
+                {
+                    if (item.Id < 0) continue;
+                    var reach = BindingTargets.CanAimAt(new EntityHandle(item.Id));
+                    if (reach == BindingTargets.Reach.None) continue;
+                    ValidTargets.Add(item.Id);
+                    if (reach == BindingTargets.Reach.AuraOnly) AuraTargets.Add(item.Id);
+                }
             // Self is present for bindings which can affect the player, without adding a new
             // self entry to the ordinary scanner groups or changing their existing controls.
             _items.RemoveAll(item => item.Id == player && !ValidTargets.Contains(player));
@@ -215,7 +224,9 @@ namespace InkboundAccess.Exploration
         private static string ItemLine(ScanItem item, int index)
         {
             string position = Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count });
-            string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.Raw(TargetPosition(item)),
+            // Units only reached by a moved totem's aura are tagged: the cast does nothing to them.
+            string aura = NodeKey == "validTargets" && AuraTargets.Contains(item.Id) ? Loc.T("scanner.in_aura") : null;
+            string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.MaybeRaw(aura), Message.Raw(TargetPosition(item)),
                 Message.Raw(Describe(item)), Message.Raw(position)).Resolve();
             SonarSystem.Review(item);
             if (NavigationCursor.FollowScanner)

@@ -25,6 +25,7 @@ namespace InkboundAccess.Audio
             new SoundDefinition("ObjectExit", "General", "object_exit.wav", "AudioObjectExitName", "AudioObjectExitDesc", 0f),
             new SoundDefinition("InBinding", "General", "InBinding.wav", "AudioInBindingName", "AudioInBindingDesc", 0f),
             new SoundDefinition("OutOfBinding", "General", "OutOfBinding.wav", "AudioOutOfBindingName", "AudioOutOfBindingDesc", 0f),
+            new SoundDefinition("OutOfBindingRange", "General", "OutOfBindingRange.wav", "AudioOutOfBindingRangeName", "AudioOutOfBindingRangeDesc", 0f),
             new SoundDefinition("ObjectTracking", "General", "tracking.wav", "sonar.tracking_name", "sonar.tracking_desc", 0f),
             new SoundDefinition("HazardZone", "hazard", "hazard-zone.wav", "AudioHazardZoneName", "AudioHazardZoneDesc", 0f),
             new SoundDefinition("Mechanism", "interactables", "mechanism.wav", "AudioMechanismName", "AudioMechanismDesc", 0f),
