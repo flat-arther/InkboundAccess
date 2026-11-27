@@ -115,7 +115,6 @@ namespace InkboundAccess.Screens
                 Pages.Add(tab, page);
                 var stripTab = _tabs.GetTab(_tabs.PageCount - 1);
                 stripTab.Enabled = new Dynamic<bool>(() => Ready && (tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled));
-                stripTab.Description = new Dynamic<string>(() => tab == NativeTab.VictoryBoard ? VictoryProgress() : "");
                 stripTab.SetFocusSound(() => native.PlayHoverAudio());
                 MarkDirty(tab);
             }
@@ -305,7 +304,7 @@ namespace InkboundAccess.Screens
             ++_generation;
             if (_root != null && !_root.Destroyed) _root.Destroy();
             _root = null; _tabs = null; _screen = null; _visual = null; _context = null;
-            _pending = false; _building = false; _presented = false; _tracking = null;
+            _pending = false; _building = false; _presented = false; _tracking = null; _claimRefocus = null;
             _animationWasPlaying = false; _selectedTab = NativeTab.NONE;
             Pages.Clear(); Dirty.Clear(); SyncFilters.Clear();
             ClearLeaderboard();

@@ -11,6 +11,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added a separate sound when the aiming cursor moves too far or too close for a placed circle to be cast, and the usual return sound when it comes back in range. The existing leave sound now only means the cursor is outside but the binding still casts toward it.
 - Added "Loading" during real game loads, such as going from the main menu into the game, starting a run or changing areas. Opening screens and short waits after actions stay silent. At startup it follows the copyright notice, and is only read if the game is still loading when the notice closes.
 - Added a Tracked quests list after the Logbook Quests tree, read as "Tracked quests, 3 of 5". Enter on a quest jumps to it in the tree, and Delete untracks it. Tracking or untracking a quest says "Tracked" or "Untracked" with its name, and the tree keeps its place.
+- Added reward details to the Logbook Progression tab. Each reward's tooltip gives its description, such as a vestige's effect and sets, then the game's status text, such as "Next reward available at Rank 4". Item rewards add their review buffers, and cosmetics and bundles add their artwork description. After claiming, the row is read again with the next reward.
+- Added a Progress column to the Victory Board rewards table with the game's count, such as "24/36", and a "Next to unlock" state for the reward the game highlights. Reward names describe their artwork in their tooltip and review buffer.
 
 ### Changed
 
@@ -23,8 +25,11 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed scanner categories so Environment's Other objects only lists things you cannot interact with. Story characters and dialogue objects, including Inkbound's Study, Call the Tinkerer and Call the Spooler, are listed under Characters; other usable objects such as quest strongboxes, documents and doors are listed under Other services. The Stylish Treasure is listed under Chests, Leave under Portals and the full heal in Garden's Edge under Healing. The Quest objects and mechanisms group is removed; Quest interactions still lists anything with a quest marker.
 - Changed scanner distances, nearest-first order, sonar sounds and spawn announcements to measure to the nearest edge of each enemy, character or object instead of its centre. Units use the body size the game uses for hits and binding ranges, so a unit 2 meters away is reached by a 2-meter circle or range. Objects use their solid outline; aiming and walking still target their centre.
 
+- Changed the Victory Board objectives tree to read its progress, such as "Objectives, 24 of 108 complete", instead of the tab's tooltip.
+
 ### Fixed
 
+- Fixed the timed reveal after claiming a reward blocking the screen beneath it. It now closes on its own while you keep navigating, and a vestige unlocked this way is announced once instead of twice.
 - Fixed the opened Stylish Treasure, used healing fountains and other finished objects staying in the scanner after use.
 - Fixed Smash and other projectile bindings saying nothing when selected. Enemy projectile warnings read their shape again.
 - Fixed Psychic Pulse listing you and allies as affected before its ally upgrades are taken. Binding previews and Valid targets now only list units one of the binding's unlocked actions can reach.

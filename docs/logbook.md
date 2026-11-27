@@ -14,7 +14,6 @@ In the post-run flow, closing returns to the hub.
 Left/Right on the tab strip selects a tab. Tab enters its content; Shift+Tab returns to the strip.
 Ctrl+Tab / Ctrl+Shift+Tab switch tabs from within a page. Quests, Season and Victory Board announce
 the native "Needs attention" state, including when the selected tab's visual gleam is hidden.
-The Victory Board tab's tooltip reports completed objectives out of the total.
 
 Logbook's opening/closing fades and post-run reward animation sequence are disabled while
 the mod is enabled. Native scene loading and data initialization still run normally; current
@@ -89,7 +88,10 @@ counts, thresholds and bonuses; item buffers add further keyword explanations.
   Binding unlock quests remain separate even where the native visual combines them into one card.
   Direct links expand the ancestor path to their target quest.
 - **Progression** (native `Season` adapter): flat list of explicitly labeled level/XP, progression/cosmetic rewards, solo/group ranks and rewards, and
-  Return Home when present. Enter/Space claims an available reward. Upcoming requirements are tooltips.
+  Return Home when present. Enter/Space claims an available reward; focus then rereads the row, which
+  now shows the next reward. Each reward's tooltip gives its description (vestiges and other items add
+  their review buffers; cosmetics and bundles add their artwork description), followed by the native
+  status text, such as `Next reward available at Rank 4`.
   Each rank and its reward share one row: for example, `Solo Rank 0`, `Reward: Solo Challenger`,
   `Locked`. The level/XP summary remains separate because it applies to both progression and cosmetic
   rewards. With all four reward tracks present, there are five focus stops (six with Return Home).
@@ -109,10 +111,15 @@ counts, thresholds and bonuses; item buffers add further keyword explanations.
   Escape closes the Logbook unless consumed by an open dropdown. Type/aspect/rarity dropdowns open with Enter
   or Space; Enter selects an option and Escape closes the options. Space/Enter toggles mastered-only.
   Filters retain their native applicability. Lore remains limited to mastered vestiges as in the game.
-- **Victory Board:** an Objectives tree with Complete and Incomplete categories, followed
-  by a sortable Reward / State / Required completions table.
-  Reward descriptions are tooltips on name cells. Enter/Space on a claimable reward row claims it;
-  objective rows are read-only. Progress is only in the tab tooltip, with no separate progress widget.
+- **Victory Board:** an Objectives tree labelled `Objectives, 24 of 108 complete`, with Complete and
+  Incomplete categories, followed by a sortable Reward / State / Required completions / Progress table.
+  The native highlight of the next reward reads as the `Next to unlock` state; Progress is the native
+  `24/36` count, shown until the reward is earned. Name cell tooltips give the reward's artwork
+  description, which each row also adds as a review buffer. Enter/Space on a claimable reward row
+  claims it; objective rows are read-only.
+- **Reward reveals:** the timed reveal after claiming a reward no longer blocks the Logbook; it
+  closes on its own and ignores input. A vestige shown by both the reveal and the unlock banner is
+  announced once.
 - **Leaderboard:** party-size/date/Steam-friends filters, one sortable Rank / Player names /
   Score / Time table, and a status list, all directly under the tab page. Player names are
   the character display names of the party members in that ranked run, matching the native row.
