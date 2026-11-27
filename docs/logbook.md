@@ -78,6 +78,12 @@ counts, thresholds and bonuses; item buffers add further keyword explanations.
   daily counters.
   Obscured objectives read `Hidden objective` instead of punctuation that speech may skip. Enter toggles
   tracking on available trackable quest rows using the native handler and tracking-limit dialog.
+  A **Tracked quests** list follows the tree (Tab), labelled `Tracked quests, 3 of 5` with the native
+  tracking limit. Each entry reads the quest and its quest set. Enter jumps to the quest's row in the
+  tree, expanding its path; Delete untracks it through the native tracking handler.
+  Tracking or untracking (from the tree or the list) says `Tracked` or `Untracked` and the quest name
+  once the game confirms it. The refresh stays quiet when focus is unchanged and keeps the tree's
+  remembered row; untracking a list entry then announces the entry focus lands on.
   Left/Right collapses/expands; step children cannot activate their parent quest.
   Daily group tooltips read the native countdown without unsolicited timer announcements.
   Binding unlock quests remain separate even where the native visual combines them into one card.

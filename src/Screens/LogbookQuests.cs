@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using InkboundAccess.Input;
 using InkboundAccess.Localization;
+using InkboundAccess.Speech;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
@@ -12,6 +14,8 @@ using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -74,7 +78,92 @@ namespace InkboundAccess.Screens
                 var target = tree.Walk().OfType<TreeItem>().FirstOrDefault(n => n.Id.EndsWith(":" + guid));
                 for (var ancestor = target?.Parent; ancestor is TreeItem item; ancestor = ancestor.Parent) item.Expand(silent: true, skipAnnouncement: true);
             }
-            Replace(page, new[] { tree });
+            // The rebuild keeps an unchanged focus silent and announces focus that moved (an untracked
+            // list entry). The tracking result is reported first.
+            var tracking = TrackingResult();
+            if (tracking != null) ScreenReader.Say(tracking);
+            Replace(page, new Widget[] { tree, TrackedQuests(tree) });
+        }
+
+        private sealed class TrackingRequest
+        {
+            internal string Guid, Name;
+            internal bool WasTracked;
+        }
+
+        private static TrackingRequest _tracking;
+
+        private static void RequestTracking(string guid, string name, bool wasTracked) =>
+            _tracking = new TrackingRequest { Guid = guid, Name = name, WasTracked = wasTracked };
+
+        // Reported once the native quest data confirms the change; the limit dialog leaves it unchanged.
+        private static string TrackingResult()
+        {
+            var request = _tracking;
+            var quest = request == null ? null : Quest(request.Guid);
+            if (quest == null || quest.IsTracked == request.WasTracked) return null;
+            _tracking = null;
+            return Message.Join("\n", Message.Raw(T(quest.IsTracked ? "tracked" : "untracked")), Message.Raw(request.Name)).Resolve();
+        }
+
+        // Tracked quests follow the tree: Enter jumps to the quest's row, Delete untracks it.
+        private static ListWidget TrackedQuests(Tree tree)
+        {
+            var tracked = AllQuests().Where(q => q.IsTracked).GroupBy(q => q.QuestData.Guid).Select(g => g.First()).ToList();
+            int max = _context.Assets.GetOrLoadGlobalGameData().GetMaxTrackedQuests();
+            var list = new ListWidget("logbook:quests:tracked")
+            {
+                Label = max > 0 ? Loc.T("logbook.tracked_quests", new { count = tracked.Count, max })
+                    : Loc.T("logbook.tracked_quests_unlimited", new { count = tracked.Count }),
+            };
+            foreach (var info in tracked)
+            {
+                var questData = info.QuestData;
+                var set = QuestSets().FirstOrDefault(s => s.questCategoryWrappers.Any(section => section.activeQuestInfos.Contains(info)));
+                string name = GameText.Key(questData.NameKey);
+                if (string.IsNullOrWhiteSpace(name)) name = set == null ? "" : GameText.Key(set.questSetData.NameKey);
+                var item = list.Add(new Button(list.Id + ":" + questData.Guid)
+                {
+                    Label = Message.Join("\n", Message.Raw(name), Message.Raw(set == null ? "" : GameText.Key(set.questSetData.NameKey))).Resolve(),
+                });
+                if (string.IsNullOrWhiteSpace(item.GetLabel())) item.Label = T("tracked");
+                item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After && Ready) Guard(() => JumpToQuest(tree, set, questData.Guid)); });
+                item.Bind(new InputBinding
+                {
+                    Id = "Untrack", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "logbook.untrack",
+                    When = e => item.IsFocused && Ready && !_pending && Quest(questData.Guid)?.IsTracked == true,
+                    Action = e =>
+                    {
+                        e.Prevent();
+                        Guard(() =>
+                        {
+                            // The native tracking stamp's handler; the refreshed wrapper rebuilds this list.
+                            _pending = true;
+                            RequestTracking(questData.Guid, name, wasTracked: true);
+                            _visual.OnQuestTrackQuestSelected?.Invoke(questData, true);
+                        });
+                    },
+                });
+            }
+            return list;
+        }
+
+        private static void JumpToQuest(Tree tree, PlayerQuestSetWrapper set, string guid)
+        {
+            TreeItem Find(string id) => tree.Walk().OfType<TreeItem>().FirstOrDefault(n => n.Id.EndsWith(":" + id));
+            if (set != null)
+            {
+                // Quest sets build their quests on expansion; a merged category stands in for its only set.
+                var container = _screen.playerQuestsWrapper.questSetContainerWrappers.FirstOrDefault(c => c.questSetWrappers.Contains(set));
+                var holder = Find(set.questSetData.Guid) ?? (container == null ? null : Find(container.questSetContainerData.Guid));
+                holder?.Expand(silent: true, skipAnnouncement: true);
+            }
+            var target = Find(guid);
+            if (target == null) return;
+            var ancestors = new List<TreeItem>();
+            for (var ancestor = target.Parent; ancestor is TreeItem item; ancestor = ancestor.Parent) ancestors.Insert(0, item);
+            foreach (var ancestor in ancestors) ancestor.Expand(silent: true, skipAnnouncement: true);
+            target.Focus();
         }
 
         private static string QuestFocusKey(TabPage page)
@@ -246,7 +335,13 @@ namespace InkboundAccess.Screens
             bool Trackable() => Quest(guid) is ActiveQuestInfo current && !current.QuestData.Untrackable
                 && current.IsUnlocked && !current.IsComplete && !set.isLocked && !section.isLocked
                 && NativeButtonReady(QuestVisual(guid)?.GetGameUIButton());
-            Activate(quest, () => { if (!_pending) _pending = GameButtons.Click(QuestVisual(guid)?.GetGameUIButton()); }, () => !_pending && Trackable());
+            Activate(quest, () =>
+            {
+                if (_pending) return;
+                bool wasTracked = Quest(guid)?.IsTracked == true;
+                _pending = GameButtons.Click(QuestVisual(guid)?.GetGameUIButton());
+                if (_pending) RequestTracking(guid, title, wasTracked);
+            }, () => !_pending && Trackable());
 
             // Native short cards show only their title and count; only verbose cards list objectives.
             bool countedDaily = set.questSetData.Category == QuestSetCategory.Daily

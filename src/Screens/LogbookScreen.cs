@@ -305,7 +305,7 @@ namespace InkboundAccess.Screens
             ++_generation;
             if (_root != null && !_root.Destroyed) _root.Destroy();
             _root = null; _tabs = null; _screen = null; _visual = null; _context = null;
-            _pending = false; _building = false; _presented = false;
+            _pending = false; _building = false; _presented = false; _tracking = null;
             _animationWasPlaying = false; _selectedTab = NativeTab.NONE;
             Pages.Clear(); Dirty.Clear(); SyncFilters.Clear();
             ClearLeaderboard();

@@ -260,7 +260,7 @@ namespace InkboundAccess.UI
                 Flush();
                 _finishingBatch = false;
                 if (_pendingAnnouncement && _batchAnnounce != false && PathValid(_currentPath))
-                    QueueAnnouncement(Divergence(_batchInitialPath, _currentPath));
+                    QueueAnnouncement(SpokenDivergence(_batchInitialPath, _currentPath));
             }
             finally
             {
@@ -276,6 +276,20 @@ namespace InkboundAccess.UI
         {
             int divergence = 0;
             while (divergence < oldPath.Count && divergence < path.Count && oldPath[divergence] == path[divergence])
+                divergence++;
+            if (divergence >= path.Count && path.Count > 0) divergence = path.Count - 1;
+            return divergence;
+        }
+
+        /// <summary>
+        /// Like <see cref="Divergence"/>, but a rebuilt ancestor with the same focus key is the same
+        /// control to the player: only containers actually entered are spoken.
+        /// </summary>
+        private static int SpokenDivergence(IReadOnlyList<Widget> oldPath, IReadOnlyList<Widget> path)
+        {
+            int divergence = 0;
+            while (divergence < oldPath.Count && divergence < path.Count && (oldPath[divergence] == path[divergence]
+                || oldPath[divergence].EffectiveFocusKey == path[divergence].EffectiveFocusKey))
                 divergence++;
             if (divergence >= path.Count && path.Count > 0) divergence = path.Count - 1;
             return divergence;
@@ -524,10 +538,11 @@ namespace InkboundAccess.UI
             });
 
             bool speak = _pendingFocus == null && PathValid(path) && announce;
-            if (speak) PlayFocusSound(path, divergence);
+            int spoken = SpokenDivergence(oldPath, path);
+            if (speak) PlayFocusSound(path, spoken);
             // Any announced move in a batch speaks the final path once; a later silent equivalent restore keeps it.
             if (_batchDepth > 0 || _finishingBatch) _pendingAnnouncement |= speak;
-            else if (speak) QueueAnnouncement(divergence);
+            else if (speak) QueueAnnouncement(spoken);
         }
 
         /// <summary>One focus sound per focus change: the deepest newly entered widget that has one wins.</summary>

@@ -379,10 +379,18 @@ namespace InkboundAccess.UI
                     occupied[pair.Key] = pair.Value;
             var manager = Manager;
             var capture = manager?.CaptureFocus(this);
+            // Remembered descent is keyed, so it survives the rebuild: an equivalent replacement
+            // re-enters where the player left it, even when focus is elsewhere.
+            var remembered = new Dictionary<string, string>();
+            foreach (var node in oldNodes)
+                if (node.LastFocusedKey != null) remembered[node.EffectiveFocusKey] = node.LastFocusedKey;
             Mutate(() =>
             {
                 ClearChildren(destroy);
                 AddChildren(list);
+                foreach (var node in list.SelectMany(c => c.Walk()))
+                    if (node.LastFocusedKey == null && remembered.TryGetValue(node.EffectiveFocusKey, out var key))
+                        node.LastFocusedKey = key;
                 if (capture != null) manager.RestoreFocus(this, capture, announce);
             }, announce ?? true);
         }

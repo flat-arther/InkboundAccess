@@ -10,6 +10,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Added a separate sound when the aiming cursor moves too far or too close for a placed circle to be cast, and the usual return sound when it comes back in range. The existing leave sound now only means the cursor is outside but the binding still casts toward it.
 - Added "Loading" during real game loads, such as going from the main menu into the game, starting a run or changing areas. Opening screens and short waits after actions stay silent. At startup it follows the copyright notice, and is only read if the game is still loading when the notice closes.
+- Added a Tracked quests list after the Logbook Quests tree, read as "Tracked quests, 3 of 5". Enter on a quest jumps to it in the tree, and Delete untracks it. Tracking or untracking a quest says "Tracked" or "Untracked" with its name, and the tree keeps its place.
 
 ### Changed
 
