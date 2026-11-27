@@ -42,30 +42,43 @@ counts, thresholds and bonuses; item buffers add further keyword explanations.
   remain explicit; identical consecutive headings share a row. Unnamed binding sections use the
   native binding name, such as Bonk or Leaping Strike. Native-hidden groups and empty resolved
   objective text are omitted. Only active native status fields supply group tooltips.
-  A section holding one quest with the same name, or a quest whose native title is hidden in favour
-  of its section heading, is one row named by the heading; the section description joins the quest
-  tooltip. Quest labels read `name, current/required` where the game counts progress, including
-  binding ascension/augment and core binding checklists (finished sub-objectives of all). Only
-  Complete, Locked and Tracked are spoken; an incomplete quest has no state word. A quest with
-  obscured objectives adds `N hidden`.
-  Quests the native card shows as one line (passive quests with a single objective) are leaves apart
-  from their rewards; quests with a native objective list have objective children. The first step
+  The tree follows the native cards: group, quest set, section heading, quest, then the quest's steps.
+  Each row speaks its level right after its name, before progress and state (`Speak to the
+  Gatekeeper, objective, Complete`): `category` (a native group such as Orders of the
+  Inkbound or Daily Quests), `quest set` (an entry of the native quest list, such as Unbound Villains or
+  an aspect), `section` (a heading inside a quest set's page, such as Defeating the Menagerie or a
+  binding name), `quest` (one quest card, which can be tracked) and `objective` (a step of a quest).
+  Labels count progress after the level: categories, quest sets and sections read `3 of 5 quests
+  complete` over the quests the native page lists (binding pages list only bindings with both an
+  ascension and an augment quest), and `Complete` once all are done. A quest with one counted
+  objective keeps the native `0/7`; checklists such as aspect quests and quests with step rows read
+  `2 of 3 objectives complete, 1 hidden`. A complete quest reads only `Complete`. Objectives read `2 of 3`.
+  Category tooltips keep only the daily reset countdown, not the native available-quest count.
+  Quests are never nested inside quests; every card of a section is a sibling. A heading merges into
+  its quest when it holds only that quest, or when one of its quests carries the heading's name (or
+  hides its native title in favour of it); that quest takes the heading's description in its tooltip,
+  and the section's other quests follow it at the same level. A sole quest with a different name keeps
+  its own title, and the heading starts its tooltip. Quest labels read `name, current/required` where
+  the game counts progress, including binding ascension/augment and core binding checklists (finished
+  sub-objectives of all). Only Complete, Locked and Tracked are spoken; an incomplete quest has no
+  state word. A quest with obscured objectives adds `N hidden`.
+  A quest's children are only its steps. Quests the native card shows as one line (passive quests with
+  a single objective) are leaves; quests with a native objective list have step children. The first step
   reads Complete once the quest has started and the turn-in step once the quest is complete, as on
-  the native card. Quests counted by another quest's composite objective (for example the three
-  villains of The Menagerie) follow the objective that counts them as sibling rows of the same quest,
-  rather than a deeper level; the objective's tooltip lists the counted quests still remaining once
-  some are done. The link is the native one: the child quest's completion records are the records
-  the composite sub-objectives count. Only quests in the same native section are related.
-  A section heading that holds a single quest merges into that quest's row; the quest keeps its own
-  title (unless the native card hides it) and its tooltip starts with the heading and description.
-  Reward items (bindings, vestiges, consumables, trinkets, cosmetics and unlocks) follow the
-  objectives as `Reward: <name>` rows with their own review buffers, like the equipment HUD; cosmetics
-  add their artwork description. A quest with no other children and a single reward item carries
-  that reward's buffers on its own row instead, with the reward details after its tooltip. Currency and XP are listed only in the quest tooltip, which names
-  every reward under `Rewards:`. Count-only daily quests are leaves, including composite daily counters.
+  the native card. An objective counted by other quests (for example `Defeat every Villain once more`
+  in The Menagerie) lists those still remaining in its tooltip once some are done. The link is the
+  native one: the counted quest's completion records are the records the composite sub-objectives count,
+  within the same native section.
+  Rewards are on the quest row: its tooltip names every reward under `Rewards:`, including currency and
+  XP, with each reward item's description after its name. Item rewards lead with the type the native
+  tooltip title shows (`Vestige: Ink Tap`, `Head Slot: Scarlet Miner's Helm`, loot packs and plain
+  items by their native type names); currency and XP have none. Each reward item (bindings, vestiges, consumables, trinkets, cosmetics and unlocks) adds its
+  review buffers to the row, like the equipment HUD; cosmetics add their artwork description. Binding
+  quests list the binding's own buffers first. Count-only daily quests are leaves, including composite
+  daily counters.
   Obscured objectives read `Hidden objective` instead of punctuation that speech may skip. Enter toggles
   tracking on available trackable quest rows using the native handler and tracking-limit dialog.
-  Left/Right collapses/expands; objective and reward children cannot activate their parent quest.
+  Left/Right collapses/expands; step children cannot activate their parent quest.
   Daily group tooltips read the native countdown without unsolicited timer announcements.
   Binding unlock quests remain separate even where the native visual combines them into one card.
   Direct links expand the ancestor path to their target quest.

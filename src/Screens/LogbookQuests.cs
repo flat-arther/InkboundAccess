@@ -44,12 +44,14 @@ namespace InkboundAccess.Screens
             foreach (var container in wrapper.questSetContainerWrappers)
             {
                 if (container.ContainsMilestones() || container.ContainsSeasonAchievements() || container.IsLocked()) continue;
-                var group = Node(tree, container.questSetContainerData.Guid, GameText.Key(container.questSetContainerData.NameKey));
+                string groupName = GameText.Key(container.questSetContainerData.NameKey);
+                var group = Typed(Node(tree, container.questSetContainerData.Guid, groupName), "category", () => QuestCount(container.questSetWrappers
+                    .SelectMany(set => set.questCategoryWrappers.SelectMany(section => ListedQuests(set, section)))));
                 group.Description = new Dynamic<string>(() => QuestGroupStatus(container));
                 // Keep distinct native levels, but do not make the player enter the
                 // same heading twice (the native Daily group has no set sub-button).
                 if (container.questSetWrappers.Count == 1 && !container.questSetWrappers[0].isLocked
-                    && GameText.Key(container.questSetWrappers[0].questSetData.NameKey) == group.GetLabel())
+                    && GameText.Key(container.questSetWrappers[0].questSetData.NameKey) == groupName)
                 {
                     var set = container.questSetWrappers[0];
                     group.Description = new Dynamic<string>(() => Message.Join("\n",
@@ -61,6 +63,7 @@ namespace InkboundAccess.Screens
                 {
                     var branch = Node(group, set.questSetData.Guid, Message.Join("\n", new[] { GameText.Key(set.questSetData.NameKey), set.isLocked ? T("locked") : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve(),
                         set.isLocked ? TextUtil.StripRichText(set.questLockedLocString.GetLocalizedString()) : GameText.Key(set.questSetData.DescriptionKey));
+                    Typed(branch, "quest_set", () => QuestCount(set.questCategoryWrappers.SelectMany(section => ListedQuests(set, section))));
                     ConfigureQuestSet(branch, set, page.Children.Count == 0);
                 }
             }
@@ -85,6 +88,8 @@ namespace InkboundAccess.Screens
         {
             var native = _visual.questsInnerAreaUI.questSetContainerButtonPoolingHelper.GetInstances()
                 .FirstOrDefault(c => c != null && c.QuestSetContainerData == container.questSetContainerData);
+            // Only the daily reset countdown: the native "Quests Available" count repeats the label's count.
+            if (!container.questSetWrappers.Any(set => set.questSetData.Category == QuestSetCategory.Daily)) return "";
             return native != null && native.gameObject.activeInHierarchy && native.statusLocEvent.gameObject.activeInHierarchy
                 ? GameText.Of(native.statusLocEvent) : "";
         }
@@ -126,11 +131,17 @@ namespace InkboundAccess.Screens
                     var cards = section.activeQuestInfos.Select(info => new QuestCard(info, QuestCardUI(category, info)))
                         .Where(card => card.Ui != null).ToList();
                     var nested = NestedQuests(cards.Select(card => card.Info).ToList());
-                    var top = cards.Where(card => !nested.ContainsKey(card.Info.QuestData.Guid)).ToList();
-                    // A heading that holds a single quest is presented as one level. The quest keeps
-                    // its own title unless the native card hides it in favour of the heading.
-                    bool merge = !section.isLocked && top.Count == 1 && !string.IsNullOrWhiteSpace(heading);
-                    bool useHeading = merge && (top[0].Info.QuestData.HideDisplayName || QuestName(top[0].Info, top[0].Ui) == heading);
+                    // Quests are listed as the native cards are: every card of a section is a sibling.
+                    var top = cards;
+                    // A heading merges into its quest when it holds only that quest, or when one of its
+                    // quests carries the heading's name (or hides its own in favour of the heading).
+                    // That quest takes the heading's story; the section's other quests follow it at
+                    // the same level. A sole quest with another name keeps its own title.
+                    bool Named(QuestCard card) => card.Info.QuestData.HideDisplayName || QuestName(card.Info, card.Ui) == heading;
+                    var lead = section.isLocked || string.IsNullOrWhiteSpace(heading) ? null
+                        : top.Count == 1 ? top[0] : top.FirstOrDefault(Named);
+                    bool merge = lead != null;
+                    bool useHeading = merge && Named(lead);
                     string intro = !merge ? null : Message.Join("\n", Message.Raw(useHeading ? "" : heading), Message.Raw(description)).Resolve();
 
                     Container sectionNode = branch;
@@ -140,6 +151,7 @@ namespace InkboundAccess.Screens
                         var sectionItem = Node(branch, sectionId, Message.Join("\n",
                             Message.Raw(string.IsNullOrWhiteSpace(heading) ? T("objectives") : heading),
                             Message.Raw(section.isLocked ? T("locked") : "")).Resolve(), description);
+                        Typed(sectionItem, "section", () => QuestCount(ListedQuests(set, section)));
                         Focus(sectionItem, () => SelectQuestSet(set.questSetData));
                         if (associatedBindings.Length == 1)
                         {
@@ -151,7 +163,7 @@ namespace InkboundAccess.Screens
                     }
                     var scope = new QuestScope { Set = set, Section = section, Cards = cards, Nested = nested };
                     foreach (var card in top)
-                        AddQuest(sectionNode, scope, card, useHeading ? heading : null, intro);
+                        AddQuest(sectionNode, scope, card, card == lead && useHeading ? heading : null, card == lead ? intro : null);
                 }
             }
             finally
@@ -220,15 +232,15 @@ namespace InkboundAccess.Screens
             var set = scope.Set;
             var section = scope.Section;
             string guid = info.QuestData.Guid;
-            string title = QuestTitle(info, ui, name);
+            string title = name ?? QuestName(info, ui);
+            // One counted objective keeps the native x/y; checklists such as aspect quests count objectives.
+            string count = TryQuestCount(info, out int current, out int required) ? Loc.T("logbook.quest_count", new { current, required })
+                : TryChecklistCount(info, out current, out required) ? Loc.T("logbook.objectives_complete", new { complete = current, total = required }) : "";
             int hidden = HiddenObjectives(info);
             var quest = Node(parent, guid, "");
-            if (ui is QuestItemAbilityUI)
-            {
-                BindingArtwork.Bind(quest, () => Quest(guid)?.QuestData.AssociatedAbilityData);
-                quest.DescriptionOverride = null; // Rewards and quest text remain available on the parent.
-            }
-            quest.Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(title), Message.Raw(QuestState(Quest(guid))),
+            // Name, level, then progress and state. A complete quest reads Complete without its count.
+            quest.Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(title), Message.Raw(T("level.quest")),
+                Message.Raw(Quest(guid)?.IsComplete == true ? "" : count), Message.Raw(QuestState(Quest(guid))),
                 Message.Raw(hidden > 0 ? Loc.T("logbook.hidden_count", new { count = hidden }) : "")).Resolve());
             Focus(quest, () => { SelectQuestSet(set.questSetData); Highlight(QuestVisual(guid)?.GetGameUIButton()); });
             bool Trackable() => Quest(guid) is ActiveQuestInfo current && !current.QuestData.Untrackable
@@ -240,7 +252,7 @@ namespace InkboundAccess.Screens
             bool countedDaily = set.questSetData.Category == QuestSetCategory.Daily
                 && info.QuestData.Objectives.Count == 1 && TryQuestCount(info, out _, out _);
             bool verbose = !countedDaily && (ui is QuestItemAbilityUI || QuestHelper.ShouldQuestUseVerboseViewInUI(info.QuestData));
-            var placed = new HashSet<Data.QuestObjectiveData>();
+            int objectives = 0, finished = 0;
             if (verbose)
             {
                 int index = 0;
@@ -248,77 +260,121 @@ namespace InkboundAccess.Screens
                 {
                     string objectiveId = "objective:" + index++;
                     if (string.IsNullOrWhiteSpace(objective.Text)) continue;
-                    var row = Node(quest, objectiveId, objective.Text);
+                    var row = Typed(Node(quest, objectiveId, objective.Text), "objective");
+                    objectives++;
+                    if (objective.Done) finished++;
                     if (objective.Composite == null) continue;
-                    placed.Add(objective.Composite);
-                    // Counted quests follow their objective as siblings rather than a deeper level.
+                    // The counted quests are sibling cards; the objective names those still to do.
                     var children = ChildQuests(scope, objective.Composite).ToList();
                     var remaining = children.Where(child => !child.Info.IsComplete).Select(child => Message.Raw(QuestName(child.Info, child.Ui))).ToArray();
                     if (remaining.Length > 0 && remaining.Length < children.Count)
                         row.Description = Loc.T("logbook.quests_remaining", new { quests = Message.Join("\n", remaining).Resolve() });
-                    foreach (var child in children) AddQuest(quest, scope, child, null, null);
                 }
             }
-            // Quests counted by an objective that has no row of its own stay with their parent quest.
-            foreach (var objective in info.QuestData.Objectives.Where(o => o.IsCompositeObjective && !placed.Contains(o)))
-                foreach (var child in ChildQuests(scope, objective)) AddQuest(quest, scope, child, null, null);
 
             if (ui is QuestItemAbilityUI) ui.rewardsUI.SetRewards(_context.Player, info.QuestData);
             var rewards = ui.GetRewardItems().Where(r => r != null && r.gameObject.activeSelf).ToArray();
-            var rewardNames = rewards.Select(ItemName).Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
-            var itemRewards = rewards.Where(reward => RewardId(reward) != null).ToArray();
-            // A lone reward of a quest with nothing else to expand goes on the quest row itself.
-            Func<string> rewardDetail = null;
-            if (itemRewards.Length == 1 && quest.Children.Count == 0 && !(ui is QuestItemAbilityUI))
+            // A quest's children are only its steps: its own binding and every reward item are
+            // review buffers on the quest row. The tooltip names every reward, each item followed
+            // by its description.
+            var rewardLines = new List<Message>();
+            var buffers = new List<ReviewBuffer>();
+            if (ui is QuestItemAbilityUI && info.QuestData.AssociatedAbilityData is Data.AbilityData own)
+                buffers.AddRange(Prefixed("binding", ItemBufferSources.Snapshot(new ItemBufferSources.Subject { Binding = own, Owner = _context.Player })));
+            foreach (var reward in rewards)
             {
-                BindReward(quest, itemRewards[0]);
-                var custom = quest.DescriptionOverride;
-                string plain = quest.Description.Get();
-                quest.DescriptionOverride = null;
-                rewardDetail = custom ?? (() => plain);
+                string rewardName = ItemName(reward);
+                if (string.IsNullOrWhiteSpace(rewardName)) continue;
+                // Item rewards lead with the type the native tooltip shows; currency and XP have none.
+                string type = RewardId(reward) == null ? "" : GameText.ItemType(RewardData(reward));
+                rewardLines.Add(Message.Raw(string.IsNullOrEmpty(type) ? rewardName : Loc.T("logbook.typed_reward", new { type, name = rewardName })));
+                if (RewardId(reward) == null) continue; // Currency and XP have no item details.
+                var detail = RewardDetails(reward);
+                buffers.AddRange(Prefixed("reward:" + RewardId(reward), detail.Buffers));
+                rewardLines.Add(Message.Raw(detail.Tooltip ?? ""));
             }
-            else foreach (var reward in itemRewards) BindReward(Node(quest, "reward:" + RewardId(reward), Loc.T("logbook.named_reward", new { name = ItemName(reward) })), reward);
-            string own = Message.Join("\n", Message.Raw(intro ?? ""), Message.Raw(rewardNames.Length == 0 ? ""
-                : Loc.T("logbook.quest_rewards", new { rewards = Message.Join("\n", rewardNames.Select(n => Message.Raw(n)).ToArray()) }))).Resolve();
-            quest.Description = own;
-            // Keep the quest's own tooltip first, followed by the reward's details.
-            if (rewardDetail != null) quest.DescriptionOverride = () => Message.Join("\n", Message.Raw(own), Message.Raw(rewardDetail() ?? "")).Resolve();
+            if (buffers.Count > 0) ItemBufferSources.AttachSnapshot(quest, buffers);
+            // Quests with steps count them in the label, unless the native progress already does.
+            if (objectives > 0 && count == "") count = Loc.T("logbook.objectives_complete", new { complete = finished, total = objectives });
+            quest.Description = Message.Join("\n", Message.Raw(intro ?? ""), Message.Raw(rewardLines.Count == 0 ? ""
+                : Loc.T("logbook.quest_rewards", new { rewards = Message.Join("\n", rewardLines.ToArray()).Resolve() }))).Resolve();
+        }
+
+        // Buffer keys must be unique on a row; several rewards can each have a buffer of the same kind.
+        private static IEnumerable<ReviewBuffer> Prefixed(string prefix, IEnumerable<ReviewBuffer> buffers) =>
+            buffers.Select(buffer => new ReviewBuffer(prefix + ":" + buffer.Key, buffer.Label, buffer.GetLines,
+                buffer.DefaultPosition, buffer.RememberPosition, buffer.GetLineKeys));
+
+        // Each tree level names what it is (category, quest set, section, objective) right after its
+        // name, ahead of any state such as Locked or Complete.
+        private static TreeItem Typed(TreeItem item, string level, Func<string> count = null)
+        {
+            var original = item.Label;
+            string type = T("level." + level);
+            item.Label = new Dynamic<string>(() =>
+            {
+                string label = original.Get("") ?? "";
+                int split = label.IndexOf('\n');
+                string name = split < 0 ? label : label.Substring(0, split), rest = split < 0 ? "" : label.Substring(split + 1);
+                return Message.Join("\n", Message.Raw(name), Message.Raw(type), Message.Raw(count?.Invoke() ?? ""), Message.Raw(rest)).Resolve();
+            });
+            return item;
+        }
+
+        // Completed of listed quests, or Complete once all are done.
+        private static string QuestCount(IEnumerable<ActiveQuestInfo> quests)
+        {
+            var list = quests.ToList();
+            int complete = list.Count(q => q.IsComplete);
+            return list.Count == 0 ? "" : complete == list.Count ? T("complete")
+                : Loc.T("logbook.quests_complete", new { complete, total = list.Count });
+        }
+
+        /// <summary>The quests the native page lists for a section. Binding pages show only bindings that
+        /// have both an ascension and an augment quest (<c>QuestCategoryUI.DoAbilityLayout</c>).</summary>
+        private static IEnumerable<ActiveQuestInfo> ListedQuests(PlayerQuestSetWrapper set, PlayerQuestSetSectionWrapper section)
+        {
+            var quests = section.activeQuestInfos.Where(q => q?.QuestData != null);
+            if (set.questSetData.Category != QuestSetCategory.CoreAbility) return quests;
+            return quests.Where(q => q.QuestData.AssociatedAbilityData != null).GroupBy(q => q.QuestData.AssociatedAbilityData)
+                .Where(g => g.Any(q => q.QuestData.QuestAbilityType == QuestAbilityType.Ascension) && g.Any(q => q.QuestData.QuestAbilityType == QuestAbilityType.Upgrade))
+                .SelectMany(g => g.Where(q => q.QuestData.QuestAbilityType == QuestAbilityType.Ascension || q.QuestData.QuestAbilityType == QuestAbilityType.Upgrade));
         }
 
         private static IEnumerable<QuestCard> ChildQuests(QuestScope scope, Data.QuestObjectiveData objective) =>
             scope.Cards.Where(card => scope.Nested.TryGetValue(card.Info.QuestData.Guid, out var parent) && parent == objective);
 
+        private static object RewardData(InventoryItemUI reward) => (object)reward.AbilityData ?? reward.CosmeticData
+            ?? (object)reward.CosmeticBundleData ?? (object)reward.TrinketData ?? reward.ItemData;
+
         private static string RewardId(InventoryItemUI reward) => reward.AbilityData?.Guid ?? reward.ItemData?.Guid
             ?? reward.TrinketData?.Guid ?? reward.CosmeticData?.Guid ?? reward.CosmeticBundleData?.Guid;
 
-        /// <summary>Attaches a reward's review buffers to a reward row, or to its quest row.</summary>
-        private static void BindReward(TreeItem row, InventoryItemUI reward)
+        /// <summary>Snapshot review buffers and tooltip text for one reward item.</summary>
+        private static (IReadOnlyList<ReviewBuffer> Buffers, string Tooltip) RewardDetails(InventoryItemUI reward)
         {
             // Copy the identities now: native reward slots are pooled and reused by other quest cards.
             var binding = reward.AbilityData;
             var item = reward.ItemData;
             var equipment = item as Data.EquipmentData;
             var trinket = reward.TrinketData;
+            if (binding != null || equipment != null || trinket != null)
+            {
+                ItemBufferSources.Subject Subject() => new ItemBufferSources.Subject { Binding = binding, Equipment = binding == null ? equipment : null,
+                    Trinket = binding == null && equipment == null ? trinket : null, Owner = _context.Player };
+                return (ItemBufferSources.Snapshot(Subject()), ItemBufferSources.DescribeTooltip(Subject()));
+            }
+            // Cosmetics are also native items, so test them before the generic unlock item.
             var cosmetic = reward.CosmeticData ?? item as Data.CosmeticData;
             var bundle = reward.CosmeticBundleData;
-            string id = RewardId(reward); // Currency and XP rewards have none; the quest tooltip names them.
+            bool isCosmetic = cosmetic != null || bundle != null;
             string name = ItemName(reward);
-            if (binding != null) BindingArtwork.Bind(row, () => binding, owner: () => _context.Player);
-            else if (equipment != null) ItemBufferSources.Equipment(row, () => equipment, () => _context.Player);
-            else if (trinket != null) ItemBufferSources.Trinket(row, () => trinket, () => _context.Player);
-            else
-            {
-                // Cosmetics are also native items, so test them before the generic unlock item.
-                bool isCosmetic = cosmetic != null || bundle != null;
-                string description = cosmetic != null ? GameText.Key(cosmetic.DescriptionKey)
-                    : bundle != null ? GameText.Format(bundle.DescriptionKey, null) : GameText.Format(item.DescriptionKey, null);
-                string artwork = isCosmetic ? CosmeticArtwork.Describe(id, "normal") : null;
-                var lines = new[] { name, description, artwork }.Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
-                row.Description = description;
-                // An own buffer keeps the reward from inheriting its binding quest's buffers.
-                ItemBufferSources.AttachSnapshot(row, new[] { new ReviewBuffer("reward", name, () => lines) });
-                if (isCosmetic) CosmeticArtwork.Bind(row, () => cosmetic, () => "normal", () => bundle);
-            }
+            string description = cosmetic != null ? GameText.Key(cosmetic.DescriptionKey)
+                : bundle != null ? GameText.Format(bundle.DescriptionKey, null) : GameText.Format(item?.DescriptionKey, null);
+            string artwork = isCosmetic ? CosmeticArtwork.Describe(RewardId(reward), "normal") : null;
+            var lines = new[] { name, description, artwork }.Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+            return (new[] { new ReviewBuffer("item", name, () => lines) },
+                Message.Join("\n", Message.Raw(description ?? ""), Message.Raw(artwork ?? "")).Resolve());
         }
 
         private static string QuestName(ActiveQuestInfo info, QuestItemUI ui)
@@ -327,14 +383,6 @@ namespace InkboundAccess.Screens
             ui.AppendQuestTitle(info, text, _context.Localization);
             string title = TextUtil.StripRichText(text.ToString());
             return string.IsNullOrWhiteSpace(title) ? GameText.Key(info.QuestData.NameKey) : title;
-        }
-
-        private static string QuestTitle(ActiveQuestInfo info, QuestItemUI ui, string name = null)
-        {
-            string title = name ?? QuestName(info, ui);
-            if (TryQuestCount(info, out int current, out int required) || TryChecklistCount(info, out current, out required))
-                return Loc.T("logbook.quest_progress", new { name = title, current, required });
-            return title;
         }
 
         private static bool TryQuestCount(ActiveQuestInfo info, out int current, out int required)
@@ -365,11 +413,11 @@ namespace InkboundAccess.Screens
         private static string ObjectiveText(string text, bool complete) => string.IsNullOrWhiteSpace(text) ? ""
             : Message.Join("\n", Message.Raw(text), Message.Raw(complete ? T("complete") : "")).Resolve();
 
-        private static IEnumerable<(string Text, Data.QuestObjectiveData Composite)> ObjectiveEntries(ActiveQuestInfo info)
+        private static IEnumerable<(string Text, Data.QuestObjectiveData Composite, bool Done)> ObjectiveEntries(ActiveQuestInfo info)
         {
             // The native card marks the introduction done once started, and the turn-in once complete.
             if (!string.IsNullOrEmpty(info.QuestData.PreObjectiveText))
-                yield return (ObjectiveText(GameText.Key(info.QuestData.PreObjectiveText), info.IsStarted || info.IsComplete), null);
+                yield return (ObjectiveText(GameText.Key(info.QuestData.PreObjectiveText), info.IsStarted || info.IsComplete), null, info.IsStarted || info.IsComplete);
             var composites = new HashSet<Data.QuestObjectiveData>();
             foreach (var progress in info.SubObjectiveProgress)
             {
@@ -392,11 +440,11 @@ namespace InkboundAccess.Screens
                 { text = GameText.Key(progress.SubObjectiveData.Description); showCount = progress.SubObjectiveData.ShowCount; }
                 yield return (string.IsNullOrWhiteSpace(text) ? "" : Message.Join("\n", Message.Raw(text),
                     Message.Raw(showCount && current < required ? Loc.T("logbook.objective_progress", new { current, required }) : ""),
-                    Message.Raw(current >= required ? T("complete") : "")).Resolve(), composite);
+                    Message.Raw(current >= required ? T("complete") : "")).Resolve(), composite, current >= required);
             }
             if (!string.IsNullOrEmpty(info.QuestData.TurnInObjectiveText) && !info.QuestData.AutoComplete
                 && ((info.CurrentObjective == null && info.IsStarted) || info.IsComplete))
-                yield return (ObjectiveText(GameText.Key(info.QuestData.TurnInObjectiveText), info.IsComplete), null);
+                yield return (ObjectiveText(GameText.Key(info.QuestData.TurnInObjectiveText), info.IsComplete), null, info.IsComplete);
         }
 
         private static void Highlight(GameUIButton button)

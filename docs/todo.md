@@ -1,3 +1,7 @@
+[x] Double check the object sonar timer, it is not resettting properly
+[xExplain where the cursor is ankered when aiming
+[x] story fragments don't disappear from scanner after interact
+[x] Binding aim preview: for fixed length sshapes, report the constant range. Line 3 meters, 1.5 whide. For variable length shapes, say "Up to x". For bindings that don't originate from you, specify their origin. If a binding can only be cast with in a certain range, say a circle, instead of saying with in 6.5 meters, say with in 6.5 meters from you or from origin, whatever it is
 [x] Investigate interact priority not working as intended
 [x] lots of events that should happen on your turn happen before your turn starts. Check why
 [x]check difference between intent prediction and attack descriptions in enemy buffers
@@ -23,10 +27,10 @@ Have a way to check the tutorial's goal or repeat it
 I could have missed this but the tutorial should probably speak about wall tones and the buffers before this.
 hair styles are not described
 tutorials are a bit of an info dump
-Explain where the cursor is ankered when aiming
-Double check the object sonar timer, it is not resettting properly
 Rework the quests in logbook
 scaling circles should be divided in to zones based on damage bands
 Explain movement stat in its description
-story fragments don't disappear from scanner after interact
-[x] Binding aim preview: for fixed length sshapes, report the constant range. Line 3 meters, 1.5 whide. For variable length shapes, say "Up to x". For bindings that don't originate from you, specify their origin. If a binding can only be cast with in a certain range, say a circle, instead of saying with in 6.5 meters, say with in 6.5 meters from you or from origin, whatever it is
+Add a key to see closest exits from hazzard
+Cap the hazard bed pitch
+Can't use a consumable when aiming a binding
+feedback for mod settings

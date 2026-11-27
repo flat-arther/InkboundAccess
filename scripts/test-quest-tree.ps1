@@ -45,15 +45,14 @@ foreach ($set in @($audit.native | Where-Object groupVisible)) {
             Assert-Tree (($row.label -split "`n") -notcontains 'Incomplete') "Quest reads the default Incomplete state: $($quest.id)"
             $children = @($nodes | Where-Object parent -EQ $row.id)
             foreach ($child in $children) {
-                $kind = if ($child.id -match ':objective:\d+$') { 'objective' } elseif ($child.id -match ':reward:[^:]+$') { 'reward' }
-                    elseif ($questIds -contains ($child.id -split ':')[-1]) { 'quest' } else { 'other' }
-                Assert-Tree ($kind -ne 'other') "Quest has an unexpected child: $($child.id)"
-                if ($kind -eq 'reward') { Assert-Tree ($child.label.StartsWith('Reward: ')) "Unlabelled reward row: $($child.id)" }
-                if ($kind -eq 'objective' -and -not $quest.verbose) { throw "Short native quest lists objectives: $($quest.id)" }
+                # A quest's children are only its steps; rewards are buffers and quests are never nested.
+                Assert-Tree ($child.id -match ':objective:\d+$') "Quest has a child that is not a step: $($child.id)"
+                Assert-Tree ($quest.verbose) "Short native quest lists objectives: $($quest.id)"
+                Assert-Tree ($child.children -eq 0) "Quest step has children: $($child.id)"
             }
             if ($quest.singleCountedDaily) {
                 Assert-Tree ($children.Count -eq 0) "Count-only daily quest should be a leaf: $($quest.id)"
-                Assert-Tree ($row.label -match ', \d+/\d+') "Daily progress needs a comma separator: $($quest.id)"
+                Assert-Tree ($row.label -match "^[^`n]+`nquest`n(\d+/\d+|Complete)") "Daily progress should follow the quest level: $($quest.id)"
             }
             $questCount++
             $expectedHidden += $quest.hiddenObjectiveCount
@@ -65,7 +64,7 @@ foreach ($set in @($audit.native | Where-Object groupVisible)) {
         if ([string]::IsNullOrWhiteSpace($section.title) -and $section.bindings.Count -eq 1) { $bindingSections++ }
     }
 }
-Assert-Tree (@($nodes | Where-Object label -EQ 'Hidden objective').Count -eq $expectedHidden) 'Hidden objectives were lost or revealed.'
+Assert-Tree (@($nodes | Where-Object { ($_.label -split "`n")[0] -eq 'Hidden objective' }).Count -eq $expectedHidden) 'Hidden objectives were lost or revealed.'
 Assert-Tree (@($nodes | Where-Object { $_.label -match '^\?+$' }).Count -eq 0) 'Native ??? text is read instead of Hidden objective.'
 $byId = @{}; foreach ($node in $nodes) { $byId[$node.id] = $node }
 foreach ($node in $nodes) {
@@ -79,6 +78,6 @@ foreach ($node in $nodes | Where-Object { $_.id -match ':section:\d+$' -or $_.id
 @{
     result = 'PASS'; checks = $checks; nodes = $nodes.Count; visibleGroups = $groups.Count
     nativeQuests = $questCount; namedBindingSections = $bindingSections
-    obscuredRows = @($nodes | Where-Object label -EQ 'Hidden objective').Count
+    obscuredRows = @($nodes | Where-Object { ($_.label -split "`n")[0] -eq 'Hidden objective' }).Count
     snapshot = Join-Path $output 'quests-tree-after.json'
 } | ConvertTo-Json
