@@ -46,6 +46,7 @@ public static class InkboundQuery
                         "quests", s.activeQuestInfos.Select(q => DevContext.Object("id", q.QuestData.Guid,
                             "nameKey", q.QuestData.NameKey, "name", GameText.Key(q.QuestData.NameKey),
                             "type", q.QuestData.QuestAbilityType.ToString(), "unlocked", q.IsUnlocked,
+                            "verbose", set.questSetData.Category == QuestSetCategory.CoreAbility || ShinyShoe.Ares.QuestHelper.ShouldQuestUseVerboseViewInUI(q.QuestData),
                             "singleCountedDaily", set.questSetData.Category == QuestSetCategory.Daily
                                 && q.QuestData.Objectives.Count == 1 && (QuestItemUI.TryGetProgressIfOnlyOneSubObjective(q, out _, out _)
                                     || (q.QuestData.Objectives[0].IsCompositeObjective && !q.QuestData.Objectives[0].HideCompositveObjectiveCount)),
