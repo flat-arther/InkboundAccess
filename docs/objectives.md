@@ -3,13 +3,17 @@
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
-Your entry in Party expands into **Tracked quests**, then one leaf per tracked quest. Other
-members retain their build branches. No separate Objectives list or Game View focus stop is added.
+Your entry in Party expands into **Tracked quests**, labelled with the tracked count and native
+limit like the Logbook list (`Tracked quests, 2 of 5`), then one leaf per tracked quest in native
+HUD order. Other members retain their build branches. No separate Objectives list or Game View
+focus stop is added.
 
-Quest labels contain the native quest name (or the objective text when its display-name rules
-require that), status, and current/required progress when permitted. Statuses distinguish
-In progress, Blocked, Complete, Ready to turn in and Not started. The tooltip contains the current
-objective or turn-in text. Composite objectives use native aggregate progress and party-scaled
+Quest labels read the native quest name, the current objective (or turn-in/pre-objective text),
+then its current/required progress when permitted, e.g. `The Menagerie, Defeat every Villain once
+more, 2 of 3`. Quests whose display-name rules hide the name read only the objective, once.
+A status replaces the count only when it adds information: Blocked, Complete (including a
+finished count, as the native HUD shows), Ready to turn in or Not started. An objective simply
+under way has no status. There is no tooltip. Composite objectives use native aggregate progress and party-scaled
 requirements; other objectives select the current unfinished subobjective. Hidden objectives
 and suppressed counts remain hidden. Previous and future steps are not added to this branch.
 Pending native quest item-selection rewards follow quest entries as reward reminders. With no

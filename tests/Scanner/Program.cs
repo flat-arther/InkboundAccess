@@ -137,7 +137,7 @@ internal static class Program
 
         Equal("units", ScanTaxonomy.Categories[0].Key, "Units is the character category root");
         var progressRead = new InkboundAccess.Screens.QuestProgress(3, 5, false, false, true);
-        Equal("quests.in_progress", progressRead.StatusKey, "partial objective is in progress");
+        Equal(null, progressRead.StatusKey, "partial objective has no status, like the native HUD");
         Equal(3, progressRead.Current, "partial progress stays current");
         Equal(true, progressRead.ShowCount, "visible native progress is readable");
         progressRead = new InkboundAccess.Screens.QuestProgress(9, 5, false, false, true);

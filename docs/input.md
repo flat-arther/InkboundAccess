@@ -182,7 +182,7 @@ when the game allows it.
 
 The [Party tree](party-hud.md) follows Equipment in Tab order. Right/Left expand teammate builds;
 your own entry expands into [Tracked quests](objectives.md). Enter on a tracked quest opens it in
-Logbook. O in gameplay (`ReadTrackedQuests`) reads current tracked quest names and statuses/progress
+Logbook. O in gameplay (`ReadTrackedQuests`) reads current tracked quest names, objectives and progress/statuses
 without moving focus; held repeats do not read again. Enter on a teammate or their build descendants opens their native
 actions list. Escape returns to gameplay, or closes an actions/invitation popup. Invite players
 and Cancel matchmaking follow the members when native controls are available. Invitation lists

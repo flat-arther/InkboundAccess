@@ -28,6 +28,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed the Victory Board objectives tree to read its progress, such as "Objectives, 24 of 108 complete", instead of the tab's tooltip.
 - Changed the Trinkets screen so equipping a trinket keeps focus where you were in the Unequipped list, on the next trinket, instead of following it to the top of the tree.
 - Changed trinket rows in the Trinkets tree to read "Favorite" for favorited trinkets, and the tree to read the balance as "3 Trinket Keys" instead of a bare number.
+- Changed your tracked quests in the Party tree and the O readout to read each quest's name, its current objective, then its progress, such as "The Menagerie, Defeat every Villain once more, 2 of 3". Quests the game shows without a name read only their objective, once. "In progress" is no longer said; a status is read only for Blocked, Complete, Ready to turn in or Not started. The Party tree's Tracked quests reads its count, such as "Tracked quests, 2 of 5", and keeps the game's quest order after you track or untrack a quest.
 - Changed locked trinkets to read their unlock cost before the description, in the tooltip and the review buffer, followed by "Not enough Trinket Keys" when you can't afford them. Enter on such a trinket now says only that.
 
 ### Fixed

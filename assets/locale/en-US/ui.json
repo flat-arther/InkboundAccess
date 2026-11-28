@@ -1529,7 +1529,6 @@
   "quests.complete": "Complete",
   "quests.turn_in": "Ready to turn in",
   "quests.not_started": "Not started",
-  "quests.in_progress": "In progress",
   "quests.blocked": "Blocked",
   "quests.progress": "{current} of {required}",
   "quests.reward": "Reward selection available",
