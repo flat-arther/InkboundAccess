@@ -720,6 +720,7 @@
   "cinematic.title": "Cinematic",
   "cinematic.skip_hint": "Press Enter or Escape to skip.",
   "cinematic.skip": "Skip cinematic",
+  "credits.skip": "Skip credits",
   "scanner.ready": "Scanner",
   "scanner.everything": "Everything",
   "scanner.here": "here",

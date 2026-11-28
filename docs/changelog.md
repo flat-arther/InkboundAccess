@@ -21,6 +21,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added spoken feedback when dropping or moving an item while aiming: "Cancel aiming before dropping an item" or "Cancel aiming before moving a consumable".
 - Added hazard step guidance to Space when not aiming in combat: it reads the distance and direction to the nearest clear ground your character can reach, then the hazards covering you with their damage, then the names of friendly auras. Shift+Space instead reads the nearest reachable spot with one fewer hazard, such as "Down to 2 hazards 1.2 m NW", then the full zone details. Both say when no spot is in reach, and add "Out of reach after committing movement" when a spot is reachable now but not after a binding or pickup commits your movement.
 - Added Z and Shift+Z for the same readouts measured from the cursor, still only to spots your character can reach this turn. Outside combat, Space reads the zone you are standing in and Z the zone at the cursor.
+- Added a Credits screen for the credits video, opened from the main menu or after first finishing the final act. It says "Credits", reads each credits line aloud as it reaches the centre of the screen, and says how to skip: press Enter or Escape once, instead of holding, to return to the main menu.
 - Added separate Outside guidance volume and Inside guidance volume settings for hazard audio, replacing Directional guidance volume. A changed level carries over to both.
 
 ### Changed
