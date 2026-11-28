@@ -69,6 +69,11 @@ namespace InkboundAccess.UI.Widgets
         public string SelectedId { get; private set; }
         public object RawValue { get; private set; }
         public Action<object> ValueSetter { get; set; }
+        /// <summary>
+        /// False keeps the list open after a pick so an asynchronous commit can close it once the
+        /// authoritative result is known; the owner then calls <see cref="Close"/>.
+        /// </summary>
+        public bool CloseOnSelect { get; set; } = true;
         public IReadOnlyList<DropdownOption> Options => _options;
 
         public EventSource<ActionEvent> OnOpened => Source(ref _opened, "Opened");
@@ -239,7 +244,7 @@ namespace InkboundAccess.UI.Widgets
                 if (manager != null) manager.FocusRestoreKeyOverride = EffectiveFocusKey;
                 Emit(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = value });
                 if (manager != null) manager.FocusRestoreKeyOverride = restoreOverride;
-                if (!Destroyed) Close();
+                if (!Destroyed && CloseOnSelect) Close();
             });
             return true;
         }

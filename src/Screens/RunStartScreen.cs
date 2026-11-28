@@ -57,8 +57,12 @@ namespace InkboundAccess.Screens
                     Hidden = new Dynamic<bool>(() => effect == null || !effect.gameObject.activeSelf),
                 });
             }
+            var close = new Button("run-start:close", () => Guard(Close))
+            {
+                Label = new Dynamic<string>(() => { var label = GameText.Label(visual.closeButton); return label.Length > 0 ? label : GameText.DialogOption("Close"); }),
+            }.Mirror(visual.closeButton);
             _root = Dialog.Make("run-start", new Dynamic<string>(() => { string title = GameText.Of(visual.titleLocEvent);
-                return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, Array.Empty<Button>());
+                return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, new[] { close });
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>

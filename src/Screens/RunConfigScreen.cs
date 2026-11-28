@@ -119,6 +119,8 @@ namespace InkboundAccess.Screens
         {
             _pending = _requestHandled = _refreshCompleted = false;
             _dirty = true;
+            // A pick keeps its list open while pending; closing now announces the applied value.
+            foreach (var choice in Choices) choice?.Close();
             ScreenLifecycle.Schedule(Tick);
         }
 
@@ -151,7 +153,14 @@ namespace InkboundAccess.Screens
                         : _challenge?.NameKey)),
                     Hidden = new Dynamic<bool>(() => !Leader || (index == 1 && !ChallengesAvailable)),
                     Enabled = new Dynamic<bool>(() => CanSelect),
-                    ValueSetter = value => { if (index == 0) SelectRank((string)value); else SelectChallenge((string)value); },
+                    // The list stays open until the party request resolves, so focus returns
+                    // once to the enabled dropdown with the applied value.
+                    CloseOnSelect = false,
+                    ValueSetter = value =>
+                    {
+                        if (index == 0) SelectRank((string)value); else SelectChallenge((string)value);
+                        if (!_pending) Choices[index]?.Close();
+                    },
                 });
             }
             _details = _root.Add(new ListWidget("run-config:details")

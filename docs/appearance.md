@@ -15,7 +15,8 @@ For paired eye designs, horizontal placement controls the distance between the e
 reads the settings together. Confirm saves; closing in the hub offers to save or discard pending changes.
 Change Display Name opens a separate accessible editor in the hub. Its name field is always
 editable while focused, matching setup naming: type immediately, then Tab to the confirmation
-button to submit, or press Enter to invoke the dialog's confirmation action. Escape closes the dialog.
+button to submit, or press Enter to invoke the dialog's confirmation action. Close, after the
+confirmation button, and Escape close the dialog.
 The name and hex editors enforce the matching native field's character limit during typing and
 paste. They reject newlines and retain normal cursor/selection commands; Tab leaves the editor.
 

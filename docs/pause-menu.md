@@ -29,7 +29,7 @@ Cancel returns to gameplay. Leaving a party in the hub, Main Menu and Quit Game 
 native direct actions. No extra confirmation or explicit focus restoration is added.
 
 Redeem Code is available online in the hub. It hides the pause body and opens a separate shared
-dialog with an always-editing Code field and Redeem. Type or paste into Code; Enter submits
+dialog with an always-editing Code field, then Redeem and Close. Type or paste into Code; Enter submits
 from the field. Tab/Shift+Tab move between the field and action row; arrows navigate the row and
 Enter/Space activate its buttons. Escape closes the screen even while editing. Submission sends
 the current buffer through the native field normalization (uppercase, permitted characters and

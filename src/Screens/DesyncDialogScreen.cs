@@ -63,11 +63,11 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             _visual = visual;
             var buttons = new List<Button>();
-            void Add(string id, GameUIButton native)
+            void Add(string id, GameUIButton native, bool close = false)
             {
                 var button = new Button("desync:" + id, () => Guard(() => Click(visual, native)))
                 {
-                    Label = new Dynamic<string>(() => GameText.Label(native)),
+                    Label = new Dynamic<string>(() => close ? GameText.DialogOption("Close") : GameText.Label(native)),
                 }.Mirror(native);
                 button.Enabled = new Dynamic<bool>(() => !_pending && native != null && native.CanBeActivated());
                 buttons.Add(button);
@@ -75,6 +75,7 @@ namespace InkboundAccess.Screens
             Add("cancel", visual.cancelButton);
             Add("continue", visual.continueButton);
             Add("quit", visual.quitButton);
+            Add("close", visual.xButton, close: true);
             var text = new StaticText("desync:text")
             {
                 Label = new Dynamic<string>(() => Text(visual)),

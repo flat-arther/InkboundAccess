@@ -45,6 +45,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed missing Close buttons in dialogs: Redeem Code, Change Display Name, the run-start summary and the desync dialog have their Close button again. Escape still closes them.
+- Fixed choosing a rank or challenge in Run Details reading the dropdown as disabled with the old value. The list now stays open until the party applies the change, then reads the dropdown once with the new rank or challenge.
 - Fixed the timed reveal after claiming a reward blocking the screen beneath it. It now closes on its own while you keep navigating, and a vestige unlocked this way is announced once instead of twice.
 - Fixed the opened Stylish Treasure, used healing fountains and other finished objects staying in the scanner after use.
 - Fixed Smash and other projectile bindings saying nothing when selected. Enemy projectile warnings read their shape again.
