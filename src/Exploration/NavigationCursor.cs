@@ -213,7 +213,7 @@ namespace InkboundAccess.Exploration
             {
                 Id = "WorldCancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "nav.action.WorldCancel",
-                When = e => WorldModel.Available && Aiming,
+                When = e => WorldModel.Available && (Aiming || EquipmentHud.ConsumablePending),
                 Action = e =>
                 {
                     e.Prevent();
@@ -693,6 +693,7 @@ namespace InkboundAccess.Exploration
 
         private static void Confirm()
         {
+            if (EquipmentHud.ConfirmPendingConsumable()) return;
             if (Aiming) { CursorTargeting.Confirm(); return; }
             ScannerMovement.InteractHere();
         }
@@ -708,6 +709,7 @@ namespace InkboundAccess.Exploration
         private static void Cancel()
         {
             CursorTargeting.CancelPending();
+            EquipmentHud.ClearPendingConsumable();
             ClearMotion();
             // A selected-binding click deselects its own button before emitting a voluntary
             // event. Escape has no button click: use native cancellation, whose forced event
