@@ -1,3 +1,5 @@
+[x] Explain movement stat in its description
+[x] Add a key to see closest exits from hazzard
 [x] Can't use a consumable when aiming a binding
 [x] lacking a wrap around sound
 [x] Rework the quests in logbook
@@ -31,5 +33,3 @@ I could have missed this but the tutorial should probably speak about wall tones
 hair styles are not described
 tutorials are a bit of an info dump
 scaling circles should be divided in to zones based on damage bands
-Explain movement stat in its description
-Add a key to see closest exits from hazzard
