@@ -217,7 +217,7 @@ is under the cursor; overlapping hazards remain individually available in the ha
 4. The native formatted ability/aura description appears once, last. Team-wide effects retain
    a separate timing/target-selection entry without repeating geometry, target names or description.
 
-Space outside aiming uses these same geometry-first entries for each zone covering the character,
+Shift+Space outside aiming uses these same geometry-first entries, after the nearest step to one fewer hazard, for each zone covering the character,
 with its source identifying the block. It omits cursor estimates and keeps harmful zones before
 helpful ones. Space while aiming retains the binding preview. Spawn markers use geometry and
 their explanation, without affected-unit claims.

@@ -12,7 +12,7 @@ effect names. Remaining inside and damage/text changes alone stay silent. A disa
 also reports Off. There is no top zone, repeated underlying aura or clear-ground transition.
 Initial map/player setup establishes membership silently. Hazard audio settings do not affect
 these announcements. Ordinary cursor-follow movement does not duplicate the zone readout;
-independent cursor inspection and explicit K/X reads retain their existing descriptions.
+independent cursor inspection and explicit K/Z reads retain their existing descriptions.
 
 Space (`BindingReadPreview`) reads details of every temporary zone covering the character when
 no binding is being aimed: source, native shape/dimensions and direct compass bearing for directional
@@ -114,7 +114,7 @@ applications aggregate, with localized commas/and. No displayed intent adds no f
 Automatic aiming omits enemy intent. Intent changes under an idle inspection cursor read the changed
 intent without repeating unchanged health. Enemy attack-area entry identifies the cursor explicitly.
 K repeats cursor position/direction and the object name, marker and current HP/shield, plus compact
-intent outside aiming. It does not expand information. X repeats zones; Space repeats binding results.
+intent outside aiming. It does not expand information. Z reads hazards or the zone at the cursor; Space repeats binding results.
 Regular movement and polling announce changes only.
 
 K and automatic cursor distance/direction readouts use the character as origin outside aiming.
@@ -159,9 +159,10 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Escape | `WorldCancel` | Cancel aiming; otherwise bubble to the Game View panel to open Pause |
 | C | `CursorReset` | Return cursor to the character and resume following |
 | K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
-| X | `CursorReadZones` | Repeat all zones covering the cursor |
-| Space | `BindingReadPreview` | Repeat selected binding results and cast failure, if any |
-| Shift+Space | `BindingReadDetailedPreview` | Repeat detailed binding results, including predicted remaining HP/shield |
+| Z | `CursorReadZones` | Combat: nearest reachable clear ground from the cursor, then hazards covering it. Otherwise: zone at cursor |
+| Shift+Z | `CursorReadZonesDetailed` | Combat: nearest reachable point with one fewer hazard, then the detailed zone breakdown. Otherwise: zone at cursor |
+| Space | `BindingReadPreview` | Aiming: repeat selected binding results and cast failure, if any. Otherwise, in combat: nearest reachable clear ground, then the hazards covering the character; outside combat: zone at character |
+| Shift+Space | `BindingReadDetailedPreview` | Aiming: repeat detailed binding results, including predicted remaining HP/shield. Otherwise, in combat: nearest reachable point with one fewer hazard, then the detailed zone breakdown; outside combat: zone at character |
 | Shift+C | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
 | 1–5 | `AimAbility1`–`AimAbility5` | Select an available ability to aim with the cursor |
 | Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn toggle, including the remaining-Will warning |
@@ -177,11 +178,11 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | I | `IncomingSummary` | Read the current incoming-damage forecast |
 | Alt+I | `IncomingDetails` | Read grouped per-source damage, with short area shapes |
 
-Room and passage zones also participate in cursor zone announcements and X. They use the native
+Room and passage zones also participate in cursor zone announcements and Z outside combat. They use the native
 current navigation room query, independent of object hover. Passage labels point toward the other
 room from the player's side; see [World scanner](scanner.md).
 Outside combat, room membership persists between cursor checks: staying in the same room is
-silent, while entering another room or pressing X reads its zone. Ending combat clears hazard
+silent, while entering another room or pressing Z reads its zone (Space reads the character's). Ending combat clears hazard
 membership without clearing the current room or restarting the zone polling interval.
 
 The movement anchor is the native `GetLastWorldPositionInCombat` position, refreshed
@@ -278,11 +279,11 @@ outside the arena; it does not announce "Clear ground" there.
 
 Damage is estimated against the player at the cursor, including native damage-type names.
 Incoming spawn footprints announce their stable generic marker name as informational zones;
-X repeats them and their review buffers explain the intended location. They do not produce danger
+Shift+Z repeats them and their review buffers explain the intended location. They do not produce danger
 tones or outgoing-target changes. See [Incoming enemy spawns](incoming-spawns.md).
 Active, unlocked totem auras announce entry with their source and aura name. Friendly auras do not
-block the clear-ground announcement; applicable hostile auras join danger coverage. X repeats all
-covering zones, with current damage for attacks. Stationary settled
+block the clear-ground announcement; applicable hostile auras join danger coverage. Z lists the
+covering hazards with current damage for attacks; Shift+Z gives every covering zone in detail. Stationary settled
 inspection checks four times per second for changing threats during the player's turn; enemy-turn
 transitions pause zone reads. Scanner entries remain unchanged.
 

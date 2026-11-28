@@ -182,7 +182,7 @@ namespace InkboundAccess.Screens
             switch (key)
             {
                 case "MasterVolume": case "GroundHazards":
-                case "InsideBed": case "BedVolume": case "GuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
+                case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
@@ -221,8 +221,9 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
-            if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "GuidanceVolume") return;
-            string cue = key == "BedVolume" ? "HazardBedLeft" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
+            if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "OutsideGuidanceVolume"
+                && key != "InsideGuidanceVolume") return;
+            string cue = key == "BedVolume" ? "HazardBedLeft" : key == "InsideGuidanceVolume" ? "HazardExitPointer" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
                 : "LootChest";
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }

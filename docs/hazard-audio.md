@@ -109,8 +109,9 @@ Scaling circles use the native distance bands, damage modifiers and immunity che
 The estimate uses a separate world copy every 100 ms; it does not move the player or run a turn simulation.
 
 While covered, the bed plays at its configured volume; damage changes pitch rather than volume.
-Zero damage keeps the original 260 Hz pitch, 25 damage raises it one octave to about 520 Hz,
-and 50 damage or more raises it two octaves to about 1,040 Hz. Every 10 damage adds 4.8 semitones.
+Zero damage keeps the original 260 Hz pitch, 25 damage raises it half an octave to about 370 Hz,
+and 50 damage or more is capped at one octave, about 520 Hz. Every 10 damage adds 2.4 semitones.
+The cap keeps heavy hits from becoming shrill and much louder than the configured level.
 Both sides use the same pitch, preserving the stereo spread. Changes blend over roughly 120 ms
 without restarting the loops; leaving danger silences the bed immediately. Exit pointers retain
 their separate directional pitch and volume.
@@ -172,7 +173,8 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | TransitionVolume | 0.5 | Relative entry/leave level for either transition mode (0–1) |
 | Range | 15 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
-| GuidanceVolume | 1 | Relative tone/pulse level (0–1); exit pointers also use a 0.7 trim |
+| OutsideGuidanceVolume | 1 | Relative outside tone/pulse level (0–1) |
+| InsideGuidanceVolume | 1 | Relative inside exit-pointer level (0–1); pointers also use a 0.7 trim |
 | BedVolume | 0.4 | Steady relative inside-bed level (0–1); damage changes pitch |
 | ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
 | ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
@@ -181,7 +183,9 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 
 The far interval is clamped to at least the near interval. Exit search radius, grid spacing,
 four-area cap, pan spread and hysteresis are fixed defaults following Grimdark.
-The fresh range/volume defaults do not overwrite existing saved values.
+The fresh range/volume defaults do not overwrite existing saved values. A changed value from the
+former shared `GuidanceVolume` setting is copied into both guidance volumes once, and the old key
+is removed; both keep a full-volume default.
 
 ## Geometry and limitations
 
@@ -211,7 +215,7 @@ Target-limited charges still resolve blockers at current world positions, rather
 every possible player location. Fixed-point rounding can differ slightly at exact boundaries.
 
 Outside all marked zones does not mean no incoming damage: direct attacks, status effects and
-future phases remain separate. Use X for cursor details and I/Alt+I for the native incoming forecast.
+future phases remain separate. Use Z/Shift+Z for cursor details and I/Alt+I for the native incoming forecast.
 See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage details.
 
 ## Verification

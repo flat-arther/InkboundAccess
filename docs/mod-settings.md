@@ -34,7 +34,7 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
   range and hazard inclusion/pulse settings. Hazard audio offers Nearest clear point (default), Four-area sweep or Off inside danger, with Four tones also available
-  outside danger, an independent inside bed and relative bed/guidance volumes.
+  outside danger, an independent inside bed and relative bed, outside guidance and inside guidance volumes.
   The bed rises in pitch with estimated area damage at the listening position, keeping a steady
   volume at its configured level. Areas without direct damage use the base pitch.
   Defaults use outside sizzles, inside nearest-clear-point pulses, the bed and stacked entry/leave sounds.

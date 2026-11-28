@@ -33,7 +33,28 @@ static class HazardExitChecks
         field.Shapes.Clear(); field.Shapes.Add(Circle(0, 0, 2)); field.Shapes.Add(Circle(2, 0, 2));
         Check(field.TryClosestClear(new Point(1.8, 0), 15, All, out closest) && !field.Contains(closest),
             "Nearest exit is outside the union of overlapping hazards");
-        field.Shapes.Clear(); field.Shapes.Add(Ring(3, 6));
+        // Stack depth: three hazards at the origin, one a two-shape footprint counted once.
+        field.Clear();
+        field.Shapes.Add(Circle(0, 0, 10)); field.Groups.Add(0);
+        field.Shapes.Add(Circle(1, 0, 2)); field.Groups.Add(1);
+        field.Shapes.Add(Circle(-1, 0, 2)); field.Groups.Add(1);
+        field.Shapes.Add(Circle(0, 0, 1)); field.Groups.Add(2);
+        Check(field.Count(new Point(0, 0)) == 3, "Overlapping footprint shapes count as one hazard");
+        Check(field.TryClosest(new Point(0, 0), 15, p => field.Count(p) <= 2, All, out closest)
+            && field.Count(closest) == 2 && ZoneBoundary.Length(closest) < 1.05,
+            "One-fewer search leaves only the innermost hazard");
+        Check(field.TryClosest(new Point(0, 0), 15, p => field.Count(p) == 0, All, out closest)
+            && ZoneBoundary.Length(closest) > 10, "Clear search crosses every stacked hazard");
+        Check(!field.TryClosest(new Point(0, 0), 15, p => field.Count(p) <= 2, p => ZoneBoundary.Length(p) < .5, out _),
+            "Unreachable one-fewer point reports none");
+        // Remote cursor: only points within 3 m of a character at (-12, 0) are allowed.
+        Func<Point, bool> nearCharacter = p => ZoneBoundary.Length(p - new Point(-12, 0)) <= 3;
+        Check(!field.TryClosest(new Point(0, 0), 15, p => field.Count(p) == 0, nearCharacter, out _),
+            "A local search refuses an origin the character cannot reach");
+        Check(field.TryClosest(new Point(0, 0), 15, p => field.Count(p) == 0, nearCharacter, out closest, remote: true)
+            && nearCharacter(closest) && field.Count(closest) == 0 && ZoneBoundary.Length(closest) < 10.5,
+            "Cursor search finds the nearest clear point the character can reach");
+        field.Clear(); field.Shapes.Add(Ring(3, 6));
         Check(field.TryClosestClear(new Point(3.2, 0), 15, All, out closest) && closest.X < 3,
             "Nearest ring exit points into the clear inner hole");
         field.Shapes.Clear(); field.Shapes.Add(Circle(0, 0, 2)); field.Shapes.Add(Ring(2.005, 5));

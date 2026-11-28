@@ -168,7 +168,8 @@ zone disappearance produces no named in/out announcement. Home and / repeat posi
 even on an unchanged destination, while unchanged room/clear-ground text stays silent, and establish
 the next polling baseline. K repeats
 position/direction and the hovered object's name, marker and current HP/shield. Space repeats binding
-results with damage and status amounts; Shift+Space adds resulting HP/shield. X repeats covering zones.
+results with damage and status amounts; Shift+Space adds resulting HP/shield. Z reads the nearest reachable clear ground from the aim point
+and the hazards covering it; Shift+Z the nearest step to one fewer hazard and the detailed breakdown.
 Ordinary movement and polling announce changes only. Shift+K is unbound.
 Binding selection describes geometry and starts a fresh result summary even without cursor
 movement. A new cursor revision or binding discards the previous pending inspection. Invalid aim
@@ -271,7 +272,8 @@ release. See [movement](movement.md) for sounds and controls.
 | K | `CursorReadPosition` | Read aim position/direction and hovered object name, marker and current HP/shield |
 | Space | `BindingReadPreview` | Repeat the complete short binding preview |
 | Shift+Space | `BindingReadDetailedPreview` | Repeat detailed results with predicted remaining HP/shield |
-| X | `CursorReadZones` | Repeat zones covering the aim point |
+| Z | `CursorReadZones` | Nearest reachable clear ground from the aim point, then hazards covering it |
+| Shift+Z | `CursorReadZonesDetailed` | Nearest reachable point with one fewer hazard, then the detailed zone breakdown |
 | Ctrl+Space | `WorldEndTurn` | End the player turn |
 | Enter | `WorldConfirm` | Submit the cast through native validation |
 | Escape | `WorldCancel` | Cancel targeting |

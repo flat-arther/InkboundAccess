@@ -16,17 +16,17 @@ static class HazardBedChecks
         foreach (int damage in new[] { 1, 5, 10, 20, 30, 40, 50 })
         {
             float level = new HazardBed().Update(true, damage, 5);
-            Check(level > previous && level <= 4, "More damage raises pitch within two octaves");
+            Check(level > previous && level <= 2, "More damage raises pitch within one octave");
             previous = level;
         }
         float low = new HazardBed().Update(true, 10, 5);
         float overlap = new HazardBed().Update(true, 10 + 10, 5);
         Check(overlap > low, "Overlapping attacks raise pitch through summed damage");
         float higher = new HazardBed().Update(true, 40, 5);
-        Check(higher / overlap > 1.7f, "20 to 40 damage has a clearly separated pitch");
-        Check(Math.Abs(12 * Math.Log(overlap / low, 2) - 4.8) < .001, "Each 10 damage adds 4.8 semitones");
-        Check(new HazardBed().Update(true, 25, 5) == 2, "25 damage raises the bed by one octave");
-        Check(new HazardBed().Update(true, int.MaxValue, 5) == 4, "Extreme damage caps at two octaves");
+        Check(higher / overlap > 1.3f, "20 to 40 damage has a clearly separated pitch");
+        Check(Math.Abs(12 * Math.Log(overlap / low, 2) - 2.4) < .001, "Each 10 damage adds 2.4 semitones");
+        Check(new HazardBed().Update(true, 50, 5) == 2, "50 damage raises the bed by one octave");
+        Check(new HazardBed().Update(true, int.MaxValue, 5) == 2, "Extreme damage caps at one octave");
         float rising = bed.Update(true, 100, .05f);
         Check(rising > 1 && rising < new HazardBed().Update(true, 100, 5), "Damage increases blend gradually");
         float falling = bed.Update(true, 0, .05f);

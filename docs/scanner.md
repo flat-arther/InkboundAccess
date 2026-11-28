@@ -160,7 +160,7 @@ turns before their effect. Prices follow the state shown by
 the game above the object. Draft offer prices are available in the draft screen. Hazard and aura
 descriptions list the visible units they currently affect, using actual unit positions even when
 scanner distance is measured from the cursor. Entries without description text skip that field.
-Shift+X is reserved for future visual descriptions.
+X, Shift+X and Alt+X are reserved for future descriptions.
 
 K inspects the hovered object, including its current marker, in exploration and combat.
 See [Tracked quests and quest markers](objectives.md).

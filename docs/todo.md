@@ -33,4 +33,3 @@ tutorials are a bit of an info dump
 scaling circles should be divided in to zones based on damage bands
 Explain movement stat in its description
 Add a key to see closest exits from hazzard
-Cap the hazard bed pitch

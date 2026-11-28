@@ -5,11 +5,23 @@ and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt
 and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed
 gestures also work in dialogs and text fields; see [Review buffers](buffers.md).
 
-Space (`BindingReadPreview`) reads the temporary hazards and beneficial effects covering the
-character when no binding is being aimed. It includes source, shape, dimensions, compass bearing
-for directional shapes, damage/effect and affected names. While aiming it repeats the short binding
-preview. Shift+Space (`BindingReadDetailedPreview`) repeats the detailed binding preview, including
-predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
+In combat, Space (`BindingReadPreview`) outside aiming first gives the distance and direction from the
+character to the nearest reachable clear ground (the point the inside hazard pointer uses), then a
+short list of the hazards covering the character, with their damage, followed by the names of
+friendly auras covering it. Shift+Space
+(`BindingReadDetailedPreview`) outside aiming first gives the nearest reachable point covered by
+one fewer hazard ("Down to 2 hazards", or "Clear ground" when only one covers the character),
+then the full breakdown: source, shape, dimensions, compass bearing for directional shapes,
+damage/effect and affected names, followed by beneficial effects. Either says "No clear ground in
+reach" or "No spot with fewer hazards in reach" when no point is reachable within 15 meters and the
+turn's movement, and adds "Out of reach after committing movement" when the point is reachable now
+but not after a binding or pickup commits movement here. With nothing covering the position, the list says "No
+active zones". Z (`CursorReadZones`) and Shift+Z (`CursorReadZonesDetailed`) give the same readouts
+for the inspection cursor, in combat whether or not you are aiming: distance and direction are measured from the
+cursor, but only to points your character can reach this turn, and the commit warning is judged
+from the character's position. Outside combat, Space and Shift+Space read the zone (room or
+passage) at the character and Z and Shift+Z the zone at the cursor, or "No zone". While aiming, Space repeats the short binding preview and Shift+Space the detailed binding
+preview, including predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
 menus retain their own Space activation. See [Movement](movement.md).
 
 Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
@@ -149,7 +161,7 @@ Page Up/Down browsing and the same Home or `/` placement. Period and Shift+perio
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
-Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. Shift+X is reserved for visual descriptions. Shift+K is unbound,
+Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. Z reads hazards or zones at the cursor, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. X, Shift+X and Alt+X are reserved for descriptions. Shift+K is unbound,
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.

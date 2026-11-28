@@ -26,6 +26,8 @@
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
     `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
     `HazardField.TryClosestClear` finds the default single exit using analytic ray crossings and bearing refinement.
+    `Exploration/HazardReadout` reuses that union and search for Space/Shift+Space outside aiming and Z/Shift+Z at the cursor; `HazardField.Count`
+    gives the overlap depth for the one-fewer-hazard step.
     `HazardExitSearch` keeps copied clear-area identities for the optional sweep and points directly at their entries, without
     obstacle checks; `HazardNavigation` scopes native navmesh
     queries and collision checks to one tick, including current arena and movement limits.
@@ -163,7 +165,7 @@
     `CharacterZones` samples actual character coverage independently of cursor placement and audio,
     reusing `CursorZones.Collect` and `RoomZones.At`. `ZoneEntries` tracks identity-only On/Off batches
     independently of the single `ZoneLocation` environment. `ZoneDetails` supplies explicit
-    character coverage, geometry and affected-unit readouts on Space outside targeting;
+    character coverage, geometry and affected-unit readouts on Shift+Space outside targeting;
     cursor inspection retains its separate content-sensitive `ZoneTransitions` state.
     `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
     `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.

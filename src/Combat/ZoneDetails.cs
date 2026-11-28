@@ -14,7 +14,8 @@ namespace InkboundAccess.Combat
     // Explicit character inspection never moves the cursor or consumes automatic transition state.
     internal static class ZoneDetails
     {
-        internal static string Read()
+        // Position is the character's actual position or the inspection cursor.
+        internal static string Read(FixVec2 position)
         {
             if (!WorldModel.Available || !NavigationCursor.InCombat) return Loc.T("zones.none");
             var app = WorldModel.Application;
@@ -22,7 +23,7 @@ namespace InkboundAccess.Combat
             var world = new WorldState();
             app.WorldClient.GetPredictedWorldStateCopy(world);
             var local = NavigationCursor.Player;
-            var position = world.GetWorldBoardDBRo().GetEntityPosition(local);
+            world.GetWorldBoardDB().SetEntityPosition(local, position);
             var harmful = new List<Message>();
             var helpful = new List<Message>();
             foreach (var threat in ThreatZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle))
