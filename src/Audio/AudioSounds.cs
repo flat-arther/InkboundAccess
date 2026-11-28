@@ -11,6 +11,9 @@ namespace InkboundAccess.Audio
             new SoundDefinition("WallWest", "walltones", "west.wav", "walltones.west", "walltones.west_desc", 2.7f),
             new SoundDefinition("HazardEnter", "hazard", "hazard_enter.wav", "AudioHazardEnterName", "AudioHazardEnterDesc", 0f),
             new SoundDefinition("HazardLeave", "hazard", "hazard_leave.wav", "AudioHazardLeaveName", "AudioHazardLeaveDesc", 0f),
+            // Generated bell pairs for friendly aura coverage, unlike the hazard beeps.
+            new SoundDefinition("AuraEnter", "hazard", "aura_enter.wav", "AudioAuraEnterName", "AudioAuraEnterDesc", 0f),
+            new SoundDefinition("AuraLeave", "hazard", "aura_leave.wav", "AudioAuraLeaveName", "AudioAuraLeaveDesc", 0f),
             new SoundDefinition("TeamThreat", "hazard", "team-threat.wav", "threat.audio_name", "threat.audio_desc", 0f),
             // Outside danger: Grimdark's directional approach sizzles.
             new SoundDefinition("HazardNorth", "hazard", "sizzle/north.wav", "hazard_audio.north", "hazard_audio.north_desc", 0f),

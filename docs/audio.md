@@ -4,7 +4,7 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 34 definitions and 34 distinct WAV files: four wall tones, twelve hazard cues,
+It contains 36 definitions and 36 distinct WAV files: four wall tones, fourteen hazard cues,
 two cursor object-boundary cues, three binding-range cues, twelve object/sonar cues, including General/tracking.wav, and
 `ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
 played at -9 dB. `UIManager` plays it for every container navigation wrap
@@ -17,7 +17,7 @@ See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an 
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
 instances. Outside tones use Grimdark's directional sizzle bank at its original pitch.
 Inside guidance uses directional exit pulses.
-All twelve hazard cues share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
+All fourteen hazard cues, including the friendly aura chimes, share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
 the outside bank and `inside_low/` Grimdark's decorrelated bed pair.
 `scripts/generate-hazard-audio.ps1` deterministically rebuilds the triangle
 exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). Stacked hazard transitions reuse the original

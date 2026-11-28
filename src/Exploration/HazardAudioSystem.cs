@@ -48,6 +48,10 @@ namespace InkboundAccess.Exploration
         private static readonly HazardBed Bed = new HazardBed();
         private static readonly HazardTransitions Transitions = new HazardTransitions();
         private static readonly HashSet<string> Coverage = new HashSet<string>();
+        // Friendly aura coverage at the listening point, and what has already sounded.
+        private static readonly HashSet<string> AuraCoverage = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly SortedSet<string> AuraHeard = new SortedSet<string>(StringComparer.Ordinal);
+        private static bool _auraKnown;
         private static WorldState _bedWorld;
         private static int _bedDamage;
         private static float _nextBedSample, _lastBedUpdate;
@@ -146,6 +150,7 @@ namespace InkboundAccess.Exploration
                 var center = NavigationCursor.AudioCenter;
                 var point = new Point(center.X.ToFloat(), center.Y.ToFloat());
                 Collect(world, local, point);
+                CollectFriendlyAuras(world, local, center);
                 bool inside = Field.Contains(point);
                 if ((!_known && inside) || (_known && inside != _inside))
                 {
@@ -261,12 +266,44 @@ namespace InkboundAccess.Exploration
 
         private static void PlayTransition()
         {
-            // Let the original 150 ms cues finish rather than cutting off queued notes.
-            if (Plugin.Audio.IsPlaying("HazardEnter") || Plugin.Audio.IsPlaying("HazardLeave")) return;
-            if (!_stackedTransitions.Value || !Transitions.TryNext(Time.unscaledTime, out bool entering, out float pitch)) return;
-            string cue = entering ? "HazardEnter" : "HazardLeave";
+            // Let the original 150 ms cues and aura chimes finish rather than cutting off queued notes.
+            if (Plugin.Audio.IsPlaying("HazardEnter") || Plugin.Audio.IsPlaying("HazardLeave")
+                || Plugin.Audio.IsPlaying("AuraEnter") || Plugin.Audio.IsPlaying("AuraLeave")) return;
+            if (_stackedTransitions.Value && Transitions.TryNext(Time.unscaledTime, out bool entering, out float pitch))
+            {
+                string cue = entering ? "HazardEnter" : "HazardLeave";
+                Plugin.Audio.SetVolume(cue, _volume.Value * _transitionVolume.Value);
+                Plugin.Audio.Play(cue, new PlaybackOptions { Pitch = pitch });
+                return;
+            }
+            PlayAuraTransition();
+        }
+
+        private static void CollectFriendlyAuras(WorldState.IReadonly world, EntityHandle local, FixVec2 center)
+        {
+            AuraCoverage.Clear();
+            // One identity per totem: its auras share one radius and should chime once.
+            foreach (var aura in Combat.AuraZones.Collect(world, local))
+                if (!aura.Hostile && Combat.AuraZones.Covers(aura, local, world, center))
+                    AuraCoverage.Add("totem:" + aura.Owner.Handle);
+            // A fresh context starts silent; only later crossings chime.
+            if (!_auraKnown) { AuraHeard.Clear(); AuraHeard.UnionWith(AuraCoverage); _auraKnown = true; }
+        }
+
+        private static void PlayAuraTransition()
+        {
+            string changed = null;
+            foreach (string key in AuraHeard)
+                if (!AuraCoverage.Contains(key)) { changed = key; break; }
+            bool entering = changed == null;
+            if (entering)
+                foreach (string key in AuraCoverage)
+                    if (!AuraHeard.Contains(key)) { changed = key; break; }
+            if (changed == null) return;
+            if (entering) AuraHeard.Add(changed); else AuraHeard.Remove(changed);
+            string cue = entering ? "AuraEnter" : "AuraLeave";
             Plugin.Audio.SetVolume(cue, _volume.Value * _transitionVolume.Value);
-            Plugin.Audio.Play(cue, new PlaybackOptions { Pitch = pitch });
+            Plugin.Audio.Play(cue);
         }
 
         private static void Collect(WorldState.IReadonly world, EntityHandle local, Point point)
@@ -362,10 +399,12 @@ namespace InkboundAccess.Exploration
                 for (int i = 0; i < Tones.Length; i++) { Plugin.Audio.Stop(Tones[i]); Applied[i] = AppliedPitch[i] = -1; }
                 StopPulse();
                 Plugin.Audio.Stop("HazardEnter"); Plugin.Audio.Stop("HazardLeave");
+                Plugin.Audio.Stop("AuraEnter"); Plugin.Audio.Stop("AuraLeave");
                 Plugin.Audio.Stop("TeamThreat");
             }
             Field.Clear(); _known = false; _inside = false; _context = null;
             Coverage.Clear(); Transitions.Clear();
+            AuraCoverage.Clear(); AuraHeard.Clear(); _auraKnown = false;
             Escape.Clear(); _cycle = 0; _nextSearch = 0; _hasNearestExit = false;
             Bed.Update(false, 0, 0); _bedWorld = null; _bedDamage = 0; _nextBedSample = _lastBedUpdate = 0;
             _active = false;
