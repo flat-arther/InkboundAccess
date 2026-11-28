@@ -30,6 +30,8 @@ namespace InkboundAccess.Buffers
             internal AssetLibrary Assets;
             internal RarityType? Rarity;
             internal string ArtworkAddress, ArtworkSprite;
+            /// <summary>Screen-specific lines placed before a trinket's description, such as its unlock cost.</summary>
+            internal string Preface;
         }
 
         private sealed class Source { internal Func<Subject> Resolve; internal IReadOnlyList<ReviewBuffer> Snapshot; }
@@ -105,9 +107,11 @@ namespace InkboundAccess.Buffers
         internal static Widget Equipment(Widget widget, Func<Data.EquipmentData> resolve, Func<EntityHandle> owner = null,
             Func<EntityHandle> item = null) => Attach(widget, () => new Subject { Equipment = resolve(),
                 Owner = owner == null ? EntityHandle.InvalidEntity : owner(), Item = item == null ? EntityHandle.InvalidEntity : item() });
-        internal static Widget Trinket(Widget widget, Func<Data.TrinketData> resolve, Func<EntityHandle> owner = null)
+        internal static Widget Trinket(Widget widget, Func<Data.TrinketData> resolve, Func<EntityHandle> owner = null,
+            Func<string> preface = null)
         {
-            Attach(widget, () => new Subject { Trinket = resolve(), Owner = owner == null ? EntityHandle.InvalidEntity : owner() });
+            Attach(widget, () => new Subject { Trinket = resolve(), Owner = owner == null ? EntityHandle.InvalidEntity : owner(),
+                Preface = preface?.Invoke() });
             widget.UnbindGameAction("PingEquipment");
             return widget;
         }
@@ -387,6 +391,7 @@ namespace InkboundAccess.Buffers
             var data = subject.Trinket;
             var lines = new List<string>();
             if (!tooltip) lines.Add(GameText.Key(data.NameKey));
+            if (!string.IsNullOrEmpty(subject.Preface)) lines.AddRange(subject.Preface.Split('\n'));
             using (TrinketDataLocalizationContext.GetFromPool(subject.Owner, data, DamagePreviewType.TrinketData,
                 subject.World, subject.Assets, out var context))
             {

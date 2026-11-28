@@ -197,7 +197,9 @@ Up/Down browse; Right/Left expand/collapse tree categories and navigate parents.
 Home/End move within a tree level, Ctrl+Home/End to the first/last visible tree row;
 Favorites uses Home/End for its endpoints. Shared Page Up/Down navigation remains available.
 Enter on a trinket performs its native Unlock/Equip/Unequip action. Ctrl+Enter toggles
-favorite in either control and never performs the default action. Enter on a category
+favorite in either control and never performs the default action. Delete in Favorites
+removes the focused trinket from favorites. Enter on a category
 toggles expansion only. Escape closes through the game handler. Initial focus prefers
-nonempty Favorites, otherwise the main tree. Focus follows trinkets moved by state
-changes; removing the last favorite returns focus to the tree.
+nonempty Favorites, otherwise the main tree. Equipping keeps focus at the same position
+in the group being browsed; other moves (unequip, unlock) follow the trinket. Removing
+the last favorite returns focus to the tree.

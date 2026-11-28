@@ -13,6 +13,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added a Tracked quests list after the Logbook Quests tree, read as "Tracked quests, 3 of 5". Enter on a quest jumps to it in the tree, and Delete untracks it. Tracking or untracking a quest says "Tracked" or "Untracked" with its name, and the tree keeps its place.
 - Added reward details to the Logbook Progression tab. Each reward's tooltip gives its description, such as a vestige's effect and sets, then the game's status text, such as "Next reward available at Rank 4". Item rewards add their review buffers, and cosmetics and bundles add their artwork description. After claiming, the row is read again with the next reward.
 - Added a Progress column to the Victory Board rewards table with the game's count, such as "24/36", and a "Next to unlock" state for the reward the game highlights. Reward names describe their artwork in their tooltip and review buffer.
+- Added spoken results for trinket actions: "Favorited", "Unfavorited", "Equipped", "Unequipped" or "Unlocked" once the change takes effect. Delete in the Trinkets Favorites list removes the focused trinket from favorites.
 
 ### Changed
 
@@ -24,8 +25,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed duplicate names to number only later objects: the first reads plain, such as "Inkling Slasher", then "Inkling Slasher 2". Numbering now covers totems, loot, pickups and interactables as well as enemies. An object's number is freed once it is gone, so a name left alone reads plain again; enemies are not renumbered during a fight.
 - Changed scanner categories so Environment's Other objects only lists things you cannot interact with. Story characters and dialogue objects, including Inkbound's Study, Call the Tinkerer and Call the Spooler, are listed under Characters; other usable objects such as quest strongboxes, documents and doors are listed under Other services. The Stylish Treasure is listed under Chests, Leave under Portals and the full heal in Garden's Edge under Healing. The Quest objects and mechanisms group is removed; Quest interactions still lists anything with a quest marker.
 - Changed scanner distances, nearest-first order, sonar sounds and spawn announcements to measure to the nearest edge of each enemy, character or object instead of its centre. Units use the body size the game uses for hits and binding ranges, so a unit 2 meters away is reached by a 2-meter circle or range. Objects use their solid outline; aiming and walking still target their centre.
-
 - Changed the Victory Board objectives tree to read its progress, such as "Objectives, 24 of 108 complete", instead of the tab's tooltip.
+- Changed the Trinkets screen so equipping a trinket keeps focus where you were in the Unequipped list, on the next trinket, instead of following it to the top of the tree.
+- Changed trinket rows in the Trinkets tree to read "Favorite" for favorited trinkets, and the tree to read the balance as "3 Trinket Keys" instead of a bare number.
+- Changed locked trinkets to read their unlock cost before the description, in the tooltip and the review buffer, followed by "Not enough Trinket Keys" when you can't afford them. Enter on such a trinket now says only that.
 
 ### Fixed
 
