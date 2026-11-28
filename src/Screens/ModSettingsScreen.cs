@@ -335,6 +335,7 @@ namespace InkboundAccess.Screens
             finally { _config.SaveOnConfigSet = save; _config.Save(); }
             ScreenReader.ApplyParameters();
             if (_voiceChoice != null && ScreenReader.VoiceSetting != null) _voiceChoice.SetValue(ScreenReader.VoiceSetting.Value, silent: true);
+            ScreenReader.Say(Loc.T("modsettings.settings_reset"));
         }
 
         private static void Confirm(string title, string prompt, Action action)
@@ -420,14 +421,14 @@ namespace InkboundAccess.Screens
                         Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
                         State = new Dynamic<string>(() => ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
-                    binding.Add(new Button(binding.Id + ":unbind", () => SaveBinding(action.Id, null, slot: slot)) { Label = L("unbind") });
-                    binding.Add(new Button(binding.Id + ":reset", () => SaveBinding(action.Id, null, reset: true, slot: slot)) { Label = L("reset_binding") });
+                    binding.Add(new Button(binding.Id + ":unbind", () => SaveAndSpeak(action.Id, null, slot: slot)) { Label = L("unbind") });
+                    binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_binding") });
                 }
                 parent.Add(group);
             }
             parent.Add(new Button("modsettings:controls:reset", () => Confirm("reset_controls_title", "reset_controls_confirm", () =>
             {
-                try { ModInput.ResetBindings(); }
+                try { ModInput.ResetBindings(); ScreenReader.Say(Loc.T("modsettings.controls_reset")); }
                 catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); }
             })) { Label = L("reset_defaults") });
         }
@@ -440,10 +441,18 @@ namespace InkboundAccess.Screens
                 gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
         }
 
-        private static void SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
+        private static bool SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
         {
-            try { ModInput.SaveBinding(id, chord, reset, slot); }
-            catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); }
+            try { ModInput.SaveBinding(id, chord, reset, slot); return true; }
+            catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); return false; }
+        }
+
+        /// <summary>Saves a slot and reads back its resulting binding: "Bound to" the chord, or Unbound.</summary>
+        private static void SaveAndSpeak(string id, InputBinding chord, bool reset = false, int slot = 0)
+        {
+            if (!SaveBinding(id, chord, reset, slot)) return;
+            var saved = ModInput.GetActionBinding(id, slot);
+            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = ChordText(saved) }));
         }
 
         private sealed class Capture : Widget, IKeyCapture
@@ -483,7 +492,8 @@ namespace InkboundAccess.Screens
                     capture.Description = Loc.T(reserved ? "modsettings.reserved" : "modsettings.conflict", new { action = clash == null ? "" : Loc.T(clash.Description) });
                     capture.Announce(); return;
                 }
-                SaveBinding(action.Id, action.WithChord(e.Key, e.Shift, e.Ctrl, e.Alt, e.Gui), slot: slot);
+                // Speak the saved chord before closing; the manager then announces the returning focus.
+                SaveAndSpeak(action.Id, action.WithChord(e.Key, e.Shift, e.Ctrl, e.Alt, e.Gui), slot: slot);
                 Dismiss();
             };
             manager.Add(panel, focusTarget: capture);

@@ -96,6 +96,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   It expands to Primary binding and Secondary binding, each with its current chord
   and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
   chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
+  Change binding and Restore default binding say "Bound to" the resulting chord, or "Unbound" when
+  the default slot is empty; Unbind says "Unbound".
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
   malformed documents are not overwritten. Writes use a temporary file and retain a `.bak`.
 - Speech: Automatic or an available Prism output; its tooltip identifies the actual current output.
@@ -134,6 +136,8 @@ and speech preferences, preserving keyboard bindings, diagnostics and unrelated 
 The dialog title is Reset mod settings, with a separate explanation that controls are kept and
 can be reset from Controls. The final Controls row, Reset to defaults, confirms before restoring
 both binding slots for every known action. Individual slots also have default-restoration buttons.
+After confirming, Reset settings says "Mod settings reset to defaults" and the Controls reset says
+"Keyboard bindings reset to defaults" before focus returns to the reset button.
 Close preserves changes. Simple settings omit redundant tooltips; shared explanations live on
 their category rather than being repeated on each switch.
 

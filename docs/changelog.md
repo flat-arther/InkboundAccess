@@ -14,6 +14,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added reward details to the Logbook Progression tab. Each reward's tooltip gives its description, such as a vestige's effect and sets, then the game's status text, such as "Next reward available at Rank 4". Item rewards add their review buffers, and cosmetics and bundles add their artwork description. After claiming, the row is read again with the next reward.
 - Added a Progress column to the Victory Board rewards table with the game's count, such as "24/36", and a "Next to unlock" state for the reward the game highlights. Reward names describe their artwork in their tooltip and review buffer.
 - Added spoken results for trinket actions: "Favorited", "Unfavorited", "Equipped", "Unequipped" or "Unlocked" once the change takes effect. Delete in the Trinkets Favorites list removes the focused trinket from favorites.
+- Added spoken confirmation in Mod Settings: "Mod settings reset to defaults" after Reset settings, "Keyboard bindings reset to defaults" after resetting Controls, and "Bound to" the resulting key combination, such as "Bound to Ctrl+R", after changing a binding or restoring its default. Unbinding says "Unbound".
 
 ### Changed
 
