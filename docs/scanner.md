@@ -211,7 +211,8 @@ change. The first item key reads the nearest object; subsequent presses cycle, w
 
 Direct review keys select their category/subcategory and cycle its entries. When the current selection belongs
 to that group, review continues from it; otherwise forward starts at the nearest entry and Shift starts at the
-farthest. Both directions wrap. Page Up/Down, R, Home and End then use the reviewed selection.
+farthest. Both directions wrap. Every wrap of items, categories, subcategories or review groups plays the
+wrap click. Page Up/Down, R, Home and End then use the reviewed selection.
 Review keys use the same visibility filtering and selected distance origin as ordinary browsing.
 Environment remains available through category browsing. Camera follow now uses Shift+C.
 

@@ -4,8 +4,12 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 30 definitions and 30 distinct WAV files: four wall tones, twelve hazard cues,
-two cursor object-boundary cues and twelve object/sonar cues, including General/tracking.wav. The F12 glossary describes their actual
+It contains 34 definitions and 34 distinct WAV files: four wall tones, twelve hazard cues,
+two cursor object-boundary cues, three binding-range cues, twelve object/sonar cues, including General/tracking.wav, and
+`ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
+played at -9 dB. `UIManager` plays it for every container navigation wrap
+(menus, lists, tab strips, tables and type-to-find results); the scanner plays it when item,
+category, subcategory or direct-review cycling wraps. The F12 glossary describes their actual
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
 also removes the retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.

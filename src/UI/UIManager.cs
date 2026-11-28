@@ -545,6 +545,15 @@ namespace InkboundAccess.UI
             else if (speak) QueueAnnouncement(spoken);
         }
 
+        /// <summary>Default wrap listener: every container wrap, including type-to-find results, clicks.</summary>
+        internal void HandleNavigationWrap() => PlayNavigationWrap();
+
+        internal static void PlayNavigationWrap()
+        {
+            try { Plugin.Audio?.Play("NavigationWrap"); }
+            catch (Exception e) { Plugin.Log.LogError($"[UIManager] wrap sound: {e}"); }
+        }
+
         /// <summary>One focus sound per focus change: the deepest newly entered widget that has one wins.</summary>
         private static void PlayFocusSound(List<Widget> path, int divergence)
         {

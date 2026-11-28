@@ -1259,6 +1259,8 @@
   "AudioUnitsNeutralDesc": "Sonar for NPCs and other non-enemy characters.",
   "AudioUnknownName": "Other objects",
   "AudioUnknownDesc": "Sonar for visible environment objects without a more specific category.",
+  "AudioNavigationWrapName": "Wrap",
+  "AudioNavigationWrapDesc": "Click when menu or scanner navigation wraps from one end of a list to the other.",
   "conversation.waiting": "Waiting",
   "conversation.line": "{speaker}: {text}",
   "conversation.advance": "Advance",

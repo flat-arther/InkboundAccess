@@ -61,7 +61,11 @@ namespace InkboundAccess.UI.Widgets
         public T Add<T>(T child, int index = -1) where T : Widget => AddChild(child, index);
         public Widget Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
 
-        protected void EmitNavigationWrap(int direction) => Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+        protected void EmitNavigationWrap(int direction)
+        {
+            Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+            Manager?.HandleNavigationWrap();
+        }
         internal void NotifySearchWrap(int direction) => EmitNavigationWrap(direction);
 
         /// <summary>Visible children that can take focus.</summary>

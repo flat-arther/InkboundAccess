@@ -39,6 +39,8 @@ namespace InkboundAccess.Audio
             new SoundDefinition("UnitsEnemy", "interactables", "units-enemy.wav", "AudioUnitsEnemyName", "AudioUnitsEnemyDesc", 0f),
             new SoundDefinition("UnitsNeutral", "interactables", "units-neutral.wav", "AudioUnitsNeutralName", "AudioUnitsNeutralDesc", 0f),
             new SoundDefinition("Unknown", "interactables", "unknown.wav", "AudioUnknownName", "AudioUnknownDesc", 0f),
+            // Generated digital click when menu or scanner navigation wraps past an end.
+            new SoundDefinition("NavigationWrap", "ui", "wrap-click.wav", "AudioNavigationWrapName", "AudioNavigationWrapDesc", -9f),
         };
     }
 }

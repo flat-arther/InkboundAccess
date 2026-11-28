@@ -83,6 +83,7 @@ namespace InkboundAccess.Exploration
             }
             Filter();
             int index = Selection.Review(Ids, direction);
+            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -185,6 +186,7 @@ namespace InkboundAccess.Exploration
             Rebuild(includeZoneDetails: true);
             Filter();
             int index = Selection.Browse(Ids, direction);
+            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -192,8 +194,10 @@ namespace InkboundAccess.Exploration
         {
             Rebuild(includeZoneDetails: true);
             int count = ScanTaxonomy.CategoryCount(NavigationCursor.Aiming);
-            do { _category = (_category + direction + count) % count; }
+            bool wrapped = false;
+            do { _category = Step(_category, direction, count, ref wrapped); }
             while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
+            if (wrapped) UIManager.PlayNavigationWrap();
             _subcategory = 0;
             Selection.Reset();
             AnnounceList();
@@ -206,10 +210,19 @@ namespace InkboundAccess.Exploration
             { Announce(Loc.T("scanner.no_subcategories")); return; }
             var children = ScanTaxonomy.Categories[_category - 1].Children;
             int count = children.Count + 1;
-            do { _subcategory = (_subcategory + direction + count) % count; }
+            bool wrapped = false;
+            do { _subcategory = Step(_subcategory, direction, count, ref wrapped); }
             while (_subcategory != 0 && !HasItems(children[_subcategory - 1].Key));
+            if (wrapped) UIManager.PlayNavigationWrap();
             Selection.Reset();
             AnnounceList();
+        }
+
+        private static int Step(int index, int direction, int count, ref bool wrapped)
+        {
+            int next = index + direction;
+            wrapped |= next < 0 || next >= count;
+            return (next + count) % count;
         }
 
         private static void AnnounceList()

@@ -111,7 +111,11 @@ internal static class Program
         Equal(2, selection.Browse(ids, 0), "read after distance re-sort");
         Equal(20, selection.Selected.Value, "identity preserved through re-sort");
         Equal(0, selection.Browse(ids, 1), "forward wraps");
+        Equal(true, selection.Wrapped, "forward wrap reported");
         Equal(2, selection.Browse(ids, -1), "backward wraps");
+        Equal(true, selection.Wrapped, "backward wrap reported");
+        Equal(2, selection.Browse(ids, 0), "reread");
+        Equal(false, selection.Wrapped, "reread does not wrap");
         ids.Remove(20);
         Equal(1, selection.Browse(ids, 1), "removed target selects successor without skipping");
         Equal(10, selection.Selected.Value, "replacement target");
@@ -125,6 +129,7 @@ internal static class Program
 
         ids = new List<int> { 10, 20, 30 };
         Equal(2, selection.Review(ids, -1), "backward review enters at farthest");
+        Equal(false, selection.Wrapped, "review entry does not wrap");
         Equal(1, selection.Review(ids, -1), "backward review continues from selection");
         Equal(2, selection.Review(ids, 1), "forward review continues from selection");
         Equal(0, selection.Review(ids, 1), "review wraps forward");
