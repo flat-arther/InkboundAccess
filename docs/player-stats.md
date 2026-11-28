@@ -15,9 +15,12 @@ the native formatted functional value; its description supplies the native
 tooltip explanation using the current local player's localization context.
 The separate HUD-only group is excluded. Native row/category visibility is preserved.
 
-The Movement description uses only the native tooltip explanation. The mod does
-not append a converted meter total or a calculated per-turn allowance. Native
-stat values remain in their existing Player Stats rows.
+Movement is the one stat whose native units differ from the meters the mod speaks.
+Its description follows the native explanation with the conversion ("Movement Per Turn is measured in tenths of a meter, so
+10 is 1 meter.") and the player's current value in meters ("Your Movement Per Turn
+is 5 meters."). Keyword explanations of Movement in item and binding review
+buffers add the same conversion line (`ItemKeywords.UnitNote`). The native value
+in the row label is unchanged.
 
 | Control | Action |
 | --- | --- |

@@ -25,6 +25,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed the Movement stat explanation in Player Stats and review buffers to explain that it is measured in tenths of a meter, so 10 is 1 meter. Player Stats also gives your current Movement in meters.
 - Changed the zones-at-cursor key from X to Z. X, Shift+X and Alt+X are now free.
 - Changed the inside hazard sizzle to rise at most one octave, reached at 50 damage, so heavy hits no longer become shrill and loud.
 - Changed selecting the binding you are aiming again to say "Cancelled" when it cancels the aim.

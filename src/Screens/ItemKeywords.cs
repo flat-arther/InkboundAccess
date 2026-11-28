@@ -174,7 +174,8 @@ namespace InkboundAccess.Screens
             // Status effects precede the basic glossary. Encounter order is stable in both groups.
             foreach (var entry in unique.Where(e => e.IsStatusEffect).Concat(unique.Where(e => !e.IsStatusEffect)))
             {
-                string name = GameText.Key(entry.NameKey), description = GameText.Format(entry.DescriptionKey, context);
+                string name = GameText.Key(entry.NameKey), description = Message.Join("\n",
+                    Message.Raw(GameText.Format(entry.DescriptionKey, context)), Message.Raw(UnitNote(entry.Stat, name))).Resolve();
                 string amount = entry.Stat == null ? null : value?.Invoke(entry.Stat);
                 string text = !string.IsNullOrWhiteSpace(amount)
                     ? Message.Join("\n", Message.Raw(Loc.T("items.stat_value", new { name, value = amount })), Message.Raw(description)).Resolve()
@@ -183,6 +184,10 @@ namespace InkboundAccess.Screens
             }
             return lines;
         }
+
+        /// <summary>Mod explanation for stats whose native units differ from spoken distances.</summary>
+        internal static string UnitNote(Data.StatData stat, string name) =>
+            stat?.Guid == Buffers.BufferValues.MovementStat ? Loc.T("stats.movement_conversion", new { name }) : null;
 
         internal static IReadOnlyList<string> TooltipEntries(IEnumerable<Entry> entries, ILocalizationParameterContext context) =>
             TextEntries(entries.Where(e => e != null && !e.IsBasic && e.Binding == null), context);

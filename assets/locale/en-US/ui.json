@@ -1524,6 +1524,8 @@
   "trinkets.unequipped_result": "Unequipped",
   "stats.open": "Open player stats",
   "stats.close": "Close player stats",
+  "stats.movement_conversion": "{name} is measured in tenths of a meter, so 10 is 1 meter.",
+  "stats.movement_current": "Your {name} is {meters} meters.",
   "party.title": "Party",
   "party.you": "You",
   "party.leader": "Party leader",

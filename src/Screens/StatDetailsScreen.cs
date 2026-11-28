@@ -61,7 +61,13 @@ namespace InkboundAccess.Screens
             if (world == null || !world.GetUnitCombatDBRo().TryGetStatsRo(player, out var stats)) return "";
             using (UnitEntityLocalizationContext.GetFromPool(player, player, DamagePreviewType.None,
                 app.AssetLibrary, world, out var context))
-                return GameText.Format(data.DescriptionKey, context);
+            {
+                string description = GameText.Format(data.DescriptionKey, context), name = GameText.Key(data.NameKey);
+                if (guid != Buffers.BufferValues.MovementStat) return description;
+                double meters = Buffers.BufferValues.MovementMeters(world.GetUnitCombatDBRo().GetFunctionalStat(player, guid));
+                return Message.Join("\n", Message.Raw(description), Message.Raw(ItemKeywords.UnitNote(data, name)),
+                    Message.Raw(Loc.T("stats.movement_current", new { name, meters = Buffers.BufferValues.Number(meters) }))).Resolve();
+            }
         }
 
         private static void Close()

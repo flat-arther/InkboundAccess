@@ -115,7 +115,7 @@ namespace InkboundAccess.Buffers
             return Loc.T("buffers.movement", new
             {
                 remaining = BufferValues.Number(BufferValues.MovementRemaining(radius.ToFloat(), used)),
-                max = BufferValues.Number(Math.Max(0, units.GetFunctionalStat(local, "h9srdbWs") / 10.0))
+                max = BufferValues.Number(BufferValues.MovementMeters(units.GetFunctionalStat(local, BufferValues.MovementStat)))
             });
         }
 
