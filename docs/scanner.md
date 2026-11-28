@@ -234,7 +234,7 @@ at full input, before fixed-point rounding, acceleration, movement limits, and c
 multiple ticks. The scanner reads actual world positions and does not convert meters into guessed steps.
 
 Units contains Characters, Allies, and Enemies. Allies lists you by your display name, other players and
-allied totems; you appear only there and under Valid targets, not in All or Units. Characters are identified by their NPC dialogue definitions;
+allied totems; you appear only there and under Valid targets, not in All or Units. Reviewing yourself plays no sonar sound. Characters are identified by their NPC dialogue definitions;
 the broad NPC-interactable flag is also set on battle route markers and is not used for character classification.
 The six main categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
 Environment, and Quest interactions. The latter includes current native quest and dialogue destinations;

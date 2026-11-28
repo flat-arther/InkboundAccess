@@ -79,7 +79,6 @@ namespace InkboundAccess.Exploration
                     if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
                     var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
                     if (item == null) continue;
-                    if (handle == local) item.Name = Loc.T("binding.you");
                     item.Position = Position(handle, world, viewers);
                     if (markers.TryGetValue(handle.Handle, out var marker)) QuestMarkers.Apply(item, marker);
                     if (!item.IsZone) item.Footprint = Footprint(handle, type, world);

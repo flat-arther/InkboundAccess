@@ -210,6 +210,8 @@ namespace InkboundAccess.Exploration
             try
             {
                 EnsureContext();
+                // You are the listener: reviewing yourself plays no cue and tracks nothing.
+                if (item.Id == NavigationCursor.Player.Handle) { StopTracking(); return; }
                 _nextScan = 0;
                 var category = SettingsFor(item, CurrentProfile);
                 string cue = CueFor(category, item);
