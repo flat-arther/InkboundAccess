@@ -50,6 +50,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed hazard guidance inside a charge attack, such as a Rhinkling's, leading you backwards along the charge line until your movement ran out. Ground behind you on the line no longer counts as clear, so the exit pointer and Space only guide you to spots the charge will actually miss.
 - Fixed the Run results summary reading the rank as a bare number; it reads "Rank: 2".
 - Fixed missing Close buttons in dialogs: Redeem Code, Change Display Name, the run-start summary and the desync dialog have their Close button again. Escape still closes them.
 - Fixed choosing a rank or challenge in Run Details reading the dropdown as disabled with the old value. The list now stays open until the party applies the change, then reads the dropdown once with the new rank or challenge.

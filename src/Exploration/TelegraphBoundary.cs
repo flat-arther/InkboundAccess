@@ -43,18 +43,73 @@ namespace InkboundAccess.Exploration
                 // can stop just short of touching the selected victim's radius. Preserve the
                 // drawn boundary, but make its audio footprint inclusive of this precision
                 // loss (12 fractional bits, with error growing along the normalized ray).
-                var delta = shape.End - shape.Center;
+                // The drawn charge stops at the first unit, which is often the listener itself.
+                // A footprint ending at the listener would follow every step backwards along
+                // the line, so measure where the charge stops when the listener is elsewhere.
+                var charge = shape;
+                if (TryChargeShape(world, owner, info, shape, local, out var unblocked)) charge = unblocked;
+                var delta = charge.End - charge.Center;
                 double length = ZoneBoundary.Length(delta);
                 if (length > 1e-10)
                 {
                     double padding = (4 + length) / 4096;
-                    var inclusive = new HazardShape { Kind = shape.Kind, Center = shape.Center,
-                        End = shape.End + delta * (padding / length), Width = shape.Width };
+                    var inclusive = new HazardShape { Kind = charge.Kind, Center = charge.Center,
+                        End = charge.End + delta * (padding / length), Width = charge.Width };
                     HazardFootprint.Add(inclusive, radius, output);
                 }
-                else HazardFootprint.Add(shape, radius, output);
+                else HazardFootprint.Add(charge, radius, output);
             }
             else HazardFootprint.Add(shape, radius, output);
+        }
+
+        // TargetSelector.FindTargetLimitTargetPosition, skipping one unit: the charge rectangle
+        // up to the nearest other eligible unit, maximum range or arena fence.
+        private static bool TryChargeShape(WorldState.IReadonly world, EntityHandle owner,
+            Data.TargetInfo.IReadonly info, HazardShape drawn, EntityHandle ignored, out HazardShape shape)
+        {
+            shape = null;
+            var board = world.GetWorldBoardDBRo();
+            var units = world.GetUnitCombatDBRo();
+            if (!TotemHelper.TryGetCasterOrTotemEntityHandle(info, owner, world.GetTotemDBRo(), out var caster)
+                || !board.GetHasEntity(caster)) return false;
+            var origin = board.GetEntityPosition(caster);
+            var aim = new FixVec2(((float)drawn.End.X).ToFix(), ((float)drawn.End.Z).ToFix()) - origin;
+            if (aim.GetMagnitude() <= Fix.Zero) return false;
+            var direction = aim.Normalize();
+            var range = info.GetRangeRo();
+            var end = origin + direction * range.GetMaxRange();
+            var start = origin + direction * range.GetMinRange();
+            var zones = world.GetCombatZoneDBRo();
+            var zone = zones.GetFirstActiveCombatZone();
+            var fence = zone.IsValid && zones.GetHasEntity(zone) ? zones.GetFenceRadius(zone) : Fix.Zero;
+            var alignment = info.GetTeamAlignment();
+            var team = units.GetTeam(owner);
+            var nearest = Fix.MaxValue;
+            foreach (var unit in units.GetUnits())
+            {
+                if (unit == caster || unit == ignored || units.GetIsDead(unit) || units.IsPreSpawned(unit)
+                    || units.GetInvulnerable(unit)
+                    || (alignment & TeamAlignmentHelper.GetTeamAlignment(team, units.GetTeam(unit))) == 0) continue;
+                var position = board.GetEntityPosition(unit);
+                var radius = units.GetTargetingRadius(unit);
+                if (!TargetSelector.DoesRectangleIntersectCircleInclusive(position, radius, start, end,
+                    info.GetWidth(), out _)) continue;
+                var distance = (origin - position).GetMagnitude() - radius;
+                if (distance < nearest) { nearest = distance; end = origin + direction * distance; }
+            }
+            var length = (origin - end).GetMagnitude();
+            var stop = origin + direction * length;
+            if (zone.IsValid && board.GetHasEntity(zone))
+            {
+                var beyond = (stop - board.GetEntityPosition(zone)).GetMagnitude() - fence;
+                if (beyond > Fix.Zero) { length -= beyond; stop = origin + direction * length; }
+            }
+            var originPoint = PointOf(origin);
+            var stopPoint = PointOf(stop);
+            shape = new HazardShape { Kind = HazardShape.ShapeKind.Rectangle, End = stopPoint, Width = drawn.Width,
+                Center = originPoint + PointOf(direction) * System.Math.Min(range.GetMinRange().ToFloat(),
+                    ZoneBoundary.Length(stopPoint - originPoint)) };
+            return true;
         }
 
         internal static bool ContainsFootprint(WorldState.IReadonly world, EntityHandle owner, EntityHandle local,
