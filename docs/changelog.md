@@ -44,8 +44,13 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed your tracked quests in the Party tree and the O readout to read each quest's name, its current objective, then its progress, such as "The Menagerie, Defeat every Villain once more, 2 of 3". Quests the game shows without a name read only their objective, once. "In progress" is no longer said; a status is read only for Blocked, Complete, Ready to turn in or Not started. The Party tree's Tracked quests reads its count, such as "Tracked quests, 2 of 5", and keeps the game's quest order after you track or untrack a quest.
 - Changed locked trinkets to read their unlock cost before the description, in the tooltip and the review buffer, followed by "Not enough Trinket Keys" when you can't afford them. Enter on such a trinket now says only that.
 
+- Changed Run results so the Party section lists every player, you first, also in solo play. Each player has the same tooltip and build details as the party tree in game: aspect, trinket, bindings and augments, consumables, vestiges and vestige sets, with review buffers. The Party tooltip lists each player with their aspect. The View party details button and the Your final build section are removed.
+- Changed Run results accolades so each player is one line per accolade under their name, with nothing to expand, and Accolades reads its totals, such as "Personal bests: 2". The results tree no longer repeats the Run results title.
+- Changed aspect and trinket rows in the Equipment and party trees to read "Aspect:" and "Trinket:" before the name, and the aspect passive in status lists, such as the party tooltips and player buffer, to read "Passive:" first.
+
 ### Fixed
 
+- Fixed the Run results summary reading the rank as a bare number; it reads "Rank: 2".
 - Fixed missing Close buttons in dialogs: Redeem Code, Change Display Name, the run-start summary and the desync dialog have their Close button again. Escape still closes them.
 - Fixed choosing a rank or challenge in Run Details reading the dropdown as disabled with the old value. The list now stays open until the party applies the change, then reads the dropdown once with the new rank or challenge.
 - Fixed the timed reveal after claiming a reward blocking the screen beneath it. It now closes on its own while you keep navigating, and a vestige unlocked this way is announced once instead of twice.

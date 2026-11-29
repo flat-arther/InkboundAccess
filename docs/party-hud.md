@@ -49,8 +49,8 @@ sets whose total reaches zero are removed. Right/Left expand or collapse the bra
 Up/Down browse the leaves, using the existing Party controls.
 Other members expand into this build structure:
 
-1. Aspect name, with aspect description followed by a Passive heading/name and description.
-2. Trinket name, with description and the native referenced counter where applicable.
+1. `Aspect: name`, with aspect description followed by a Passive heading/name and description.
+2. `Trinket: name`, with description and the native referenced counter where applicable.
 3. Bindings: five slot rows, expandable into augments. Tooltips include adjusted Will cost,
    cooldowns, effect description and ascension; augments include rarity and effect descriptions.
 4. Consumables: two slots, with rarity and formatted descriptions.

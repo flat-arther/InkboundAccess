@@ -30,7 +30,7 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 - Vestiges: seven slots, with name, rarity, combined primary/dynamic attribute totals and effect
   descriptions. Expand a vestige for its set names; use its custom buffer for current counts
   and all threshold breakdowns, as in draft and replacement buffers. Focus a vestige slot to drop it with Delete.
-- Trinket: equipped trinket name, with a live description and the native referenced counter where
+- Trinket: `Trinket: name` for the equipped trinket, with a live description and the native referenced counter where
   supplied, or No trinket. This is read-only and resolves current state on each read.
 
 | Control | Action |

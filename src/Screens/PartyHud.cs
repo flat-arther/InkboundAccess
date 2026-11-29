@@ -78,9 +78,11 @@ namespace InkboundAccess.Screens
             return Message.Join("\n", parts.ToArray()).Resolve();
         });
 
-        private static string Description(string key) => LivePartyBuild.Read(() =>
+        private static string Description(string key) => MemberDescription(Resolve(key));
+
+        /// <summary>The party member tooltip, also used by run results.</summary>
+        internal static string MemberDescription(EntityHandle owner) => LivePartyBuild.Read(() =>
         {
-            var owner = Resolve(key);
             if (!LivePartyBuild.Valid(owner)) return Loc.T("party.unavailable");
             var units = World.GetUnitCombatDBRo();
             var lines = new List<string>();

@@ -118,7 +118,7 @@ for future screen work.
 | Binding and item replacement/modification | Retain panel/Cancel and refresh choices with focus restoration, including repeated local opening updates. A change in choices container type replaces only that container. Native closure removes the root. |
 | Logbook and its pages | Retain root/tabs; rebuild affected page content with focus restoration, including language updates. Collection/leaderboard filters remain mounted while their results change. |
 | Trinkets | Retain panel, catalogue tree and favorites list; refresh their rows and preserve stable item focus and expanded categories. |
-| Run results, party details, emotes and explicit cards | Retain panels, trees and action controls during Set updates; refresh content and restore focus/expansion. Party member updates retain their outer row. Native party Clear starts repopulation rather than removing the root. |
+| Run results | Retain panels, trees and action controls during Set updates; refresh content and restore focus/expansion. Party player rows are retained across preview updates. |
 | Sea Breach choices | Reconcile choice buttons in the existing dialog and restore focus; story/state changes refresh existing widgets. Native container closure removes it. |
 | Events log | Reconcile event rows and restore focus in its mounted list; closing returns to the previously captured UI. |
 | HUD menu, emotes, Cosmetics and Cosmetic Vault | Retain menu buttons, emote list, cosmetic categories/dropdowns and store catalogue tree/filters. Reconcile changed slot/GUID rows/options with scoped silent focus restoration; store focus updates one native visual preview without an accessible details root. Native closure/destruction removes roots. |
@@ -141,7 +141,7 @@ use the shared lifecycle notifications; mod-owned roots open and close through e
 | Drafts and binding/item replacement | Native Set/lock/container/purchase changes and existing local opening/closure events. Draft submission retains its real deferred transaction bookkeeping. |
 | Logbook | Native page-wrapper, tab and leaderboard result/error updates; existing dirty-page callbacks schedule affected content. |
 | Trinkets | Native `SetSrcList`, `Set` and filter changes update both retained projections. |
-| Results, party details, explicit cards and emotes | Native Set/Clear operations and lifecycle events. |
+| Run results | Native Set/SetPlayerPreview operations and lifecycle events. |
 | Run configuration and daily challenge | Native rank/choice/daily data setters and existing request-completion callbacks. |
 | Sea Breach | Native Set/description/lock/container changes. |
 | Cosmetics and Cosmetic Vault | Native Set/display-item/catalogue/currency/preview updates and explicit filter actions. No periodic store reconciliation remains. |

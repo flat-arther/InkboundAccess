@@ -23,7 +23,8 @@ namespace InkboundAccess.Screens
         {
             try
             {
-                if (!WorldModel.Available) return "";
+                // Run results (GameState.EndRun) still holds the finished run's world; readers validate each owner.
+                if (!WorldModel.Available && WorldModel.Application?.GetGameFsmRo().GetGameState() != GameState.EndRun) return "";
                 GameText.Localization = WorldModel.Application.GetLocalizationRo();
                 return read() ?? "";
             }
@@ -43,7 +44,7 @@ namespace InkboundAccess.Screens
         }
 
         internal static string TrinketLabel(EntityHandle owner) => Read(() => Trinket(owner) is Data.TrinketData data
-            ? GameText.Key(data.NameKey) : Loc.T("party.no_trinket"));
+            ? Loc.T("party.trinket", new { name = GameText.Key(data.NameKey) }) : Loc.T("party.no_trinket"));
 
         internal static string TrinketDescription(EntityHandle owner) => Read(() =>
         {
@@ -167,7 +168,8 @@ namespace InkboundAccess.Screens
         internal static void Refresh(TreeItem member, Func<EntityHandle> resolve)
         {
             // Structural reconciliation only. Every spoken value below resolves the owner and native data anew.
-            Row(member, "aspect", () => GameText.Key(Aspect(resolve())?.NameKey), () => AspectDescription(resolve()));
+            Row(member, "aspect", () => Aspect(resolve()) is Data.CharacterClassData data ? Loc.T("party.aspect", new { name = GameText.Key(data.NameKey) }) : "",
+                () => AspectDescription(resolve()));
             ItemBufferSources.Trinket(Row(member, "trinket", () => TrinketLabel(resolve()), () => TrinketDescription(resolve())),
                 () => Trinket(resolve()), resolve);
             var bindings = Row(member, "bindings", () => GameText.UI("UI_Logbook_CollectionsAbilityHeader"));

@@ -48,8 +48,6 @@ namespace InkboundAccess.Screens
             new Rule(typeof(SwapScreenVisual), BindingSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(SwapScreenVisual), EquipmentSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(EndRunScreenVisual), EndRunScreen.Tick, "Set", "SetPlayerPreview"),
-            new Rule(typeof(PartyDetailsScreenVisual), EndRunScreen.Tick, "Set", "Clear"),
-            new Rule(typeof(CardScreenVisual), EndRunScreen.Tick, "Set", "Clear"),
             new Rule(typeof(OfflineModalScreenVisual), OfflineModalScreen.Sync, "PopulateAvailableRegionsDropdown"),
             new Rule(typeof(NpcDialogueScreenVisual), NpcDialogueScreen.Tick, "Set"),
         };
@@ -72,7 +70,7 @@ namespace InkboundAccess.Screens
                 {
                     string name = __originalMethod.Name;
                     if (name == "SetLocked" || name == "SetContainerActive" || name == "SetVisualMode"
-                        || name == "SetOverrideVisible" || visual is CardScreenVisual)
+                        || name == "SetOverrideVisible")
                         ScreenLifecycle.Notify(visual);
                     else ScreenLifecycle.ContentChanged(visual);
                 }

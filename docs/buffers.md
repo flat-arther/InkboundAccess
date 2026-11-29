@@ -121,7 +121,7 @@ The complete cycle follows this order, omitting unavailable sources:
    outside the party. Your own HP and enemy HP retain numeric readouts.
    Stackable effects read count before name (`3 Heat`), even
    when it is one and the visual UI hides that numeral. Aspect passives use the native HUD's
-   referenced counter status when present (for example Shuriken), including zero when absent.
+   referenced counter status when present (for example Shuriken), including zero when absent, and are headed `Passive:`, e.g. `Passive: 0 Heat`.
    Each effect includes its native count/progress display, formatted
    description and supplemental keyword explanations where supplied by the game. The aspect's
    HUD passive is included. Combat movement is one entry, such as

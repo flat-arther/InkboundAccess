@@ -236,7 +236,7 @@ vestige acquisition retains its Equipment-oriented fallback.
 | Mod Settings | Presentation/input preferences and saved changes | Category tree, setting roles, rebinding, glossary, separate resets and Escape to close |
 | Equipment HUD | Bindings, consumables, passive equipment and reading versus activation | Tree branches, item buffers, activation and focus movement among HUD sections |
 | Vestige Extractor | Consumed vestige loses its own stats/effects and frees a slot; twice its set contributions persist for this run | Equipped vestige tree, focused set details, immediate extraction and available cancellation |
-| Run results | Ended run's outcome, rank/challenge, accolades, final build and applicable daily score | Results tree, focused build details, Continue sequencing and available party/emote views |
+| Run results | Ended run's outcome, rank/challenge, accolades, party builds and applicable daily score | Results tree, focused build details, Continue sequencing and the emote view |
 
 The extractor lesson opens on the first ready extraction selection screen, before
 the player submits a vestige. Its context uses the native

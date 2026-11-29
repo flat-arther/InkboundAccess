@@ -302,6 +302,7 @@ namespace InkboundAccess.Buffers
                 else if (data.IsStackable && (player || state.stacks != 1 || !data.HideNumeralWhenOneStackCount))
                     count = state.stacks;
                 string heading = count.HasValue ? Loc.T("buffers.effect_stacked", new { count = count.Value, name }) : name;
+                if (location == VisualizeInUILocation.ClassPassiveHudIcon) heading = Loc.T("buffers.passive", new { heading });
                 if (!detailed) { lines.Add(heading); continue; }
                 StatusEffectStateLocalizationContext context;
                 using (StatusEffectStateLocalizationContext.GetFromPool(data, Player, handle, world, app.AssetLibrary, out context))
