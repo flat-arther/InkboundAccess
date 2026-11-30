@@ -58,13 +58,14 @@ Units and pickups do not block inspection. Home and `/` place the cursor directl
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
-Shift+P switches between grid and polar aiming without moving the cursor. Polar is the default;
+Shift+P switches between grid and polar aiming without moving the cursor. Grid is the default;
 the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
 Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
 In polar mode each Left/Right press rotates anticlockwise/clockwise by 30 degrees while preserving
 distance, and Up/Down moves outward/inward by 1 metre while preserving direction. Shift reduces
-these steps to 5 degrees and 0.5 metres. Holding a polar arrow repeats steps after the normal
-half-second input delay, at most once every 0.2 seconds per direction.
+these steps to 5 degrees and 0.5 metres, and Ctrl+Shift to 1 degree and 0.1 metres. Holding a
+polar arrow repeats steps after the normal half-second input delay, at most once every 0.2 seconds
+per direction.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
 origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
 active binding's range by default. F12 > Navigation > Binding range lock, saved as
@@ -151,6 +152,7 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
 | Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Grid 0.5-metre compass steps. Polar 1-metre or 30-degree steps. |
 | Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Grid 0.1-metre compass steps. Polar 0.5-metre or 5-degree steps. |
+| Ctrl+Shift+arrows | `CursorNorthPrecise` / `CursorSouthPrecise` / `CursorWestPrecise` / `CursorEastPrecise` | Polar aiming only: 0.1-metre or 1-degree steps. |
 | Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |

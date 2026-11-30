@@ -98,7 +98,8 @@ submit the native binding button, preserving native selection sounds and selecti
 activation silently returns focus to gameplay; augment-child activation bubbles to its binding.
 Polar Left/Right rotate around the native
 casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
-Shift reduces polar steps to 5 degrees and 0.5 metres. Grid steps are 0.5 metres,
+Shift reduces polar steps to 5 degrees and 0.5 metres; Ctrl+Shift reduces them to 1 degree
+and 0.1 metres (polar only). Grid steps are 0.5 metres,
 or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
 Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
 range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by

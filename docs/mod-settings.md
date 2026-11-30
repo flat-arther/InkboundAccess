@@ -54,7 +54,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   effective category cue. Switching profiles preserves the root and dropdown focus. Reset settings
   includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
+- Navigation: polar combat cursor (off by default, so aiming uses the grid), walking relative to aim
+  and Follow cursor while aiming (off by default).
   Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.

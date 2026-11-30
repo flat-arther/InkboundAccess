@@ -304,7 +304,9 @@ namespace InkboundAccess.Screens
             string mode = Loc.T("tutorial.aim_" + (NavigationCursor.PolarMode ? "polar" : "grid"), new
             {
                 left = Binding("CursorWest"), right = Binding("CursorEast"),
-                up = Binding("CursorNorth"), down = Binding("CursorSouth")
+                up = Binding("CursorNorth"), down = Binding("CursorSouth"),
+                fineLeft = Binding("CursorWestFine"), fineRight = Binding("CursorEastFine"),
+                fineUp = Binding("CursorNorthFine"), fineDown = Binding("CursorSouthFine")
             });
             return Loc.T("tutorial." + kind + "." + (step ?? _lesson.Step.ToString()), new
             {

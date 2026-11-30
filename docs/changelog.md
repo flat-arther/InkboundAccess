@@ -23,6 +23,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Z and Shift+Z for the same readouts measured from the cursor, still only to spots your character can reach this turn. Outside combat, Space reads the zone you are standing in and Z the zone at the cursor.
 - Added a Credits screen for the credits video, opened from the main menu or after first finishing the final act. It says "Credits", reads each credits line aloud as it reaches the centre of the screen, and says how to skip: press Enter or Escape once, instead of holding, to return to the main menu.
 - Added separate Outside guidance volume and Inside guidance volume settings for hazard audio, replacing Directional guidance volume. A changed level carries over to both.
+- Added Ctrl+Shift+arrows while polar aiming: Left and Right turn by 1 degree, Up and Down change distance by 0.1 meters. All four can be remapped.
 
 ### Changed
 
@@ -48,6 +49,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Run results accolades so each player is one line per accolade under their name, with nothing to expand, and Accolades reads its totals, such as "Personal bests: 2". The results tree no longer repeats the Run results title.
 - Changed the Grid aiming only choice for Cardinal directions, the default, to use offsets such as "5.3 N, 4 W" for every position read while aiming with the grid cursor, including scanner targets, hazard step guidance, movement anchors, location pings and reinforcement notices, so they match the cursor.
 - Changed aspect and trinket rows in the Equipment and party trees to read "Aspect:" and "Trinket:" before the name, and the aspect passive in status lists, such as the party tooltips and player buffer, to read "Passive:" first.
+- Changed the default aiming mode from polar to grid. Saved settings are kept, so existing players stay in their current mode unless they switch or reset settings.
+- Changed the aiming mode toggle to say only "Polar aiming" or "Grid aiming", followed by the casting totem where one applies. The tutorial gives your current keys for smaller cursor adjustments.
 
 ### Fixed
 
