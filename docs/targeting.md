@@ -161,8 +161,10 @@ Position uses the native casting origin, including casting totems, by default.
 Direction/distance queues as its own announcement first, independently of preview readiness.
 Validity changes also announce immediately. While valid aim awaits an enabled native simulation,
 the remaining inspection waits for the matching completed preview, then reads grouped binding
-results, changed hazards and hovered-object details in that order. A hovered object already named
-by a binding result has no second name/current-health/intent block. Within changed binding results,
+results, changed hazards and hovered-object details in that order. A hovered object given a result
+in that same readout has no second name/current-health block. Results normally read changes only, so
+moving the cursor onto a unit that was already affected, with the same result, reads its name and
+current health. Naming a unit only as `out` does not skip its hover readout. Within changed binding results,
 targets out precede targets in, followed by changed
 outcomes for retained targets. Telegraphs, ground hazards and aura zones never join target membership;
 zone disappearance produces no named in/out announcement. Home and / repeat position and results
@@ -256,8 +258,9 @@ retaliation details and hover inspection. Your own HP and enemy HP retain numeri
 Percentages round to the nearest whole number; a living injured player stays between 1% and
 99%, with 0% for no HP and 100% for full HP. Current and predicted percentages use their
 corresponding maximum HP, and unknown maximum HP does not produce a percentage.
-Lethal results omit zero remaining HP. Automatic aiming hover skips objects already identified by
-the grouped outgoing results; an unaffected hovered object retains its identity and current health.
+Lethal results omit zero remaining HP. Automatic aiming hover skips only objects given a result in the
+same spoken readout. Any other newly hovered object, affected or not, reads its identity and current
+health once; later health changes are read when the results do not name it.
 K retains current hovered-object HP/shield. Automatic aiming hover omits
 enemy intent. K repeats the object and never expands attack information; full enemy details remain
 in review buffers. A pending Space or Shift+Space outcome request survives only

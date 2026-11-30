@@ -168,11 +168,11 @@ Objects use the game's collision point contacts with the same targeting-radius/p
 inspection. Zone containment uses the current zone geometry; a ring's hole is outside the zone.
 Home and / repeat the destination, even when it has not changed. The readout orders
 direction/distance separately first, then binding results, changed hazards and object details.
-Aiming results identify affected enemies once; their separate hover health/intent block is omitted.
+These jumps read every affected unit's result, so a hovered unit named there has no separate health block.
 Unchanged room and clear-ground information does not repeat on Home. With Navigation cursor follows
 scanner enabled, browsing feeds the placement readout instead of also speaking a separate scanner
 description: normal placement retains the scanner entry; aiming reads position/results and the list
-index, with an object fallback when the hovered object is not affected. During a
+index, with an object fallback when the results do not name the selected object. During a
 pending enabled preview, the latter details wait for its matching result. These jumps update the change-tracking
 baseline; regular movement and polling announce changes only. K repeats position/direction and the hovered object; X repeats zones and Space repeats binding results.
 

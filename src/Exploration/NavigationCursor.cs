@@ -659,7 +659,7 @@ namespace InkboundAccess.Exploration
 
         internal static void ReadHoveredObject(bool repeat = false) => Announce(HoveredObjectText(repeat));
 
-        internal static string HoveredObjectText(bool repeat = false, bool groupedPreview = false)
+        internal static string HoveredObjectText(bool repeat = false, ICollection<int> named = null)
         {
             var item = Hit();
             if (item == null)
@@ -678,9 +678,10 @@ namespace InkboundAccess.Exploration
             bool intentChanged = newObject || _hoveredIntent != intent;
             _hoveredId = fresh.Id; _hoveredText = fresh.SpokenName; _hoveredHealth = health;
             _hoveredIntent = intent;
-            // The grouped result already identifies every affected object. Still update the hover
-            // baseline so a later idle tick cannot append the same name and current health.
-            if (groupedPreview && BindingPreview.IncludesTarget(fresh.Id)) return null;
+            // Skip only an object the accompanying binding results just named. Those usually read
+            // changes only, so entering an unchanged target still needs its name. The baseline is
+            // already updated, so a later idle tick cannot append the same name and current health.
+            if (named != null && named.Contains(fresh.Id)) return null;
             if (!repeat && !newObject && !healthChanged && !intentChanged) return null;
             if (!repeat && !newObject && !healthChanged && string.IsNullOrEmpty(intent)) return null;
             return Message.Join("\n", Message.Raw(fresh.SpokenName),

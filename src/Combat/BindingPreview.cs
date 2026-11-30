@@ -449,14 +449,6 @@ namespace InkboundAccess.Combat
             _scannerTargetId = scannerTargetId;
         }
 
-        internal static bool IncludesTarget(int id)
-        {
-            var targeting = WorldModel.Application.Targeting;
-            return (Ready && Outcomes.ContainsKey(id))
-                || (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World) && ImmuneTargets.Contains(id))
-                || targeting.GetTargetUnitHandles().Any(handle => handle.Handle == id)
-                || targeting.GetTargetUnitsAffectedByAurasHandles().Any(handle => handle.Handle == id);
-        }
         internal static void SilenceCursorRelocation(bool reset = false)
         {
             if (reset) { Readout.Reset(); ResetPosition(); _announcedAbility = null; }
@@ -578,6 +570,8 @@ namespace InkboundAccess.Combat
                 validityReadout = validity;
             _lastValidity = validity;
             string targets = null;
+            // The readout behind the spoken targets text; its names need no separate hover readout.
+            PreviewReadout spoken = null;
             // Preserve explicit inspection of zones as well as targets while the native preview runs.
             bool fullInspection = repeat || _pendingHoverDetailed;
             bool contentRepeat = repeat || previewRepeat || _pendingOutcomeDetailed;
@@ -586,8 +580,14 @@ namespace InkboundAccess.Combat
             {
                 if (Ready)
                 {
+                    spoken = Readout;
                     targets = Targets(contentRepeat);
-                    if (_pendingPreviewDetailed) targets = FullTargets();
+                    if (_pendingPreviewDetailed)
+                    {
+                        // Detailed inspection must not replace the automatic short-outcome baseline.
+                        spoken = new PreviewReadout();
+                        targets = spoken.Read(TargetResults(true, detailed: true), true);
+                    }
                     _pendingPreviewDetailed = false;
                     _pendingOutcomeRevision = -1;
                     _pendingOutcomeDetailed = false;
@@ -600,6 +600,7 @@ namespace InkboundAccess.Combat
                     if (!app.CombatPreviewState.SimulationIsEnabled
                         || NavigationCursor.World.GetWorldGenerationDBRo().GetStageMutatorsGuids().Any(id => id == "3h18v2kY"))
                     {
+                        spoken = Readout;
                         targets = UnavailableTargets(contentRepeat);
                         _pendingPreviewDetailed = false;
                         _pendingOutcomeRevision = -1;
@@ -628,9 +629,9 @@ namespace InkboundAccess.Combat
             string zones = (NavigationCursor.Inspecting && NavigationCursor.Position != NavigationCursor.PlayerPosition) || fullInspection
                 ? CursorZones.Read(false, force: moved || fullInspection) : null;
             string hover = moved || fullInspection || NavigationCursor.Inspecting
-                ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && targeting.TargetIsValid) : null;
+                ? NavigationCursor.HoveredObjectText(detailedHover, named: spoken?.Named) : null;
             bool scannerFallback = scannerBrowsing && aiming
-                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || !IncludesTarget(_scannerTargetId.Value));
+                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || spoken?.Named.Contains(_scannerTargetId.Value) != true);
             if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == _scannerTargetId) hover = null;
             _pendingHoverDetailed = false;
             NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
@@ -879,11 +880,6 @@ namespace InkboundAccess.Combat
         }
 
         private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);
-        private static string FullTargets()
-        {
-            // Detailed inspection must not replace the automatic short-outcome baseline.
-            return new PreviewReadout().Read(TargetResults(true, detailed: true), true);
-        }
         private static string UnavailableTargets(bool detailed) => Readout.Read(TargetResults(false), detailed);
 
         private static string Join(string first, string second) => Message.Join("\n", Message.Raw(first), Message.Raw(second)).Resolve();

@@ -103,8 +103,8 @@ Arrow repeats leave position speech for release. After the last arrow is release
 reads the final position once if a grid step moved it, even when the rounded text is identical.
 Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
-results, changed hazards and any hovered object not already identified by those results. Affected
-targets do not get a second name/health/intent block. Invalid aim and disabled prediction do not wait.
+results, changed hazards and any hovered object not given a result in that readout. Entering a unit
+that was already affected, with an unchanged result, reads its name and current health. Invalid aim and disabled prediction do not wait.
 Polar aiming speaks the changed coordinate only. Home and / repeat position and binding results
 or the compact object description, including on an unchanged destination; unchanged room and ground
 information stays silent. Ordinary enemy inspection reads name, current/max HP, shield and compact
