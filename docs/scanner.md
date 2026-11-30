@@ -224,7 +224,8 @@ uses the same edge distance. The cursor, Home and walking still target an object
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-Set F12 > Navigation > Cardinal directions to Always for scanner offsets such as "5.3 N, 4 W".
+With F12 > Navigation > Cardinal directions at its Grid aiming only default, scanner positions use
+offsets such as "5.3 N, 4 W" while grid aiming, matching the cursor. Always uses them everywhere.
 Offsets are in meters, with up to one decimal place and any axis that rounds to zero omitted.
 Shorten directions is enabled by default. Turn it off to hear "5.3 north, 4 west" or full compass names.
 

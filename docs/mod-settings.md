@@ -69,10 +69,10 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
   on each scanner selection, including category/subcategory browsing and quick review, as with Home.
   While aiming, selected units receive the same aim tracking as Home; the character does not move.
-  Cardinal directions defaults to Grid aiming only. It reads the grid aiming cursor as separate
-  distances in meters, north or south first, then east or west. Always also uses offsets for
-  exploration cursor positions, scanner targets, movement anchors, location pings and new
-  reinforcement notices. Off uses straight-line distance and compass direction for those position
+  Cardinal directions defaults to Grid aiming only. While aiming with the grid cursor, every
+  relative position reads as separate distances in meters, north or south first, then east or
+  west: the cursor, scanner targets, hazard step guidance, movement anchors, location pings and
+  new reinforcement notices. Always also uses offsets for them outside grid aiming. Off uses straight-line distance and compass direction for those position
   readouts, including grid aiming. Shorten directions is on by default and uses abbreviations
   such as N, W and NW. Turn it off for full direction names. Polar aiming keeps distance and
   angle and uses the chosen direction labels.

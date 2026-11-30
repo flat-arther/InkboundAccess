@@ -13,12 +13,16 @@ namespace InkboundAccess.Exploration
         internal static void Initialize(ConfigFile config)
         {
             _cardinalDirections = config.Bind("Navigation", "CardinalDirections", CardinalDirectionsMode.GridAimingOnly,
-                "Use cardinal offsets for grid aiming only, for all relative position readouts, or turn them off.");
+                "Use cardinal offsets for relative position readouts only while grid aiming, always, or never.");
             _shortenDirections = config.Bind("Navigation", "ShortenDirections", true,
                 "Use compass abbreviations such as N and SW in navigation readouts.");
         }
 
-        internal static string Describe(double dx, double dz, bool gridAiming = false)
+        // Every relative position shares one format, so scanner, hazard and cursor readouts stay comparable while aiming.
+        internal static string Describe(double dx, double dz) =>
+            Describe(dx, dz, NavigationCursor.Aiming && !NavigationCursor.PolarMode);
+
+        private static string Describe(double dx, double dz, bool gridAiming)
         {
             var mode = _cardinalDirections.Value;
             bool cardinalOffsets = mode == CardinalDirectionsMode.Always
@@ -26,8 +30,8 @@ namespace InkboundAccess.Exploration
             return Spatial.RelativePosition(dx, dz, cardinalOffsets, _shortenDirections.Value);
         }
 
-        internal static string Describe(FixVec2 delta, bool gridAiming = false) =>
-            Describe(delta.X.ToFloat(), delta.Y.ToFloat(), gridAiming);
+        internal static string Describe(FixVec2 delta) =>
+            Describe(delta.X.ToFloat(), delta.Y.ToFloat());
 
         internal static string Direction(double dx, double dz) => Spatial.Direction(dx, dz, _shortenDirections.Value);
     }

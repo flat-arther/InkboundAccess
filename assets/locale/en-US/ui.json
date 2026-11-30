@@ -3689,7 +3689,7 @@
   "sonar.tracking_desc": "Repeats over a tracked object when its category also loops. Pulses become more frequent as you approach.",
   "scanner.action.ScannerAlternateTargetPosition": "Read target direction and distance from the other origin",
   "modsettings.option.CardinalDirections.Off": "Read straight-line distance and compass direction.",
-  "modsettings.option.CardinalDirections.GridAimingOnly": "Read north/south and east/west distances only while aiming with the grid cursor.",
+  "modsettings.option.CardinalDirections.GridAimingOnly": "Read north/south and east/west distances for all relative positions, but only while aiming with the grid cursor.",
   "modsettings.option.CardinalDirections.Always": "Read north/south and east/west distances for all relative positions. Polar aiming keeps distance and angle.",
   "modsettings.option.output.auto": "Use an available screen reader, with text-to-speech as a fallback.",
   "modsettings.option.output.named": "Prefer this output. Use another while it is unavailable.",

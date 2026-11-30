@@ -46,6 +46,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Changed Run results so the Party section lists every player, you first, also in solo play. Each player has the same tooltip and build details as the party tree in game: aspect, trinket, bindings and augments, consumables, vestiges and vestige sets, with review buffers. The Party tooltip lists each player with their aspect. The View party details button and the Your final build section are removed.
 - Changed Run results accolades so each player is one line per accolade under their name, with nothing to expand, and Accolades reads its totals, such as "Personal bests: 2". The results tree no longer repeats the Run results title.
+- Changed the Grid aiming only choice for Cardinal directions, the default, to use offsets such as "5.3 N, 4 W" for every position read while aiming with the grid cursor, including scanner targets, hazard step guidance, movement anchors, location pings and reinforcement notices, so they match the cursor.
 - Changed aspect and trinket rows in the Equipment and party trees to read "Aspect:" and "Trinket:" before the name, and the aspect passive in status lists, such as the party tooltips and player buffer, to read "Passive:" first.
 
 ### Fixed

@@ -60,8 +60,8 @@ namespace InkboundAccess.Combat
                 if (_delta == before._delta && _zeroHeading == before._zeroHeading) return null;
                 if (!Polar)
                 {
-                    _lastPosition = PositionReadout.Describe(_delta, gridAiming: true);
-                    return _lastPosition == PositionReadout.Describe(before._delta, gridAiming: true) ? null : _lastPosition;
+                    _lastPosition = PositionReadout.Describe(_delta);
+                    return _lastPosition == PositionReadout.Describe(before._delta) ? null : _lastPosition;
                 }
                 before.ReadPolar(out var distance, out var angle);
                 ReadPolar(out _lastDistance, out _lastAngle);
@@ -658,14 +658,14 @@ namespace InkboundAccess.Combat
 
         private static string CursorPositionLine(bool detailed)
         {
-            bool gridAiming = NavigationCursor.Aiming;
+            bool aiming = NavigationCursor.Aiming;
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
             var position = NavigationCursor.PolarMode
                 ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
-                : PositionReadout.Describe(delta, gridAiming);
+                : PositionReadout.Describe(delta);
             return Message.Join("\n", Message.Raw(position),
-                gridAiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
-                !gridAiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
+                aiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
+                !aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
         }
 

@@ -179,7 +179,7 @@ public static class InkboundProbe
         var oldPosition = position.GetValue(null);
         bool wasPolar = polar.Value, save = polar.ConfigFile.SaveOnConfigSet;
         var describe = assembly.GetType("InkboundAccess.Exploration.PositionReadout")
-            .GetMethod("Describe", Static, null, new[] { typeof(FixVec2), typeof(bool) }, null);
+            .GetMethod("Describe", Static, null, new[] { typeof(FixVec2) }, null);
         var read = preview.GetMethod("PositionText", Static);
         try
         {
@@ -188,7 +188,7 @@ public static class InkboundProbe
             setPosition.Invoke(null, new object[] { origin + delta });
             polar.Value = false;
             string result = (string)read.Invoke(null, null);
-            Check(result == (string)describe.Invoke(null, new object[] { delta, true }), "Grid aim did not read only the cursor position: " + result);
+            Check(result == (string)describe.Invoke(null, new object[] { delta }), "Grid aim did not read only the cursor position: " + result);
             if (!checkPolar) return;
             polar.Value = true;
             result = (string)read.Invoke(null, null);
