@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
-using FixedPointy;
 using HarmonyLib;
 using InkboundAccess.Buffers;
 using InkboundAccess.Combat;
@@ -32,8 +31,6 @@ namespace InkboundAccess.Events
         private static AssetLibrary _library;
         private static EntityHandle _local;
         private static EntityHandle _chargeTurnStartZone = EntityHandle.InvalidEntity;
-        private static readonly HashSet<int> SpawnAnnouncements = new HashSet<int>();
-        private static string _spawnContext;
         private static readonly EventCausality Causes = new EventCausality();
         private static readonly Stack<int[]> ActionReads = new Stack<int[]>();
         private static int[] _actionReads = Array.Empty<int>();
@@ -269,21 +266,6 @@ namespace InkboundAccess.Events
                     break;
                 case WorldStateChangeStageChunkUnlocked opened:
                     PassageEvents.Read(opened);
-                    break;
-                case WorldStateChangeUnitAdded added:
-                    if (!IncomingSpawns.IsAnnouncement(added, _world, _local)) break;
-                    string spawnContext = _world.GetWorldGenerationDBRo().GetStageGuid() + ":" + _local.Handle + ":" + added.CombatZoneHandle.Handle;
-                    if (_spawnContext != spawnContext) { SpawnAnnouncements.Clear(); _spawnContext = spawnContext; }
-                    if (!SpawnAnnouncements.Add(added.UnitHandle.Handle)) break;
-                    var offset = added.WorldPosition - _world.GetWorldBoardDBRo().GetEntityPosition(_local);
-                    // Like scanner distances, measure to the edge of the arriving unit's body.
-                    Fix spawnDistance = offset.GetMagnitude(), spawnRadius = units.GetHasEntity(added.UnitHandle)
-                        ? units.GetTargetingRadius(added.UnitHandle) : Fix.Zero;
-                    offset = spawnDistance > spawnRadius ? offset * ((spawnDistance - spawnRadius) / spawnDistance) : FixVec2.Zero;
-                    Add(new LogFact { Kind = "incoming_spawn", Category = LogCategory.Combat, People = LogPeople.Enemies,
-                        TargetId = added.UnitHandle.Handle,
-                        Detail = Loc.T("spawns.event_detail", new { name = IncomingSpawns.Name(added.UnitHandle, _world, _local),
-                            position = PositionReadout.Describe(offset) }) });
                     break;
                 case WorldStateChangeAddCurrencyToUnit currency:
                     if (currency.AmountAdded == 0 || !units.GetHasEntity(currency.UnitEntityHandle)

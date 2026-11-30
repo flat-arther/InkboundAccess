@@ -550,20 +550,11 @@ internal static class TelegraphChecks
         units.SetIsPreSpawned(second, false);
         text = (string)format.Invoke(null, new object[] { world, world, new WorldStateChanges(), local, library, true });
         Check(text.EndsWith("\nIncoming spawns: 0"), "No pending spawns is explicit, including detailed incoming read");
-        var announcement = type.GetMethod("IsAnnouncement", methods);
-        Func<bool, bool, WorldStateChangeUnitAdded> added = (isInitial, resumed) => new WorldStateChangeUnitAdded(
-            new Data.UnitData(), first, arena, CharacterClassType.NONE, Team.Enemy, V(2,0), V(2,0), Fix.Zero,
-            F(.5), F(.5), "", new HpEnergyShield { hp = 100, maxHp = 100 }, FixColor3.Black, default(HairTints),
-            new CharacterFaceDecalPlacement[0], isInitial, true, false, resumed);
-        Check((bool)announcement.Invoke(null, new object[] { added(false, false), world, local }), "Real revealed reinforcement becomes an Events fact");
-        Check(!(bool)announcement.Invoke(null, new object[] { added(true, false), world, local }), "Hidden initial wave is not announced");
-        Check(!(bool)announcement.Invoke(null, new object[] { added(false, true), world, local }), "Resume snapshot does not replay incoming-spawn events");
         var nativeZone = (CombatZone)typeof(CombatZoneDB).GetMethod("GetCombatZoneFromEntityHandle", Members)
             .Invoke(world.GetCombatZoneDB(), new object[] { arena, true });
         var turns = (TurnPhaseStateMachine)nativeZone.GetCombatState().GetTurnPhaseStateMachineRo();
         turns.SetState(TurnPhase.FINAL, 0);
-        Check(total() == 0 && !(bool)announcement.Invoke(null, new object[] { added(false, false), world, local }),
-            "Completed combat exposes no pending wave markers or new announcements");
+        Check(total() == 0, "Completed combat exposes no pending wave markers");
         turns.SetState(TurnPhase.PlayerTurn, 0);
     }
 

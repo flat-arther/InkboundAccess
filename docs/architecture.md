@@ -184,7 +184,6 @@
     and turn simulation, keeping them with consequences rather than outgoing binding recipients.
     `IncomingSpawns` shares current reinforcement-marker eligibility, stable generic identities
     and informational footprints across scanner/cursor/buffers and the final incoming-readout total.
-    Real unit-added presentation events feed grouped spawn announcements into `EventJournal`.
     `ZoneShapeText` owns shared shape names and concise dimensions across targeting, scanner,
     enemy attacks and hazard buffers; dynamic geometry resolves through the native arena model.
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.

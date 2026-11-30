@@ -46,14 +46,6 @@ namespace InkboundAccess.Combat
         internal static int Count(WorldState.IReadonly world, EntityHandle local) => Collect(world, local).Count();
         internal static string Total(WorldState.IReadonly world, EntityHandle local) => Loc.T("spawns.total", new { count = Count(world, local) });
 
-        internal static bool IsAnnouncement(WorldStateChangeUnitAdded added, WorldState.IReadonly world, EntityHandle local) =>
-            added.IsPreSpawning && !added.IsInitialWave && !added.IsDead && !added.IsResumingRun
-            && added.Team.HasFlag(Team.Enemy) && added.CombatZoneHandle.IsValid
-            && world.GetUnitCombatDBRo().GetHasEntity(local)
-            && world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(local) == added.CombatZoneHandle
-            && world.GetCombatZoneDBRo().TryGetCombatStateRo(added.CombatZoneHandle, out var combat)
-            && combat.GetTurnPhaseStateMachineRo().GetCurrentTurnPhase().IsCombatActive();
-
         internal static string Name(EntityHandle owner, WorldState.IReadonly world, EntityHandle local)
         {
             string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + local.Handle + ":"

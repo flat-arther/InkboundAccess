@@ -168,7 +168,6 @@ namespace InkboundAccess.Events
             if (a.Kind != b.Kind || a.Category != b.Category) return false;
             if (a.Cause != b.Cause) return false;
             if (a.Kind == "death") return true;
-            if (a.Kind == "incoming_spawn") return true;
             if (a.Kind == "critical_charge") return a.TargetId == b.TargetId && a.People == b.People;
             if (a.Kind == "shield") return a.TargetId == b.TargetId && a.SourceId == b.SourceId && a.EffectId == b.EffectId;
             return a.Kind == "damage" && a.SourceId == b.SourceId && a.EffectId == b.EffectId
@@ -183,7 +182,6 @@ namespace InkboundAccess.Events
         private static string Format(List<LogFact> facts)
         {
             var f = facts[0];
-            if (f.Kind == "incoming_spawn") return Loc.T("spawns.announced", new { count = facts.Select(x => x.TargetId).Distinct().Count() });
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
             if (f.Kind == "order_barrier") return "";
             if (f.Kind == "shield") return Loc.T("log.shield", new { target = f.Target, amount = facts.Sum(x => x.Amount) });

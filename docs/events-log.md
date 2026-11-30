@@ -98,10 +98,6 @@ contain only short messages. The normal Interface buffer can still review the fo
   bindings, for example **Bonk and Smash gained critical charge.** Teammate gains use Resources/Allies
   and name the player, for example **Sam gained critical charge.** or **Sam gained 2 critical charges.**
   Gains during turn setup follow the player-turn entry. Spending a charge generates no entry.
-- Newly revealed incoming reinforcement markers, grouped by distinct native entity in a resolution
-  batch under Combat/Enemies. Panel details retain their intended positions; automatic speech and
-  the Events buffer use the count. Initial hidden waves, future wave definitions and resume snapshots
-  do not generate these notices. See [Incoming enemy spawns](incoming-spawns.md).
 - Successful allied binding activations and consumable use. Internal action-node helper bindings,
   targeting previews and cancelled targeting do not announce use. Monster use/preparation is omitted.
 - Native binding selections, upgrades and ascensions, plus vestige selections, pickups and drops.
@@ -185,7 +181,7 @@ The Events panel and F12 settings use the same event types:
 
 | Type | Events |
 | --- | --- |
-| Combat | Damage, critical hits, dodges, healing, shields, deaths and incoming enemy spawns |
+| Combat | Damage, critical hits, dodges, healing, shields and deaths |
 | Turns | Player-turn and enemy-turn announcements |
 | Actions | Binding activations and consumable use |
 | Effects | Status gains/losses, stack counters and immunity changes |

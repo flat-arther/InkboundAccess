@@ -631,14 +631,6 @@ internal static class Program
         Check(reward.Text == "Reward claimed\n100 Vault Dust" && reward.Category == LogCategory.Progression
             && reward.People == LogPeople.Self, "Timed rewards preserve title and description under Progression");
         Check(notifications.Flush().Count == 0, "Timed reward entries do not replay on later flushes");
-        var spawns = new EventJournal();
-        foreach (int id in new[] { 80, 81, 80 }) spawns.Add(new LogFact { Kind = "incoming_spawn", TargetId = id,
-            Category = LogCategory.Combat, People = LogPeople.Enemies, Detail = "Incoming spawn " + id });
-        var spawnEntry = spawns.Flush().Single();
-        Check(spawnEntry.Text == "Incoming enemy spawns: 2", "Spawn batch counts distinct markers rather than duplicate records");
-        Check(spawnEntry.Category == LogCategory.Combat && spawnEntry.People == LogPeople.Enemies, "Spawn notices use existing Combat/Enemies filters");
-        Check(spawnEntry.Detail.Contains("Incoming spawn 80") && !spawnEntry.Text.Contains("80"), "Per-marker details remain separate from grouped announcement");
-        Check(spawns.Flush().Count == 0, "Incoming-spawn batch is not replayed by later flushes");
         var turns = new TurnAnnouncementState();
         Check(!turns.ForecastReady("arena:5"), "Forecast waits for real turn announcement");
         Check(turns.StartPlayer("arena:5") && !turns.ForecastReady("arena:5"), "Turn setup announces the number without enabling the forecast");

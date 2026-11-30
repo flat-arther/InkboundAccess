@@ -6,17 +6,8 @@ local player's active arena, excluding hidden initial waves, other arenas, frien
 dead/despawned/suspended sources and units that have already materialized. Future wave definitions
 are not exposed. Enemy types, HP and attack details are not revealed by these generic markers.
 
-## Events log
-
-Real `WorldStateChangeUnitAdded` presentation events produce incoming-spawn facts under the
-existing **Combat** and **Enemies** filters. Events in one resolution batch combine into, for
-example, **Incoming enemy spawns: 3**. The Events panel retains per-marker intended direction and
-distance (to the edge of the arriving enemy's targeting footprint) as detail. The Events buffer and automatic event speech use the short count.
-
-The normal Events log automatic-speech setting controls these announcements. No separate spawn
-speech loop or hazard sound is added. Duplicate native notifications for the same entity are
-ignored within the stage/player/arena context; resume snapshots do not replay announcements.
-The log retains historical notices after a marker becomes an active enemy.
+New markers do not create Events log entries or event speech. The incoming readouts below give their
+count, as does the automatic turn summary.
 
 ## Incoming readouts
 
@@ -53,8 +44,7 @@ paths; these markers do not make assumptions about those effects.
 
 `tests/Hazards/test-telegraphs.ps1` exercises installed production code with isolated native worlds,
 including current-arena filtering, hidden initial waves, suspension/death/despawn, marker geometry,
-stable labels, materialization, zero totals, final summary placement, resume-event exclusion and
-combat completion. `scripts/test-events.ps1` checks grouped distinct-marker counts, filters,
-panel-only details and non-replay. Combat transition tests check overlapping non-danger zones,
+stable labels, materialization, zero totals, final summary placement and combat completion.
+Combat transition tests check overlapping non-danger zones,
 quiet repeated membership, explicit repeats and silent materialization. No game launch or physical
 input is required by these checks; live wave timing and speech pacing still need encounter testing.

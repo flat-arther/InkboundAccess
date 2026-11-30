@@ -100,8 +100,8 @@ reachable-exit guidance, the inside bed, entry/leave cues, controls and geometry
 Initial source investigation and first incoming-damage implementation on 2026-10-25.
 
 Incoming reinforcement markers are informational spawn zones, separate from damaging telegraphs.
-They appear under Combat and hazards / Incoming spawns, use B/Shift+B and cursor-zone inspection,
-and announce through the Events log. I/Alt+I end with the current pending-spawn count, including zero.
+They appear under Combat and hazards / Incoming spawns, and use B/Shift+B and cursor-zone inspection.
+They have no Events log entries. I/Alt+I end with the current pending-spawn count, including zero.
 See [Incoming enemy spawns](incoming-spawns.md) for native lifetime, footprint and controls.
 
 ## Incoming damage readouts
