@@ -49,15 +49,16 @@ namespace InkboundAccess.Exploration
         public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); }
 
         public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
-            Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToCombatArea = true)
+            Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToArea = true)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
             var local = app.GetNetworkRo().LocalEntityHandleInWorld;
             var board = world.GetWorldBoardDBRo();
-            var area = limitToCombatArea ? CombatArea.ForPlayer(world, local) : default;
+            var area = limitToArea ? CombatArea.ForPlayer(world, local) : default;
             var viewers = app.GetAppViewersDBRo();
             var library = app.AssetLibrary;
+            var narrative = limitToArea ? NarrativeArea.ForPlayer(world, local, library) : default;
             GameText.Localization = app.GetLocalizationRo();
             origin = comparisonOrigin ?? Position(local, world, viewers);
             var contacts = new List<EntityHandle>();
@@ -76,6 +77,7 @@ namespace InkboundAccess.Exploration
                         && type != EntityType.Pickup && type != EntityType.Totem && type != EntityType.CombatZone) continue;
                     if (area.Active && (type == EntityType.CombatZone ? handle != area.Zone
                         : !area.Allows(board.GetEntityPosition(handle)))) continue;
+                    if (!narrative.Allows(board.GetEntityPosition(handle))) continue;
                     if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
                     var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
                     if (item == null) continue;

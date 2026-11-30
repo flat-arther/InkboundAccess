@@ -244,7 +244,11 @@ generic interaction prompts remain in their ordinary categories. Subcategories r
 pickups and services; combat areas/hazards/blight/auras; and destructibles/rooms/other objects. Classification
 uses game flags and data fields plus `assets/scanner-interactables.json`, a small data-ID map for authored healing,
 destructible, service and character objects confirmed in the extracted definitions. The Stylish Treasure grants a
-cosmetic vault reward and is listed with Chests; narrative area exits (Leave) are portals. Environment's other
+cosmetic vault reward and is listed with Chests; narrative area exits (Leave) are portals.
+The narrative area shares the hub world but is reached only by story teleports. World objects are listed only on the
+player's side: the area's own objects, such as Leave, while inside it, and the rest of the hub otherwise. The nearer of
+the game's narrative entrance and exit markers decides the side. Received pings can still name objects on the other
+side. Environment's other
 objects are only things the player cannot interact with: an object is interactable when its state machine has a
 player input or collision transition from an interactable state. Any other interactable without a specific category
 is a character when the game flags it as an NPC interactable (story NPCs, lore objects, Inkbound's Study), and

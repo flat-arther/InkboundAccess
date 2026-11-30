@@ -63,6 +63,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed missing Close buttons in dialogs: Redeem Code, Change Display Name, the run-start summary and the desync dialog have their Close button again. Escape still closes them.
 - Fixed choosing a rank or challenge in Run Details reading the dropdown as disabled with the old value. The list now stays open until the party applies the change, then reads the dropdown once with the new rank or challenge.
 - Fixed the timed reveal after claiming a reward blocking the screen beneath it. It now closes on its own while you keep navigating, and a vestige unlocked this way is announced once instead of twice.
+- Fixed objects from the separate story area some quests teleport you to, such as Leave and the Revised Bindery, being listed in the Atheneum where you cannot reach them. While you are in the story area, only its own objects are listed. This also applies to the cursor and sonar.
 - Fixed the opened Stylish Treasure, used healing fountains and other finished objects staying in the scanner after use.
 - Fixed Smash and other projectile bindings saying nothing when selected. Enemy projectile warnings read their shape again.
 - Fixed Psychic Pulse listing you and allies as affected before its ally upgrades are taken. Binding previews and Valid targets now only list units one of the binding's unlocked actions can reach.
