@@ -51,6 +51,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Reroll in drafts, such as the Store of Value, staying available after purchases leave you without enough quillings. Reroll, item availability and store prices stay up to date while the draft is open, on screen too.
+- Fixed Abandon run or Leave party in the pause menu, and Invite or Kick in a player's menu, keeping their old name and availability when the party changes. If the focused button's name changes, it is read again. Each button only works while its name matches what it does, so selecting Invite no longer kicks a player who has already joined.
 - Fixed hazard guidance inside a charge attack, such as a Rhinkling's, leading you backwards along the charge line until your movement ran out. Ground behind you on the line no longer counts as clear, so the exit pointer and Space only guide you to spots the charge will actually miss.
 - Fixed the Run results summary reading the rank as a bare number; it reads "Rank: 2".
 - Fixed missing Close buttons in dialogs: Redeem Code, Change Display Name, the run-start summary and the desync dialog have their Close button again. Escape still closes them.

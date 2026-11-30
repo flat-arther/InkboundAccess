@@ -105,6 +105,16 @@ label, such as its purchased banner. Identity includes item handles, or data/bin
 card occurrence for duplicate choices. A new draft/reroll invalidates the old generation and removes
 old callbacks. Close/destruction removes the root and clears references.
 
+The native screen sets the reroll button and all prices only when a draft opens, and purchases
+refresh the cards but not Reroll. The adapter therefore also checks the game's current rules
+(`CanReroll` for each mode, `CanDraftItem` for items) in `Enabled`, on activation and again before a
+deferred submit. These checks can only disable a control, so the native state is kept current too.
+After a purchase, or when the native inventory area resets (its hash covers currency, inventory and
+status effects), the adapter recalculates item and reroll prices, refreshes the cards through
+`UpdatePurchasedState` if a price or affordability changed, and updates the reroll button's state and
+color. This also re-enables Reroll when it becomes affordable and corrects the visible screen.
+Free drafts keep their native -1 price.
+
 Reroll closes the old native draft and requests new choices through the game's mode-specific reroll
 handler. The accessible panel, list and action widgets stay mounted. An accepted reroll invalidates
 old choice callbacks, clears the list and focuses (and announces) a localized `Rerolling` entry in

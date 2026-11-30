@@ -45,6 +45,8 @@ namespace InkboundAccess.Screens
             new Rule(typeof(RunDetailsScreenVisual), RunConfigScreen.Tick, "SetRankedRun", "SetRankChoiceOptions"),
             new Rule(typeof(DailyChallengeDetailsScreenVisual), DailyChallengeDetailsScreen.Tick, "SetDailyChallenge", "Clear"),
             new Rule(typeof(UpgradeDraftScreenVisual), UpgradeDraftScreen.Tick, "Set", "SetLocked", "UpdatePurchasedState", "SetContainerActive"),
+            // Native resets this area only when its hash of currency, inventory and status effects changes.
+            new Rule(typeof(InventoryHandScreenVisual), UpgradeDraftScreen.RefreshAvailability, "ResetInventoryArea"),
             new Rule(typeof(SwapScreenVisual), BindingSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(SwapScreenVisual), EquipmentSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(EndRunScreenVisual), EndRunScreen.Tick, "Set", "SetPlayerPreview"),

@@ -81,6 +81,10 @@ The member actions list mirrors the native menu: Kick (subject to current party 
 and Report; Escape closes the list. Native Block/Unblock is available only for openings from chat. Targets are
 rechecked before activation; a departed party member closes the actions menu. Opening a menu
 does not submit any social action.
+Invite/Kick follows current membership: Invite needs the Atheneum, Kick needs party leadership.
+Party changes update the native label and availability in place, and a changed label is announced
+while focused. The native handler chooses Invite or Kick from membership when pressed, so the
+button only accepts a press while its shown action matches current membership.
 
 Invite players opens the native invitation/matchmaking screen through its panel button.
 The accessible window has a Parties/Friends tab strip. Both pages are prepared before

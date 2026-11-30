@@ -41,6 +41,9 @@ public static class InkboundProbe
                 "Do not run while a real draft is open");
             Patch(harmony, typeof(ScreenReader).GetMethod("Say"), "Mute");
             Patch(harmony, typeof(GameUIButton).GetMethod("CanBeActivated"), "CanActivate");
+            // Fixtures have no draft in the world databases; the native button state stands in for eligibility.
+            Patch(harmony, Adapter.GetMethod("CanReroll", BindingFlags.Static | BindingFlags.NonPublic), "Eligible");
+            Patch(harmony, Adapter.GetMethod("ItemAllowed", BindingFlags.Static | BindingFlags.NonPublic), "Eligible");
             Patch(harmony, typeof(GameUIBase).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic), "SkipAwake");
             Patch(harmony, typeof(GameUISelectable).GetMethod("OnSubmitCommon", BindingFlags.Instance | BindingFlags.NonPublic), "Submit");
             manager = new UIManager();
@@ -101,7 +104,7 @@ public static class InkboundProbe
                 "Early selection did not retire intro bookkeeping");
             manager.SetFocus(second, announce: false);
             Adapter.GetMethod("Set", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
-                new object[] { visual, new List<ShinyShoe.Ares.RarityType>() });
+                new object[] { visual, new List<ShinyShoe.Ares.RarityType>(), (ShinyShoe.Ares.CurrencyType.Run, 0) });
             Tick();
             Check(ReferenceEquals(root, Root()) && ReferenceEquals(list, root.Children[0])
                 && manager.FocusedWidget.Id == second.Id && second.Destroyed,
@@ -237,7 +240,7 @@ public static class InkboundProbe
         Set(visual, "isLocked", true);
         ((TextMeshProUGUI)Get(cards[0], "titleLabel")).text = "Rerolled Choice A";
         Adapter.GetMethod("Set", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
-            new object[] { visual, new List<ShinyShoe.Ares.RarityType>() });
+            new object[] { visual, new List<ShinyShoe.Ares.RarityType>(), (ShinyShoe.Ares.CurrencyType.Run, 0) });
         Tick();
         Check(ReferenceEquals(Root(), root) && ReferenceEquals(list.Children[0], waiting), "Choices refreshed while native transaction lock was active");
         Set(visual, "isLocked", false);
@@ -697,6 +700,7 @@ public static class InkboundProbe
         public bool TryGetLocalizationParameterPluralAmount(string param, out int amount) { amount = 25; return param == "amount"; }
     }
     public static bool SkipAwake() => false;
+    public static bool Eligible(ref bool __result) { __result = true; return false; }
     public static bool AllowedSlot(int slot, ref bool __result) { if (!SwapFixture) return true; __result = slot == 1; return false; }
     public static bool CanActivate(GameUIButton __instance, ref bool __result)
     {
