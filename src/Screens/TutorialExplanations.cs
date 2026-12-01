@@ -15,14 +15,12 @@ namespace InkboundAccess.Screens
     // Tutorials shown once when they become relevant, independent of the guided lessons.
     internal static class TutorialExplanations
     {
-        // Game panels where the navigation tip can appear. Conversations, prompts and settings are excluded.
+        // Game panels where a focused control can offer an item-specific tip.
         private static readonly HashSet<string> PanelRoots = new HashSet<string>
         {
             "upgradedraft", "stats", "logbook", "store", "run-config", "trinkets", "classselect",
             "appearance", "equipmentswap", "endrun"
         };
-        // Other screens with tabs, where only the tabs tip can appear.
-        private static readonly HashSet<string> TabRoots = new HashSet<string> { "settings", "party:invite" };
         private static ConfigEntry<string> _saved;
         private static ConfigEntry<string> _pendingSaved;
         private static HashSet<string> _seen = new HashSet<string>();
@@ -113,18 +111,10 @@ namespace InkboundAccess.Screens
         private static string FocusTip(Widget root, Widget focus, bool concepts)
         {
             bool hud = root == GameViewScreen.Root;
-            bool panel = hud || PanelRoots.Contains(root.Id);
-            if (focus == null || (!panel && !TabRoots.Contains(root.Id))) return null;
+            if (!concepts || focus == null || (!hud && !PanelRoots.Contains(root.Id))) return null;
             // A dialog would cancel typing and close an open list.
             for (var widget = focus; widget != null; widget = widget.Parent)
                 if ((widget is EditBox box && box.IsEditing) || (widget is Dropdown list && list.IsOpen)) return null;
-            if (panel && Needs("panels") && (!hud || !GameViewScreen.View.HasFocus)) return "panels";
-            if (Needs("tabs") && InTabs(focus)) return "tabs";
-            if (!panel) return null;
-            if (Needs("tables"))
-                for (var widget = focus; widget != null; widget = widget.Parent)
-                    if (widget is DataTable) return "tables";
-            if (!concepts) return null;
             // The focused control must be one these input bindings work on.
             if (hud && Needs("managingitems") && Works(focus, "Drop")) return "managingitems";
             if (root.Id == "trinkets" && Needs("managingtrinkets") && Works(focus, "Favorite")) return "managingtrinkets";
@@ -133,13 +123,6 @@ namespace InkboundAccess.Screens
                 return "trackingquests";
             if (Needs("pings") && !(focus is GameView) && HasTeammate() && ChatScreen.CanPingItem(focus)) return "pings";
             return null;
-        }
-
-        private static bool InTabs(Widget focus)
-        {
-            for (var widget = focus; widget != null; widget = widget.Parent)
-                if (widget is TabControl tabs && tabs.CanChangePage()) return true;
-            return false;
         }
 
         private static bool Works(Widget focus, string id)

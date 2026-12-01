@@ -17,10 +17,10 @@ travel. It also clears a harm warning, so the player must confirm again.
 
 ## Help
 
-Help is also available from the Help button in [Mod Settings](mod-settings.md). Its tree contains
-Tutorials, grouped into Prologue, Combat, Screens and items, and Multiplayer. Every tutorial is
-listed from the start, and reading one here doesn't mark it as read. Documentation can be added
-beside Tutorials later. Help doesn't show the current objective, which is in Events and on O.
+Help is also available from the Help button in [Mod Settings](mod-settings.md). Under **Tutorials**,
+**Welcome to Inkbound Access** comes first, followed by Prologue, Combat, Screens and items, and
+Multiplayer. Every tutorial is listed from the start. Reading one here doesn't mark it as read.
+Find the current objective in Events or repeat it with O.
 
 Use Up/Down to browse, Right/Left to expand and collapse, and Escape or F11 to close. Help also
 works from the main menu. If the game's text isn't available yet, native titles and names use

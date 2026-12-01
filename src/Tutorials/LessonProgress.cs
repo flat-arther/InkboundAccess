@@ -180,7 +180,6 @@ namespace InkboundAccess.Tutorials
             // Keep the opening conversation and appearance; drop the removed anchor request.
             p.Flags = flags & 7;
             p.Turn = turn;
-            if (old > Array.IndexOf(LegacySteps, "Walk")) p.LegacyTips.Add("panels");
             if (old > Array.IndexOf(LegacySteps, "Aim")) p.LegacyTips.Add("aimingmodes");
             if (version == 3 && (parts[1] == "FinishCombat" || parts[1] == "Complete")) p.LegacyTips.Add("reviewbuffers");
             return p;

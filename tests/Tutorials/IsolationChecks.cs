@@ -55,9 +55,10 @@ public static class IsolationChecks
             checks += CheckPendingExplanation(assembly, repository);
             checks += CheckEndTurnGate(assembly);
             checks += CheckDialogs(assembly, repository);
+            checks += CheckWelcome(assembly, repository);
             checks += CheckResultsState(assembly);
             checks += CheckSharedLives(assembly);
-            Console.WriteLine("PASS: " + checks + " isolated-save, native target and pending explanation checks");
+            Console.WriteLine("PASS: " + checks + " isolated-save, native target, tutorial dialog and pending explanation checks");
         }
         finally { field.SetValue(null, original); }
     }
@@ -117,8 +118,8 @@ public static class IsolationChecks
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager)
             .GetField("_fallbackTables", flags).GetValue(null);
         tables.TryGetValue("ui", out var previousTable);
-        tables["ui"] = new[] { "panels", "tables", "areaattacks", "aimingmodes" }.ToDictionary(id => "tutorial.text." + id, id => id);
-        Message.LocalizationResolver = (table, id) => id == "tutorial.text.panels"
+        tables["ui"] = new[] { "managingitems", "areaattacks", "aimingmodes" }.ToDictionary(id => "tutorial.text." + id, id => id);
+        Message.LocalizationResolver = (table, id) => id == "tutorial.text.managingitems"
             ? (refreshed ? "Refreshed row\nSecond row" : "First row\nSecond row") : id;
         int checks = 0;
         Action<bool, string> check = (value, reason) => { if (!value) throw new Exception(reason); checks++; };
@@ -134,27 +135,29 @@ public static class IsolationChecks
             root.OnUnmounted.Subscribe(e => unmounts++);
             manager.Add(root, announce: false, focusTarget: original);
 
-            check((string)tip.Invoke(null, new object[] { root, original, false }) == "panels", "A game panel did not offer its controls");
-            foreach (string id in new[] { "npcdialogue", "mainmenu", "modsettings", "tutorials", "events" })
-            {
-                var other = new Panel(id);
-                check(tip.Invoke(null, new object[] { other, other.Add(new Button(id + ":button")), false }) == null,
-                    "The panel tip appeared outside game panels: " + id);
-            }
-            check(tip.Invoke(null, new object[] { root, null, false }) == null, "The panel tip appeared without focus");
+            check(tip.Invoke(null, new object[] { root, original, true }) == null, "A game panel still offers the navigation popup");
+            var table = root.Add(new DataTable("stats:table"));
+            check(tip.Invoke(null, new object[] { root, table, true }) == null, "A focused table still offers the navigation popup");
+            var settings = new Panel("settings");
+            var tabs = settings.Add(new TabControl("settings:tabs"));
+            var page = new TabPage("settings:page");
+            var control = page.Add(new Button("settings:control"));
+            tabs.AddPage(page);
+            tabs.AddPage(new TabPage("settings:other-page"));
+            check(tip.Invoke(null, new object[] { settings, control, true }) == null, "A tabbed screen still offers the navigation popup");
 
-            show.Invoke(null, new object[] { "panels", root });
+            show.Invoke(null, new object[] { "managingitems", root });
             var dialog = (Dialog)manager.ActiveRoot;
             var firstRow = dialog.GetContent()[0];
             var buttons = dialog.ButtonRow;
-            check((string)key.GetValue(null) == "panels" && dialog.GetContent().Count() == 2 && manager.FocusedWidget == firstRow,
+            check((string)key.GetValue(null) == "managingitems" && dialog.GetContent().Count() == 2 && manager.FocusedWidget == firstRow,
                 "The tip did not open on its first row");
             var cover = new Panel("cover") { Layer = 1000 };
             cover.Add(new Button("cover:button"));
             manager.Add(cover, announce: false);
             tick.Invoke(null, new object[] { false });
             buttons.Children.OfType<Button>().Single().Activate(); flush();
-            check(manager.ActiveRoot == cover && !(bool)seen.Invoke(null, new object[] { "panels" }), "A covered tutorial was acknowledged");
+            check(manager.ActiveRoot == cover && !(bool)seen.Invoke(null, new object[] { "managingitems" }), "A covered tutorial was acknowledged");
             refreshed = true;
             tick.Invoke(null, new object[] { false });
             check(firstRow.Label.Get() == "First row", "A covered tutorial refreshed under its modal");
@@ -165,15 +168,8 @@ public static class IsolationChecks
             proceed();
             check(manager.ActiveRoot == root && manager.FocusedWidget == original && actions == 0 && unmounts == 0,
                 "Continue lost focus or changed the panel underneath");
-            check(tip.Invoke(null, new object[] { root, original, false }) == null, "An acknowledged tip was offered again");
             set.Invoke(null, new object[] { new ConfigFile(path, false), "dialogs" });
-            check((bool)seen.Invoke(null, new object[] { "panels" }), "An acknowledged tip was lost on reload");
-
-            var table = root.Add(new DataTable("stats:table"));
-            check((string)tip.Invoke(null, new object[] { root, table, false }) == "tables", "A focused table did not offer its controls");
-            show.Invoke(null, new object[] { "tables", root });
-            proceed();
-            check(tip.Invoke(null, new object[] { root, table, false }) == null, "The table tip repeated");
+            check((bool)seen.Invoke(null, new object[] { "managingitems" }), "An acknowledged tip was lost on reload");
 
             // Hazard audio follows area attacks directly, and each keeps its own progress.
             queue.Invoke(null, new object[] { "areaattacks" });
@@ -198,6 +194,78 @@ public static class IsolationChecks
         finally
         {
             close.Invoke(null, null); Message.LocalizationResolver = resolver; log.SetValue(null, previousLog);
+            if (previousTable == null) tables.Remove("ui"); else tables["ui"] = previousTable;
+        }
+        return checks;
+    }
+
+    private static int CheckWelcome(Assembly assembly, string repository)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var welcome = assembly.GetType("InkboundAccess.Screens.WelcomeScreen", true);
+        var initialize = welcome.GetMethod("Initialize", flags);
+        var track = welcome.GetMethod("Track", flags);
+        var tick = assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true).GetMethod("Tick", flags);
+        var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager)
+            .GetField("_fallbackTables", flags).GetValue(null);
+        tables.TryGetValue("ui", out var previousTable);
+        tables["ui"] = new Dictionary<string, string> { ["tutorial.text.welcome"] = "First\nSecond\nThird\nFourth" };
+        var resolver = Message.LocalizationResolver;
+        Message.LocalizationResolver = (table, id) => tables["ui"].TryGetValue(id, out string value) ? value : id;
+        var manager = new UIManager();
+        int checks = 0;
+        void Check(bool value, string failure) { if (!value) throw new Exception(failure); checks++; }
+        try
+        {
+            foreach (bool useEscape in new[] { false, true })
+            {
+                string path = Path.Combine(repository, "tests", "Tutorials", "bin", "welcome-" + Guid.NewGuid().ToString("N") + ".cfg");
+                initialize.Invoke(null, new object[] { new ConfigFile(path, true) });
+                var loading = new Panel("loading") { Layer = 100 };
+                loading.Add(new Button("loading:button"));
+                manager.Add(loading, announce: false);
+                var menu = new Panel("mainmenu");
+                var play = menu.Add(new Button("mainmenu:play"));
+                track.Invoke(null, new object[] { null, menu });
+                manager.Add(menu, announce: false);
+                tick.Invoke(null, null);
+                Check(manager.ActiveRoot == loading && manager.Get("welcome") == null, "Welcome covered the loading screen");
+                loading.RemoveFromParent(destroy: true);
+                tick.Invoke(null, null);
+                var dialog = (Dialog)manager.ActiveRoot;
+                Check(dialog.Id == "welcome" && dialog.GetContent().Count() == 4 && manager.FocusedWidget == dialog.GetContent()[0],
+                    "Welcome did not land on the first of four rows");
+                menu.RemoveFromParent(destroy: true);
+                Check(manager.Get("welcome") == null, "Welcome outlived its menu");
+
+                menu = new Panel("mainmenu");
+                play = menu.Add(new Button("mainmenu:play"));
+                track.Invoke(null, new object[] { null, menu });
+                manager.Add(menu, announce: false);
+                tick.Invoke(null, null);
+                dialog = (Dialog)manager.ActiveRoot;
+                if (useEscape) dialog.Cancel();
+                else dialog.ButtonRow.Children.OfType<Button>().Single().Activate();
+                manager.EndTick();
+                manager.BeginTick();
+                manager.EndTick();
+                manager.BeginTick();
+                Check(manager.ActiveRoot == menu && manager.FocusedWidget == play, "Dismissing welcome did not restore menu focus");
+                menu.RemoveFromParent(destroy: true);
+                initialize.Invoke(null, new object[] { new ConfigFile(path, false) });
+                menu = new Panel("mainmenu");
+                menu.Add(new Button("mainmenu:play"));
+                track.Invoke(null, new object[] { null, menu });
+                manager.Add(menu, announce: false);
+                tick.Invoke(null, null);
+                Check(manager.ActiveRoot == menu && manager.Get("welcome") == null, "Welcome repeated after reloading its acknowledgement");
+                menu.RemoveFromParent(destroy: true);
+            }
+        }
+        finally
+        {
+            manager.Destroy();
+            Message.LocalizationResolver = resolver;
             if (previousTable == null) tables.Remove("ui"); else tables["ui"] = previousTable;
         }
         return checks;
@@ -256,7 +324,7 @@ public static class IsolationChecks
         expect("An acknowledged tutorial returned or displaced another", new[] { "crit" });
 
         var migration = new ConfigFile(Path.ChangeExtension(path, ".migration.cfg"), true);
-        migration.Bind("Tutorial progress", "Pending2.old", "creepingblight|groundeffects|attackareas|shields|attackareas|fish");
+        migration.Bind("Tutorial progress", "Pending2.old", "creepingblight|groundeffects|attackareas|shields|attackareas|fish|panels|tabs|tables");
         set.Invoke(null, new object[] { migration, "old" });
         expect("Old pending tutorials did not migrate", new[] { "areaattacks", "hazardaudio", "fish" });
         migration.Bind("Tutorial progress", "Explanations2.read", "attackareas|groundeffects|screen.stats");
@@ -265,7 +333,7 @@ public static class IsolationChecks
         {
             set.Invoke(null, new object[] { migration, "read" });
             expect("A tutorial read in the old format returned", new[] { "crit" });
-            foreach (string id in new[] { "areaattacks", "hazardaudio", "groundhazards", "stats", "panels", "attackareas", "screen.stats" })
+            foreach (string id in new[] { "areaattacks", "hazardaudio", "groundhazards", "stats", "attackareas", "screen.stats" })
                 if (!(bool)seen.Invoke(null, new object[] { id })) throw new Exception("Old acknowledgement was lost: " + id);
         }
         return checks;

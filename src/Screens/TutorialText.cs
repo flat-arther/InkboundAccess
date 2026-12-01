@@ -73,6 +73,7 @@ namespace InkboundAccess.Screens
             if (concept != null) rows.AddRange(TutorialRow.Text(concept));
             string key = "tutorial.text." + id;
             if (id == "hazardaudio") rows.AddRange(HazardAudioSystem.TutorialRows());
+            else if (id == TutorialCatalog.Welcome && Loc.Has(key)) rows.AddRange(TutorialRow.Text(Loc.T(key)));
             else if (Loc.Has(key)) rows.AddRange(TutorialRow.Text(Loc.T(key, Arguments())));
             if (id == nameof(Lesson.Walk))
             {

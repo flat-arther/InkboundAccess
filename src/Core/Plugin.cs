@@ -56,6 +56,7 @@ namespace InkboundAccess
             UIPreferences.Initialize(Config);
             ModSettingsScreen.Initialize(Config);
             ModTutorialScreen.Initialize(Config);
+            WelcomeScreen.Initialize(Config);
             Ticker.Create();
             Diagnostics.DebugBridge.Start();
 

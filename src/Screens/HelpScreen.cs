@@ -47,28 +47,31 @@ namespace InkboundAccess.Screens
             _root = HelpOverlay.Create(manager, "help", "help.title");
             var tree = _root.Add(new Tree("help:tree"));
             var tutorials = new TreeItem("help:tutorials") { Label = Loc.T("help.tutorials") };
+            AddTutorial(tutorials, TutorialCatalog.Welcome);
             foreach (var entry in TutorialCatalog.HelpGroups)
             {
                 var group = tutorials.Add(new TreeItem("help:" + entry.Key) { Label = Loc.T("help.group." + entry.Key) });
-                foreach (string id in entry.Value)
-                {
-                    var tutorial = group.Add(new TreeItem("help:tutorial:" + id) { Label = TutorialText.Title(id), SpeakItemCount = false });
-                    foreach (var row in TutorialText.Rows(id))
-                    {
-                        var item = tutorial.Add(new TreeItem(tutorial.Id + ":" + tutorial.Children.Count) { Label = row.Label });
-                        if (row.Tones == null) continue;
-                        item.Role = "button";
-                        item.Description = TutorialRow.PreviewTooltip;
-                        item.Speech.Role = true;
-                        item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) row.Play(); });
-                    }
-                }
+                foreach (string id in entry.Value) AddTutorial(group, id);
             }
             tutorials.Expand(silent: true);
             tree.Add(tutorials);
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "help.close", Action = e => { e.Prevent(); Close(); } });
             manager.Add(_root, focusTarget: tutorials);
+        }
+
+        private static void AddTutorial(TreeItem parent, string id)
+        {
+            var tutorial = parent.Add(new TreeItem("help:tutorial:" + id) { Label = TutorialText.Title(id), SpeakItemCount = false });
+            foreach (var row in TutorialText.Rows(id))
+            {
+                var item = tutorial.Add(new TreeItem(tutorial.Id + ":" + tutorial.Children.Count) { Label = row.Label });
+                if (row.Tones == null) continue;
+                item.Role = "button";
+                item.Description = TutorialRow.PreviewTooltip;
+                item.Speech.Role = true;
+                item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) row.Play(); });
+            }
         }
 
         private static void CloseOrphan()

@@ -35,8 +35,8 @@ internal static class Program
         // Game titles and descriptions replace mod text where they exist.
         var native = Regex.Matches(source, @"\[""(\w+)""\] = new Native \{([^}]*)\}")
             .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
-        var ids = Enum.GetValues(typeof(Lesson)).Cast<Lesson>().Where(LessonProgress.HasDialog).Select(x => x.ToString())
-            .Concat(TutorialCatalog.Popups).ToArray();
+        var lessons = Enum.GetValues(typeof(Lesson)).Cast<Lesson>().Where(LessonProgress.HasDialog).Select(x => x.ToString()).ToArray();
+        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(new[] { TutorialCatalog.Welcome, "panels", "tabs", "tables" }).ToArray();
         Check(native.Keys.All(ids.Contains), "Native text belongs to a current tutorial");
         Check(ids.Distinct().Count() == ids.Length, "Lessons and popups have distinct IDs");
         foreach (string id in ids)
@@ -51,9 +51,9 @@ internal static class Program
             Check(text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 140, "Dialog stays concise: " + id);
             Check(text.Split('\n').All(row => row.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 48), "Short rows: " + id);
         }
-        var listed = TutorialCatalog.HelpGroups.SelectMany(group => group.Value).ToArray();
+        var listed = new[] { TutorialCatalog.Welcome }.Concat(TutorialCatalog.HelpGroups.SelectMany(group => group.Value)).ToArray();
         Check(listed.Length == ids.Length && !ids.Except(listed).Any(), "Help lists every tutorial exactly once");
-        Check(TutorialCatalog.HelpGroups[0].Value.SequenceEqual(ids.Take(14)), "Help lists the prologue in lesson order");
+        Check(TutorialCatalog.HelpGroups[0].Value.SequenceEqual(lessons), "Help lists the prologue in lesson order");
         foreach (var group in TutorialCatalog.HelpGroups)
             Check(document.RootElement.TryGetProperty("help.group." + group.Key, out _), "Help group has a name: " + group.Key);
         foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
@@ -300,9 +300,8 @@ internal static class Program
             Check(LessonProgress.Load(pair.Item1 + "|Complete|0|4|0|0|1").Step == pair.Item2, "Completion meant a different point in version " + pair.Item1);
 
         string Tips(string save) => string.Join(",", LessonProgress.Load(save).LegacyTips);
-        Check(Tips("7|Walk|0|0|0|0|0") == "" && Tips("7|FindNpc|0|0|0|0|0") == "panels", "Panel controls came with moving");
-        Check(Tips("7|ReturnAnchor|1|0|0|0|0") == "panels" && Tips("7|FindEnemy|0|0|0|0|0") == "panels", "Movement is a lesson, not a tip");
-        Check(Tips("7|Aim|1|0|0|0|0") == "panels" && Tips("7|Cast|0|0|0|0|0") == "panels,aimingmodes", "Aiming modes were taught before casting");
+        Check(Tips("7|Walk|0|0|0|0|0") == "" && Tips("7|FindNpc|0|0|0|0|0") == "", "Old panel tips need no per-character acknowledgement");
+        Check(Tips("7|Aim|1|0|0|0|0") == "" && Tips("7|Cast|0|0|0|0|0") == "aimingmodes", "Aiming modes were taught before casting");
         Check(Tips("3|FinishCombat|1|0|0|0|9").EndsWith("reviewbuffers") && Tips("3|Complete|0|0|0|0|9").EndsWith("reviewbuffers")
             && !Tips("3|CollectOrb|1|0|0|0|9").Contains("reviewbuffers") && !Tips("4|FinishCombat|1|0|0|0|9").Contains("reviewbuffers"),
             "Only version 3 taught review buffers as a lesson");
@@ -313,7 +312,7 @@ internal static class Program
             && Prototype("20|1|0|0|0|3").Step == Lesson.Aim && Prototype("34|0|0|0|0|9").Step == Lesson.TalkAfterFight,
             "Prototype progress migrates through version 7");
         Check(Prototype("26|1|0|0|0|9").Turn == 9 && Prototype("4|0|7|0|0").Flags == 1, "Prototype turn and conversation are kept");
-        Check(Prototype("34|0|0|0|0|9").LegacyTips.Count == 2, "Prototype players keep tips they were taught");
+        Check(Prototype("34|0|0|0|0|9").LegacyTips.SequenceEqual(new[] { "aimingmodes" }), "Prototype players keep their applicable tips");
         foreach (string bad in new[] { "", null, "35|0|0|0|0", "x|0|0|0|0" })
             Check(Prototype(bad).Save() == new LessonProgress().Save(), "Malformed prototype progress starts again");
     }
@@ -329,10 +328,6 @@ internal static class Program
         foreach (string key in new[] { "playerstats", "statupgrades", "screen.stats", "screen.upgradedraft.passives" })
             Check(Seen(key).Contains("stats"), "Stats were taught by " + key);
         Check(Seen("screen.upgradedraft.vestiges").Contains("vestiges"), "The vestige draft taught vestiges");
-        foreach (string key in new[] { "screen.equipment", "screen.logbook.Quests", "screen.store" })
-            Check(Seen(key).Contains("panels") && !Seen(key).Contains("tables"), "Screen tutorials taught panels: " + key);
-        foreach (string page in new[] { "Leaderboard", "Milestones", "VictoryBoard" })
-            Check(Seen("screen.logbook." + page).Contains("tables"), "This page taught tables: " + page);
         Check(Seen().Count == 0 && !Seen("shields", "carver").Any(TutorialCatalog.IsPopup), "Unrelated topics teach nothing new");
         foreach (string id in TutorialCatalog.Popups)
             Check(Seen(id).SetEquals(new[] { id }), "A current acknowledgement never spreads: " + id);
@@ -342,7 +337,7 @@ internal static class Program
         Check(TutorialCatalog.MigratePending("attackareas").SequenceEqual(new[] { "areaattacks", "hazardaudio" }), "Pending attack areas become both topics");
         foreach (string id in TutorialCatalog.Popups)
             Check(TutorialCatalog.MigratePending(id).SequenceEqual(new[] { id }), "Current pending topics stay: " + id);
-        foreach (string key in new[] { "", "creepingblight", "groundeffects", "movement", "cooldowns", "shields", "carver", "atheneum", "consumables" })
+        foreach (string key in new[] { "", "creepingblight", "groundeffects", "movement", "cooldowns", "shields", "carver", "atheneum", "consumables", "panels", "tabs", "tables", TutorialCatalog.Welcome })
             Check(!TutorialCatalog.MigratePending(key).Any(), "Removed pending topics are dropped: " + key);
 
         var pending = new List<string> { "crit", "reviewbuffers", "groundhazards", "aimingmodes" };

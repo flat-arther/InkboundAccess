@@ -20,6 +20,16 @@ decisions: direct and area attacks, and ground hazards.
 - Read the current code before changing a tutorial. Older tutorials, docs and locale keys may
   describe controls that have changed.
 
+## Welcome dialog
+
+**Welcome to Inkbound Access** opens when the main menu first receives focus. Its four rows cover
+Tab stops, lists and trees, activation, and how to find commands, tutorials, and Mod Settings.
+Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to
+the menu. The dismissal is saved once for the installation, across all characters.
+
+The welcome is the first entry under Tutorials in F11 Help. The existing **Panels and lists**,
+**Tabs**, and **Tables** entries are available in Help under **Screens and items**.
+
 ## Guided prologue
 
 Each lesson is a dialog followed by an objective, except where noted. Continue closes the dialog.
@@ -63,17 +73,13 @@ the Guardian fight always move past unfinished lessons, so none of them can trap
 
 ## Tutorials shown when relevant
 
-Each appears once. The panel, tab, table, item and screen tutorials appear when the player focuses something
+Each appears once. The focused item and screen tutorials appear when the player focuses something
 they apply to, never while editing text or with a dropdown open. The others wait until the game
 view has focus and the character can act. During combat, they also wait for the player's turn. During
-exploration and the first fight, only panels and lists, tabs, tables, review buffers and aiming modes
-can appear.
+prologue exploration and the first fight, the contextual queue offers only review buffers and aiming modes.
 
 | ID | Shown when |
 | --- | --- |
-| `panels` | The player first focuses Equipment, Party or Menu, or opens a supported game panel |
-| `tables` | A table in a supported game panel is first focused |
-| `tabs` | A control on a screen with more than one available tab is focused. This is one tutorial for all screens |
 | `managingitems` | A consumable or vestige that can be dropped is focused in Equipment |
 | `managingtrinkets` | A trinket that can be added to or removed from favorites is focused |
 | `trackingquests` | A quest that can be tracked or untracked is focused in the Logbook |
@@ -136,8 +142,8 @@ itself. For example, see the immediate activation warning in [Item swaps](item-s
 
 ## Reading tutorials again
 
-F11 opens [Help](help.md), which lists every tutorial from the start. Reading one there doesn't mark
-it as read, so its popup still appears once.
+F11 opens [Help](help.md), which lists every tutorial from the start. The welcome and any contextual
+tutorial still appear automatically at their usual times if you read them in Help.
 
 ## Implementation
 
@@ -153,6 +159,7 @@ it as read, so its popup still appears once.
   Each dialog has its own ID, so its title is spoken even when it opens directly after another.
 - `Screens/CombatTutorials.cs`: checks for standing in a ground hazard and ready critical charges.
 - `Screens/HelpScreen.cs`: lists every tutorial.
+- `Screens/WelcomeScreen.cs`: shows the welcome when its main menu is active and saves dismissal.
 - `Screens/TutorialDialogContent.cs`: one row per line of text or sound, refreshed in place.
 
 A dialog does not open until its text has loaded. If another screen covers it, it stays open
@@ -162,8 +169,8 @@ reading their objective.
 
 ## Saved progress
 
-Progress is stored in `BepInEx/config/inkbound.access.cfg`, separately for each player, character
-and test profile:
+Progress is stored in `BepInEx/config/inkbound.access.cfg`. `WelcomeAcknowledged` is shared across
+the installation. The following settings are separate for each player, character and test profile:
 
 - `Prologue3.<profile>`: `8|Step|Acknowledged|Flags|Turn`
 - `Explanations2.<profile>`: acknowledged IDs

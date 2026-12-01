@@ -6,11 +6,13 @@ namespace InkboundAccess.Tutorials
     // Tutorials outside the guided lessons, each shown once, and the order of all tutorials in Help.
     internal static class TutorialCatalog
     {
+        internal const string Welcome = "welcome";
+
         internal static readonly string[] Popups =
         {
-            "panels", "tables", "reviewbuffers", "aimingmodes", "areaattacks", "hazardaudio",
+            "reviewbuffers", "aimingmodes", "areaattacks", "hazardaudio",
             "groundhazards", "crit", "vestiges", "stats", "fish", "multiplayer",
-            "managingitems", "managingtrinkets", "trackingquests", "tabs", "pings"
+            "managingitems", "managingtrinkets", "trackingquests", "pings"
         };
 
         /// <summary>Every tutorial in Help, by group.</summary>
@@ -54,9 +56,6 @@ namespace InkboundAccess.Tutorials
             ["screen.stats"] = new[] { "stats" },
             ["screen.upgradedraft.passives"] = new[] { "stats" },
             ["screen.upgradedraft.vestiges"] = new[] { "vestiges" },
-            ["screen.logbook.Leaderboard"] = new[] { "tables" },
-            ["screen.logbook.Milestones"] = new[] { "tables" },
-            ["screen.logbook.VictoryBoard"] = new[] { "tables" },
         };
 
         /// <summary>Carry old acknowledgements over. Old keys stay, and repeating this changes nothing.</summary>
@@ -64,9 +63,6 @@ namespace InkboundAccess.Tutorials
         {
             foreach (var entry in Legacy)
                 if (seen.Contains(entry.Key)) seen.UnionWith(entry.Value);
-            // Every old screen tutorial taught panel navigation.
-            foreach (string key in seen)
-                if (key.StartsWith("screen.", StringComparison.Ordinal)) { seen.Add("panels"); break; }
         }
 
         /// <summary>Current tutorials for a stored pending key. Removed tutorials return nothing.</summary>
