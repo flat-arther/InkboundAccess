@@ -121,53 +121,43 @@ namespace InkboundAccess.Exploration
             var rows = new List<Screens.TutorialRow>();
             var keys = new { hazardToggle = Screens.TutorialText.Binding("HazardAudioToggle") };
             void Text(string key) => rows.AddRange(Screens.TutorialRow.Text(Loc.T("tutorial.hazard." + key, keys)));
-            void Sound(string id, Func<Screens.PreviewTone[]> tones) =>
-                rows.Add(Screens.TutorialRow.Sound(id, Loc.T("tutorial.sound." + id), tones));
-            void Cue(string id, string cue, Func<float> volume, float pan = 0, float pitch = 1) =>
-                Sound(id, () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * volume(), Pan = pan, Pitch = pitch } });
+            void Sound(string id, Func<Screens.PreviewTone[]> tones) => rows.Add(Screens.TutorialRow.Sound(id, tones));
+            void Cue(string id, string cue, Func<float> volume, float pitch = 1) =>
+                Sound(id, () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * volume(), Pitch = pitch } });
+            // North, south, east, then west. Even the buzz finishes within its step at the low south pitch.
+            void Pulses(string id, string cue) => Sound(id, () => Screens.SoundPreview.Sequence(.5f, Directions.Select((direction, i) =>
+                new Screens.PreviewTone { Cue = cue, Volume = .7f * _volume.Value * _insideGuidanceVolume.Value, Pan = Pans[i],
+                    Pitch = (float)Math.Pow(2, direction.Z) })));
             if (_enabled?.Value != true) { Text("off"); return rows; }
 
             if (_outsideMode.Value != HazardAudioMode.Disabled)
             {
                 Text("outside." + _outsideMode.Value);
                 if (_outsideMode.Value == HazardAudioMode.Tones)
-                    for (int i = 0; i < 4; i++) Cue(Tones[i], Tones[i], () => _outsideGuidanceVolume.Value, Pans[i]);
+                    Sound("Sizzles", () => Screens.SoundPreview.Sequence(.8f, Tones.Take(4).Select((cue, i) =>
+                        new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * _outsideGuidanceVolume.Value, Pan = Pans[i] })));
                 else Cue("HazardZone", "HazardZone", () => _outsideGuidanceVolume.Value);
             }
             if (_bed.Value)
             {
                 Text(_outsideMode.Value == HazardAudioMode.Tones ? "bed_sizzles" : "bed");
-                // The lowest and highest pitches HazardBed uses.
-                void Thrum(string id, float pitch) => Sound(id, () => new[] { 4, 5 }.Select(i => new Screens.PreviewTone
+                Sound("Thrum", () => new[] { 4, 5 }.Select(i => new Screens.PreviewTone
                 {
-                    Cue = Tones[i], Volume = _volume.Value * _bedVolume.Value, Pan = i == 4 ? -.5f : .5f, Pitch = pitch
+                    Cue = Tones[i], Volume = _volume.Value * _bedVolume.Value, Pan = i == 4 ? -.5f : .5f
                 }).ToArray());
-                Thrum("ThrumLow", 1);
-                Thrum("ThrumHigh", 2);
             }
             if (_insideMode.Value != HazardAudioMode.Disabled)
             {
                 Text("inside." + _insideMode.Value);
-                string[] names = { "PulseNorth", "PulseSouth", "PulseEast", "PulseWest" };
-                for (int i = 0; i < 4; i++)
-                    Cue(names[i], "HazardExitPointer", () => .7f * _insideGuidanceVolume.Value, Pans[i], (float)Math.Pow(2, Directions[i].Z));
+                Pulses("Pulses", "HazardExitPointer");
                 Text("inside.commit");
-                Cue("PulseCommit", "HazardExitCommitWarning", () => .7f * _insideGuidanceVolume.Value);
+                Pulses("BuzzPulses", "HazardExitCommitWarning");
             }
-            if (_stackedTransitions.Value)
-            {
-                Text("transitions.stacked");
-                // The same pitch steps as HazardTransitions.
-                Cue("EnterFirst", "HazardEnter", () => _transitionVolume.Value, pitch: (float)Math.Pow(2, 1 / 6.0));
-                Cue("EnterSecond", "HazardEnter", () => _transitionVolume.Value, pitch: (float)Math.Pow(2, 2 / 6.0));
-                Cue("LeaveLast", "HazardLeave", () => _transitionVolume.Value);
-            }
-            else
-            {
-                Text("transitions.combined");
-                Cue("EnterDanger", "HazardEnter", () => _transitionVolume.Value);
-                Cue("LeaveDanger", "HazardLeave", () => _transitionVolume.Value);
-            }
+            bool stacked = _stackedTransitions.Value;
+            Text(stacked ? "transitions.stacked" : "transitions.combined");
+            // When stacked, HazardTransitions raises the pitch one step for the first area.
+            Cue("EnterArea", "HazardEnter", () => _transitionVolume.Value, stacked ? (float)Math.Pow(2, 1 / 6.0) : 1);
+            Cue("LeaveArea", "HazardLeave", () => _transitionVolume.Value);
             Text("notes");
             return rows;
         }

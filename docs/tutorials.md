@@ -97,12 +97,34 @@ tutorial if standing in one was missed. Reading the earlier Blight tutorial coun
 Multiplayer also covers chat: opening it, sending messages, channels, History, Filters and reading messages
 again. Pings explains that pings arrive as chat messages, what they say and how to read them again.
 
-Moving and Hazard audio have a button for each sound they describe, right after the text about it.
+Tutorials that describe sounds have buttons that preview them, right after the text about them.
+Their tooltip says "Activate to preview sound":
+
+| Tutorial | Previews |
+| --- | --- |
+| Moving | Wall tones |
+| Scanning | Character and tracking sounds |
+| Exits | Exit and open passage sounds |
+| Finding an enemy | Enemy sound |
+| Collecting an orb | Orb sound |
+| Hazard audio | Sizzles or the nearest edge pulse, thrum, pulses, pulses with a buzz, entering an area and leaving an area |
+
+Wall tones, sizzles and both kinds of inside pulse have one button each. It plays north, south, east,
+then west. Each direction gets 0.8 seconds for wall tones and sizzles, or 0.5 seconds for pulses. Other
+previews stop after 1.5 seconds.
+
 Up and Down reach these buttons like any other row. Enter or Space plays the sound without pressing
-Continue. The buttons are also in F11 Help, where Enter plays them. Previews match each sound's
-direction and pitch. They follow its volume setting but are never quieter than 20%, before the master
-volume. They play even if wall tones are off. A preview stops after 1.5 seconds, when another starts,
-when the popup or Help closes or is covered, or when the game loses focus. Nothing plays automatically.
+Continue. The buttons are also in F11 Help, where Enter plays them. Directional previews match the
+direction and pitch used in play. Sonar previews play in the center at normal pitch. Previews follow their volume settings but are never
+quieter than 20%, before the master volume. They play even if wall tones are off. A preview also stops
+when another starts, when the popup or Help closes or is covered, or when the game loses focus. Nothing
+plays automatically.
+
+Sonar previews use the chosen sounds and volumes: In run settings for Scanning and Exits, and Inside
+combat settings for enemies and orbs. Sounds that are off or silent have no button. The tracking sound
+and its explanation appear only when characters both loop and are tracked. The open passage sound
+appears only when exits use their default sound. Finding an enemy explains its repeating sound only
+when enemies are tracked and don't loop. See [Object sonar](sonar.md).
 `TutorialRow` holds each row of text or sound, and `SoundPreview` plays the sounds.
 
 Hazard audio describes only the sounds that are turned on. The sound inside an area is called a

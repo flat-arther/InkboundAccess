@@ -29,7 +29,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Shift+F1, which reads the focused control's input bindings, then any special ones from its parents. In the game view, it reads all the gameplay input bindings you can use.
 - Added a message at startup if one of your key bindings uses F11, Ctrl+H or Shift+F1, which now always open or read help.
 - Added one-time tutorials for panels and lists, tabs, tables, review buffers, managing items, trinkets, tracking quests and pings. They appear when you first need them. The tabs tutorial covers both Ctrl+Tab and the tab bar, and the multiplayer tutorial explains chat.
-- Added sound previews to the Moving and Hazard audio tutorials. After each description, buttons play the sounds it mentions, such as each wall tone, with the direction, pitch and volume settings used in play. Quiet sounds are raised to at least 20% before the master volume. Hazard audio only includes sounds that are turned on. The buttons are also in Help.
+- Added sound preview buttons to the Moving, Scanning, Exits, Finding an enemy, orb and Hazard audio tutorials, right after the text about each sound. Wall tones, sizzles and pulses each have one button that plays north, south, east, then west. Sonar previews cover characters, tracking, exits, open passages, enemies and orbs, and use your chosen sounds. Scanning and Finding an enemy explain when sonar sounds play. Previews use your volume settings, but quiet sounds are raised to at least 20% before the master volume. Hazard and sonar sounds that are off have no button. The buttons are also in Help.
 - Added a warning to the title of services that destroy a vestige as soon as you choose it.
 
 ### Changed

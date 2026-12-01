@@ -53,9 +53,9 @@ namespace InkboundAccess.Exploration
             });
         }
 
-        internal static IEnumerable<Screens.TutorialRow> TutorialSounds() => Sounds.Select((cue, i) =>
-            Screens.TutorialRow.Sound(cue, Loc.T("tutorial.sound." + cue),
-                () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value, Pan = Pans[i] } }));
+        internal static Screens.TutorialRow TutorialSound() => Screens.TutorialRow.Sound("WallTones",
+            () => Screens.SoundPreview.Sequence(.8f, Sounds.Select((cue, i) =>
+                new Screens.PreviewTone { Cue = cue, Volume = _volume.Value, Pan = Pans[i] })));
 
         internal static void Tick()
         {

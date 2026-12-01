@@ -45,6 +45,12 @@ namespace InkboundAccess.Screens
                 Text = "h2lbVEcP-25f880104a853e04d882c741ab7414b4", DropLast = true },
         };
 
+        // How many lines come before the sonar sounds, so they follow the text about scanning.
+        private static readonly Dictionary<string, int> SonarPosition = new Dictionary<string, int>
+        {
+            [nameof(Lesson.FindNpc)] = 2, [nameof(Lesson.FindExit)] = 3, [nameof(Lesson.FindEnemy)] = 1, [nameof(Lesson.CollectOrb)] = 2,
+        };
+
         internal static string Binding(string id) => ModSettingsScreen.ChordText(
             ModInput.GetActionBinding(id) ?? ModInput.GetActionBinding(id, 1));
 
@@ -71,8 +77,10 @@ namespace InkboundAccess.Screens
             if (id == nameof(Lesson.Walk))
             {
                 rows.AddRange(TutorialRow.Text(Loc.T("tutorial.walltones", Arguments())));
-                rows.AddRange(WallToneSystem.TutorialSounds());
+                rows.Add(WallToneSystem.TutorialSound());
             }
+            if (SonarPosition.TryGetValue(id, out int position))
+                rows.InsertRange(System.Math.Min(position, rows.Count), SonarSystem.TutorialRows(id));
             return rows;
         }
 

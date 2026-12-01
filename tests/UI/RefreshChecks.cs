@@ -691,7 +691,7 @@ public static class RefreshChecks
             var list = (System.Collections.IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(rowType));
             foreach (string line in lines.Split('\n'))
                 if (line.StartsWith("*"))
-                    list.Add(sound.Invoke(null, new object[] { line.Substring(1), line.Substring(1), System.Linq.Expressions.Expression.Lambda(
+                    list.Add(sound.Invoke(null, new object[] { line.Substring(1), System.Linq.Expressions.Expression.Lambda(
                         typeof(Func<>).MakeGenericType(toneType.MakeArrayType()),
                         System.Linq.Expressions.Expression.NewArrayInit(toneType)).Compile() }));
                 else foreach (var row in (System.Collections.IEnumerable)text.Invoke(null, new object[] { line })) list.Add(row);
@@ -717,6 +717,8 @@ public static class RefreshChecks
         Check(dialog.GetContent().Count == 4 && dialog.GetContent()[1] is Button && south is Button
             && dialog.GetContent()[3] == rows[1] && dialog.Children[4] == buttons && manager.FocusedWidget == rows[1],
             "Sound previews follow their text without replacing it or moving focus");
+        Check(south.GetDescription() == InkboundAccess.Localization.Loc.T("tutorial.preview_sound"),
+            "Sound previews have a tooltip");
         bool played = false, continued = false;
         ((Button)south).OnActivation.Subscribe(e => { if (e.When == EventWhen.Before) { played = true; e.Prevent(); } });
         continueButton.OnActivation.Subscribe(e => continued = true);

@@ -84,9 +84,17 @@ internal static class Program
             "bed", "bed_sizzles", "transitions.stacked", "transitions.combined", "notes" })
             Check(locale.ContainsKey("tutorial.hazard." + key), "Hazard audio row exists: " + key);
         Check(locale["tutorial.walltones"].Contains("{wallToggle}"), "Moving explains wall tones and how to turn them off");
-        string sounds = File.ReadAllText("src/Exploration/HazardAudioSystem.cs") + File.ReadAllText("src/Exploration/WallToneSystem.cs");
+        string sounds = File.ReadAllText("src/Exploration/HazardAudioSystem.cs") + File.ReadAllText("src/Exploration/WallToneSystem.cs")
+            + File.ReadAllText("src/Exploration/SonarSystem.cs");
         var previews = locale.Keys.Where(x => x.StartsWith("tutorial.sound.")).Select(x => x.Substring(15)).ToArray();
-        Check(previews.Length == 21 && previews.All(x => sounds.Contains("\"" + x + "\"")), "Every preview name belongs to a sound");
+        Check(previews.Length == 14 && previews.All(x => sounds.Contains("\"" + x + "\"")), "Every preview name belongs to a sound");
+        Check(locale.ContainsKey("tutorial.preview_sound") && locale.ContainsKey("tutorial.sonar.explore")
+            && locale.ContainsKey("tutorial.sonar.combat"), "Preview tooltip and sonar explanations exist");
+        foreach (var pair in new Dictionary<string, (int Line, string Text)> { ["FindNpc"] = (1, "{charactersNext}"),
+            ["FindExit"] = (2, "open passages"), ["FindEnemy"] = (0, "{enemiesNext}"), ["CollectOrb"] = (1, "{itemsNext}") })
+            Check(locale["tutorial.text." + pair.Key].Split('\n')[pair.Value.Line].Contains(pair.Value.Text)
+                && source.Contains("[nameof(Lesson." + pair.Key + ")] = " + (pair.Value.Line + 1)),
+                "Sonar sounds follow the text about them: " + pair.Key);
         Check(locale["tutorial.hazard.off"].Contains("{hazardToggle}"), "Disabled hazard audio explains how to turn it on");
         // Remappable keys must come from live bindings.
         foreach (var pair in locale)
@@ -109,7 +117,7 @@ internal static class Program
         }
         Check(locale["tutorial.current_objective"] == "Tutorial objective\n{objective}" && locale["tutorial.text.Walk"].Contains("{quests}"),
             "Objectives have a header, and the first lesson gives the key that repeats them");
-        int words = locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound)\.|walltones$)"))
+        int words = locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound|sonar)\.|walltones$|preview_sound$)"))
             .Sum(x => x.Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length);
         Check(words < 3150, "Mod tutorial text stays within budget: " + words);
     }

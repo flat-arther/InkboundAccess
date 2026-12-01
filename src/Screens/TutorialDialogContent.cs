@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InkboundAccess.Localization;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 
 namespace InkboundAccess.Screens
 {
-    // One line of text, or a button that plays a sound described just before it.
+    // One line of text, or a button that plays sounds described just before it.
     internal sealed class TutorialRow
     {
         internal string Label, SoundId;
@@ -16,8 +17,10 @@ namespace InkboundAccess.Screens
         internal static IEnumerable<TutorialRow> Text(string text) =>
             TutorialDialogContent.Lines(text).Select(line => new TutorialRow { Label = line });
 
-        internal static TutorialRow Sound(string id, string label, Func<PreviewTone[]> tones) =>
-            new TutorialRow { SoundId = id, Label = label, Tones = tones };
+        internal static TutorialRow Sound(string id, Func<PreviewTone[]> tones) =>
+            new TutorialRow { SoundId = id, Label = Loc.T("tutorial.sound." + id), Tones = tones };
+
+        internal static string PreviewTooltip => Loc.T("tutorial.preview_sound");
 
         internal void Play() => SoundPreview.PlayTutorial(Tones());
     }
@@ -59,6 +62,6 @@ namespace InkboundAccess.Screens
 
         private static Widget Make(string id, TutorialRow row) => row.Tones == null
             ? (Widget)new StaticText(id) { Label = row.Label }
-            : new Button(id, row.Play) { Label = row.Label };
+            : new Button(id, row.Play) { Label = row.Label, Description = TutorialRow.PreviewTooltip };
     }
 }

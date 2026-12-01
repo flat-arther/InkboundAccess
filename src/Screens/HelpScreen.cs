@@ -58,6 +58,7 @@ namespace InkboundAccess.Screens
                         var item = tutorial.Add(new TreeItem(tutorial.Id + ":" + tutorial.Children.Count) { Label = row.Label });
                         if (row.Tones == null) continue;
                         item.Role = "button";
+                        item.Description = TutorialRow.PreviewTooltip;
                         item.Speech.Role = true;
                         item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) row.Play(); });
                     }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using FixedPointy;
 using InkboundAccess.Audio;
+using InkboundAccess.Localization;
+using InkboundAccess.Screens;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine;
@@ -89,6 +91,54 @@ namespace InkboundAccess.Exploration
             if (Array.Exists(AudioSounds.All, sound => sound.Id == configured)) return configured;
             int index = Array.IndexOf(SonarSettings.Names, category);
             return index < 0 ? "Unknown" : SonarSettings.Cues[index];
+        }
+
+        /// <summary>A tutorial's sonar sounds, as that part of the prologue plays them. Leaves out sounds that are off.</summary>
+        internal static List<TutorialRow> TutorialRows(string tutorial)
+        {
+            var rows = new List<TutorialRow>();
+            if (SonarSettings.Profiles.Count == 0) return rows;
+            void Sound(string id, string name, SonarProfile profile, Func<string, string> select = null)
+            {
+                var category = SonarSettings.Find(name, profile);
+                string Cue()
+                {
+                    string cue = ResolveCue(category.Name, category.EffectiveSound);
+                    return cue == "silent" || select == null ? cue : select(cue);
+                }
+                if (!category.LoopEnabled && !category.TrackingEnabled && !category.FocusEnabled) return;
+                string current = Cue();
+                if (current == null || current == "silent") return;
+                rows.Add(TutorialRow.Sound(id, () => new[] { new PreviewTone { Cue = Cue() ?? current, Volume = category.EffectiveVolume } }));
+            }
+            switch (tutorial)
+            {
+                case "FindNpc":
+                    var characters = SonarSettings.Find("Characters", SonarProfile.Run);
+                    // Tracking has its own sound only over a category that also loops.
+                    bool tracking = characters.LoopEnabled && characters.TrackingEnabled
+                        && ResolveCue(characters.Name, characters.EffectiveSound) != "silent";
+                    if (tracking) rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.explore")));
+                    Sound("Character", "Characters", SonarProfile.Run);
+                    if (tracking) Sound("Tracking", "Characters", SonarProfile.Run, cue => "ObjectTracking");
+                    break;
+                case "FindExit":
+                    Sound("Exit", "Travel", SonarProfile.Run);
+                    // Open passages have their own sound only while exits use the default one.
+                    Sound("Passage", "Travel", SonarProfile.Run, cue => cue == "Transition" ? "Passage" : null);
+                    break;
+                case "FindEnemy":
+                    var enemies = SonarSettings.Find("Enemies", SonarProfile.Combat);
+                    if (enemies.TrackingEnabled && !enemies.LoopEnabled
+                        && ResolveCue(enemies.Name, enemies.EffectiveSound) != "silent")
+                        rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.combat")));
+                    Sound("Enemy", "Enemies", SonarProfile.Combat);
+                    break;
+                case "CollectOrb":
+                    Sound("Orb", "Pickups", SonarProfile.Combat);
+                    break;
+            }
+            return rows;
         }
 
         private static void EnsureContext()
