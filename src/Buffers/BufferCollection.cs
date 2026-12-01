@@ -162,16 +162,25 @@ namespace InkboundAccess.Buffers
         // Number-row order: 1..9, 0, minus, equals. Missing fixed slots never shift to another source.
         public BufferReadout SelectShortcut(int shortcut)
         {
-            if (shortcut < 0 || shortcut > 11) throw new ArgumentOutOfRangeException(nameof(shortcut));
-            var slot = shortcut < 3 ? (BufferSlot)shortcut : shortcut == 9 ? BufferSlot.Run
-                : shortcut == 10 ? BufferSlot.Chat : shortcut == 11 ? BufferSlot.Events : BufferSlot.Other;
-            var catalog = Collect();
-            var entry = catalog.Slot(slot).Where(item => catalog.Find(item.Buffer.Key) == item)
-                .Skip(slot == BufferSlot.Other ? shortcut - 3 : 0).FirstOrDefault();
+            var entry = FindShortcut(shortcut);
             if (entry == null) return null;
             _key = entry.Buffer.Key; _line = StartingPosition(entry.Buffer, entry.LineKeys);
             Remember(entry.Buffer, entry.LineKeys);
             return new BufferReadout { Label = entry.Buffer.Label, Text = entry.Lines[_line], IncludeLabel = true };
+        }
+
+        /// <summary>Whether there is something to read, without changing the selection.</summary>
+        public bool HasShortcut(int shortcut) => FindShortcut(shortcut) != null;
+        public bool HasAny() => Preferred(Collect()) != null;
+
+        private Entry FindShortcut(int shortcut)
+        {
+            if (shortcut < 0 || shortcut > 11) throw new ArgumentOutOfRangeException(nameof(shortcut));
+            var slot = shortcut < 3 ? (BufferSlot)shortcut : shortcut == 9 ? BufferSlot.Run
+                : shortcut == 10 ? BufferSlot.Chat : shortcut == 11 ? BufferSlot.Events : BufferSlot.Other;
+            var catalog = Collect();
+            return catalog.Slot(slot).Where(item => catalog.Find(item.Buffer.Key) == item)
+                .Skip(slot == BufferSlot.Other ? shortcut - 3 : 0).FirstOrDefault();
         }
 
         private void ClearSelection() { _key = null; _line = 0; }

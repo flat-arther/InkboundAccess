@@ -78,6 +78,9 @@ namespace InkboundAccess.UI
         public Widget LastFocusedChild { get; internal set; }
         public string LastFocusedKey { get; internal set; }
 
+        /// <summary>Roots only: controls underneath keep unfinished edits, open lists and searches while this has focus.</summary>
+        internal bool PreservesPreviousFocus { get; set; }
+
         internal bool Unmounting;
         internal int MountRevision;
         internal int QueueOrder;

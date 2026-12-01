@@ -1,0 +1,435 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx.Logging;
+using InkboundAccess;
+using InkboundAccess.Input;
+using InkboundAccess.Localization;
+using InkboundAccess.UI;
+using InkboundAccess.UI.Widgets;
+using UnityEngine.InputSystem;
+using InputBinding = InkboundAccess.Input.InputBinding;
+
+// Runs against the installed input binding help and widgets without Unity, desktop input or speech.
+public static class InputHelpChecks
+{
+    const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    static readonly Assembly Mod = typeof(Plugin).Assembly;
+    static readonly Type List = Mod.GetType("InkboundAccess.Screens.InputHelpScreen");
+    static readonly Type Overlay = Mod.GetType("InkboundAccess.Screens.HelpOverlay");
+    static readonly Type Help = Mod.GetType("InkboundAccess.UI.InputHelp");
+    static readonly Type Lifecycle = Mod.GetType("InkboundAccess.Screens.ScreenLifecycle");
+    static int checks;
+
+    static void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
+    static object Call(Type type, string name, params object[] args) => type.GetMethod(name, Any).Invoke(null, args);
+    static object Get(object target, string name) =>
+        target.GetType().GetField(name, Any)?.GetValue(target) ?? target.GetType().GetProperty(name, Any)?.GetValue(target, null);
+    static List<object> Collect(UIManager manager) => ((IEnumerable)Call(Help, "Collect", manager)).Cast<object>().ToList();
+    static object Find(UIManager manager, InputScope owner, string id) =>
+        Collect(manager).Find(s => Get(s, "Owner") == owner && (string)Get(s, "ActionId") == id);
+    static void Focus(UIManager manager, Widget widget) => manager.SetFocus(widget, announce: false, exact: true);
+
+    static void Press(UIManager manager, Key key, bool ctrl = false, bool shift = false)
+    {
+        foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
+        {
+            var input = new InputEvent();
+            void Set(string name, object value) => typeof(InputEvent).GetProperty(name).GetSetMethod(true).Invoke(input, new[] { value });
+            Set("Key", key); Set("Ctrl", ctrl); Set("Shift", shift); Set("Phase", phase);
+            manager.Dispatch(input);
+        }
+        Frames(manager);
+    }
+
+    static void Frames(UIManager manager)
+    {
+        for (int i = 0; i < 3; i++) { Call(Lifecycle, "Tick"); manager.EndTick(); manager.BeginTick(); }
+    }
+
+    static void Type(UIManager manager, string text)
+    {
+        var input = new CharInputEvent();
+        typeof(CharInputEvent).GetProperty("Text").GetSetMethod(true).Invoke(input, new object[] { text });
+        manager.DispatchChar(input);
+    }
+
+    static string Query(UIManager manager)
+    {
+        var session = typeof(UIManager).GetProperty("TypeToFind", Any).GetValue(manager, null);
+        return (string)session.GetType().GetProperty("Query", Any).GetValue(session, null);
+    }
+
+    static InputBinding Binding(string id, Key key, Action action = null) =>
+        new InputBinding { Id = id, Key = key, Description = id, Action = e => { e.Prevent(); action?.Invoke(); } };
+
+    static void Set(InputBinding binding, string name, object value) => typeof(InputBinding).GetField(name).SetValue(binding, value);
+
+    public static string Run(string repository)
+    {
+        typeof(Plugin).GetField("Log", Any).SetValue(null, new ManualLogSource("InputHelpChecks"));
+        var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Any).GetValue(null);
+        tables["ui"] = ((Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json"))))
+            .ToDictionary(p => p.Key, p => (string)p.Value);
+        Message.LocalizationResolver = LocalizationManager.Get;
+        Collection();
+        FocusHelp();
+        var manager = new UIManager();
+        Call(List, "Initialize");
+        Running(manager);
+        Returning(manager);
+        Owners(manager);
+        Text(repository);
+        return "PASS: " + checks + " input binding collection, focus help, activation and focus return checks; no Unity or speech.";
+    }
+
+    static void Collection()
+    {
+        var manager = new UIManager();
+        var outer = new Panel("outer") { Label = "Outer" };
+        var root = outer.Add(new Panel("inner") { Label = "Inner" });
+        var button = root.Add(new Button("button") { Label = "Button" });
+        manager.Add(outer, announce: false);
+        Focus(manager, button);
+
+        var activate = Find(manager, button, "Activate");
+        Check(((IList)Get(activate, "Bindings")).Count == 2, "Enter and Space share one row");
+        Check((string)Call(List, "Describe", activate) == "Enter or Space: Activate", "Combined keys read as one action");
+
+        root.Bind(Binding("Parent", Key.F5));
+        Check(Find(manager, root, "Parent") != null, "A parent's shortcut is listed");
+        var gesture = manager.BindGesture(Binding("Gesture", Key.F5));
+        Check(Find(manager, null, "Gesture") != null && Find(manager, root, "Parent") == null, "A gesture overrides the focus path");
+        gesture.When = e => false;
+        Check(Find(manager, null, "Gesture") == null && Find(manager, root, "Parent") != null, "An inactive gesture leaves its key");
+        manager.UnbindGesture("Gesture");
+
+        var near = button.Bind(Binding("Near", Key.F5));
+        Check(Find(manager, button, "Near") != null && Find(manager, root, "Parent") == null, "The nearest control wins");
+        Widget target = null, current = null;
+        near.When = e => { target = e.Target; current = e.CurrentTarget; return false; };
+        Check(Find(manager, root, "Parent") != null && target == button && current == button, "When sees the same targets as real input");
+        near.When = null;
+        Set(near, "Available", (Func<bool>)(() => false));
+        Check(Find(manager, button, "Near") == null && Find(manager, root, "Parent") == null, "An unavailable action keeps its key");
+        Set(near, "PassThrough", true);
+        Check(Find(manager, button, "Near") == null && Find(manager, root, "Parent") != null, "A passed key reaches the parent");
+        Set(near, "Available", (Func<bool>)(() => throw new Exception("expected")));
+        Check(Find(manager, button, "Near") == null && Find(manager, button, "Activate") != null, "A failing check hides only its own shortcut");
+        button.Unbind("Near");
+
+        button.Bind(Binding("Near", Key.F5));
+        button.Enabled = false;
+        Check(Find(manager, button, "Near") == null && Find(manager, root, "Parent") == null, "A disabled control keeps its keys");
+        button.GetBinding("Near").AllowDisabled = true;
+        Check(Find(manager, button, "Near") != null, "AllowDisabled shortcuts stay listed");
+        button.Enabled = true;
+
+        outer.Bind(Binding("Outside", Key.F6));
+        manager.Bind(Binding("Manager", Key.F7));
+        Check(Find(manager, outer, "Outside") != null && Find(manager, manager, "Manager") != null, "Outer shortcuts are listed");
+        root.TrapInput = true;
+        Check(Find(manager, root, "Parent") == null && Find(manager, outer, "Outside") == null && Find(manager, manager, "Manager") == null,
+            "Collection stops at an input trap");
+        button.Unbind("Near");
+        Check(Find(manager, root, "Parent") != null, "The trapping control's own shortcuts are included");
+        root.TrapInput = false;
+
+        var dialog = new Dialog("dialog") { Label = "Dialog" };
+        var answer = dialog.Add(new Button("answer") { Label = "Answer" });
+        manager.Add(dialog, announce: false);
+        Focus(manager, answer);
+        Check(Find(manager, dialog, "Cancel") != null, "Escape is listed where it cancels");
+        dialog.BlockCancel();
+        int cancelled = 0;
+        dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.After) cancelled++; });
+        Check(Find(manager, dialog, "Cancel") == null && !dialog.Cancel() && cancelled == 0, "A blocked Escape does nothing and is not listed");
+        manager.Remove(dialog.Id, destroy: true, announce: false);
+
+        var edit = root.Add(new EditBox("edit") { Label = "Edit" });
+        root.Bind(Binding("Letter", Key.J));
+        Focus(manager, edit);
+        Check(Find(manager, root, "Letter") != null, "Letters reach the parent before editing");
+        edit.BeginEdit(silent: true);
+        Check(Find(manager, root, "Letter") == null && Find(manager, root, "Parent") != null, "Typing hides letter shortcuts only");
+        edit.Cancel();
+
+        ModInput.RegisterGameAction(Binding("ShortcutCheck", Key.F9));
+        button.BindGameAction("ShortcutCheck");
+        Focus(manager, button);
+        Check(Find(manager, button, "ShortcutCheck") != null, "Game action slots use the action ID");
+        ModInput.UnregisterGameAction("ShortcutCheck");
+        Check(Find(manager, button, "ShortcutCheck") == null, "Removed game actions are not listed");
+
+        var item = new TreeItem("plain") { Label = "Plain" };
+        var tree = root.Add(new Tree("tree"));
+        tree.Add(item);
+        Focus(manager, item);
+        Check(Find(manager, item, "Activate") == null && Find(manager, tree, "ToggleExpand") == null, "A plain row has no Enter action");
+        item.Add(new TreeItem("child") { Label = "Child" });
+        Check(Find(manager, tree, "ToggleExpand") != null, "A row with children can expand");
+        var tabs = root.Add(new TabControl("tabs"));
+        var page = tabs.AddPage("One");
+        page.Add(new Button("one") { Label = "One" });
+        Check(!(bool)typeof(TabControl).GetMethod("CanChangePage", Any).Invoke(tabs, null), "One tab cannot change page");
+        tabs.AddPage("Two");
+        Check((bool)typeof(TabControl).GetMethod("CanChangePage", Any).Invoke(tabs, null), "Two tabs can change page");
+    }
+
+    static void FocusHelp()
+    {
+        var manager = new UIManager();
+        var root = new Panel("special") { Label = "Panel" };
+        var button = root.Add(new Button("special:button") { Label = "Button" });
+        manager.Add(root, announce: false);
+        Focus(manager, button);
+        string Read() => (string)Call(List, "FocusHelp", manager);
+        Check(Read() == "Enter or Space: Activate", "The control's own keys are always read, without navigation: " + Read());
+        button.Bind(new InputBinding { Id = "Favorite", Key = Key.Enter, Ctrl = true, Description = "trinkets.toggle_favorite", Action = e => { } });
+        root.Bind(new InputBinding { Id = "Remove", Key = Key.Delete, Description = "trinkets.remove_favorite", Action = e => { } });
+        root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Description = "help.close", Action = e => { } });
+        Check(Read() == "Enter or Space: Activate\nControl+Enter: " + Loc.T("trinkets.toggle_favorite") + "\nDelete: " + Loc.T("trinkets.remove_favorite"),
+            "The control comes first, then its parents, without a plain Escape: " + Read());
+        root.GetBinding("Close").Unusual = true;
+        Check(Read().Contains(Loc.T("help.close")), "An unusual Escape is included");
+        button.DescribeActivation("logbook.toggle_tracking");
+        Check(Read().StartsWith("Enter or Space: " + Loc.T("logbook.toggle_tracking")), "Enter says what it does");
+        manager.BindGesture(Binding("Everywhere", Key.F6));
+        Check(!Read().Contains("F6"), "Gestures are left to the full list");
+
+        root.Unbind("Remove");
+        root.Unbind("Close");
+        var plain = root.Add(new Panel("plain:panel") { Label = "Plain" });
+        var tree = plain.Add(new Tree("plain:tree"));
+        var row = new TreeItem("plain:row") { Label = "Row" };
+        tree.Add(row);
+        Focus(manager, row);
+        Check(Read().Contains(Loc.T("action.expand")) && !Read().Contains(Loc.T("action.next_stop")),
+            "A plain row reads the keys of its tree: " + Read());
+        row.Add(new TreeItem("plain:child") { Label = "Child" });
+        Check(Read() == "Enter: " + Loc.T("action.toggle_expand"), "A row that expands says so: " + Read());
+
+        var view = new GameView("special:view");
+        root.Add(view);
+        ModInput.RegisterGameAction(Binding("ReadCheck", Key.F8));
+        ModInput.RegisterGameAction(Binding("MoveCheck", Key.F9));
+        Focus(manager, view);
+        Check(Read() == "F9: MoveCheck\nF8: ReadCheck", "Gameplay is read in group order: " + Read());
+        var scanned = view.AddChild(new Widget("special:scanner") { Label = "Scanned object" });
+        Focus(manager, scanned);
+        Check(manager.FocusedWidget == scanned && Read() == "F9: MoveCheck\nF8: ReadCheck", "The scanner and cursor are gameplay too");
+        ModInput.UnregisterGameAction("ReadCheck");
+        ModInput.UnregisterGameAction("MoveCheck");
+        Check(Read() == Loc.T("no_bindings"), "Having no input bindings says so: " + Read());
+    }
+
+    static Widget ListRoot(UIManager manager) => manager.Get("inputhelp");
+
+    static Widget Row(UIManager manager, string text)
+    {
+        var row = ListRoot(manager).Walk().First(w => w.GetLabel().EndsWith(text, StringComparison.Ordinal));
+        ((TreeItem)row.Parent).Expand(silent: true);
+        Focus(manager, row);
+        return row;
+    }
+
+    static void Running(UIManager manager)
+    {
+        int runs = 0, others = 0;
+        bool allowed = true;
+        var root = new Panel("run") { Label = "Run panel" };
+        var button = root.Add(new Button("run:button") { Label = "Button" });
+        var other = root.Add(new Button("run:other") { Label = "Other" });
+        var special = button.Bind(Binding("Special", Key.F5, () => runs++));
+        special.When = e => allowed;
+        manager.BindGesture(Binding("Everywhere", Key.F6, () => others++));
+        manager.Add(root, announce: false);
+        Focus(manager, button);
+
+        Press(manager, Key.H, ctrl: true);
+        Check(manager.ActiveRoot == ListRoot(manager) && ListRoot(manager) != null, "Ctrl+H opens the list");
+        Check(manager.FocusedWidget is TreeItem first && first.Expanded && first.GetLabel() == "Button", "The focused control comes first, expanded");
+        var titles = manager.FocusedWidget.Parent.Children.Select(c => c.GetLabel()).ToArray();
+        Check(titles.Last() == Loc.T("inputhelp.navigation") && Array.IndexOf(titles, Loc.T("inputhelp.everywhere")) == titles.Length - 2,
+            "Global shortcuts then navigation come last: " + string.Join(", ", titles));
+        Press(manager, Key.H, ctrl: true);
+        Check(ListRoot(manager) == null && manager.FocusedWidget == button, "Ctrl+H again returns");
+        Press(manager, Key.H, ctrl: true);
+        Press(manager, Key.Escape);
+        Check(ListRoot(manager) == null && manager.FocusedWidget == button, "Escape returns");
+
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": Special");
+        Press(manager, Key.Enter);
+        Check(runs == 1 && ListRoot(manager) == null && manager.FocusedWidget == button, "Enter runs the shortcut once and returns");
+
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": Special");
+        allowed = false;
+        Press(manager, Key.Enter);
+        Check(runs == 1 && manager.FocusedWidget == button, "A shortcut that stopped working is not run");
+        allowed = true;
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": Special");
+        button.Label = "Changed";
+        Press(manager, Key.Enter);
+        Check(runs == 1, "A changed control is refused");
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": Everywhere");
+        root.Remove(button, destroy: true);
+        Press(manager, Key.Enter);
+        Check(others == 1 && manager.FocusedWidget == other, "Global shortcuts still run after the control is removed");
+
+        var view = root.Add(new GameView("run:view"));
+        int moved = 0;
+        var phases = new List<string>();
+        ModInput.RegisterGameAction(Binding("MoveCheck", Key.F8, () => moved++));
+        var held = Binding("MoveHeld", Key.F9);
+        held.Phase = InputPhase.Change;
+        held.Action = e => phases.Add(e.Phase + ":" + e.IsTap);
+        ModInput.RegisterGameAction(held);
+        Focus(manager, view);
+        Press(manager, Key.H, ctrl: true);
+        Check(manager.FocusedWidget.GetLabel() == Loc.T("inputhelp.group.movement"), "Gameplay shortcuts are grouped");
+        var all = ListRoot(manager).Walk().Select(w => w.GetLabel()).ToArray();
+        Check(all.Length > 0 && all.GroupBy(text => text).All(g => g.Count() == 1 || !g.Key.Contains(": ")), "Gameplay lists each shortcut once");
+        Row(manager, ": MoveCheck");
+        Press(manager, Key.Enter);
+        Check(moved == 1 && ListRoot(manager) == null && manager.FocusedWidget == view, "Enter runs a gameplay binding once and returns");
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": MoveHeld");
+        Press(manager, Key.Enter);
+        Check(string.Join(",", phases) == "Press:True,Release:True", "A held key gets one whole tap: " + string.Join(",", phases));
+        var scanned = view.AddChild(new Widget("run:scanner") { Label = "Scanned object" });
+        Focus(manager, scanned);
+        Press(manager, Key.H, ctrl: true);
+        Check(manager.FocusedWidget.GetLabel() == Loc.T("inputhelp.group.movement"), "Shortcuts are grouped after scanning");
+        Row(manager, ": MoveCheck");
+        Press(manager, Key.Enter);
+        Check(moved == 2 && ListRoot(manager) == null, "They also run after scanning");
+        Focus(manager, scanned);
+        Press(manager, Key.H, ctrl: true);
+        Row(manager, ": MoveCheck");
+        view.RemoveChild(scanned, destroy: true);
+        Focus(manager, view);
+        Focus(manager, ListRoot(manager).Walk().First(w => w.GetLabel().EndsWith(": MoveCheck", StringComparison.Ordinal)));
+        Press(manager, Key.Enter);
+        Check(moved == 3 && manager.FocusedWidget == view, "They run when focus returns to the game view instead");
+        ModInput.UnregisterGameAction("MoveCheck");
+        ModInput.UnregisterGameAction("MoveHeld");
+        manager.Remove(root.Id, destroy: true, announce: false);
+    }
+
+    static void Returning(UIManager manager)
+    {
+        var root = new Panel("return") { Label = "Return" };
+        var edit = root.Add(new EditBox("return:edit") { Label = "Edit" });
+        var always = root.Add(new EditBox("return:always") { Label = "Always", AlwaysEdit = true });
+        var drop = root.Add(new Dropdown("return:drop", new[] { new DropdownOption { Id = "a", Label = "A" }, new DropdownOption { Id = "b", Label = "B" } }) { Label = "Drop" });
+        var list = root.Add(new ListWidget("return:list") { Label = "List" });
+        var apple = list.Add(new Button("apple") { Label = "Apple" });
+        var pear = list.Add(new Button("pear") { Label = "Pear" });
+        manager.Add(root, announce: false);
+
+        Focus(manager, edit);
+        edit.BeginEdit(silent: true);
+        Type(manager, "abc");
+        Press(manager, Key.LeftArrow);
+        Press(manager, Key.H, ctrl: true);
+        Press(manager, Key.Escape);
+        Check(edit.IsEditing && edit.Buffer == "abc" && edit.Cursor == 2 && manager.FocusedWidget == edit, "Help keeps an edit and its cursor");
+        Focus(manager, apple);
+        Check(!edit.IsEditing && edit.Buffer == "", "Ordinary focus changes still cancel an edit");
+
+        Focus(manager, always);
+        Type(manager, "xy");
+        Press(manager, Key.LeftArrow);
+        Press(manager, Key.H, ctrl: true);
+        Check(always.Text == "", "Help does not commit text");
+        Press(manager, Key.Escape);
+        Check(always.Buffer == "xy" && always.Cursor == 1, "An always-editing box keeps its cursor");
+
+        Focus(manager, drop);
+        Press(manager, Key.Enter);
+        Check(drop.IsOpen, "The dropdown opens");
+        var option = manager.FocusedWidget;
+        Press(manager, Key.H, ctrl: true);
+        Check(drop.IsOpen, "Help leaves the dropdown open");
+        Press(manager, Key.Escape);
+        Check(drop.IsOpen && manager.FocusedWidget == option, "Help returns to the same option");
+        Press(manager, Key.Escape);
+
+        Focus(manager, apple);
+        Type(manager, "pe");
+        Check(manager.FocusedWidget == pear && Query(manager) == "pe", "Search starts: " + manager.FocusedWidget?.Id + ", " + Query(manager));
+        Press(manager, Key.H, ctrl: true);
+        Type(manager, "b");
+        Press(manager, Key.H, ctrl: true);
+        Check(ListRoot(manager) == null && manager.FocusedWidget == pear && Query(manager) == "pe", "Searching in help keeps the search beneath it");
+        Press(manager, Key.Escape);
+        Check(Query(manager) == "", "Escape still clears the returned search");
+        manager.Remove(root.Id, destroy: true, announce: false);
+    }
+
+    static void Owners(UIManager manager)
+    {
+        var root = new Panel("owner") { Label = "Owner" };
+        root.Add(new Button("owner:button") { Label = "Button" });
+        root.Layer = float.NegativeInfinity;
+        manager.Add(root, announce: false);
+        var help = (Panel)Call(Overlay, "Create", manager, "help-check", "help.title");
+        help.Add(new Button("help-check:button") { Label = "Help button" });
+        manager.Add(help, announce: false);
+        Check(help.GetLayer() == 0 && help.TrapInput && manager.ActiveRoot == help, "Help opens above the game view and traps input");
+        Check(Call(Overlay, "Owner", manager) == root, "Help is never its own owner");
+        var popup = new Panel("popup") { Label = "Popup", Layer = 5 };
+        popup.Add(new Button("popup:button") { Label = "Popup button" });
+        manager.Add(popup, announce: false);
+        Call(Overlay, "BringToFront", manager, help);
+        Check(help.GetLayer() == 6 && manager.ActiveRoot == help, "Covered help comes to the front");
+        Check(Call(Overlay, "Owner", manager) == popup, "The owner is the highest ordinary screen");
+        manager.Remove(popup.Id, destroy: true, announce: false);
+
+        Press(manager, Key.H, ctrl: true);
+        Check(manager.ActiveRoot == ListRoot(manager), "The list opens over Help");
+        var old = ListRoot(manager);
+        Call(Overlay, "BringToFront", manager, help);
+        Press(manager, Key.H, ctrl: true);
+        Check(old.Destroyed && manager.ActiveRoot == ListRoot(manager), "A covered list is replaced");
+        manager.Remove(help.Id, destroy: true, announce: false);
+        Frames(manager);
+        Check(ListRoot(manager) == null && manager.ActiveRoot == root, "The list closes with its owner");
+        manager.Remove(root.Id, destroy: true, announce: false);
+    }
+
+    static void Text(string repository)
+    {
+        Check((string)Call(List, "GameplayGroup", "CursorMove") == "movement" && (string)Call(List, "GameplayGroup", "CursorNorth") == "cursor"
+            && (string)Call(List, "GameplayGroup", "ReadMovementAnchor") == "movement" && (string)Call(List, "GameplayGroup", "ReadHealth") == "readouts"
+            && (string)Call(List, "GameplayGroup", "Unknown") == "other", "Gameplay actions have sensible groups");
+        foreach (string group in (string[])List.GetField("GameplayGroups", Any).GetValue(null))
+            Check(Loc.Has("inputhelp.group." + group), "Gameplay group has a name: " + group);
+        foreach (string file in new[] { "Container", "TabControl", "Tree", "SubMenu", "Dialog", "Grid", "DataTable", "Dropdown", "EditBox", "Values", "Basic" })
+        {
+            string path = Path.Combine(repository, "src/UI/Widgets/" + file + ".cs");
+            Check(File.Exists(path), "Widget source exists: " + file);
+            foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(path), "\"(action\\.[a-z_]+)\""))
+                Check(Loc.Has(match.Groups[1].Value), "Action has a name: " + match.Groups[1].Value);
+        }
+        foreach (string id in new[] { "Up", "Down", "Left", "Right", "First", "Last", "RowFirst", "RowLast", "TableFirst", "TableLast", "PreviousColumn", "NextColumn" })
+            Check(Loc.Has("action.table." + id), "Table action has a name: " + id);
+
+        var manager = new UIManager();
+        manager.BindGesture(new InputBinding { Id = "Help.Open", Key = Key.F11, Description = "help.open", Action = e => { } });
+        var screen = Mod.GetType("InkboundAccess.Screens.HelpScreen");
+        ModInput.RegisterGameAction(new InputBinding { Id = "ConflictCheck", Key = Key.F10, AlternateKey = Key.F11, Description = "stats.open", Action = e => { } });
+        string conflict = (string)Call(screen, "Conflicts", manager);
+        Check(conflict.Contains("F11") && conflict.Contains(Loc.T("help.open")) && conflict.Contains(Loc.T("stats.open")),
+            "A conflict in either slot names the key, its new use and the action: " + conflict);
+        ModInput.UnregisterGameAction("ConflictCheck");
+        Check(string.IsNullOrEmpty((string)Call(screen, "Conflicts", manager)), "Nothing is reported without a conflict");
+    }
+}

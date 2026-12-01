@@ -155,15 +155,15 @@ cues, including both pointers, the entry/leave sounds, the aura chimes and cente
 Team-wide warnings retain their two-note cue, do not offer escape directions and follow overall
 hazard Enabled/Volume preferences independently of the guidance mode.
 
-## Prologue explanation
+## Tutorial
 
-The second-combat Area attacks dialog introduces these sounds in separate readable
-rows. It describes the configured outside and inside guidance modes, the enabled
-or disabled continuous inside sound, and the whole-feature disabled state. It also
-explains entry/leave cues for combined coverage, character/cursor following and the
-lack of an exit pulse when no clear area is found within range. Existing Shift+C and
-Ctrl+F2 controls and the F12 Audio glossary are included. No sound is automatically
-previewed over the explanation, and there is no required audio exercise.
+The Hazard audio tutorial opens directly after Area attacks. It describes only the sounds that
+are turned on. It always describes the enter and leave sounds, according to Stacked hazard
+sounds, then gives the hazard audio key and where to find the Audio glossary. The inside sound is
+called a thrum, to keep it distinct from the outside sizzles. If hazard audio is off, the tutorial
+says what it's for and gives the key that turns it on. Each description is followed by buttons
+that play its sounds. No sound plays automatically, and there is no exercise. See [Tutorials](tutorials.md).
+
 ## Saved configuration
 
 Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:

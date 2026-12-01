@@ -31,21 +31,17 @@ Setup naming, display-name changes, redemption, chat, feedback and appearance he
 read their character limits from their corresponding native input field; zero means unlimited.
 The same limit applies to typing and paste, including selection replacement.
 
-During the first combat's short movement lesson, the current Read movement binding
-(default R) advances to anchor return. The current Return to anchor binding (default
-Alt+R), followed by confirmed native anchor position, releases the temporary gate on
-casting, consumables and pickups. End turn stays gated until the first confirmed
-binding use; selecting or aiming alone does not count. Readouts and return requests count on
-initial presses; holding a key does not complete another step. See [Tutorials](tutorials.md).
+During the prologue's first fight, End turn is blocked on the first turn until a binding is
+used. Selecting or aiming one doesn't count. Nothing else is blocked. See [Tutorials](tutorials.md).
 
-Tutorial Continue adds the practice objective to the existing Events log and speaks
-it according to normal Progression/Self output settings. Alt+Left/Right selects
-Events; Alt+Up/Down reviews entries and Alt+End reaches the latest event. Objectives
-remain in chronological history. No tutorial-specific shortcut is added.
-See [Tutorials](tutorials.md).
+Objectives are added to Events and spoken according to the Progression/Self output settings.
+Each starts with "Tutorial objective". O (`ReadTrackedQuests`) repeats the current one.
+
+F11 opens Help, Ctrl+H lists and runs the input bindings available now, and Shift+F1 reads the focused
+control's. All three are fixed. See [Help and input bindings](help.md).
 
 F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
-Audio glossary and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
+Audio glossary, Help and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
 an active search before cancelling the current dropdown or closing the panel. Closing restores
 the previous focus. Holding F12 does not
 reopen or duplicate the panel. The Controls branch supports immediate rebinding, unbinding and
@@ -194,7 +190,7 @@ when the game allows it.
 
 The [Party tree](party-hud.md) follows Equipment in Tab order. Right/Left expand teammate builds;
 your own entry expands into [Tracked quests](objectives.md). Enter on a tracked quest opens it in
-Logbook. O in gameplay (`ReadTrackedQuests`) reads current tracked quest names, objectives and progress/statuses
+Logbook. O in gameplay (`ReadTrackedQuests`) reads the tutorial objective during the guided prologue, then tracked quest names, objectives and progress/statuses
 without moving focus; held repeats do not read again. Enter on a teammate or their build descendants opens their native
 actions list. Escape returns to gameplay, or closes an actions/invitation popup. Invite players
 and Cancel matchmaking follow the members when native controls are available. Invitation lists

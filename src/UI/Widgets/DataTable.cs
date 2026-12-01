@@ -55,6 +55,7 @@ namespace InkboundAccess.UI.Widgets
                 Bind(new InputBinding
                 {
                     Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                    Available = () => Table.HasRowActivationSubscribers, PassThrough = true,
                     Action = e => { if (Activate(e)) e.Prevent(); },
                 });
         }
@@ -107,7 +108,7 @@ namespace InkboundAccess.UI.Widgets
                 foreach (var key in new[] { Key.Enter, Key.Space })
                     Bind(new InputBinding
                     {
-                        Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                        Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = rowIndex == 0 ? "action.sort" : "action.activate",
                         Action = e => { if (Activate(e)) e.Prevent(); },
                     });
             Listen(OnFocus, e =>
@@ -249,7 +250,10 @@ namespace InkboundAccess.UI.Widgets
         private void BindMove(string id, Key key, bool shift, bool ctrl, int direction, Func<int, bool> move) => Bind(new InputBinding
         {
             Id = id, Key = key, Shift = shift, Ctrl = ctrl,
-            Description = direction == -1 ? "action.previous_item" : "action.next_item",
+            Description = "action.table." + id,
+            // Header keys are not standard, so focus help includes them.
+            Group = id.EndsWith("Column", StringComparison.Ordinal) ? null : InputBindingGroups.Navigation,
+            Available = () => !id.EndsWith("Column", StringComparison.Ordinal) || FocusedCell() != null, PassThrough = true,
             Action = e => { if ((!shift && !ctrl && (key == Key.UpArrow || key == Key.DownArrow)
                 && Manager?.TypeToFind.Navigate(this, direction) == true) || move(direction)) e.Prevent(); },
         });

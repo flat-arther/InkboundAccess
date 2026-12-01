@@ -36,8 +36,11 @@ namespace InkboundAccess.Screens
                     try
                     {
                         var entries = Collect();
-                        ScreenReader.Say(entries.Count == 0 ? Loc.T("quests.empty")
-                            : Message.Join("\n", entries.Select(entry => Message.Raw(entry.Label)).ToArray()).Resolve());
+                        string objective = ModTutorialScreen.CurrentObjective;
+                        var lines = entries.Select(entry => Message.Raw(entry.Label));
+                        if (!string.IsNullOrEmpty(objective)) lines = new[] { Message.Raw(objective) }.Concat(lines);
+                        var readout = Message.Join("\n", lines.ToArray());
+                        ScreenReader.Say(readout.IsEmpty ? Loc.T("quests.empty") : readout.Resolve());
                     }
                     catch (Exception error) { Plugin.Log.LogError($"[TrackedQuests] {error}"); }
                 },

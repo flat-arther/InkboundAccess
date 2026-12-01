@@ -637,17 +637,7 @@ public static class RefreshChecks
         var dialog = Dialog.Make("default", "", new[] { text }, new[] { accept, cancel });
         dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); cancelled++; } });
         manager.Add(dialog, announce: false, focusTarget: text);
-        void Tap(Key key)
-        {
-            foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
-            {
-                var input = new InputEvent();
-                typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-                typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
-                manager.Dispatch(input);
-            }
-            manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
-        }
+        void Tap(Key key) => Press(manager, key);
         Tap(Key.Enter);
         Check(accepted == 1 && cancelled == 0 && manager.FocusedWidget == text,
             "Enter on text must bubble to the affirmative dialog default without moving focus");
@@ -674,30 +664,72 @@ public static class RefreshChecks
         info.Destroy();
     }
 
+    private static void Press(UIManager manager, Key key)
+    {
+        foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
+        {
+            var input = new InputEvent();
+            typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+            typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            manager.Dispatch(input);
+        }
+        manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
+    }
+
     private static void CheckTutorialRows()
     {
         var content = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.TutorialDialogContent", true);
         var create = content.GetMethod("Create", BindingFlags.Static | BindingFlags.NonPublic);
         var refresh = content.GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic);
-        var rows = (StaticText[])create.Invoke(null, new object[] { "tutorial-rows", "Purpose\n\nFirst control\nSecond control" });
+        var rowType = content.Assembly.GetType("InkboundAccess.Screens.TutorialRow", true);
+        var toneType = content.Assembly.GetType("InkboundAccess.Screens.PreviewTone", true);
+        var text = rowType.GetMethod("Text", BindingFlags.Static | BindingFlags.NonPublic);
+        var sound = rowType.GetMethod("Sound", BindingFlags.Static | BindingFlags.NonPublic);
+        // Lines starting with * are sounds.
+        object Rows(string lines)
+        {
+            var list = (System.Collections.IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(rowType));
+            foreach (string line in lines.Split('\n'))
+                if (line.StartsWith("*"))
+                    list.Add(sound.Invoke(null, new object[] { line.Substring(1), line.Substring(1), System.Linq.Expressions.Expression.Lambda(
+                        typeof(Func<>).MakeGenericType(toneType.MakeArrayType()),
+                        System.Linq.Expressions.Expression.NewArrayInit(toneType)).Compile() }));
+                else foreach (var row in (System.Collections.IEnumerable)text.Invoke(null, new object[] { line })) list.Add(row);
+            return list;
+        }
+        var rows = (Widget[])create.Invoke(null, new[] { "tutorial-rows", Rows("Purpose\n\nFirst control\nSecond control") });
         Check(rows.Length == 3 && rows[1].Label.Get() == "First control", "Tutorial explanations are separate readable rows");
         var continueButton = new Button("tutorial-rows:continue");
         var dialog = Dialog.Make("tutorial-rows", "Screen name", rows, new[] { continueButton });
         var manager = new UIManager();
         manager.Add(dialog, announce: false, focusTarget: rows[1]);
         var buttons = dialog.ButtonRow;
-        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control\nSecond control" });
+        refresh.Invoke(null, new[] { dialog, Rows("Purpose\nUpdated control\nSecond control") });
         Check(dialog.GetContent()[1] == rows[1] && rows[1].Label.Get() == "Updated control",
             "Tutorial refresh updates existing text rows in place");
         Check(manager.FocusedWidget == rows[1] && dialog.ButtonRow == buttons && dialog.DefaultAction == continueButton,
             "Tutorial text refresh retains focus and Continue");
-        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control\nSecond control\nAnother control" });
+        refresh.Invoke(null, new[] { dialog, Rows("Purpose\nUpdated control\nSecond control\nAnother control") });
         Check(dialog.GetContent().Count == 4 && dialog.Children[4] == buttons && dialog.GetContent()[0] == rows[0],
             "Additional explanation rows precede the unchanged button row");
+        refresh.Invoke(null, new[] { dialog, Rows("Purpose\n*north\n*south\nUpdated control") });
+        var south = dialog.GetContent()[2];
+        Check(dialog.GetContent().Count == 4 && dialog.GetContent()[1] is Button && south is Button
+            && dialog.GetContent()[3] == rows[1] && dialog.Children[4] == buttons && manager.FocusedWidget == rows[1],
+            "Sound previews follow their text without replacing it or moving focus");
+        bool played = false, continued = false;
+        ((Button)south).OnActivation.Subscribe(e => { if (e.When == EventWhen.Before) { played = true; e.Prevent(); } });
+        continueButton.OnActivation.Subscribe(e => continued = true);
+        manager.SetFocus(south, announce: false);
+        Press(manager, Key.Enter);
+        Check(played && !continued && manager.ActiveRoot == dialog, "Enter plays a focused preview without pressing Continue");
+        refresh.Invoke(null, new[] { dialog, Rows("Purpose\n*south\nUpdated control") });
+        Check(manager.FocusedWidget == south && dialog.GetContent()[1] == south && dialog.GetContent()[2] == rows[1],
+            "Removing a sound that was turned off keeps the focused preview");
         var cover = new Panel("tutorial-cover") { Layer = 1000 };
         var close = cover.Add(new Button("tutorial-cover:close"));
         manager.Add(cover, announce: false, focusTarget: close);
-        refresh.Invoke(null, new object[] { dialog, "Purpose\nUpdated control" });
+        refresh.Invoke(null, new[] { dialog, Rows("Purpose\nUpdated control") });
         Check(manager.FocusedWidget == close && dialog.GetContent().Count == 2,
             "Refreshing covered tutorial content does not steal focus");
         manager.Remove(cover.Id, destroy: true, announce: false);

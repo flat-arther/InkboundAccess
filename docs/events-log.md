@@ -2,8 +2,8 @@
 
 Tutorial objectives are concise Progression/Self events. They speak according to
 the usual output settings and remain in chronological history without special
-pinning, replacement or retention. Full dialog text and first-use explanations
-are not copied into Events. See [Tutorials](tutorials.md).
+pinning, replacement or retention. Tutorial text is not copied into Events; reread it in
+[Help](help.md) with F11. See [Tutorials](tutorials.md).
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.

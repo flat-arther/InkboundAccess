@@ -138,7 +138,7 @@ namespace InkboundAccess.Screens
                 Widget.Listen(Widget.OnFocus, e =>
                 {
                     // Dropdown silently closes itself on focus loss, so OnClosed is not emitted there.
-                    if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave)
+                    if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave && !e.OpensHelp)
                         Guard(id + " leave", game.Close);
                 });
                 Sync();

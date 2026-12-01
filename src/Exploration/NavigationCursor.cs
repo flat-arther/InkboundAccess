@@ -63,6 +63,8 @@ namespace InkboundAccess.Exploration
         private static readonly float[] NextCursorStep = new float[4];
         private static readonly bool[] Walking = new bool[4];
         private static readonly Key[] WalkKeys = new Key[4];
+        private const float WalkTap = .1f;
+        private static readonly float[] WalkTapEnd = new float[4];
         public static FixVec2 Position { get; private set; }
         public static bool FollowCursor => Aiming && _followCursorWhileAiming.Value
             ? _aimFollowOverride ?? true : _followCursor;
@@ -211,7 +213,7 @@ namespace InkboundAccess.Exploration
                 Announce(Message.Join("\n", Message.Raw(Loc.T(_polar.Value ? "nav.cursor_polar" : "nav.cursor_grid")),
                     Message.MaybeRaw(origin)).Resolve());
             }, shift: true, combatOnly: true);
-            Bind("CursorMove", Key.Backspace, () => Travel());
+            Bind("CursorMove", Key.Backspace, () => Travel(), available: () => !Aiming);
             Bind("WorldConfirm", Key.Enter, Confirm);
             ModInput.RegisterGameAction(new InputBinding
             {
@@ -262,36 +264,40 @@ namespace InkboundAccess.Exploration
                     Action = e =>
                     {
                         e.Prevent();
-                        if (e.IsRepeat) return;
+                        // Tick ends a tap run from the input binding list.
+                        if (e.IsRepeat || (e.IsTap && e.Phase == InputPhase.Release)) return;
+                        WalkTapEnd[direction] = e.IsTap ? Time.unscaledTime + WalkTap : 0;
                         Walking[direction] = e.Phase == InputPhase.Press;
                         WalkKeys[direction] = e.Key;
                         if (Walking[direction]) ScannerMovement.Clear();
                     },
                 });
             }
-            Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false));
-            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true);
+            Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false), available: () => InCombat);
+            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true, available: () => InCombat);
             Bind("ReadTurn", Key.T, TurnStatus.Read);
             PlayerReadouts.Initialize();
-            Bind("ReadMovementAnchor", Key.R, MovementAnchor.Read, shift: true);
-            Bind("ReturnMovementAnchor", Key.R, MovementAnchor.Return, alt: true);
+            Bind("ReadMovementAnchor", Key.R, MovementAnchor.Read, shift: true, available: () => MovementAnchor.CanRead);
+            Bind("ReturnMovementAnchor", Key.R, MovementAnchor.Return, alt: true, available: () => MovementAnchor.CanReturn);
             Bind("WorldEndTurn", Key.Space, () =>
             {
                 ScannerMovement.Clear();
                 HudMenu.ToggleTurn();
-            }, ctrl: true);
+            }, ctrl: true, available: () => HudMenu.CanToggleTurn);
             ModInput.Reset.Subscribe(e => ClearMotion());
             UIManager.Instance.OnFocusChanged.Subscribe(e => { if (!GameViewScreen.View.HasFocus) ClearMotion(); });
             if (Plugin.Audio != null) Plugin.Audio.Listener = ModListenerPosition;
         }
 
-        private static void Bind(string id, Key key, Action action, bool shift = false, bool ctrl = false, bool repeats = false, bool combatOnly = false, bool alt = false)
+        private static void Bind(string id, Key key, Action action, bool shift = false, bool ctrl = false, bool repeats = false, bool combatOnly = false, bool alt = false,
+            Func<bool> available = null)
         {
             ModInput.RegisterGameAction(new InputBinding
             {
                 Id = id, Key = key, Shift = shift, Ctrl = ctrl, Alt = alt, Phase = InputPhase.Press, AllowRepeat = repeats,
                 Description = "nav.action." + id,
                 When = e => WorldModel.Available,
+                Available = () => (!combatOnly || InCombat) && (available == null || available()),
                 Action = e =>
                 {
                     e.Prevent();
@@ -373,7 +379,7 @@ namespace InkboundAccess.Exploration
             }
             FollowPlayer();
             for (int i = 0; i < Walking.Length; i++)
-                if (Walking[i] && !ModInput.IsPressed(WalkKeys[i])) Walking[i] = false;
+                if (Walking[i] && !ModInput.IsPressed(WalkKeys[i]) && Time.unscaledTime >= WalkTapEnd[i]) Walking[i] = false;
             if (!Active) { ClearMotion(); Plugin.Audio?.ClearQueued("ObjectEnter"); return; }
             for (int i = 0; i < CursorHeld.Length; i++)
                 if (CursorHeld[i] && !ModInput.IsPressed(CursorKeys[i])) CursorHeld[i] = false;

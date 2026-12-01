@@ -75,7 +75,7 @@ namespace InkboundAccess.Screens
             Id = "SkipCinematic:" + key,
             Key = key,
             Phase = InputPhase.Press, AllowRepeat = false,
-            Description = "cinematic.skip",
+            Description = "cinematic.skip", Unusual = true, Available = () => !_skipRequested && CanSkip(),
             Action = e =>
             {
                 e.Prevent();

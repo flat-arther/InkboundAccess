@@ -9,7 +9,7 @@ it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
 restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
 
-The panel contains one treeview followed by two buttons: Audio glossary and Reset settings.
+The panel contains one treeview followed by three buttons: Audio glossary, [Help](help.md) and Reset settings.
 Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
 tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
 Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
@@ -128,6 +128,7 @@ Enter/Space plays a short centered preview; Escape returns to the glossary butto
 Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
 Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
 on closure or application focus loss. They do not change live cue volumes or sonar emitters.
+`SoundPreview` plays these and the [tutorial](tutorials.md) previews.
 
 Category rows have short descriptions of the settings they contain. Object sonar remains a
 subtree under Audio cues, while UI settings remain flat apart from Roles.

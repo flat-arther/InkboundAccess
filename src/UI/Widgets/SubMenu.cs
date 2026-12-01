@@ -22,10 +22,10 @@ namespace InkboundAccess.UI.Widgets
                 var when = binding.When;
                 binding.When = e => Expanded && (when == null || when(e));
             }
-            Bind(new InputBinding { Id = "Enter:Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open", Action = e => { if (Enter()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Enter:Right", Key = Key.RightArrow, Description = "action.open", Action = e => { if (Enter()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Leave:Left", Key = Key.LeftArrow, Description = "action.collapse", Action = e => { if (Collapse()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Leave:Escape", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.collapse", Action = e => { if (Collapse()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Enter:Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open", Available = () => IsFocused && !Expanded && !IsLeaf(), PassThrough = true, Action = e => { if (Enter()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Enter:Right", Key = Key.RightArrow, Description = "action.open", Available = () => IsFocused && !Expanded && !IsLeaf(), PassThrough = true, Action = e => { if (Enter()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Leave:Left", Key = Key.LeftArrow, Description = "action.collapse", Available = () => Expanded, PassThrough = true, Action = e => { if (Collapse()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Leave:Escape", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.collapse", Available = () => Expanded, PassThrough = true, Action = e => { if (Collapse()) e.Prevent(); } });
         }
 
         public bool Expanded { get; private set; }

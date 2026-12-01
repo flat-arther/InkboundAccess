@@ -26,12 +26,8 @@ markers have footprint details but no affected-unit claim. No coverage says No a
 This explicit read does not move the cursor or consume automatic transitions. While aiming,
 the same action retains the binding preview. Rebind it through F12 > Controls.
 
-The guided first combat briefly requires R to read movement, then Alt+R to return
-to the anchor. Trying a position is optional; an accepted return while already at
-the anchor counts. Casting, consumables, item pickups and End turn give a tutorial
-reminder until return is confirmed. Casting and item actions then become available;
-End turn waits for the first confirmed binding use. Scanning, walking, selecting
-bindings, aiming and previews remain available. See [Tutorials](tutorials.md).
+The prologue's first fight explains Movement and its anchor right after the introduction to
+combat. It doesn't restrict movement or require a movement exercise. See [Tutorials](tutorials.md).
 
 Player names under the cursor append typing, sending feedback or disconnected
 when the native world flags apply, matching scanner name readouts. K repeats the

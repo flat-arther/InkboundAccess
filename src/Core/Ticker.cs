@@ -30,6 +30,7 @@ namespace InkboundAccess
             Run(Speech.ScreenReader.Tick, "speech-detection");
             Run(StartupAnnouncement.Tick, "startup-announcement");
             Run(Screens.ModSettingsScreen.Tick, "mod-settings");
+            Run(Screens.SoundPreview.Tick, "sound-preview");
             Run(Screens.CreditsScreen.Tick, "credits");
             Run(Exploration.Scanner.Tick, "scanner");
             Run(Exploration.NavigationCursor.Tick, "navigation");

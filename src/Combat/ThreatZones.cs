@@ -21,8 +21,10 @@ namespace InkboundAccess.Combat
             internal FixVec2 Target;
             internal HazardShape Shape;
             internal bool TeamWide => Intent.Ability.GetTargetInfo().GetRangeMode() == RangeMode.TeamImmediate;
-            internal bool Ground => Unit != null && (Unit.IsGroundGunk || Unit.IsCombatZoneBlight);
+            internal bool Ground => IsGround(Unit);
         }
+
+        internal static bool IsGround(Data.UnitData unit) => unit != null && (unit.IsGroundGunk || unit.IsCombatZoneBlight);
 
         private static Data.UnitData Unit(EntityHandle owner, WorldState.IReadonly world)
         {
@@ -68,7 +70,7 @@ namespace InkboundAccess.Combat
                     || units.GetIsDead(owner) || units.IsPreSpawned(owner) || units.GetIsDespawned(owner)
                     || units.GetIsUnitSuspended(owner)) continue;
                 var data = Unit(owner, world);
-                bool ground = data != null && (data.IsGroundGunk || data.IsCombatZoneBlight);
+                bool ground = IsGround(data);
                 if (!ground && (!units.GetTeam(owner).HasFlag(Team.Enemy)
                     || !app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(owner, out var viewer)
                     || !WorldModel.IsVisible(viewer))) continue;

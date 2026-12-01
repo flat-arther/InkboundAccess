@@ -22,13 +22,9 @@ use are provided by the separate [Equipment HUD](equipment-hud.md).
 
 ## Vestige extraction and modification
 
-The first ready Vestige Extractor selection opens a combined concept/control
-tutorial. It explains that extraction consumes the vestige, ends its own stats
-and effects, frees its slot and retains twice each set contribution for the rest
-of the run. A one-point-to-two-points example distinguishes retained set points
-from the removed item's benefits. Remaining rows introduce the tree, focused set
-details, immediate activation and available cancellation. This lesson is specific
-to native double-set extraction, with independent persistent acknowledgement.
+Modifications that destroy a vestige, including the Vestige Extractor, end the panel title with
+"Enter destroys the selected vestige immediately". It is read every time the panel opens, even
+when descriptions are off. There is no separate tutorial.
 
 The modification panel uses the game's action instruction as its title, followed by a vestige
 tree and Cancel. There is no incoming item row. Equipped vestiges use the same inventory order,

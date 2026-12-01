@@ -150,6 +150,8 @@ namespace InkboundAccess.UI
 
         public void UnbindGesture(string id) => _gestures.RemoveAll(b => b.Id == id);
 
+        internal IReadOnlyList<InputBinding> Gestures => _gestures;
+
         internal bool IsGestureChord(InputEvent input) => _gestures.Any(b => b.MatchesChord(input));
 
         // Queue.
@@ -844,45 +846,6 @@ namespace InkboundAccess.UI
 
         public bool ReadPath() => SpeakPath(_currentPath, 0);
 
-        /// <summary>Bindings reachable from the focus path, nearest first, then gestures; shadowed chords removed.</summary>
-        public List<InputBinding> GetEffectiveBindings()
-        {
-            var bindings = new List<InputBinding>();
-            var seen = new HashSet<string>();
-            void Add(InputBinding binding)
-            {
-                var key = $"{binding.Key}:{binding.Phase}:{binding.Shift}{binding.Ctrl}{binding.Alt}{binding.Gui}";
-                if (seen.Add(key)) bindings.Add(binding);
-            }
-            var scopes = new List<InputScope> { this };
-            scopes.AddRange(_currentPath);
-            for (int i = scopes.Count - 1; i >= 0; i--)
-            {
-                foreach (var binding in scopes[i].GetBindings()) Add(binding);
-                if (scopes[i].TrapInput) break;
-            }
-            foreach (var binding in _gestures) Add(binding);
-            return bindings;
-        }
-
-        public string BuildBindingHelp()
-        {
-            var parts = new List<string>();
-            foreach (var binding in GetEffectiveBindings())
-            {
-                if (binding.Description == null) continue;
-                var keys = new List<string>();
-                if (binding.Ctrl) keys.Add(Loc.T("key.Ctrl"));
-                if (binding.Shift) keys.Add(Loc.T("key.Shift"));
-                if (binding.Alt) keys.Add(Loc.T("key.Alt"));
-                if (binding.Gui) keys.Add(Loc.T("key.Gui"));
-                keys.Add(KeyName(binding.Key));
-                var description = Loc.Has(binding.Description) ? Loc.T(binding.Description) : binding.Description;
-                parts.Add(Loc.T("binding_help", new { keys = string.Join("+", keys), action = description }));
-            }
-            return parts.Count > 0 ? string.Join(". ", parts) : Loc.T("no_bindings");
-        }
-
         public static string KeyName(Key key)
         {
             var locKey = "key." + key;
@@ -891,8 +854,6 @@ namespace InkboundAccess.UI
             var control = Keyboard.current?[key];
             return string.IsNullOrEmpty(control?.displayName) ? key.ToString() : control.displayName;
         }
-
-        public void ReadBindings() => ScreenReader.Say(BuildBindingHelp());
 
         // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
 

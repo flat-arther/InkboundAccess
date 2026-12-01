@@ -85,12 +85,11 @@
     controller, with topic-specific dialogs, exit/combat progression and spoken objectives
     in ordinary Events history. `TutorialDialogContent` supplies separately readable
     rows and preserves mounted text widgets and focus during updates.
-    `TutorialExplanations` owns first-screen/concept acknowledgements and pending messages.
-    `Tutorials/FirstUseTutorials` maps contexts to combined concept/control tutorials; draft
-    variants use native mode and item type instead of sharing one generic acknowledgement.
-    `CombatTutorials` observes native encounter state for contextual combat explanations.
-    `RoomTutorials` matches the occupied native room to Sea Breach or Carver
-    interactions for contextual introductions, deferring unfinished lessons elsewhere.
+    `TutorialExplanations` owns the once-only tutorials, their acknowledgements and pending queue.
+    `Tutorials/TutorialCatalog` defines their IDs, priority and migration. `TutorialText` supplies
+    all tutorial text with current bindings. `CombatTutorials` checks for standing in ground hazards and
+    ready critical charges. `HelpScreen` is F11 Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
+    using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and

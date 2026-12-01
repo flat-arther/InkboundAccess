@@ -42,9 +42,12 @@ namespace InkboundAccess.Screens
             && (_modification ? _hand.swapInteractionType == SwapInteractionType.Action && _hand.actionInteractableHandle.IsValid
                 : _hand.swapInteractionType == SwapInteractionType.ActivelySwapping && _visual.GetItemCardUI()?.ItemData is EquipmentData);
 
-        internal static string TutorialKind => Ready && _modification
-            && _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently
-                ? "equipmentswap.extractor" : null;
+        // These services consume the vestige as soon as it is chosen, without a confirmation.
+        private static bool Destroys => _modification
+            && (_modificationType == VestigeModificationType.DestroyVestigeGainKwillingsByRarity
+                || _modificationType == VestigeModificationType.DestroyVestigeGainStatsPermanently
+                || _modificationType == VestigeModificationType.DestroyVestigeGainSetsPermanently
+                || _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently);
 
         private static InventoryItemUI[] Slots() => !_modification && _screen.SwapType == GameScreen.SwapScreenType.Consumable
             ? new[] { _hand.worldItem1, _hand.worldItem2 }
@@ -67,8 +70,10 @@ namespace InkboundAccess.Screens
             var root = new Panel("equipmentswap")
             {
                 Layer = 50,
-                Label = GameText.Of(_modification ? _visual.vestigeActionLabel
-                    : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel),
+                // Part of the label, so it is read every time even when descriptions are off.
+                Label = Message.Join("\n", Message.Raw(GameText.Of(_modification ? _visual.vestigeActionLabel
+                    : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel)),
+                    Destroys ? Message.Raw(Loc.T("swap.destroys_immediately")) : null).Resolve(),
             };
             Container choices = vestige ? (Container)new Tree("equipmentswap:choices") : new ListWidget("equipmentswap:choices");
             root.Add(choices);

@@ -13,7 +13,7 @@ try {
     [void][IO.Directory]::CreateDirectory($output)
     $response = @('/target:exe', ('/out:"' + $output + '/TutorialChecks.dll"'))
     $response += Get-ChildItem "$($pack.FullName)/ref/net10.0" -Filter '*.dll' | ForEach-Object { '/reference:"' + $_.FullName + '"' }
-    $response += @('tests/Tutorials/Program.cs', 'src/Tutorials/LessonProgress.cs', 'src/Tutorials/FirstUseTutorials.cs')
+    $response += @('tests/Tutorials/Program.cs', 'src/Tutorials/LessonProgress.cs', 'src/Tutorials/TutorialCatalog.cs')
     $response | Set-Content -LiteralPath "$output/compile.rsp" -Encoding UTF8
     & dotnet "$($sdk.FullName)/Roslyn/bincore/csc.dll" /noconfig ('@' + $output + '/compile.rsp')
     if ($LASTEXITCODE -ne 0) { throw 'Tutorial check compilation failed' }

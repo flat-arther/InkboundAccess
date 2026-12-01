@@ -89,10 +89,12 @@ namespace InkboundAccess.Screens
             && _endTurnScreen != null && !_endTurnScreen.hasPendingRequest
             && _endTurn.state != EndTurnScreenVisual.EndTurnScreenState.Locked && _endTurn.endTurnButton.CanBeActivated();
 
+        internal static bool CanToggleTurn => CanAct && !ModTutorialScreen.EndTurnBlocked && !Exploration.NavigationCursor.Aiming && EndTurnReady;
+
         internal static void ToggleTurn()
         {
             if (!CanAct) return;
-            if (ModTutorialScreen.BlockCommit(endingTurn: true)) return;
+            if (ModTutorialScreen.BlockEndTurn()) return;
             if (_endTurnScreen != null && _endTurnScreen.hasPendingRequest)
                 ScreenReader.Say(Loc.T("turn.pending"));
             else if (Exploration.NavigationCursor.Aiming)

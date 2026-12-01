@@ -35,7 +35,7 @@ namespace InkboundAccess.UI.Widgets
         private string _value = "", _buffer = "", _original = "";
         private int _cursor;
         private int? _selStart;
-        private bool _active, _readOnly, _alwaysEdit, _enterToCommit = true, _multiline = true;
+        private bool _active, _suspended, _readOnly, _alwaysEdit, _enterToCommit = true, _multiline = true;
         private EventSource<ValueChangeEvent> _textChange;
 
         public EditBox(string id = null) : base(id)
@@ -47,7 +47,13 @@ namespace InkboundAccess.UI.Widgets
             {
                 if (e.When != EventWhen.Before) return;
                 if (e.Direction == FocusDirection.Enter) OnFocusEnter();
-                else OnFocusLeave();
+                else OnFocusLeave(e.OpensHelp);
+            });
+            OnUnmounted.Subscribe(e =>
+            {
+                if (!_suspended) return;
+                _suspended = false;
+                OnFocusLeave(false);
             });
         }
 
@@ -253,6 +259,8 @@ namespace InkboundAccess.UI.Widgets
 
         private void OnFocusEnter()
         {
+            // Back from help: keep the text, cursor and selection as they were.
+            if (_suspended) { _suspended = false; return; }
             if (_alwaysEdit && !_active) BeginEdit(silent: true);
             if (_alwaysEdit && HighlightOnEdit && !_readOnly && _buffer.Length > 0)
             {
@@ -262,8 +270,9 @@ namespace InkboundAccess.UI.Widgets
         }
 
         // Leaving mid-edit would strand the buffer, so it is cancelled; AlwaysEdit boxes keep their text live.
-        private void OnFocusLeave()
+        private void OnFocusLeave(bool opensHelp)
         {
+            if (opensHelp && _active) { _suspended = true; return; }
             if (_active && !_alwaysEdit) Cancel();
             else if (_alwaysEdit && !_readOnly && CommitOnFocusLeave) Commit();
         }
@@ -313,9 +322,11 @@ namespace InkboundAccess.UI.Widgets
         /// </summary>
         private void ClaimCharacterKey(InputEvent e)
         {
-            if (!_active || e.Phase != InputPhase.Press || e.Gui || e.Ctrl != e.Alt) return;
-            if (IsCharacterKey(e.Key)) e.Prevent();
+            if (ClaimsInput(e)) e.Prevent();
         }
+
+        internal override bool ClaimsInput(InputEvent e) =>
+            _active && e.Phase == InputPhase.Press && !e.Gui && e.Ctrl == e.Alt && IsCharacterKey(e.Key);
 
         private static bool IsCharacterKey(Key key) =>
             key == Key.Space
@@ -560,6 +571,7 @@ namespace InkboundAccess.UI.Widgets
             Bind(new InputBinding
             {
                 Id = "Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.edit_enter",
+                Available = () => !_active || (!_readOnly && _enterToCommit), PassThrough = true,
                 Action = e =>
                 {
                     if (!_active)
@@ -659,7 +671,7 @@ namespace InkboundAccess.UI.Widgets
         {
             Bind(new InputBinding
             {
-                Id = id, Key = key, Shift = shift, Ctrl = ctrl, Description = description,
+                Id = id, Key = key, Shift = shift, Ctrl = ctrl, Description = description, Group = InputBindingGroups.Editing,
                 When = _ => _active && (!write || !_readOnly),
                 Action = e =>
                 {

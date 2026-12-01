@@ -216,11 +216,7 @@ namespace InkboundAccess.Screens
                 new[] { confirm }, 0);
             state.Root.Layer = SimpleDialogScreen.Layer;
             state.Root.Hidden = new Dynamic<bool>(() => !Usable(visual, state));
-            state.Root.OnCancel.Subscribe(e =>
-            {
-                if (e.When != EventWhen.Before) return;
-                e.Prevent();
-            });
+            state.Root.BlockCancel();
             ScreenLifecycle.Track(visual, state.Root);
             UIManager.Instance.Add(state.Root);
         }

@@ -1,19 +1,5 @@
 # Run results
 
-## First-use tutorial
-
-The first ready results screen opens one dialog titled Run results. Its first row
-introduces the ended run's outcome, rank/challenge, accolades, party builds and daily
-score where applicable. Following rows explain the results tree, item details,
-action buttons, Continue and the emote view. Continue in the tutorial
-acknowledges it and restores the original results focus; the separate results
-Continue button advances the native credits/progression/hub sequence.
-
-The tutorial runs in native `GameState.EndRun`, independently of gameplay-world
-availability, movement, living-character or turn eligibility. It waits for the
-mounted, enabled results root and application focus. Completion uses the existing
-per-profile explanation store; unrelated auxiliary roots have no results tutorial.
-
 Focused item details use [custom review buffers](item-buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 

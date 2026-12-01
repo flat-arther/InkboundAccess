@@ -1,32 +1,64 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 
 namespace InkboundAccess.Screens
 {
+    // One line of text, or a button that plays a sound described just before it.
+    internal sealed class TutorialRow
+    {
+        internal string Label, SoundId;
+        // Read on each press, so previews use the current volumes.
+        internal Func<PreviewTone[]> Tones;
+
+        internal static IEnumerable<TutorialRow> Text(string text) =>
+            TutorialDialogContent.Lines(text).Select(line => new TutorialRow { Label = line });
+
+        internal static TutorialRow Sound(string id, string label, Func<PreviewTone[]> tones) =>
+            new TutorialRow { SoundId = id, Label = label, Tones = tones };
+
+        internal void Play() => SoundPreview.PlayTutorial(Tones());
+    }
+
     // Each localized line is one navigable explanation, following the shared dialog controls.
     internal static class TutorialDialogContent
     {
-        internal static StaticText[] Create(string id, string text) => Lines(text)
-            .Select((line, index) => new StaticText(id + ":text:" + index) { Label = line }).ToArray();
+        internal static Widget[] Create(string id, IEnumerable<TutorialRow> rows) =>
+            Identify(id, rows).Select(row => Make(row.Key, row.Value)).ToArray();
 
-        internal static void Refresh(Dialog dialog, string text)
+        internal static void Refresh(Dialog dialog, IEnumerable<TutorialRow> rows)
         {
             var manager = dialog.Manager;
             var focus = manager?.CaptureFocus(dialog);
-            var lines = Lines(text);
-            var rows = dialog.GetContent().Cast<StaticText>().ToArray();
-            for (int i = 0; i < Math.Max(lines.Length, rows.Length); i++)
+            var wanted = Identify(dialog.Id, rows);
+            var existing = dialog.GetContent().ToDictionary(row => row.Id);
+            foreach (var row in existing.Values.Where(row => wanted.All(w => w.Key != row.Id)))
+                dialog.RemoveChild(row, destroy: true);
+            for (int i = 0; i < wanted.Count; i++)
             {
-                if (i >= lines.Length) dialog.RemoveChild(rows[i], destroy: true);
-                else if (i >= rows.Length)
-                    dialog.AddChild(new StaticText(dialog.Id + ":text:" + i) { Label = lines[i] }, i);
-                else if (rows[i].Label.Get() != lines[i])
-                { rows[i].Label = lines[i]; rows[i].Refresh(); }
+                if (!existing.TryGetValue(wanted[i].Key, out var row))
+                { dialog.AddChild(Make(wanted[i].Key, wanted[i].Value), i); continue; }
+                if (row.IndexInParent != i) dialog.ReorderChild(row, i);
+                if (row.Label.Get() != wanted[i].Value.Label)
+                { row.Label = wanted[i].Value.Label; row.Refresh(); }
             }
             if (focus != null) manager.RestoreFocus(dialog, focus, announce: false);
         }
 
-        private static string[] Lines(string text) => text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        internal static string[] Lines(string text) => text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+        // Text is numbered separately, so adding or removing sounds doesn't change its IDs.
+        private static List<KeyValuePair<string, TutorialRow>> Identify(string id, IEnumerable<TutorialRow> rows)
+        {
+            int text = 0;
+            return rows.Select(row => new KeyValuePair<string, TutorialRow>(
+                id + (row.Tones == null ? ":text:" + text++ : ":sound:" + row.SoundId), row)).ToList();
+        }
+
+        private static Widget Make(string id, TutorialRow row) => row.Tones == null
+            ? (Widget)new StaticText(id) { Label = row.Label }
+            : new Button(id, row.Play) { Label = row.Label };
     }
 }

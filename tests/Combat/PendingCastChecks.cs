@@ -24,7 +24,6 @@ internal static class PendingCastChecks
         BindingPreview.Ready = true;
         BindingPreview.Warning = null;
         BindingPreview.Aim = 0;
-        InkboundAccess.Screens.ModTutorialScreen.Blocked = false;
         return new TargetingSystem.Components();
     }
     private static void Tick(TargetingSystem.Components comps) => Begin.Invoke(null, new object[] { comps });
@@ -55,7 +54,7 @@ internal static class PendingCastChecks
         Tick(comps); Check(!comps.targeting.ForceClickNextUpdate);
         CursorTargeting.Confirm(); Tick(comps); Check(comps.targeting.ForceClickNextUpdate);
 
-        foreach (string cancellation in new[] { "aim", "focus", "clear", "eligibility", "tutorial", "target", "binding" })
+        foreach (string cancellation in new[] { "aim", "focus", "clear", "eligibility", "target", "binding" })
         {
             comps = Reset(); Queue(comps);
             switch (cancellation)
@@ -64,14 +63,12 @@ internal static class PendingCastChecks
                 case "focus": NavigationCursor.Active = false; break;
                 case "clear": CursorTargeting.CancelPending(); break;
                 case "eligibility": BindingAvailability.Reason = "turn ended"; break;
-                case "tutorial": InkboundAccess.Screens.ModTutorialScreen.Blocked = true; break;
                 case "target": comps.targeting.TargetIsValid = false; break;
                 case "binding": typeof(CursorTargeting).GetMethod("Activated", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null); break;
             }
             comps.targeting.IsTargetingFinalizeLocked = false;
             Tick(comps); Check(!comps.targeting.ForceClickNextUpdate);
             NavigationCursor.Active = true; BindingAvailability.Reason = null;
-            InkboundAccess.Screens.ModTutorialScreen.Blocked = false;
             comps.targeting.TargetIsValid = true;
             Tick(comps); Check(!comps.targeting.ForceClickNextUpdate);
         }
@@ -130,7 +127,6 @@ namespace InkboundAccess.Exploration
 }
 namespace InkboundAccess.Screens
 {
-    public static class ModTutorialScreen { public static bool Blocked; public static bool BlockCommit() => Blocked; }
 }
 namespace InkboundAccess.Combat
 {

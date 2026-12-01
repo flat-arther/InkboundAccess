@@ -104,6 +104,14 @@ namespace InkboundAccess.Screens
         private static GameUIButton NavigationButton() => _visual?.trinketSelectionUIs
             .FirstOrDefault(ui => ui != null && ui.gameObject.activeInHierarchy)?.GetItem().GetGameUIButton();
 
+        // For help: never previews, since that changes the native screen. The focused row is already previewed.
+        private static bool CanUse(string guid, bool favorite)
+        {
+            var entry = Resolve(guid);
+            return Ready && entry != null && (_visual.lastTrinketEntry != entry
+                || (favorite ? _visual.favoriteCheckbox.Button : _visual.unlockButton).CanBeActivated());
+        }
+
         private static void Act(string guid, bool favorite)
         {
             if (!Ready || UIManager.Instance?.GetTop() != _root || !Preview(guid)) return;
@@ -160,10 +168,11 @@ namespace InkboundAccess.Screens
                 preface: () => Cost(Resolve(guid)));
             // Categories have no activation subscriber. Only a focused leaf may mutate state.
             row.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) Guard(() => Act(guid, false)); });
+            row.DescribeActivation("trinkets.activate", available: () => CanUse(guid, false));
             row.Bind(new InputBinding
             {
                 Id = "Favorite", Key = Key.Enter, Ctrl = true, Phase = InputPhase.Press, AllowRepeat = false,
-                Description = "trinkets.toggle_favorite", When = e => row.IsFocused,
+                Description = "trinkets.toggle_favorite", When = e => row.IsFocused, Available = () => CanUse(guid, true),
                 Action = e => { e.Prevent(); Guard(() => Act(guid, true)); },
             });
             if (favorite)
@@ -171,6 +180,7 @@ namespace InkboundAccess.Screens
                 {
                     Id = "RemoveFavorite", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false,
                     Description = "trinkets.remove_favorite", When = e => row.IsFocused,
+                    Available = () => Resolve(guid)?.isFavorite == true && CanUse(guid, true),
                     Action = e => { e.Prevent(); Guard(() => { if (Resolve(guid)?.isFavorite == true) Act(guid, true); }); },
                 });
             row.SetFocusSound(() => Slot(guid)?.PlayHoverAudio());

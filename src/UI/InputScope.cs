@@ -93,6 +93,20 @@ namespace InkboundAccess.UI
 
         public InputBinding GetBinding(string id) => _bindings.Find(b => b.Id == id);
 
+        /// <summary>Name what activating this control does, for input binding help.</summary>
+        public void DescribeActivation(string description, Func<bool> available = null)
+        {
+            foreach (var binding in _bindings.Where(b => b.Id == "Activate" || b.Id.StartsWith("Activate:", StringComparison.Ordinal)))
+            {
+                binding.Description = description;
+                // The control still consumes the key while the action is unavailable.
+                if (available != null) { binding.Available = available; binding.PassThrough = false; }
+            }
+        }
+
+        /// <summary>Keys an <see cref="OnInput"/> handler consumes before any binding, so help can leave them out.</summary>
+        internal virtual bool ClaimsInput(InputEvent e) => false;
+
         /// <summary>Resolve both player chords live, so rebinding also updates already-mounted screens.</summary>
         public void BindGameAction(string id, Action<InputEvent> action = null, string description = null, Func<InputEvent, bool> when = null,
             Func<bool> available = null)
@@ -115,7 +129,11 @@ namespace InkboundAccess.UI
                 {
                     var copy = binding.WithChord(binding.Key, binding.Shift, binding.Ctrl, binding.Alt, binding.Gui);
                     copy.Id = source.Id + ":chord:" + slot++;
-                    if (source.Action != null) { copy.Action = source.Action; copy.When = source.When; }
+                    if (source.Action != null)
+                    {
+                        copy.Action = source.Action; copy.When = source.When;
+                        copy.HelpText = null; copy.Available = null; copy.PassThrough = false;
+                    }
                     if (source.Description != null) copy.Description = source.Description;
                     result.Add(copy);
                 }

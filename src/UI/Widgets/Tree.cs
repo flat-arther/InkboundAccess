@@ -23,6 +23,7 @@ namespace InkboundAccess.UI.Widgets
             Bind(new InputBinding
             {
                 Id = "Activate", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                Available = () => HasActivationSubscribers, PassThrough = true,
                 Action = e =>
                 {
                     if (!HasActivationSubscribers) return;
@@ -129,11 +130,12 @@ namespace InkboundAccess.UI.Widgets
             PositionChildren = true;
             WrapAround = false;
             BindListNavigation();
-            Bind(new InputBinding { Id = "Expand", Key = Key.RightArrow, Description = "action.expand", Action = e => { if (ExpandCurrent()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Collapse", Key = Key.LeftArrow, Description = "action.collapse", Action = e => { if (CollapseCurrent()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "ToggleExpand", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.expand", Action = e => { if (ToggleCurrent()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "FirstTree", Key = Key.Home, Ctrl = true, Description = "action.first_item", Action = e => { if (NavigateTreeEdge(1)) e.Prevent(); } });
-            Bind(new InputBinding { Id = "LastTree", Key = Key.End, Ctrl = true, Description = "action.last_item", Action = e => { if (NavigateTreeEdge(-1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Expand", Key = Key.RightArrow, Description = "action.expand", Group = InputBindingGroups.Navigation, Action = e => { if (ExpandCurrent()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Collapse", Key = Key.LeftArrow, Description = "action.collapse", Group = InputBindingGroups.Navigation, Action = e => { if (CollapseCurrent()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "ToggleExpand", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.toggle_expand",
+                Available = () => Manager?.FocusedWidget is TreeItem item && !item.IsLeaf(), PassThrough = true, Action = e => { if (ToggleCurrent()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "FirstTree", Key = Key.Home, Ctrl = true, Description = "action.first_tree_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateTreeEdge(1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "LastTree", Key = Key.End, Ctrl = true, Description = "action.last_tree_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateTreeEdge(-1)) e.Prevent(); } });
         }
 
         /// <summary>Right expands and enters in one step; Left collapses the parent when leaving a child.</summary>

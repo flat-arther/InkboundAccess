@@ -102,7 +102,7 @@ namespace InkboundAccess.Screens
             // the first focus announcement names the requested recipient.
         }
 
-        private static string ChannelName(WebSocketMessage.ChatMode mode) => GameText.Key(
+        internal static string ChannelName(WebSocketMessage.ChatMode mode) => GameText.Key(
             mode == WebSocketMessage.ChatMode.Party ? "UI_Chat_Mode_Party" : "UI_Chat_Mode_Local");
 
         private static void Build()

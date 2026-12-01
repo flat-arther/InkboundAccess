@@ -80,6 +80,7 @@ namespace InkboundAccess.Screens
                     Key = (Key)((int)Key.Digit1 + i),
                     Description = i < 5 ? "nav.action.AimAbility" + (i + 1) : "hud.action.UseConsumable" + (i - 4),
                     When = e => WorldModel.Available,
+                    Available = () => CanAct && (slot < 5 ? BindingIdentity(slot) : ItemIdentity(Consumable(slot - 5))) != "",
                     Action = e =>
                     {
                         e.Prevent();
@@ -184,7 +185,6 @@ namespace InkboundAccess.Screens
                 return true;
             }
             if (CombatOnlyRefused(ui)) { ClearPendingConsumable(); return true; }
-            if (ModTutorialScreen.BlockCommit()) { ClearPendingConsumable(); return true; }
             ClearPendingConsumable();
             NavigationCursor.PrepareEquipmentActivation();
             GameButtons.Click(ui.GetGameUIButton());
@@ -213,15 +213,33 @@ namespace InkboundAccess.Screens
             catch (Exception e) { Plugin.Log.LogError($"[equipment:aim] {e}"); }
         }
 
+        private static bool ItemReady(int slot, bool consumable, string identity)
+        {
+            if (!InventoryIdle || identity == "") return false;
+            var ui = consumable ? Consumable(slot) : Vestige(slot);
+            return identity == ItemIdentity(ui) && CurrentItem(ui);
+        }
+
         private static void DropItem(int slot, bool consumable, string identity)
         {
-            if (!InventoryIdle || identity == "") return;
+            if (!ItemReady(slot, consumable, identity)) return;
             var ui = consumable ? Consumable(slot) : Vestige(slot);
-            if (identity != ItemIdentity(ui) || !CurrentItem(ui)) return;
             if (NavigationCursor.Aiming) { ScreenReader.Say(Loc.T("hud.drop_aiming")); return; }
             // The native drop command validates combat, item restrictions, and vestige status effects.
             ui.GetGameUIButton().PlaySelectAudio();
             _inventoryHand.OnItemGamepadDropped?.Invoke(ui);
+        }
+
+        private static bool CanSwap(InventoryItemUI source, InventoryItemUI target) =>
+            InventoryDBHelper.CanSwapInventorySlots(Player, source.InventoryLocation, source.InventoryHandle,
+                target.InventoryLocation, target.InventoryHandle, World, WorldModel.Application.AssetLibrary);
+
+        private static bool CanMoveConsumable(int slot, int direction, string identity)
+        {
+            int destination = slot + direction;
+            if (destination < 0 || destination > 1 || NavigationCursor.Aiming || !ItemReady(slot, true, identity)) return false;
+            var target = Consumable(destination);
+            return ItemReady(destination, true, ItemIdentity(target)) && CanSwap(Consumable(slot), target);
         }
 
         private static void MoveConsumable(int slot, int direction, string identity)
@@ -239,8 +257,7 @@ namespace InkboundAccess.Screens
             }
             if (!CurrentItem(target)) return;
             if (NavigationCursor.Aiming) { ScreenReader.Say(Loc.T("hud.move_aiming")); return; }
-            if (!InventoryDBHelper.CanSwapInventorySlots(Player, source.InventoryLocation, source.InventoryHandle,
-                target.InventoryLocation, target.InventoryHandle, World, WorldModel.Application.AssetLibrary)) return;
+            if (!CanSwap(source, target)) return;
             source.GetGameUIButton().PlaySelectAudio();
             // Same command as the native inventory hand's drag-to-slot handler.
             WorldModel.Application.WorldClient.BufferWorldCommand(new WorldCommandSwapInventorySlots(Player, source.InventoryHandle, target.InventoryHandle));
@@ -405,6 +422,7 @@ namespace InkboundAccess.Screens
                         {
                             Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
                             When = e => item.IsFocused,
+                            Available = () => !NavigationCursor.Aiming && ItemReady(slot, consumable, identity),
                             Action = e => { e.Prevent(); Guard(() => DropItem(slot, consumable, identity)); },
                         });
                     }
@@ -416,6 +434,7 @@ namespace InkboundAccess.Screens
                         {
                             Id = movement < 0 ? "MoveUp" : "MoveDown", Key = movement < 0 ? Key.UpArrow : Key.DownArrow,
                             Shift = true, Phase = InputPhase.Press, AllowRepeat = false, Description = movement < 0 ? "hud.move_up" : "hud.move_down",
+                            Available = () => CanMoveConsumable(slot, movement, identity),
                             Action = e => { e.Prevent(); Guard(() => MoveConsumable(slot, movement, identity)); },
                         });
                     }

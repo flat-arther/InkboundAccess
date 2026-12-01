@@ -25,7 +25,7 @@ refreshing the branch adds no automatic speech.
 | Right / Left on your Party entry and Tracked quests | Expand/enter or collapse/return |
 | Up / Down | Browse quest rows |
 | Enter on a quest or reward reminder | Open the corresponding quest in Logbook |
-| O in gameplay (`ReadTrackedQuests`) | Speak tracked quest names, statuses/progress and pending reward reminders without moving focus |
+| O in gameplay (`ReadTrackedQuests`) | Speak the [tutorial objective](tutorials.md) during the guided prologue, then tracked quest names, statuses/progress and pending reward reminders without moving focus |
 
 O is a remappable game action in InputBindings.json. It acts only on the initial press, not
 held repeats. Shared dispatch handles initial-press silencing; readouts do not request interruption.

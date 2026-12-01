@@ -87,6 +87,7 @@ namespace InkboundAccess.Screens
             state.List.Bind(new InputBinding
             {
                 Id = "Advance", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                Available = () => CurrentAction(visual, state)?.IsEnabled() == true,
                 Action = e =>
                 {
                     e.Prevent();
@@ -96,6 +97,8 @@ namespace InkboundAccess.Screens
             state.List.Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                // Escape is only blocked here, so help never lists it.
+                Available = () => false,
                 Action = e => e.Prevent(),
             });
             ScreenLifecycle.Track(visual, state.List);

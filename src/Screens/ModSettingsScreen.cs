@@ -32,10 +32,7 @@ namespace InkboundAccess.Screens
         private static string[] _parameterVoices;
         private static Widget _owner;
         private static int _speechRevision;
-        private static string _preview;
-        private static float _previewEnd;
         private static readonly List<ConfigEntryBase> Exposed = new List<ConfigEntryBase>();
-        private const string PreviewVoice = "mod-settings:preview";
 
         private static Dynamic<string> L(string key) => new Dynamic<string>(() => Loc.T("modsettings." + key));
         private static string Id(ConfigEntryBase entry) => "modsettings:value:" + entry.Definition.Section + ":" + entry.Definition.Key;
@@ -51,6 +48,7 @@ namespace InkboundAccess.Screens
             UIManager.Instance.BindGesture(new InputBinding { Id = "ModSettings.Open", Key = Key.F12, Phase = InputPhase.Press,
                 Description = "modsettings.open", AllowRepeat = false,
                 Action = e => { e.Prevent(); Open(); } });
+            HelpScreen.Initialize();
         }
 
         private static void ApplyMaster()
@@ -62,7 +60,7 @@ namespace InkboundAccess.Screens
         {
             if (_root?.Manager != null) return;
             var manager = UIManager.Instance;
-            _owner = manager.ActiveRoot;
+            _owner = HelpOverlay.Owner(manager);
             _root = new Panel("modsettings") { Label = L("title"), TrapInput = true,
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
             _tree = _root.Add(new Tree("modsettings:tree") { Label = L("title"), ConsumeNavigationAtBoundary = true });
@@ -84,6 +82,7 @@ namespace InkboundAccess.Screens
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
             // Each button is a Tab stop. This row can grow without changing tree navigation.
             _root.Add(new Button("modsettings:glossary", OpenGlossary) { Label = L("glossary") });
+            _root.Add(new Button("modsettings:help", HelpScreen.Open) { Label = new Dynamic<string>(() => Loc.T("help.title")) });
             _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", "reset_confirm", Reset)) { Label = L("reset") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
@@ -280,11 +279,9 @@ namespace InkboundAccess.Screens
 
         internal static void Tick()
         {
-            if (_preview != null && (Time.unscaledTime >= _previewEnd || !Application.isFocused)) StopPreview();
             if (_root?.Manager == null) return;
             var manager = UIManager.Instance;
             if (_owner != null && _owner.Manager != manager) { Close(); return; }
-            if (manager.ActiveRoot != _root && _glossary?.Manager == null) StopPreview();
         }
 
         internal static void RefreshSpeech()
@@ -311,7 +308,7 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null) return;
-            StopPreview();
+            SoundPreview.Stop();
             manager.Batch(() =>
             {
                 if (_glossary?.Manager == manager) manager.Remove(_glossary.Id, destroy: true, announce: false);
@@ -364,16 +361,10 @@ namespace InkboundAccess.Screens
 
         private static void Preview(string cue, float volume)
         {
-            StopPreview();
-            if (cue == "silent" || Plugin.Audio == null || Diagnostics.DebugTestMute.Muted) return;
-            Plugin.Audio.PlayVoiceAt(PreviewVoice, cue, Vector3.zero, volume, new PlaybackOptions { Listener = Vector3.zero });
-            _preview = cue; _previewEnd = Time.unscaledTime + .65f;
-        }
-
-        private static void StopPreview()
-        {
-            if (_preview != null) Plugin.Audio?.ReleaseVoice(PreviewVoice);
-            _preview = null;
+            if (cue == "silent") SoundPreview.Stop();
+            else SoundPreview.Play(.65f, () => _root?.Manager != null
+                && (UIManager.Instance.ActiveRoot == _root || _glossary?.Manager != null),
+                new PreviewTone { Cue = cue, Volume = volume });
         }
 
         private static void OpenGlossary()
@@ -390,7 +381,7 @@ namespace InkboundAccess.Screens
             }
             void Dismiss()
             {
-                StopPreview();
+                SoundPreview.Stop();
                 manager.Batch(() => { manager.Remove(_glossary.Id, destroy: true); _glossary = null; });
             }
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,

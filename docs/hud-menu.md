@@ -6,7 +6,8 @@ activation or close key does not repeat the action; navigation retains held-key 
 `Screens/HudMenu.cs` adds a Menu list as the sibling immediately after the Party tree in
 Game View. Its native buttons are Stat Details, Logbook, Cosmetics, Cosmetic Vault, Emotes and Menu, followed by
 Chat, Events log, then End turn. The six native buttons follow native visibility and readiness;
-Chat opens the mod's chat panel and Events log opens its existing panel. Native buttons retain
+Chat opens the mod's chat panel and Events log opens its existing panel. F11 opens
+[Help](help.md). Native buttons retain
 their game handlers and sounds. End turn always remains the final row, even when unavailable.
 
 | Control | Action |

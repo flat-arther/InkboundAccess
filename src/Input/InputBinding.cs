@@ -29,6 +29,8 @@ namespace InkboundAccess.Input
         public Key Key { get; internal set; }
         public InputPhase Phase { get; internal set; }
         public bool IsRepeat { get; internal set; }
+        /// <summary>Run from the input binding list as a quick tap, so the key itself is not held.</summary>
+        public bool IsTap { get; internal set; }
         public bool Shift { get; internal set; }
         public bool Ctrl { get; internal set; }
         public bool Alt { get; internal set; }
@@ -51,6 +53,14 @@ namespace InkboundAccess.Input
         public string Text { get; internal set; }
     }
 
+    /// <summary>Standard keys, which focus help leaves out for parents.</summary>
+    public static class InputBindingGroups
+    {
+        public const string Navigation = "navigation", Editing = "editing";
+        /// <summary>Listed under its owner, like any other action.</summary>
+        public const string Standard = "standard";
+    }
+
     /// <summary>A key chord plus the action it triggers. Description is a "ui" locale key or literal text.</summary>
     public sealed class InputBinding
     {
@@ -69,6 +79,16 @@ namespace InkboundAccess.Input
         /// <summary>False for single actions: consume held repeats without running again.</summary>
         public bool AllowRepeat = true;
         public string Description;
+        /// <summary>Live description for help, when one action's target is only known at runtime.</summary>
+        public Func<string> HelpText;
+        /// <summary>Help section, from <see cref="InputBindingGroups"/>. Null lists it under its owner.</summary>
+        public string Group;
+        /// <summary>An Escape action players would not guess, so focus help includes it even on a parent.</summary>
+        public bool Unusual;
+        /// <summary>Side-effect-free check: help lists the binding only while true. Handlers keep their own checks.</summary>
+        public Func<bool> Available;
+        /// <summary>While unavailable, the handler leaves the key for the next scope instead of consuming it.</summary>
+        public bool PassThrough;
 
         public bool Matches(InputEvent e) =>
             Key == e.Key && Shift == e.Shift && Ctrl == e.Ctrl && Alt == e.Alt && Gui == e.Gui
@@ -89,6 +109,7 @@ namespace InkboundAccess.Input
         {
             Id = Id, Key = key, Phase = Phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui,
             Action = Action, When = When, AllowDisabled = AllowDisabled, AllowRepeat = AllowRepeat, Description = Description,
+            HelpText = HelpText, Group = Group, Unusual = Unusual, Available = Available, PassThrough = PassThrough,
         };
     }
 }

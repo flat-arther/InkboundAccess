@@ -32,6 +32,7 @@ namespace InkboundAccess.UI.Widgets
             Bind(new InputBinding
             {
                 Id = "DefaultAction", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                Available = () => DefaultAction is IActivatable && Contains(DefaultAction) && DefaultAction.IsEnabled() && !DefaultAction.IsHidden(),
                 Action = e =>
                 {
                     e.Prevent();
@@ -58,6 +59,14 @@ namespace InkboundAccess.UI.Widgets
             dialog.AddChildren(content);
             dialog.SetButtons(actions, defaultButton ?? 0);
             return dialog;
+        }
+
+        /// <summary>Escape does nothing in this dialog, so help doesn't list it. The key is still consumed.</summary>
+        public void BlockCancel()
+        {
+            OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
+            var binding = GetBinding("Cancel");
+            if (binding != null) binding.Available = () => false;
         }
 
         public bool Cancel(InputEvent input = null)
@@ -97,12 +106,12 @@ namespace InkboundAccess.UI.Widgets
                 row.BindNavigation(Key.UpArrow, Key.DownArrow);
                 row.Bind(new InputBinding
                 {
-                    Id = "PreviousButton", Key = Key.LeftArrow, Description = "action.previous_item",
+                    Id = "PreviousButton", Key = Key.LeftArrow, Description = "action.previous_item", Group = InputBindingGroups.Navigation,
                     Action = e => { if (row.Navigate(-1)) e.Prevent(); },
                 });
                 row.Bind(new InputBinding
                 {
-                    Id = "NextButton", Key = Key.RightArrow, Description = "action.next_item",
+                    Id = "NextButton", Key = Key.RightArrow, Description = "action.next_item", Group = InputBindingGroups.Navigation,
                     Action = e => { if (row.Navigate(1)) e.Prevent(); },
                 });
                 row.AddChildren(buttons);

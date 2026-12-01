@@ -109,6 +109,17 @@ namespace InkboundAccess.Screens
         private static GameUIButton MemberButton(string playerId) => _visual == null ? null : _visual.characterDisplayUIs
             .FirstOrDefault(ui => ui != null && ui.gameObject.activeInHierarchy && ui.playerId == playerId && !ui.isPlayer)?.playerInteractButton;
 
+        internal static string InviteLabel => UtilityLabel(false);
+
+        private static string UtilityLabel(bool cancel)
+        {
+            string label = GameText.Label(Utility(cancel));
+            if (label.Length == 0)
+                label = GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty");
+            // Native action captions can stack words for layout.
+            return label.Replace('\n', ' ');
+        }
+
         private static GameUIButton Utility(bool cancel) => _visual == null ? null : _visual.characterDisplayUIs
             .Where(ui => ui != null && ui.gameObject.activeInHierarchy)
             .Select(ui => cancel ? ui.cancelSearchButton : ui.plusButton)
@@ -158,14 +169,7 @@ namespace InkboundAccess.Screens
                     if (_tree.GetChildIndex(runDetails) != index) _tree.ReorderChild(runDetails, index);
                     foreach (bool cancel in new[] { false, true })
                     {
-                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () =>
-                        {
-                            string label = GameText.Label(Utility(cancel));
-                            if (label.Length == 0)
-                                label = GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty");
-                            // Native action captions can stack words for layout.
-                            return label.Replace('\n', ' ');
-                        });
+                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () => UtilityLabel(cancel));
                         keep.Add(row.Id);
                         row.Hidden = new Dynamic<bool>(() => Utility(cancel) == null);
                         row.Enabled = new Dynamic<bool>(() => CanAct && Utility(cancel)?.CanBeActivated() == true);

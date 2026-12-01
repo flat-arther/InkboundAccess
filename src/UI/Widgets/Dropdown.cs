@@ -50,6 +50,7 @@ namespace InkboundAccess.UI.Widgets
                 Bind(new InputBinding
                 {
                     Id = "Open:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open",
+                    Available = () => !IsOpen && _options.Count > 0,
                     Action = e => { e.Prevent(); Open(); },
                 });
             List.Bind(new InputBinding
@@ -59,7 +60,7 @@ namespace InkboundAccess.UI.Widgets
             });
             Listen(OnFocus, e =>
             {
-                if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave) Close(restoreFocus: false, silent: true);
+                if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave && !e.OpensHelp) Close(restoreFocus: false, silent: true);
             });
             if (options != null) SetOptions(options);
         }

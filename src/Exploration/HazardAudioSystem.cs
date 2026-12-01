@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using FixedPointy;
 using InkboundAccess.Audio;
@@ -77,7 +78,7 @@ namespace InkboundAccess.Exploration
             _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Nearest,
                 new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled. Legacy tone selections use nearest clear point.",
                     new InsideGuidanceModes()));
-            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide sizzle inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
+            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
             _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
@@ -114,13 +115,61 @@ namespace InkboundAccess.Exploration
         private static ConfigEntry<float> Number(ConfigFile config, string key, float value, float min, float max)
             => config.Bind("Hazard audio", key, value, new ConfigDescription(key, new AcceptableValueRange<float>(min, max)));
 
-        internal static string TutorialDescription()
+        // Describe only the sounds that are switched on. Previews follow the text about them.
+        internal static List<Screens.TutorialRow> TutorialRows()
         {
-            if (_enabled?.Value != true) return Loc.T("tutorial.hazard.disabled");
-            return Message.Join("\n",
-                Message.Raw(Loc.T("tutorial.hazard.outside." + _outsideMode.Value)),
-                Message.Raw(Loc.T("tutorial.hazard.inside." + _insideMode.Value)),
-                Message.Raw(Loc.T(_bed.Value ? "tutorial.hazard.bed" : "tutorial.hazard.no_bed"))).Resolve();
+            var rows = new List<Screens.TutorialRow>();
+            var keys = new { hazardToggle = Screens.TutorialText.Binding("HazardAudioToggle") };
+            void Text(string key) => rows.AddRange(Screens.TutorialRow.Text(Loc.T("tutorial.hazard." + key, keys)));
+            void Sound(string id, Func<Screens.PreviewTone[]> tones) =>
+                rows.Add(Screens.TutorialRow.Sound(id, Loc.T("tutorial.sound." + id), tones));
+            void Cue(string id, string cue, Func<float> volume, float pan = 0, float pitch = 1) =>
+                Sound(id, () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * volume(), Pan = pan, Pitch = pitch } });
+            if (_enabled?.Value != true) { Text("off"); return rows; }
+
+            if (_outsideMode.Value != HazardAudioMode.Disabled)
+            {
+                Text("outside." + _outsideMode.Value);
+                if (_outsideMode.Value == HazardAudioMode.Tones)
+                    for (int i = 0; i < 4; i++) Cue(Tones[i], Tones[i], () => _outsideGuidanceVolume.Value, Pans[i]);
+                else Cue("HazardZone", "HazardZone", () => _outsideGuidanceVolume.Value);
+            }
+            if (_bed.Value)
+            {
+                Text(_outsideMode.Value == HazardAudioMode.Tones ? "bed_sizzles" : "bed");
+                // The lowest and highest pitches HazardBed uses.
+                void Thrum(string id, float pitch) => Sound(id, () => new[] { 4, 5 }.Select(i => new Screens.PreviewTone
+                {
+                    Cue = Tones[i], Volume = _volume.Value * _bedVolume.Value, Pan = i == 4 ? -.5f : .5f, Pitch = pitch
+                }).ToArray());
+                Thrum("ThrumLow", 1);
+                Thrum("ThrumHigh", 2);
+            }
+            if (_insideMode.Value != HazardAudioMode.Disabled)
+            {
+                Text("inside." + _insideMode.Value);
+                string[] names = { "PulseNorth", "PulseSouth", "PulseEast", "PulseWest" };
+                for (int i = 0; i < 4; i++)
+                    Cue(names[i], "HazardExitPointer", () => .7f * _insideGuidanceVolume.Value, Pans[i], (float)Math.Pow(2, Directions[i].Z));
+                Text("inside.commit");
+                Cue("PulseCommit", "HazardExitCommitWarning", () => .7f * _insideGuidanceVolume.Value);
+            }
+            if (_stackedTransitions.Value)
+            {
+                Text("transitions.stacked");
+                // The same pitch steps as HazardTransitions.
+                Cue("EnterFirst", "HazardEnter", () => _transitionVolume.Value, pitch: (float)Math.Pow(2, 1 / 6.0));
+                Cue("EnterSecond", "HazardEnter", () => _transitionVolume.Value, pitch: (float)Math.Pow(2, 2 / 6.0));
+                Cue("LeaveLast", "HazardLeave", () => _transitionVolume.Value);
+            }
+            else
+            {
+                Text("transitions.combined");
+                Cue("EnterDanger", "HazardEnter", () => _transitionVolume.Value);
+                Cue("LeaveDanger", "HazardLeave", () => _transitionVolume.Value);
+            }
+            Text("notes");
+            return rows;
         }
 
         internal static void Tick()

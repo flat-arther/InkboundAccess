@@ -64,7 +64,6 @@ namespace InkboundAccess.Exploration
             { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
             var item = InteractionTarget.Resolve();
             if (item == null) { NavigationCursor.Announce(Loc.T("nav.nothing_nearby")); return; }
-            if (item.In("items") && Screens.ModTutorialScreen.BlockCommit()) return;
             var entity = new EntityHandle(item.Id);
             WorldModel.Application.EventSystemState.AddEvent(EventInputSelectEntity.Create(NavigationCursor.Player, entity, false, true));
         }

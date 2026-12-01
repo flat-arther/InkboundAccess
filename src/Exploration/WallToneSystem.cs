@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using FixedPointy;
 using InkboundAccess.Audio;
@@ -50,6 +52,10 @@ namespace InkboundAccess.Exploration
                 },
             });
         }
+
+        internal static IEnumerable<Screens.TutorialRow> TutorialSounds() => Sounds.Select((cue, i) =>
+            Screens.TutorialRow.Sound(cue, Loc.T("tutorial.sound." + cue),
+                () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value, Pan = Pans[i] } }));
 
         internal static void Tick()
         {

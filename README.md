@@ -27,6 +27,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Changelog](docs/changelog.md)
 - [Setup and deployment](docs/setup.md)
 - [Repository layout and architecture](docs/architecture.md)
+- [Help and input bindings](docs/help.md)
 - [UI refresh and focus restoration](docs/ui-refresh.md)
 - [Live development and testing](docs/debugging.md)
 - [HTTP development server and live C# queries](docs/dev-server.md)

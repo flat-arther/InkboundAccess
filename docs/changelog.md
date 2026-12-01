@@ -24,12 +24,23 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added a Credits screen for the credits video, opened from the main menu or after first finishing the final act. It says "Credits", reads each credits line aloud as it reaches the centre of the screen, and says how to skip: press Enter or Escape once, instead of holding, to return to the main menu.
 - Added separate Outside guidance volume and Inside guidance volume settings for hazard audio, replacing Directional guidance volume. A changed level carries over to both.
 - Added Ctrl+Shift+arrows while polar aiming: Left and Right turn by 1 degree, Up and Down change distance by 0.1 meters. All four can be remapped.
+- Added Help on F11, and a Help button in Mod Settings after Audio glossary. It lists every tutorial by group, so you can read any of them at any time.
+- Added Ctrl+H, which lists the input bindings you can use right now, from the focused control, its screen and everywhere. In the game view, they are grouped by what they do. Enter runs one, with its usual confirmations. Keys you normally hold get one quick tap. Unfinished typing, open dropdowns and searches are kept.
+- Added Shift+F1, which reads the focused control's input bindings, then any special ones from its parents. In the game view, it reads all the gameplay input bindings you can use.
+- Added a message at startup if one of your key bindings uses F11, Ctrl+H or Shift+F1, which now always open or read help.
+- Added one-time tutorials for panels and lists, tabs, tables, review buffers, managing items, trinkets, tracking quests and pings. They appear when you first need them. The tabs tutorial covers both Ctrl+Tab and the tab bar, and the multiplayer tutorial explains chat.
+- Added sound previews to the Moving and Hazard audio tutorials. After each description, buttons play the sounds it mentions, such as each wall tone, with the direction, pitch and volume settings used in play. Quiet sounds are raised to at least 20% before the master volume. Hazard audio only includes sounds that are turned on. The buttons are also in Help.
+- Added a warning to the title of services that destroy a vestige as soon as you choose it.
 
 ### Changed
 
+- Changed the tutorials to be shorter and more practical. They explain what the game explains, plus direct and area attacks, ground hazards and how to play with the mod, using your current key bindings. The prologue has 14 lessons, with walking taught first and automatic travel as an alternative. Only End turn is ever blocked, on the first turn of the first fight until you use a binding. Your tutorial progress carries over.
+- Changed the separate screen, room and combat introductions to a smaller set of one-time tutorials. The ground hazards tutorial appears when you first stand in any ground hazard, such as Creeping Blight or lava, and hazard audio has its own tutorial based on your settings.
+- Changed tutorial objectives to start with "Tutorial objective" in announcements and Events. O reads the current objective before your tracked quests.
+- Changed the inside hazard sound's name to thrum in the Audio glossary and settings, so it isn't confused with the sizzles outside.
 - Changed the Movement stat explanation in Player Stats and review buffers to explain that it is measured in tenths of a meter, so 10 is 1 meter. Player Stats also gives your current Movement in meters.
 - Changed the zones-at-cursor key from X to Z. X, Shift+X and Alt+X are now free.
-- Changed the inside hazard sizzle to rise at most one octave, reached at 50 damage, so heavy hits no longer become shrill and loud.
+- Changed the inside hazard thrum to rise at most one octave, reached at 50 damage, so heavy hits no longer become shrill and loud.
 - Changed selecting the binding you are aiming again to say "Cancelled" when it cancels the aim.
 - Changed binding shape readouts to give fixed sizes plainly and to describe lengths that follow the cursor as "Line, up to 5 meters" or "Line, from 2 to 5 meters". Shapes cast from a totem name it, such as "Line from Shardglobe, 6 meters, 1.5 wide"; placement and selection ranges say "within 6.5 meters of you"; a minimum range reads "Starts 2 meters out". Follow-up areas say where they sit, such as "At line end:", "Around target:" or "Past impact:", and "Past cursor" replaces "past aim".
 - Changed Telekinesis and other bindings that move a totem to read where the totem's aura will end up, such as "Shardglobe aura at line end", instead of presenting the circle as part of the cast. Units only inside that aura read "in aura" in the aim preview and "In aura" in the scanner's Valid targets.

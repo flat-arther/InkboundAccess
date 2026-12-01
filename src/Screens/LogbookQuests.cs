@@ -128,6 +128,7 @@ namespace InkboundAccess.Screens
                 });
                 if (string.IsNullOrWhiteSpace(item.GetLabel())) item.Label = T("tracked");
                 item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After && Ready) Guard(() => JumpToQuest(tree, set, questData.Guid)); });
+                item.DescribeActivation("logbook.go_to_quest", available: () => Ready);
                 item.Bind(new InputBinding
                 {
                     Id = "Untrack", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "logbook.untrack",
@@ -342,6 +343,7 @@ namespace InkboundAccess.Screens
                 _pending = GameButtons.Click(QuestVisual(guid)?.GetGameUIButton());
                 if (_pending) RequestTracking(guid, title, wasTracked);
             }, () => !_pending && Trackable());
+            quest.DescribeActivation("logbook.toggle_tracking");
 
             // Native short cards show only their title and count; only verbose cards list objectives.
             bool countedDaily = set.questSetData.Category == QuestSetCategory.Daily

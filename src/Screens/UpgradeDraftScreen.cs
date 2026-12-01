@@ -45,27 +45,6 @@ namespace InkboundAccess.Screens
         internal static bool Ready => _draft && _screen != null && !_screen.IsClosing && _visual != null
             && DraftPresentation.CanBrowse(_visual);
 
-        internal static string TutorialKind
-        {
-            get
-            {
-                if (!Ready) return null;
-                switch (_visual.mode)
-                {
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityUpgrade: return "augments";
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityAscension: return "ascensions";
-                    case UpgradeDraftScreenVisual.DraftMode.Ability:
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityCheat: return "bindings";
-                    case UpgradeDraftScreenVisual.DraftMode.StatusEffectPassive: return "passives";
-                    case UpgradeDraftScreenVisual.DraftMode.Item:
-                        return _visual.cards.Any(card => card != null && card.gameObject.activeSelf
-                            && card.ItemData is ShinyShoe.Ares.SharedSOs.EquipmentData item
-                            && item.EquipmentType == EquipmentType.Accessory) ? "vestiges" : "items";
-                    default: return "";
-                }
-            }
-        }
-
         // Keep world bindings disabled during opening, before an accessible panel is ready to mount.
         internal static bool BlocksWorldInput => _draft && _visual != null && _visual.IsVisible()
             && _visual.IsTweenableActive && !_visual.IsOutroVideoPlaying;

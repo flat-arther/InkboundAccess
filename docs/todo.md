@@ -28,8 +28,8 @@
 Game lags with V sync. Make sure it's not the mod.
 after typing your name and pressing enter, the game goes back to the main menu and says play, not sure what happens if you press it while it is loading already
 I am assuming this is some sort of alert or notification? it would be nice to say so: the things being said after a tutorial's dialog.
-Have a way to check the tutorial's goal or repeat it
+[x] Have a way to check the tutorial's goal or repeat it
 I could have missed this but the tutorial should probably speak about wall tones and the buffers before this.
 hair styles are not described
-tutorials are a bit of an info dump
+[x] tutorials are a bit of an info dump
 scaling circles should be divided in to zones based on damage bands

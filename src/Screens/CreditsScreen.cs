@@ -115,7 +115,7 @@ namespace InkboundAccess.Screens
             Id = "SkipCredits:" + key,
             Key = key,
             Phase = InputPhase.Press, AllowRepeat = false,
-            Description = "credits.skip",
+            Description = "credits.skip", Unusual = true, Available = CanSkip,
             Action = e =>
             {
                 e.Prevent();

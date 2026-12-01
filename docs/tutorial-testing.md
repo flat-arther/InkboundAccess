@@ -22,7 +22,8 @@ name `InkboundAccessTest`. The game supplies its normal opening story and NPC.
 The new offline player is seeded before the offline backend reads it: the native
 offline client requires an existing player file and cannot reliably create one from
 an empty directory alone. Seed creation never replaces an existing test save or backup.
-Actual bootstrap/playthrough and audible tutorial pacing still need live verification.
+On 2026-11-30, a hidden, muted session played the whole prologue, including a restart during the
+first fight. Audible tutorial pacing still needs checking.
 
 You can choose a memorable name instead:
 
@@ -88,5 +89,6 @@ returning to normal mode restores the original paths instead.
 At startup, required isolation patches are checked. Incomplete isolation or an invalid
 marker closes the game before play; seed creation failure disables Play. If that
 happens, inspect BepInEx's log, close the game, and select Normal to return to normal
-play. Source/standalone checks verify routing and patch targets; they do not establish
-an end-to-end live save/resume transaction.
+play. Source/standalone checks verify routing and patch targets. The live session above also
+saved and resumed, and left every normal save, backup and preference file unchanged. The game's
+logs and replay recordings still use their normal folders.
