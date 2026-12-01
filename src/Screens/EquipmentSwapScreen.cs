@@ -1,8 +1,8 @@
-using InkboundAccess.Buffers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -28,6 +28,7 @@ namespace InkboundAccess.Screens
         private static InventoryHandScreenVisual _hand;
         private static DraftReadContext _context;
         private static Panel _root;
+        private static Dialog _confirmation;
         private static bool _active;
         private static bool _modification;
         private static VestigeModificationType _modificationType;
@@ -42,7 +43,6 @@ namespace InkboundAccess.Screens
             && (_modification ? _hand.swapInteractionType == SwapInteractionType.Action && _hand.actionInteractableHandle.IsValid
                 : _hand.swapInteractionType == SwapInteractionType.ActivelySwapping && _visual.GetItemCardUI()?.ItemData is EquipmentData);
 
-        // These services consume the vestige as soon as it is chosen, without a confirmation.
         private static bool Destroys => _modification
             && (_modificationType == VestigeModificationType.DestroyVestigeGainKwillingsByRarity
                 || _modificationType == VestigeModificationType.DestroyVestigeGainStatsPermanently
@@ -70,10 +70,8 @@ namespace InkboundAccess.Screens
             var root = new Panel("equipmentswap")
             {
                 Layer = 50,
-                // Part of the label, so it is read every time even when descriptions are off.
-                Label = Message.Join("\n", Message.Raw(GameText.Of(_modification ? _visual.vestigeActionLabel
-                    : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel)),
-                    Destroys ? Message.Raw(Loc.T("swap.destroys_immediately")) : null).Resolve(),
+                Label = GameText.Of(_modification ? _visual.vestigeActionLabel
+                    : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel),
             };
             Container choices = vestige ? (Container)new Tree("equipmentswap:choices") : new ListWidget("equipmentswap:choices");
             root.Add(choices);
@@ -107,11 +105,17 @@ namespace InkboundAccess.Screens
                     && (!_modification || _hand.actionInteractableHandle == service)
                     && current.ItemData == equipment && current.GetSwapHighlighted()
                     && current.GetGameUIButton().CanBeActivated();
-                Action activate = () => Guard(() =>
+                void Submit()
                 {
                     if (!Current()) return;
                     DraftPresentation.PrepareForAction(_visual);
                     if (Current()) GameButtons.Click(Resolve(slot).GetGameUIButton());
+                }
+                Action activate = () => Guard(() =>
+                {
+                    if (!Current()) return;
+                    if (Destroys) ConfirmDestruction(equipment, entity, Current, Submit);
+                    else Submit();
                 });
                 Widget choice;
                 if (vestige)
@@ -174,20 +178,21 @@ namespace InkboundAccess.Screens
                 var children = choices.GetChildren();
                 choices.ClearChildren(destroy: false);
                 var current = _root.Children[0];
-                if (current.GetType() == choices.GetType()) current.ReplaceChildren(children, announce: false);
-                else
+                var manager = _root.Manager;
+                manager.Batch(() =>
                 {
-                    choices.AddChildren(children);
-                    root.RemoveChild(choices);
-                    var manager = _root.Manager;
-                    var focus = manager.CaptureFocus(_root);
-                    manager.Batch(() =>
+                    if (current.GetType() == choices.GetType()) current.ReplaceChildren(children, announce: false);
+                    else
                     {
+                        choices.AddChildren(children);
+                        root.RemoveChild(choices);
+                        var focus = manager.CaptureFocus(_root);
                         _root.RemoveChild(current, destroy: true);
                         _root.Add(choices, 0);
                         manager.RestoreFocus(_root, focus, announce: false);
-                    }, announce: false);
-                }
+                    }
+                    CloseConfirmation();
+                });
                 _root.Label = root.Label;
                 root.Destroy();
                 _identity = Identity();
@@ -198,6 +203,85 @@ namespace InkboundAccess.Screens
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }
             _root = root;
             _identity = Identity();
+        }
+
+        private static void ConfirmDestruction(EquipmentData equipment, EntityHandle entity, Func<bool> current, Action submit)
+        {
+            if (_confirmation != null || UIManager.Instance?.ActiveRoot != _root) return;
+            string name = GameText.Key(equipment.NameKey);
+            var details = new StaticText("equipmentswap:destroy:details")
+            {
+                Label = string.IsNullOrEmpty(name) ? Loc.T("swap.destroy_question")
+                    : Loc.T("swap.destroy_named_question", new { name }),
+            };
+            if (_modificationType == VestigeModificationType.DestroyVestigeGainSetsPermanently
+                || _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently)
+                DescribeExtraction(details, entity);
+
+            var confirm = new Button("equipmentswap:destroy:confirm", () => Guard(() =>
+            {
+                if (UIManager.Instance?.ActiveRoot != _confirmation || !current()) return;
+                var dialog = _confirmation;
+                submit();
+                if (_confirmation == dialog) CloseConfirmation();
+            }))
+            {
+                Label = GameText.DialogOption("Confirm"),
+                Enabled = new Dynamic<bool>(current),
+            };
+            var cancel = new Button("equipmentswap:destroy:cancel", CloseConfirmation)
+            {
+                Label = GameText.DialogOption("Cancel"),
+            };
+            var confirmation = Dialog.Make("equipmentswap:destroy", default, new Widget[] { details }, new[] { confirm, cancel });
+            confirmation.SetDefaultActionWidget(null);
+            confirmation.Layer = _root.GetLayer() + 1;
+            confirmation.OnCancel.Subscribe(e => { if (e.When == EventWhen.After) CloseConfirmation(); });
+            _confirmation = confirmation;
+            confirmation.Own(() => { if (_confirmation == confirmation) _confirmation = null; });
+            try { UIManager.Instance.Add(confirmation, focusTarget: details); }
+            catch { confirmation.Destroy(); throw; }
+        }
+
+        private static void DescribeExtraction(StaticText details, EntityHandle entity)
+        {
+            var world = _context.worldStateRo;
+            var assets = _context.assetLibrary;
+            var owner = _context.networkRo.LocalEntityHandleInWorld;
+            if (!world.GetEquipmentDBRo().TryGetEquipmentStateRo(entity, out var item)) return;
+
+            int multiplier = _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently ? 2 : 1;
+            var stats = world.GetUnitCombatDBRo();
+            var entries = item.GetStatEntryListState().GetStatEntriesEnumerableRo().Select(s => (s.StatDataGuid, s.StatValue))
+                .Concat(item.GetEquipmentDynamicStats().GetDynamicStatsRo().Select(s => (s.StatDataGuid, s.StatValue)));
+            var gains = new List<Message>();
+            var buffers = new List<ReviewBuffer>();
+            foreach (var group in entries.Where(s => s.StatDataGuid.IsSetBonusStat()).GroupBy(s => s.StatDataGuid))
+            {
+                int equipped = group.Sum(s => s.StatValue);
+                if (equipped == 0 || !SetBonusHelper.TryGetSetBonusFromStat(group.Key, out var set, null, null, assets, null))
+                    continue;
+                // The native action removes the equipped contribution before granting permanent points.
+                int remaining = stats.GetRawStat(owner, group.Key) - equipped;
+                int amount = equipped * multiplier;
+                string name = GameText.Key(set.NameKey);
+                gains.Add(Message.Raw(Loc.T(remaining > 0 ? "swap.set_gain_total" : "swap.set_gain",
+                    new { amount, name, total = remaining + amount })));
+                var subject = ItemBufferSources.Live(owner, world, assets);
+                subject.Set = set;
+                buffers.AddRange(ItemBufferSources.Snapshot(subject));
+            }
+            string summary = gains.Count == 0 ? Loc.T("swap.no_set_gain") : Loc.T("swap.set_gains",
+                new { sets = Message.Join("\n", gains.ToArray()) });
+            details.Label = Message.Join("\n", Message.Raw(details.GetLabel()), Message.Raw(summary)).Resolve();
+            if (buffers.Count > 0) ItemBufferSources.AttachSnapshot(details, buffers);
+        }
+
+        private static void CloseConfirmation()
+        {
+            var dialog = _confirmation;
+            _confirmation = null;
+            if (dialog != null && !dialog.Destroyed) dialog.RemoveFromParent(destroy: true);
         }
 
         private static string Rarity(RarityVisualData visual, RarityType rarity) =>
@@ -231,6 +315,7 @@ namespace InkboundAccess.Screens
                 Remove();
                 return;
             }
+            if (!BlocksWorldInput) CloseConfirmation();
             if (!Ready) return;
             if (UIManager.Instance != null && (_root == null || _identity != Identity())) Build();
         });
@@ -238,7 +323,13 @@ namespace InkboundAccess.Screens
         private static void Remove()
         {
             _generation++;
-            if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
+            void RemoveRoots()
+            {
+                CloseConfirmation();
+                if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
+            }
+            if (_root?.Manager is UIManager manager) manager.Batch(RemoveRoots);
+            else RemoveRoots();
             _root = null;
             _identity = null;
         }
@@ -266,6 +357,7 @@ namespace InkboundAccess.Screens
             if (__instance != _screen || comps.networkRo.LocalEntityHandleInWorld != ev.PlayerEntityHandle) return;
             _generation++;
             _identity = null;
+            CloseConfirmation();
             _modification = false;
             _context = DraftReadContext.Capture(comps);
             _active = ev.EquipmentData != null && (__instance.SwapType == GameScreen.SwapScreenType.Vestige
@@ -278,6 +370,7 @@ namespace InkboundAccess.Screens
             if (__instance != _screen || comps.networkRo.LocalEntityHandleInWorld != ev.WorldStateChange.EntityHandle) return;
             _generation++;
             _identity = null;
+            CloseConfirmation();
             _context = DraftReadContext.Capture(comps);
             _modification = true;
             _modificationType = ev.WorldStateChange.VestigeModificationType;

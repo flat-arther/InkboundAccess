@@ -22,20 +22,25 @@ use are provided by the separate [Equipment HUD](equipment-hud.md).
 
 ## Vestige extraction and modification
 
-Modifications that destroy a vestige, including the Vestige Extractor, end the panel title with
-"Enter destroys the selected vestige immediately". It is read every time the panel opens, even
-when descriptions are off. There is no separate tutorial.
-
 The modification panel uses the game's action instruction as its title, followed by a vestige
 tree and Cancel. There is no incoming item row. Equipped vestiges use the same inventory order,
 descriptions and expandable set breakdown as replacement. Initial focus goes to the first eligible
 vestige. Ineligible vestiges remain present for inspection with activation disabled.
 
-Up/Down browse rows; Right/Left expand, enter, collapse or return through sets. Enter/Space on a
-vestige or one of its set rows submits that vestige's native inventory button immediately. This
-invokes the current service action, including extraction, without an extra confirmation. Tab and
-Shift+Tab move between the tree and Cancel; Enter/Space on Cancel or Escape invokes native
-cancellation only when the service allows it. Required selections disable cancellation.
+Up/Down browse rows, and Right/Left expand, enter, collapse or return through sets. Enter/Space
+on a vestige or one of its set rows selects that vestige. Destructive services open a confirmation
+dialog, with focus on the question. The Vestige Extractor lists the permanent points gained for
+each set, combining repeated contributions. It gives a resulting total when the player has points
+in that set from other sources. Use the usual Alt review controls on the question to read each
+affected set's current count and bonus thresholds.
+
+In the dialog, Tab or Down moves from the question to the buttons. Left/Right moves between
+Confirm and Cancel. Enter/Space activates the focused button. Cancel or Escape returns to
+the selected row without using the service, including when the service requires a selection.
+
+In the modification panel, Tab and Shift+Tab move between the tree and Cancel. Enter/Space
+on Cancel or Escape invokes native cancellation when the service allows it. Required selections
+disable panel cancellation.
 
 Eligibility comes from native rarity and untouchable-item filtering. Actions validate current
 inventory/entity identity, service handle, native highlight and button availability, data readiness and

@@ -41,6 +41,7 @@ namespace InkboundAccess.Screens
             // native content hash changes. Keep the refresh inside that gate.
             new Rule(typeof(AbilityHandScreenVisual), EquipmentHud.Refresh, "UpdatePile", "SetSwapInteractionType", "SetLocked"),
             new Rule(typeof(InventoryHandScreenVisual), EquipmentHud.Refresh, "SetItem", "SetSwapInteractionType", "SetForVestigeAction"),
+            new Rule(typeof(InventoryHandScreenVisual), EquipmentSwapScreen.Tick, "SetItem", "SetSwapInteractionType", "SetForVestigeAction"),
             new Rule(typeof(SeaBreachScreenVisual), SeaBreachScreen.Tick, "Set", "UpdateDescription", "SetLocked", "SetContainerActive"),
             new Rule(typeof(RunDetailsScreenVisual), RunConfigScreen.Tick, "SetRankedRun", "SetRankChoiceOptions"),
             new Rule(typeof(DailyChallengeDetailsScreenVisual), DailyChallengeDetailsScreen.Tick, "SetDailyChallenge", "Clear"),
