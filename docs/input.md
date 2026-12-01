@@ -157,7 +157,7 @@ Page Up/Down browsing and the same Home or `/` placement. Period and Shift+perio
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
-Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. Z reads hazards or zones at the cursor, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. X, Shift+X and Alt+X are reserved for descriptions. Shift+K is unbound,
+Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. Z reads hazards or zones at the cursor, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. X (`ScannerDescribeTarget`) describes the selected scanner object, and Shift+X (`ReadZoneDescription`) the zone at the cursor or character, whichever the camera follows. Alt+X is unassigned. See [World descriptions](world-descriptions.md). Shift+K is unbound,
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.

@@ -51,6 +51,8 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Notifications and reward popups](docs/notifications.md)
 - [Shared object names](docs/object-names.md)
 - [World scanner](docs/scanner.md)
+- [World descriptions](docs/world-descriptions.md)
+- [World description rules](docs/world-description-rules.md)
 - [Movement, navigation cursor, and interaction](docs/movement.md)
 - [Binding targeting and combat previews](docs/targeting.md)
 - [Turns, end turn and co-op resuming](docs/turns.md)

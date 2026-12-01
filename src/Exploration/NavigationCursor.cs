@@ -276,6 +276,11 @@ namespace InkboundAccess.Exploration
             Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false), available: () => InCombat);
             Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true, available: () => InCombat);
             Bind("ReadTurn", Key.T, TurnStatus.Read);
+            Bind("ReadZoneDescription", Key.X, () =>
+            {
+                Ensure();
+                Announce(WorldDescriptions.At(AudioCenter) ?? Loc.T("world_description.none"));
+            }, shift: true);
             PlayerReadouts.Initialize();
             Bind("ReadMovementAnchor", Key.R, MovementAnchor.Read, shift: true, available: () => MovementAnchor.CanRead);
             Bind("ReturnMovementAnchor", Key.R, MovementAnchor.Return, alt: true, available: () => MovementAnchor.CanReturn);

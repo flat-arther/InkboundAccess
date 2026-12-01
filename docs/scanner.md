@@ -160,7 +160,7 @@ turns before their effect. Prices follow the state shown by
 the game above the object. Draft offer prices are available in the draft screen. Hazard and aura
 descriptions list the visible units they currently affect, using actual unit positions even when
 scanner distance is measured from the cursor. Entries without description text skip that field.
-X, Shift+X and Alt+X are reserved for future descriptions.
+X describes how the selected object looks. See [World descriptions](world-descriptions.md).
 
 K inspects the hovered object, including its current marker, in exploration and combat.
 See [Tracked quests and quest markers](objectives.md).
@@ -174,7 +174,7 @@ scanner enabled, browsing feeds the placement readout instead of also speaking a
 description: normal placement retains the scanner entry; aiming reads position/results and the list
 index, with an object fallback when the results do not name the selected object. During a
 pending enabled preview, the latter details wait for its matching result. These jumps update the change-tracking
-baseline; regular movement and polling announce changes only. K repeats position/direction and the hovered object; X repeats zones and Space repeats binding results.
+baseline; regular movement and polling announce changes only. K repeats position/direction and the hovered object; Z repeats zones and Space repeats binding results.
 
 | Default key | Action ID | Action |
 | --- | --- | --- |
@@ -193,6 +193,7 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the selected object without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; like Home, attach aim to a selected unit while aiming |
 | End | `ScannerTargetPosition` | Read the selected object's current direction and distance |
+| X | `ScannerDescribeTarget` | Describe how the selected object looks |
 | Ctrl+K | `ScannerPosition` | Read character position relative to the area's coordinate origin |
 
 Rebind either slot immediately in F12, Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`

@@ -104,6 +104,8 @@
     `TrackedQuests` supplies the local Party member's quest branch and O readout from native quest
     information. `Exploration/QuestMarkers` adds current quest/dialogue markers and native redirects
     to scanner/cursor collection. See [Objectives](objectives.md).
+    `Exploration/WorldDescriptions` resolves authored descriptions of objects and rooms from current
+    game data. See [World descriptions](world-descriptions.md).
     Draft adapters use `DraftReadContext` to retain read-only services independently of the game's
     pooled callback components; the context is refreshed on local draft/replacement opening events.
     `DraftPresentation` separates data readiness from intro playback and retires pending intro

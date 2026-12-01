@@ -35,9 +35,10 @@ namespace InkboundAccess.Exploration
         {
             LoadMap("scanner-interactables.json", AuthoredCategories);
             LoadMap("scanner-names.json", AuthoredNames);
+            WorldDescriptions.Initialize();
         }
 
-        private static void LoadMap(string file, Dictionary<string, string> target)
+        internal static void LoadMap(string file, Dictionary<string, string> target)
         {
             string path = Path.Combine(Plugin.PluginDir, "assets", file);
             if (!File.Exists(path)) return;

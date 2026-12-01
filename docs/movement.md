@@ -164,6 +164,7 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Shift+C | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
 | 1–5 | `AimAbility1`–`AimAbility5` | Select an available ability to aim with the cursor |
 | Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn toggle, including the remaining-Will warning |
+| Shift+X | `ReadZoneDescription` | Describe the zone at the cursor when the camera follows it, otherwise at the character |
 | T | `ReadTurn` | Read turn number and players still taking their turns, or Enemies' turn |
 | R | `ReadMovement` | Read remaining/max movement in meters; unlimited outside combat |
 | E | `ReadWill` | Read current/max Will |

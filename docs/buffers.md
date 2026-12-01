@@ -161,11 +161,13 @@ The complete cycle follows this order, omitting unavailable sources:
 7. Events: the short session event history described above. Alt+Equals selects it directly.
 
 Movement appears only in Player, with no movement-cost entries in either cursor buffer.
+Both object buffers end with the [world description](world-descriptions.md) of how the object looks,
+when there is one, including for invulnerable enemies. They never use card artwork.
 World item descriptions use the native equipment localization context before entering either
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Invulnerable enemies expose their name and `invulnerable`, without HP, shielding, statuses
+Invulnerable enemies expose their name, `invulnerable` and their world description, without HP, shielding, statuses
 or attack details, including bosses. Normal entries return when invulnerability clears.
 Both object buffers otherwise include the currently exposed enemy attack. Enemy entry one groups HP and
 shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with

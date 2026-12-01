@@ -198,7 +198,11 @@ namespace InkboundAccess.Buffers
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
             if (enemy && InvulnerableEnemy(handle, world))
-                return new[] { item.Name, Loc.T("preview.immune") };
+            {
+                var immune = new List<string> { item.Name, Loc.T("preview.immune") };
+                AddDescription(item, immune);
+                return immune;
+            }
             if (unit && !enemy && !string.IsNullOrEmpty(units.GetPlayerId(handle)))
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
@@ -212,7 +216,15 @@ namespace InkboundAccess.Buffers
             }
             if (navigation && NavigationCursor.Aiming && item.Id >= 0)
                 lines.Add(BindingPreview.Individual(item.Id));
+            AddDescription(item, lines);
             return lines;
+        }
+
+        // How the object looks in the world. Card artwork belongs to UI items only.
+        private static void AddDescription(ScanItem item, List<string> lines)
+        {
+            string description = WorldDescriptions.For(item);
+            if (description != null) lines.Add(description);
         }
 
         // Shield and HP share the first entry so the attack always occupies entry two.

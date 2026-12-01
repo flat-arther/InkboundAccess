@@ -33,6 +33,9 @@ namespace InkboundAccess.Exploration
         // Whether a position is on the player's side. Always true outside the hub.
         internal bool Allows(FixVec2 position) => !_active || Inside(position, _inside, _hub) == _playerInside;
 
+        // Whether a position is in the narrative area. Always false outside the hub.
+        internal bool IsInside(FixVec2 position) => _active && Inside(position, _inside, _hub);
+
         private static bool Inside(FixVec2 position, FixVec2 inside, FixVec2 hub)
             => (position - inside).GetMagnitude() < (position - hub).GetMagnitude();
 

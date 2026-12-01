@@ -67,7 +67,8 @@ for all 17 Logbook consumables and four illustrated definitions outside that lis
 7. Artwork description.
 
 Ground vestiges and consumables use this same entry order in the Scanner and
-Navigation cursor buffers, omitting only the artwork entry. They resolve the current
+Navigation cursor buffers, except that the artwork entry is replaced by the
+[world description](world-descriptions.md) of the item on the ground, when there is one. They resolve the current
 loot entity on each review gesture, including its dynamic bonuses and the local
 player's earned set counts. Stat-only items retain their bonus description.
 

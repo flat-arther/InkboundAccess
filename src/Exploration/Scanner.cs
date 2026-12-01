@@ -55,6 +55,7 @@ namespace InkboundAccess.Exploration
             Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
             Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
             Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
+            Register("ScannerDescribeTarget", Key.X, DescribeTarget);
             // The action keeps its Players id so saved bindings still apply.
             RegisterReview("Players", Key.Comma, "units.allies");
             RegisterReview("Enemies", Key.Period, "units.enemies");
@@ -305,6 +306,13 @@ namespace InkboundAccess.Exploration
         {
             var target = FocusedTarget(alternateOrigin);
             Announce(target == null ? Loc.T("scanner.no_target") : TargetPosition(target));
+        }
+
+        private static void DescribeTarget()
+        {
+            var target = FocusedTarget();
+            Announce(target == null ? Loc.T("scanner.no_target")
+                : WorldDescriptions.For(target) ?? Loc.T("world_description.none"));
         }
 
         // Measured to the nearest edge of the object, matching the scanner's distance order.
