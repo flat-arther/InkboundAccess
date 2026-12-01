@@ -23,30 +23,23 @@ namespace InkboundAccess.Exploration
         private static string DirectionName(int octant, bool shortened) =>
             Loc.T((shortened ? "scanner.direction_short." : "scanner.direction.") + Directions[octant]);
 
-        internal static string RelativePosition(double dx, double dz, bool cardinalOffsets, bool shortened)
+        internal static string RelativePosition(double dx, double dz, bool coordinates, bool shortened)
         {
+            if (coordinates)
+            {
+                double x = Math.Round(dx, 1, MidpointRounding.AwayFromZero);
+                double y = Math.Round(dz, 1, MidpointRounding.AwayFromZero);
+                if (x == 0 && y == 0) return Loc.T("scanner.here");
+                return Loc.T("scanner.relative_coordinates", new { x = FormatCoordinate(x), y = FormatCoordinate(y) });
+            }
+
             double distance = Distance(dx, dz);
             if (distance < 0.05) return Loc.T("scanner.here");
-            if (!cardinalOffsets)
-                return Loc.T("scanner.target_position", new { distance = Meters(distance), direction = Direction(dx, dz, shortened) });
-
-            string northSouth = AxisOffset(dz, 0, 4, shortened);
-            string eastWest = AxisOffset(dx, 2, 6, shortened);
-            if (northSouth == null) return eastWest ?? Loc.T("scanner.here");
-            if (eastWest == null) return northSouth;
-            return Loc.T("scanner.cardinal_offsets", new { northSouth, eastWest });
+            return Loc.T("scanner.target_position", new { distance = Meters(distance), direction = Direction(dx, dz, shortened) });
         }
 
-        private static string AxisOffset(double delta, int positive, int negative, bool shortened)
-        {
-            double magnitude = Math.Round(Math.Abs(delta), 1, MidpointRounding.AwayFromZero);
-            if (magnitude == 0) return null;
-            return Loc.T("scanner.axis_offset", new
-            {
-                distance = magnitude.ToString("0.#", CultureInfo.CurrentCulture),
-                direction = DirectionName(delta < 0 ? negative : positive, shortened),
-            });
-        }
+        private static string FormatCoordinate(double value) =>
+            (value == 0 ? 0 : value).ToString("0.#", CultureInfo.CurrentCulture);
 
         // Preserve sub-meter distances: never round a nearby object down to zero meters.
         public static string Meters(double distance)

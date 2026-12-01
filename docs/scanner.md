@@ -225,10 +225,12 @@ uses the same edge distance. The cursor, Home and walking still target an object
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-With F12 > Navigation > Cardinal directions at its Grid aiming only default, scanner positions use
-offsets such as "5.3 N, 4 W" while grid aiming, matching the cursor. Always uses them everywhere.
-Offsets are in meters, with up to one decimal place and any axis that rounds to zero omitted.
-Shorten directions is enabled by default. Turn it off to hear "5.3 north, 4 west" or full compass names.
+With F12 > Navigation > Relative coordinates at its Grid aiming only default, scanner positions use
+signed X, Y coordinates such as “-4, 5.3” while grid aiming, matching the cursor. Always also uses
+coordinates outside grid aiming. Coordinates are in meters, with up to one decimal place and zero
+spoken for either axis as needed (for example, “0, 5”). If both axes round to zero, the position
+reads “here”. Shorten directions is enabled by default. Turn it off to hear full compass names in
+distance and direction readouts.
 
 Inkbound movement is continuous, not a fixed distance per key press or animation step. `WorldEngineHelper.EvalMovement`
 uses direction × speed × simulation interval × acceleration. The simulation runs at 20 Hz. Extracted default

@@ -222,19 +222,20 @@ public static class SettingsChecks
         var checkbox = (Checkbox)tree.Children[1];
         var describe = settings.GetMethod("Describe", Static, null, new[] { typeof(double), typeof(double), typeof(bool) }, null);
         string Read(bool gridAiming = false) => (string)describe.Invoke(null, new object[] { -4d, 5d, gridAiming });
-        Check(dropdown.GetLabel() == "Cardinal directions"
+        Check(dropdown.GetLabel() == "Relative coordinates"
             && dropdown.Options.Select(option => option.Id).SequenceEqual(new[] { "Off", "GridAimingOnly", "Always" }),
-            "Cardinal directions offers the three modes in order");
-        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "5 N, 4 W",
-            "Cardinal offsets initially apply only to grid aiming");
+            "Relative coordinates offers the three modes in order");
+        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "-4, 5",
+            "Coordinates initially apply only to grid aiming");
         Check(dropdown.SetSelected("Off") && dropdown.GetValue() == "Off" && Read().EndsWith(" NW") && Read(true).EndsWith(" NW"),
             "Off uses compass and distance in both contexts");
-        Check(dropdown.SetSelected("Always") && dropdown.GetValue() == "Always" && Read() == "5 N, 4 W" && Read(true) == "5 N, 4 W",
-            "Always uses cardinal offsets in both contexts");
-        Check(checkbox.Toggle() && Read() == "5 north, 4 west", "Direction checkbox changes the selected mode independently");
+        Check(dropdown.SetSelected("Always") && dropdown.GetValue() == "Always" && Read() == "-4, 5" && Read(true) == "-4, 5",
+            "Always uses coordinates in both contexts");
+        Check(checkbox.Toggle() && Read() == "-4, 5", "Shorten directions does not affect coordinates");
+        Check(dropdown.SetSelected("Off") && Read().EndsWith(" northwest"), "Shorten directions still affects compass readouts");
         cardinal.BoxedValue = cardinal.DefaultValue;
         shorten.BoxedValue = shorten.DefaultValue;
-        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "5 N, 4 W",
+        Check(dropdown.GetValue() == "Grid aiming only" && checkbox.IsChecked && Read().EndsWith(" NW") && Read(true) == "-4, 5",
             "Mounted settings and readouts reflect reset values");
     }
 

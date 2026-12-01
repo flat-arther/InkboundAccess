@@ -70,13 +70,13 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
   on each scanner selection, including category/subcategory browsing and quick review, as with Home.
   While aiming, selected units receive the same aim tracking as Home; the character does not move.
-  Cardinal directions defaults to Grid aiming only. While aiming with the grid cursor, every
-  relative position reads as separate distances in meters, north or south first, then east or
-  west: the cursor, scanner targets, hazard step guidance, movement anchors and location
-  pings. Always also uses offsets for them outside grid aiming. Off uses straight-line distance and compass direction for those position
-  readouts, including grid aiming. Shorten directions is on by default and uses abbreviations
-  such as N, W and NW. Turn it off for full direction names. Polar aiming keeps distance and
-  angle and uses the chosen direction labels.
+  Relative coordinates defaults to Grid aiming only. While aiming with the grid cursor, the
+  cursor, scanner targets, hazard step guidance, movement anchors and location pings read signed
+  X, Y coordinates in meters. East and north are positive. For example, 3 meters west and 2
+  meters north reads “-3, 2”. Always also uses coordinates outside grid aiming. Off uses
+  straight-line distance and compass direction. Shorten directions is on by default and uses
+  abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
+  The polar aiming cursor uses distance and angle with the chosen direction labels.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events review buffer and automatic speech;
   Log only keeps it in the buffer; Log and speech also reads new matching events. Category

@@ -13,7 +13,7 @@ namespace InkboundAccess.Exploration
         internal static void Initialize(ConfigFile config)
         {
             _cardinalDirections = config.Bind("Navigation", "CardinalDirections", CardinalDirectionsMode.GridAimingOnly,
-                "Use cardinal offsets for relative position readouts only while grid aiming, always, or never.");
+                "Use relative X, Y coordinates for position readouts only while grid aiming, always, or never.");
             _shortenDirections = config.Bind("Navigation", "ShortenDirections", true,
                 "Use compass abbreviations such as N and SW in navigation readouts.");
         }
@@ -25,9 +25,9 @@ namespace InkboundAccess.Exploration
         private static string Describe(double dx, double dz, bool gridAiming)
         {
             var mode = _cardinalDirections.Value;
-            bool cardinalOffsets = mode == CardinalDirectionsMode.Always
+            bool coordinates = mode == CardinalDirectionsMode.Always
                 || (mode == CardinalDirectionsMode.GridAimingOnly && gridAiming);
-            return Spatial.RelativePosition(dx, dz, cardinalOffsets, _shortenDirections.Value);
+            return Spatial.RelativePosition(dx, dz, coordinates, _shortenDirections.Value);
         }
 
         internal static string Describe(FixVec2 delta) =>
