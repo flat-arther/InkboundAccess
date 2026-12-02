@@ -12,7 +12,8 @@ namespace InkboundAccess.Tutorials
         {
             "reviewbuffers", "aimingmodes", "areaattacks", "hazardaudio",
             "groundhazards", "crit", "vestiges", "stats", "fish", "multiplayer",
-            "managingitems", "managingtrinkets", "trackingquests", "pings"
+            "managingitems", "managingtrinkets", "trackingquests", "pings",
+            "appearance", "progression", "victoryboard"
         };
 
         /// <summary>Every tutorial in Help, by group.</summary>
@@ -21,8 +22,8 @@ namespace InkboundAccess.Tutorials
             Group("prologue", "Walk", "FindNpc", "ApproachNpc", "FindExit", "CombatIntro", "Movement", "FindEnemy",
                 "Equipment", "Aim", "Will", "EndTurn", "WatchHealth", "CollectOrb", "FinishCombat"),
             Group("combat", "aimingmodes", "areaattacks", "hazardaudio", "groundhazards", "crit"),
-            Group("screens", "panels", "tabs", "tables", "reviewbuffers", "managingitems", "vestiges", "fish", "stats",
-                "managingtrinkets", "trackingquests"),
+            Group("screens", "tabs", "tables", "reviewbuffers", "managingitems", "vestiges", "fish", "stats",
+                "managingtrinkets", "appearance", "trackingquests", "progression", "victoryboard"),
             Group("multiplayer", "multiplayer", "pings"),
         };
 

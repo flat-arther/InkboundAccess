@@ -15,7 +15,7 @@ namespace InkboundAccess.Screens
     // Tutorials shown once when they become relevant, independent of the guided lessons.
     internal static class TutorialExplanations
     {
-        // Game panels where a focused control can offer an item-specific tip.
+        // Game panels where focus can offer a contextual tutorial.
         private static readonly HashSet<string> PanelRoots = new HashSet<string>
         {
             "upgradedraft", "stats", "logbook", "store", "run-config", "trinkets", "classselect",
@@ -106,15 +106,26 @@ namespace InkboundAccess.Screens
             return _dialog != null;
         }
 
-        internal static bool SupportsNonWorldScreen(GameState state, string root) => state == GameState.EndRun && root == "endrun";
+        internal static bool SupportsNonWorldScreen(GameState state, string root) =>
+            state == GameState.EndRun && (root == "endrun" || root == "logbook");
 
         private static string FocusTip(Widget root, Widget focus, bool concepts)
         {
             bool hud = root == GameViewScreen.Root;
-            if (!concepts || focus == null || (!hud && !PanelRoots.Contains(root.Id))) return null;
+            if (focus == null || (!hud && !PanelRoots.Contains(root.Id))) return null;
+            string screenTip = root.Id == "appearance" && Needs("appearance") ? "appearance" : null;
             // A dialog would cancel typing and close an open list.
             for (var widget = focus; widget != null; widget = widget.Parent)
+            {
                 if ((widget is EditBox box && box.IsEditing) || (widget is Dropdown list && list.IsOpen)) return null;
+                if (root.Id != "logbook" || !(widget is TabControl tabs)) continue;
+                string tip = tabs.ActivePage?.Id == "logbook:Season" ? "progression"
+                    : tabs.ActivePage?.Id == "logbook:VictoryBoard" ? "victoryboard" : null;
+                if (tip != null && Needs(tip) && tabs.GetTab(tabs.ActiveIndex).IsEnabled()) screenTip = tip;
+            }
+            // Screen tutorials also apply during prologue customization and the post-run Logbook.
+            if (screenTip != null) return screenTip;
+            if (!concepts) return null;
             // The focused control must be one these input bindings work on.
             if (hud && Needs("managingitems") && Works(focus, "Drop")) return "managingitems";
             if (root.Id == "trinkets" && Needs("managingtrinkets") && Works(focus, "Favorite")) return "managingtrinkets";

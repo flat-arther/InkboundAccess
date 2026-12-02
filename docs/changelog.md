@@ -28,7 +28,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Ctrl+H, which lists the input bindings you can use right now, from the focused control, its screen and everywhere. In the game view, they are grouped by what they do. Enter runs one, with its usual confirmations. Keys you normally hold get one quick tap. Unfinished typing, open dropdowns and searches are kept.
 - Added Shift+F1, which reads the focused control's input bindings, then any special ones from its parents. In the game view, it reads all the gameplay input bindings you can use.
 - Added a message at startup if one of your key bindings uses F11, Ctrl+H or Shift+F1, which now always open or read help.
-- Added a one-time Welcome to Inkbound Access dialog at the main menu. It explains keyboard navigation and how to find help and settings. Continue or Escape dismisses it. F11 Help includes the welcome and the Panels and lists, Tabs, and Tables tutorials.
+- Added a one-time Welcome to Inkbound Access dialog at the main menu. It explains keyboard navigation and how to find help and settings. Continue or Escape dismisses it. F11 Help includes the welcome and the Tabs and Tables tutorials.
+- Added one-time tutorials for Appearance, Logbook Progression and Victory Board. They introduce each screen or tab before explaining customization, progress, or reward claims.
 - Added one-time tutorials for review buffers, managing items, trinkets, tracking quests and pings. They appear when you first need them. The multiplayer tutorial explains chat.
 - Added sound preview buttons to the Moving, Scanning, Exits, Finding an enemy, orb and Hazard audio tutorials, right after the text about each sound. Wall tones, sizzles and pulses each have one button that plays north, south, east, then west. Sonar previews cover characters, tracking, exits, open passages, enemies and orbs, and use your chosen sounds. Scanning and Finding an enemy explain when sonar sounds play. Previews use your volume settings, but quiet sounds are raised to at least 20% before the master volume. Hazard and sonar sounds that are off have no button. The buttons are also in Help.
 - Added a confirmation dialog when you select a vestige to destroy. Vestige Extractors read the permanent gain for each set and include the resulting total when you have points from other sources. The question's review buffers include the affected sets and their bonuses.
@@ -36,6 +37,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Removed the separate Panels and lists tutorial. The welcome dialog covers list and panel navigation.
 - Changed "Scaling circle" to "Banded circle." Each step into a deeper band adds a layer and announces On with the new band's estimated damage. Stepping outward removes a layer and announces Off. Stacked hazard sounds play the corresponding entry or exit sound, and detailed zone readouts include the current band number.
 
 - Changed the tutorials to be shorter and more practical. They explain what the game explains, plus direct and area attacks, ground hazards and how to play with the mod, using your current key bindings. The prologue has 14 lessons, with walking taught first and automatic travel as an alternative. Only End turn is ever blocked, on the first turn of the first fight until you use a binding. Your tutorial progress carries over.

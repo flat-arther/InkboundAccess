@@ -36,7 +36,7 @@ internal static class Program
         var native = Regex.Matches(source, @"\[""(\w+)""\] = new Native \{([^}]*)\}")
             .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
         var lessons = Enum.GetValues(typeof(Lesson)).Cast<Lesson>().Where(LessonProgress.HasDialog).Select(x => x.ToString()).ToArray();
-        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(new[] { TutorialCatalog.Welcome, "panels", "tabs", "tables" }).ToArray();
+        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(new[] { TutorialCatalog.Welcome, "tabs", "tables" }).ToArray();
         Check(native.Keys.All(ids.Contains), "Native text belongs to a current tutorial");
         Check(ids.Distinct().Count() == ids.Length, "Lessons and popups have distinct IDs");
         foreach (string id in ids)
@@ -119,7 +119,7 @@ internal static class Program
             "Objectives have a header, and the first lesson gives the key that repeats them");
         int words = locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound|sonar)\.|walltones$|preview_sound$)"))
             .Sum(x => x.Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length);
-        Check(words < 3150, "Mod tutorial text stays within budget: " + words);
+        Check(words < 3300, "Mod tutorial text stays within budget: " + words);
     }
 
     private static void CheckExploration()

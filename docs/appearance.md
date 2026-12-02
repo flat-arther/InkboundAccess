@@ -1,5 +1,8 @@
 # Appearance
 
+The first visit opens a tutorial on presets, colors, face paint layers and saving your changes.
+Read it again in F11 Help under Tutorials, Screens and items.
+
 Native opening and closing fades are disabled; scene loading and data initialization still complete normally.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an

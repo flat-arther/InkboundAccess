@@ -8,6 +8,8 @@ decisions: direct and area attacks, and ground hazards.
 
 - Use the game's text only when it makes sense without seeing the screen or using a mouse. Some
   game text ends with a mouse instruction in its own paragraph, which is left out in every language.
+- Always start a screen or tab tutorial with a brief explanation of what the player can do there.
+  Introduce the screen before referring to its controls or options.
 - Cover what something is, how to use it, what to expect and any common mistake. Most tutorials
   add three to five short rows and 60 to 120 words. Simple ones can be shorter. Objectives are
   normally one line. Hazard audio describes each enabled sound, so it can be longer.
@@ -27,8 +29,8 @@ Tab stops, lists and trees, activation, and how to find commands, tutorials, and
 Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to
 the menu. The dismissal is saved once for the installation, across all characters.
 
-The welcome is the first entry under Tutorials in F11 Help. The existing **Panels and lists**,
-**Tabs**, and **Tables** entries are available in Help under **Screens and items**.
+The welcome is the first entry under Tutorials in F11 Help. **Tabs** and **Tables** are
+available in Help under **Screens and items**.
 
 ## Guided prologue
 
@@ -76,13 +78,18 @@ the Guardian fight always move past unfinished lessons, so none of them can trap
 Each appears once. The focused item and screen tutorials appear when the player focuses something
 they apply to, never while editing text or with a dropdown open. The others wait until the game
 view has focus and the character can act. During combat, they also wait for the player's turn. During
-prologue exploration and the first fight, the contextual queue offers only review buffers and aiming modes.
+prologue exploration and the first fight, the gameplay queue offers only review buffers and aiming
+modes. The Appearance tutorial can open during prologue customization. Both Logbook tab tutorials
+can open from the post-run Logbook.
 
 | ID | Shown when |
 | --- | --- |
 | `managingitems` | A consumable or vestige that can be dropped is focused in Equipment |
 | `managingtrinkets` | A trinket that can be added to or removed from favorites is focused |
+| `appearance` | Focus first enters Appearance |
 | `trackingquests` | A quest that can be tracked or untracked is focused in the Logbook |
+| `progression` | Focus reaches the active Progression tab or its page in the Logbook |
+| `victoryboard` | Focus reaches the active Victory Board tab or its page in the Logbook |
 | `pings` | With a teammate, the game view is ready or an item that can be pinged is focused |
 | `reviewbuffers` | The player aims on the second turn or later of a fight, or at any time after the Enemy Turn lesson |
 | `aimingmodes` | The player first switches between grid and polar aiming in combat |

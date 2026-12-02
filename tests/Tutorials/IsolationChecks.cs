@@ -88,10 +88,10 @@ public static class IsolationChecks
         var type = assembly.GetType("InkboundAccess.Screens.TutorialExplanations", true);
         var method = type.GetMethod("SupportsNonWorldScreen", BindingFlags.Static | BindingFlags.NonPublic);
         var stateType = method.GetParameters()[0].ParameterType;
-        var cases = new[] { new[] { "EndRun", "endrun" }, new[] { "EndRun", "endrun:partydetails" },
+        var cases = new[] { new[] { "EndRun", "endrun" }, new[] { "EndRun", "logbook" }, new[] { "EndRun", "endrun:partydetails" },
             new[] { "EndRun", "endrun:card" }, new[] { "EndRunTransitionIn", "endrun" }, new[] { "MainMenu", "endrun" } };
         for (int i = 0; i < cases.Length; i++)
-            if ((bool)method.Invoke(null, new object[] { Enum.Parse(stateType, cases[i][0]), cases[i][1] }) != (i == 0))
+            if ((bool)method.Invoke(null, new object[] { Enum.Parse(stateType, cases[i][0]), cases[i][1] }) != (i < 2))
                 throw new Exception("Results tutorial used an incorrect non-world state/root: " + string.Join("/", cases[i]));
         return cases.Length;
     }
@@ -102,6 +102,7 @@ public static class IsolationChecks
         var flags = BindingFlags.Static | BindingFlags.NonPublic;
         var set = type.GetMethod("SetProfile", flags);
         var queue = type.GetMethod("Queue", flags);
+        var acknowledge = type.GetMethod("Acknowledge", flags);
         var tip = type.GetMethod("FocusTip", flags);
         var show = type.GetMethod("Show", flags);
         var tick = type.GetMethod("Tick", flags);
@@ -127,6 +128,8 @@ public static class IsolationChecks
         {
             set.Invoke(null, new object[] { new ConfigFile(path, true), "dialogs" });
             var manager = new UIManager();
+            object focusTip(Widget owner, Widget focused, bool concepts = false) =>
+                tip.Invoke(null, new object[] { owner, focused, concepts });
             Action flush = () => { manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick(); };
             Action proceed = () => { ((Dialog)manager.ActiveRoot).ButtonRow.Children.OfType<Button>().Single().Activate(); flush(); };
             var root = new Panel("stats") { Label = "Stats" };
@@ -145,6 +148,34 @@ public static class IsolationChecks
             tabs.AddPage(page);
             tabs.AddPage(new TabPage("settings:other-page"));
             check(tip.Invoke(null, new object[] { settings, control, true }) == null, "A tabbed screen still offers the navigation popup");
+
+            var appearance = new Panel("appearance");
+            var presets = appearance.Add(new Dropdown("appearance:presets", new[] { new DropdownOption { Id = "preset" } }));
+            var hex = appearance.Add(new EditBox("appearance:hex"));
+            check((string)focusTip(appearance, presets) == "appearance", "Appearance was skipped during the prologue");
+            presets.Open();
+            check(presets.IsOpen && focusTip(appearance, presets.List.Children[0]) == null, "Appearance interrupted an open dropdown");
+            presets.Close();
+            hex.BeginEdit(silent: true);
+            check(hex.IsEditing && focusTip(appearance, hex) == null, "Appearance interrupted hex editing");
+
+            var logbook = new Panel("logbook");
+            var logbookTabs = logbook.Add(new TabControl("logbook:tabs"));
+            logbookTabs.AddPage(new TabPage("logbook:Quests"));
+            var level = logbookTabs.AddPage(new TabPage("logbook:Season")).Add(new StaticText("level"));
+            var objectives = logbookTabs.AddPage(new TabPage("logbook:VictoryBoard")).Add(new Tree("objectives"));
+            check(focusTip(logbook, logbookTabs.GetTab(0), true) == null, "A Logbook tutorial appeared on Quests");
+            logbookTabs.SetActivePage(1);
+            check((string)focusTip(logbook, logbookTabs.GetTab(1)) == "progression", "Progression was skipped on its tab");
+            check((string)focusTip(logbook, level) == "progression", "Progression was skipped when focus entered its page");
+            logbookTabs.GetTab(1).Enabled = false;
+            check(focusTip(logbook, level) == null, "Progression appeared before its tab was ready");
+            logbookTabs.GetTab(1).Enabled = true;
+            acknowledge.Invoke(null, new object[] { "progression" });
+            set.Invoke(null, new object[] { new ConfigFile(path, false), "dialogs" });
+            check(focusTip(logbook, level) == null, "Progression repeated after acknowledgement and reload");
+            logbookTabs.SetActivePage(2);
+            check((string)focusTip(logbook, objectives) == "victoryboard", "Acknowledging Progression skipped Victory Board");
 
             show.Invoke(null, new object[] { "managingitems", root });
             var dialog = (Dialog)manager.ActiveRoot;

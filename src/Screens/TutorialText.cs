@@ -20,6 +20,7 @@ namespace InkboundAccess.Screens
         private sealed class Native
         {
             internal string Title, Text;
+            internal bool UiTitle;
             // The last paragraph of these gives mouse instructions in every language.
             internal bool DropLast;
         }
@@ -43,6 +44,8 @@ namespace InkboundAccess.Screens
                 Text = "tPmV1RA4-505da73d2cb5daa47ba08ab099c30aa9", DropLast = true },
             ["multiplayer"] = new Native { Title = "k4MF5CxG-25f880104a853e04d882c741ab7414b4",
                 Text = "h2lbVEcP-25f880104a853e04d882c741ab7414b4", DropLast = true },
+            ["progression"] = new Native { Title = "UI_Logbook_SeasonTab", UiTitle = true },
+            ["victoryboard"] = new Native { Title = "UI_Logbook_VictoryBoardTab", UiTitle = true },
         };
 
         // How many lines come before the sonar sounds, so they follow the text about scanning.
@@ -55,7 +58,8 @@ namespace InkboundAccess.Screens
             ModInput.GetActionBinding(id) ?? ModInput.GetActionBinding(id, 1));
 
         internal static string Title(string id) => NativeText.TryGetValue(id, out var native) && native.Title != null
-            ? Or(Game("title", native.Title), "tutorial.fallback." + id) : Loc.T("tutorial.title." + id);
+            ? Or(native.UiTitle ? GameText.UI(native.Title) : Game("title", native.Title), "tutorial.fallback." + id)
+            : Loc.T("tutorial.title." + id);
 
         // Help can open before the game has loaded its own text.
         private static string Or(string text, string fallback) => string.IsNullOrEmpty(text) ? Loc.T(fallback) : text;
