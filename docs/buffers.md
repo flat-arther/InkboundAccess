@@ -201,7 +201,7 @@ is under the cursor; overlapping hazards remain individually available in the ha
 1. Geometry and facing use the [shared shape catalog](targeting.md) as one sentence, such as
    `Line 8 meters, 2 wide`, `Cone 60 degrees, 6 meters` or `Ring 2 to 5 meters from center`.
    Projectiles add `Hits first unit` and charges `Stops at first unit`. One facing phrase includes compass
-   direction and clockwise degrees from north. Fully circular shapes have no facing. Scaling circles
+   direction and clockwise degrees from north. Fully circular shapes have no facing. Banded circles
    include their authored/equal native damage-band boundaries and whether damage is stronger up close. Dynamic shapes use the current
    targeting index and native arc resolution rather than generic ability dimensions.
 2. Grouped results use the aiming readout's formatter, with one entry per distinct result:
@@ -219,8 +219,9 @@ is under the cursor; overlapping hazards remain individually available in the ha
 4. The native formatted ability/aura description appears once, last. Team-wide effects retain
    a separate timing/target-selection entry without repeating geometry, target names or description.
 
-Shift+Space outside aiming uses these same geometry-first entries, after the nearest step to one fewer hazard, for each zone covering the character,
-with its source identifying the block. It omits cursor estimates and keeps harmful zones before
+Shift+Space outside aiming uses these same geometry-first entries for each zone covering the character,
+after the nearest step to one fewer hazard. Each layer of a banded circle counts toward that step.
+The source identifies each block. The readout omits cursor estimates and keeps harmful zones before
 helpful ones. Space while aiming retains the binding preview. Spawn markers use geometry and
 their explanation, without affected-unit claims.
 

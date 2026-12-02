@@ -164,7 +164,9 @@
   - `Combat/`: binding availability and targeting, outgoing previews, incoming turn forecasts,
     and cursor telegraph/hazard/aura inspection. Navigation and scanner code call this shared combat layer.
     `CharacterZones` samples actual character coverage independently of cursor placement and audio,
-    reusing `CursorZones.Collect` and `RoomZones.At`. `ZoneEntries` tracks identity-only On/Off batches
+    reusing `CursorZones.Collect` and `RoomZones.At`. The native damage segment determines which
+    nested band layers are active for speech and stacked hazard sounds. The one-fewer-hazard
+    search clips each layer to the attack's footprint. `ZoneEntries` tracks On/Off batches
     independently of the single `ZoneLocation` environment. `ZoneDetails` supplies explicit
     character coverage, geometry and affected-unit readouts on Shift+Space outside targeting;
     cursor inspection retains its separate content-sensitive `ZoneTransitions` state.

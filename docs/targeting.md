@@ -46,7 +46,8 @@ selection names allies or enemies directly instead.
 | Follow-on line/projectile as the first shape (continues past the cursor) | | `Line past cursor, 7 meters, 1 wide`; projectiles add `Hits first unit past cursor` |
 | Placed circle | Leaping Strike | `Circle radius 2 meters` / `Within 6.5 meters of you` |
 | Cone | | `Cone 90 degrees, 4 meters` |
-| Full-circle cone or caster-centered scaling circle | Whirlwind | `Aura around you, 5 meters` |
+| Full-circle cone | | `Aura around you, 5 meters` |
+| Caster-centered banded circle | Whirlwind | `Banded circle around you, 5 meters` |
 | Totem aura | Psychic Pulse | `Aura around Shardglobe, 3 meters` |
 | Ring (full circle with an inner gap) | | `Ring around you, 2 to 5 meters out` |
 | Unit selection | | `Select enemy, within 5 meters of you`, `Select ally, any distance` |
@@ -66,7 +67,7 @@ the targeting width). Enemy attacks and hazards use caster-neutral wording (`Aur
 `Line past target, 7 meters, 1 wide`, `Select unit`), and resolved telegraphs
 read their actual drawn length followed by facing. Scanner descriptions use the same dimensions
 without the shape word, because their label already names it (`Radius 5 meters`,
-`8 meters, 2 wide`). Cursor zones keep their short names, including Scaling circle.
+`8 meters, 2 wide`). Cursor zones keep their short names, including Banded circle.
 
 Dynamic arc parameters are arena angles/percentages; dimensions are resolved through native world
 geometry, rather than reading a percentage as meters. Without the required world context, those

@@ -29,8 +29,11 @@ namespace InkboundAccess.Combat
             foreach (var threat in ThreatZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle))
             {
                 if (threat.TeamWide || !ThreatZones.Covers(threat, world, local, position)) continue;
+                int band = ThreatZones.DamageBand(threat, world, local, position);
                 harmful.Add(Message.Join("\n",
                     Message.Raw(IncomingThreats.SourceName(threat.Owner, world)),
+                    Message.Raw(band > 0 ? Loc.T("zones.band_position", new {
+                        band, count = threat.Intent.Ability.GetTargetInfo().NumSegments }) : null),
                     Message.Join("\n", HazardBuffers.ThreatLines(threat, world).Select(text => Message.Raw(text)).ToArray())));
             }
             foreach (var aura in AuraZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle).ThenBy(zone => zone.Aura.Guid))

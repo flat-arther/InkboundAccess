@@ -188,7 +188,7 @@ namespace InkboundAccess.Exploration
                 _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                 var center = NavigationCursor.AudioCenter;
                 var point = new Point(center.X.ToFloat(), center.Y.ToFloat());
-                Collect(world, local, point);
+                CollectField(world, local, center, Field, _stackedTransitions.Value ? Coverage : null);
                 CollectFriendlyAuras(world, local, center);
                 bool inside = Field.Contains(point);
                 if ((!_known && inside) || (_known && inside != _inside))
@@ -345,22 +345,31 @@ namespace InkboundAccess.Exploration
             Plugin.Audio.Play(cue);
         }
 
-        private static void Collect(WorldState.IReadonly world, EntityHandle local, Point point)
-            => CollectField(world, local, point, Field, Coverage);
-
         // Shared by the audio and the Space readout, so both describe the same danger union.
-        internal static void CollectField(WorldState.IReadonly world, EntityHandle local, Point point,
-            HazardField field, HashSet<string> coverage)
+        internal static void CollectField(WorldState.IReadonly world, EntityHandle local, FixVec2 position,
+            HazardField field, HashSet<string> coverage, bool includeBandLayers = false)
         {
             field.Clear();
             coverage?.Clear();
+            var point = new Point(position.X.ToFloat(), position.Y.ToFloat());
             int group = 0;
-            void Close(int start, string key)
+            void Close(int start, string key, Combat.ThreatZones.Zone threat = null)
             {
                 for (int i = start; i < field.Shapes.Count; i++) field.Groups.Add(group);
                 group++;
                 for (int i = start; coverage != null && i < field.Shapes.Count; i++)
-                    if (field.Shapes[i].Contains(point)) { coverage.Add(key); break; }
+                    if (field.Shapes[i].Contains(point))
+                    {
+                        int band = threat == null ? 0 : Combat.ThreatZones.DamageBand(threat, world, local, position);
+                        if (band == 0) coverage.Add(key);
+                        else
+                        {
+                            int count = threat.Intent.Ability.GetTargetInfo().NumSegments;
+                            for (int layer = band; layer <= count; layer++)
+                                coverage.Add(Combat.ThreatZones.TransitionKey(threat, layer));
+                        }
+                        break;
+                    }
             }
             foreach (var threat in Combat.ThreatZones.Collect(world, local))
                 if (!threat.TeamWide && (!threat.Ground || _ground.Value))
@@ -369,7 +378,12 @@ namespace InkboundAccess.Exploration
                     TelegraphBoundary.AddFootprint(world, threat.Owner, local,
                         threat.Intent.Ability.GetTargetInfo(), threat.Shape, field.Shapes);
                     // Expanded footprints can contain several shapes but remain one hazard.
-                    Close(start, "threat:" + threat.Owner.Handle);
+                    Close(start, "threat:" + threat.Owner.Handle, threat);
+                    if (includeBandLayers && field.Shapes.Count == start + 1)
+                    {
+                        Combat.ThreatZones.AddDamageBandLayers(threat, world, local, field.Shapes[start], field.Shapes);
+                        for (int i = start + 1; i < field.Shapes.Count; i++) field.Groups.Add(group++);
+                    }
                 }
             foreach (var aura in Combat.AuraZones.Collect(world, local))
                 if (aura.Hostile)

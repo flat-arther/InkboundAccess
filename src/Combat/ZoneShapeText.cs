@@ -29,7 +29,7 @@ namespace InkboundAccess.Combat
                 case RangeMode.TotemRadialDistance: key = "aura"; break;
                 case RangeMode.RadialDistance: case RangeMode.EnemyRadialDistance: case RangeMode.DynamicEnemyRadialDistance:
                     key = "circle"; break;
-                case RangeMode.ScaledRadialDistance: key = "scaling_circle"; break;
+                case RangeMode.ScaledRadialDistance: key = "banded_circle"; break;
                 case RangeMode.StraightLine: case RangeMode.StraightLineVariableRange: case RangeMode.DynamicStraightLine:
                 case RangeMode.RuhnstoneStraightLineTargetLimit: case RangeMode.SecondaryStraightLine: key = "line"; break;
                 case RangeMode.SkillShot: case RangeMode.SecondarySkillshot: key = "projectile"; break;
@@ -88,7 +88,8 @@ namespace InkboundAccess.Combat
                 parts.Add(Text("zone.aura_totem", new { radius = Number(shape.Outer) }));
             else if (aura || shape.Kind == HazardShape.ShapeKind.Sector)
                 parts.Add(Text("zone.aura", new { radius = Number(shape.Outer) }));
-            else parts.Add(Text("zone.circle", new { radius = Number(shape.Outer) }));
+            else parts.Add(Text(mode == RangeMode.ScaledRadialDistance ? "zone.banded_circle" : "zone.circle",
+                new { radius = Number(shape.Outer) }));
             if (shape.Kind == HazardShape.ShapeKind.Rectangle)
             {
                 if (mode == RangeMode.SkillShot) parts.Add(Text("zone.first_unit"));
@@ -159,8 +160,8 @@ namespace InkboundAccess.Combat
                     parts.Add(Text("zone.circle", new { radius = Number(width) })); break;
                 case RangeMode.ScaledRadialDistance:
                     // Without a casting distance the circle is centered on its caster.
-                    if (max <= 0 && own) { parts.Add(Text("zone.aura_you", new { radius = Number(width) })); break; }
-                    parts.Add(Text("zone.circle", new { radius = Number(width) }));
+                    parts.Add(Text(max <= 0 && own ? "zone.banded_circle_you" : "zone.banded_circle",
+                        new { radius = Number(width) }));
                     if (place && max > 0) parts.Add(Within(min, max, own));
                     break;
                 case RangeMode.DynamicTorus:

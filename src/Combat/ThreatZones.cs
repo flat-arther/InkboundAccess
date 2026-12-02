@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using FixedPointy;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
@@ -48,6 +51,57 @@ namespace InkboundAccess.Combat
             => !zone.TeamWide && ((position == world.GetWorldBoardDBRo().GetEntityPosition(local) && zone.Intent.Hits)
                 || TelegraphBoundary.ContainsFootprint(world, zone.Owner, local,
                     zone.Intent.Ability.GetTargetInfo(), zone.Shape, position));
+
+        internal static int DamageBand(Zone zone, WorldState.IReadonly world, EntityHandle local, FixVec2 position)
+        {
+            var info = zone.Intent.Ability.GetTargetInfo();
+            int count = DamageBandCount(info);
+            if (count == 0) return 0;
+            var origin = world.GetWorldBoardDBRo().GetEntityPosition(zone.Owner);
+            var radius = world.GetUnitCombatDBRo().GetTargetingRadius(local);
+            int segment = DamageHelper.GetAppliedScaledDistanceSegments(origin, position, radius, info);
+            // The native segment increases toward the caster. Number bands outward from 1.
+            return Math.Max(1, Math.Min(count, count - segment));
+        }
+
+        private static int DamageBandCount(Data.TargetInfo.IReadonly info)
+            => info.UseDistanceDamageScaling && info.NumSegments > 1 && info.GetWidth() > Fix.Zero ? info.NumSegments : 0;
+
+        // A layer contributes only where the placed attack also covers the character. The band
+        // boundaries themselves are measured from the caster by the native damage calculation.
+        internal static void AddDamageBandLayers(Zone zone, WorldState.IReadonly world, EntityHandle local,
+            HazardShape footprint, List<HazardShape> shapes)
+        {
+            var info = zone.Intent.Ability.GetTargetInfo();
+            int count = DamageBandCount(info);
+            if (count == 0) return;
+
+            var width = info.GetWidth();
+            var hitRadius = world.GetUnitCombatDBRo().GetTargetingRadius(local);
+            if (info.ScaledMaxMultiplier < info.ScaledMinMultiplier) hitRadius = -hitRadius;
+            var origin = world.GetWorldBoardDBRo().GetEntityPosition(zone.Owner);
+            var center = new ZoneBoundary.Point(origin.X.ToFloat(), origin.Y.ToFloat());
+            bool custom = info.UseCustomSegments;
+            var boundaries = custom
+                ? info.CustomSegments.OrderBy(percent => percent).Take(count - 1).Select(percent => width * percent / 100)
+                : Enumerable.Range(1, count - 1).Select(band => width / count * band);
+            int remaining = count - 1;
+            foreach (var boundary in boundaries)
+            {
+                double radius = (boundary + hitRadius).ToFloat();
+                if (radius > 0 || (radius == 0 && !custom))
+                    shapes.Add(new HazardShape { Center = center, Outer = radius, Clip = footprint, ExclusiveOuter = custom });
+                remaining--;
+            }
+            // If a custom definition omits boundaries, the native segment never drops these layers.
+            for (int i = 0; i < remaining; i++) shapes.Add(footprint);
+        }
+
+        internal static string TransitionKey(Zone zone, int band)
+        {
+            string source = "intent:" + zone.Owner.Handle + ":" + zone.Intent.Ability.Guid;
+            return band == 0 ? source : source + ":band:" + band.ToString(CultureInfo.InvariantCulture);
+        }
 
         internal static bool DangerAt(WorldState.IReadonly world, EntityHandle local, FixVec2 position)
         {

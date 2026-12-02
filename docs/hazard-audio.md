@@ -105,7 +105,7 @@ The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan 
 with a default relative volume of 40 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
 enabled ground hazards. It follows the listening position: the character or the navigation cursor.
-Scaling circles use the native distance bands, damage modifiers and immunity checks at that position.
+Banded circles use the native distance bands, damage modifiers and immunity checks at that position.
 The estimate uses a separate world copy every 100 ms; it does not move the player or run a turn simulation.
 
 While covered, the bed plays at its configured volume; damage changes pitch rather than volume.
@@ -130,6 +130,11 @@ This count is independent of the bed's estimated-damage pitch. Expanded geometry
 counts once; hostile aura effects have independent identities. Helpful auras and team-wide attacks
 do not join these transitions; helpful auras have their own chimes (below). The listening position follows the character or navigation cursor,
 as it does for guidance.
+
+Each band in a banded circle adds one layer, starting at the outside. Stepping into a deeper
+band adds one layer and plays the enter sound. Stepping outward removes one layer and plays the
+leave sound. Shift+Space and Shift+Z count these same layers when finding the closest reachable
+spot with fewer hazards. Clear-ground guidance looks for a spot outside all layers.
 
 Departures sound before arrivals, so replacing one hazard with another gives a down/up pair even
 when the total count stays the same. Unchanged coverage stays silent. Source removal and geometry

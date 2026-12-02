@@ -21,6 +21,7 @@ static class Program
     {
         HazardBedChecks.Run();
         HazardTransitionChecks.Run();
+        CheckBandLayers();
         var field = new HazardField();
         var origin = new Point(0, 0);
         Check(!field.Contains(origin), "Empty battlefield is clear");
@@ -97,6 +98,34 @@ static class Program
         HazardExitChecks.Run();
         Console.WriteLine($"Hazard field checks passed: {checks}");
         SonarChecks.Run();
+    }
+
+    static void CheckBandLayers()
+    {
+        var field = new HazardField();
+        var origin = new Point(1, 0);
+        var footprint = Circle(1, 0, 5);
+        var middle = Circle(0, 0, 4);
+        var inner = Circle(0, 0, 2);
+        middle.Clip = inner.Clip = footprint;
+        middle.ExclusiveOuter = true;
+        field.Shapes.AddRange(new[] { footprint, middle, inner });
+        Check(field.Count(origin) == 3, "Inner band contributes all three layers");
+        Check(field.Count(new Point(3, 0)) == 2, "Middle band contributes two layers");
+        Check(field.Count(new Point(4, 0)) == 1, "Custom boundary belongs to the outer band");
+        Check(field.Count(new Point(5, 0)) == 1, "Outer band contributes one layer");
+        Check(field.Count(new Point(-4.1, 0)) == 0, "Offset bands do not extend the attack footprint");
+        Check(field.TryClosest(origin, 15, p => field.Count(p) <= 2, p => true, out var step),
+            "One-fewer guidance finds the internal boundary");
+        Near(2.02, step.X, "One-fewer guidance steps into the next band");
+        Check(field.TryClosestClear(origin, 15, p => true, out var clear)
+            && field.Count(clear) == 0 && ZoneBoundary.Length(clear - origin) > 5,
+            "Clear-ground guidance still leaves the whole circle");
+        var overlap = Circle(4, 0, 2.5);
+        field.Shapes.Add(overlap);
+        Check(field.TryClosest(origin, 15, p => field.Count(p) <= 2, p => p.X < 3, out step)
+            && field.Count(step) == 2 && !overlap.Contains(step) && ZoneBoundary.Length(step - origin) > 1.02,
+            "One-fewer guidance accounts for overlap and reachability");
     }
 
     static void CheckApproachLanes()

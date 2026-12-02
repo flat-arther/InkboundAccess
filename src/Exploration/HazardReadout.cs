@@ -35,7 +35,7 @@ namespace InkboundAccess.Exploration
         private static string Guidance(WorldState.IReadonly world, EntityHandle local, FixVec2 position, bool detailed, bool cursor)
         {
             var origin = new Point(position.X.ToFloat(), position.Y.ToFloat());
-            HazardAudioSystem.CollectField(world, local, origin, Field, null);
+            HazardAudioSystem.CollectField(world, local, position, Field, null, includeBandLayers: detailed);
             int depth = Field.Count(origin);
             if (depth == 0) return null;
             int target = detailed ? depth - 1 : 0;
@@ -48,8 +48,10 @@ namespace InkboundAccess.Exploration
                 return Loc.T(target == 0 ? "hazard_readout.no_clear" : "hazard_readout.no_fewer");
             var delta = destination - origin;
             string where = PositionReadout.Describe(delta.X, delta.Z);
-            string line = target == 0 ? Loc.T("hazard_readout.clear_ground", new { position = where })
-                : Loc.T("hazard_readout.fewer", new { count = target, position = where });
+            int destinationDepth = Field.Count(destination);
+            string line = destinationDepth == 0 ? Loc.T("hazard_readout.clear_ground", new { position = where })
+                : Loc.T(destinationDepth == 1 ? "hazard_readout.one" : "hazard_readout.fewer",
+                    new { count = destinationDepth, position = where });
             return Message.Join("\n", Message.Raw(line), Message.Raw(navigation.AllowedAfterCommit(destination, character)
                 ? null : Loc.T("hazard_readout.after_commit"))).Resolve();
         }

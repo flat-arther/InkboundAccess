@@ -41,7 +41,11 @@ Character coverage uses the same native geometry as cursor inspection. Temporary
 and departures announce in grouped On/Off readouts, including overlapping area attacks, pools,
 shrinking danger, helpful/hostile auras and spawn markers. Off retains the source/shape identity
 without damage; helpful auras use their native names. Disappearing zones also report Off.
-Unchanged membership and damage changes alone stay silent. Room/passage location is a separate,
+Walking deeper into a banded circle announces On for the added band, with its estimated damage.
+Walking outward announces Off for the band you left. The outer band counts as one hazard, and each
+deeper band adds a layer. Bands are numbered outward from the caster using the game's distance
+and character-radius rules. Damage changes within a band stay silent during movement.
+Room/passage location is a separate,
 single current environment with no On/Off wording; there is no temporary clear-ground zone.
 Loading establishes the initial membership silently. Audio settings and cursor placement do not
 disable speech. Space (`BindingReadPreview`) while not aiming reads all character-covered zones
@@ -151,7 +155,7 @@ Narrower cones retain their cone label.
 
 Spoken shape names omit the native "dynamic" prefix. Current dimensions and placement still come
 from the owner's targeting parameters. Damage bands are a separate distinction: ScaledRadialDistance
-is announced as "Scaling circle", meaning a circle with distance-based damage bands. TargetInfo.UseDistanceDamageScaling is true only for
+is announced as "Banded circle", meaning a circle with distance-based damage bands. TargetInfo.UseDistanceDamageScaling is true only for
 that mode; DamageHelper applies its configured distance-segment multipliers. No separate native
 damage-banded aura, cone, line or ring mode was found. Damage bands do not imply a changing radius.
 
@@ -300,8 +304,10 @@ All combat implementation lives under `src/Combat/`. `BindingPreview`'s existing
 reader prepends `CursorZones.Read()` before position, outgoing targets and hovered objects, including
 when aiming. `ZoneTransitions` tracks each source/ability independently: entry reads source, short
 shape and damage; staying inside is silent unless damage changes (including scaling damage bands).
-Distance-scaling circles use the distinct short name "Scaling circle" in cursor and Alt+I reads;
-ordinary circles remain "Circle". The detailed scaled-circle geometry uses the same name.
+Banded circles read the current band number and estimated damage at the settled cursor. Shift+Space
+at the character and Shift+Z at the cursor find the nearest reachable drop in hazard layers and
+include the current band and total number of bands.
+Detailed geometry and Alt+I use the same "Banded circle" name.
 All these names and dimension templates come from `Combat/ZoneShapeText.cs`, also used by binding,
 scanner, hazard-buffer and enemy-attack readouts. Dynamic arena percentages are resolved through
 native world geometry before being described as meters.
@@ -348,7 +354,7 @@ Verification for this addition: direct build/install passed with zero warnings/e
 was launched, because the user requested manual testing and the current save is outside combat.
 `tests/Combat/CombatChecks.csproj` passed 23 standalone transition checks covering overlap entries,
 partial exits, damage-band changes, blight, clear ground, auras, repeat, arena boundaries and context
-resets. Native geometry, scaling circles, dynamic hazards, auras and the scoped runtime patch still
+resets. Native geometry, banded circles, dynamic hazards, auras and the scoped runtime patch still
 need encounter testing.
 
 ## Further work proposed by the investigation

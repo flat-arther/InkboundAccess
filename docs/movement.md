@@ -269,8 +269,10 @@ contains a movement-cost entry.
 
 Settled combat cursor speech starts with newly entered telegraphs or ground zones, for example
 "Inkling Cone 10 damage", before position/binding results and hovered objects. Moving within the
-same zone stays silent unless its damage changes, including crossing a scaling circle's damage band.
-These are explicitly named "Scaling circle", distinct from regular "Circle" zones.
+same zone stays silent unless its readout changes. Banded circles announce the band number and
+estimated damage at the cursor. Walking into a deeper band says On with its estimated damage.
+Walking back out says Off for the layer you left. Shift+Space and Shift+Z count each layer
+separately when looking for one fewer hazard.
 Overlapping sources track entry separately. Zone disappearance does not produce a named "out" announcement; returning to
 clear ground inside the arena says "Clear ground". The shrinking
 blight ring announces "Shrinking danger zone" and damage on entry. The inspection cursor can extend

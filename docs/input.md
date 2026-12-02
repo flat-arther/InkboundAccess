@@ -11,7 +11,7 @@ short list of the hazards covering the character, with their damage, followed by
 friendly auras covering it. Shift+Space
 (`BindingReadDetailedPreview`) outside aiming first gives the nearest reachable point covered by
 one fewer hazard ("Down to 2 hazards", or "Clear ground" when only one covers the character),
-then the full breakdown: source, shape, dimensions, compass bearing for directional shapes,
+counting each layer of a banded circle. It then gives the full breakdown: source, shape, dimensions, compass bearing for directional shapes,
 damage/effect and affected names, followed by beneficial effects. Either says "No clear ground in
 reach" or "No spot with fewer hazards in reach" when no point is reachable within 15 meters and the
 turn's movement, and adds "Out of reach after committing movement" when the point is reachable now

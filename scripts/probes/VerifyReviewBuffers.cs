@@ -195,7 +195,7 @@ public static class InkboundProbe
             targetInfo.SetRangeMode(RangeMode.ScaledRadialDistance); targetInfo.SetWidth(4);
             typeof(Data.TargetInfo).GetField("numSegments", Instance).SetValue(targetInfo, 4);
             var scaled = (string)geometry.Invoke(null, new object[] { shape, targetInfo });
-            Check(scaled.Contains("Scaling circle") && scaled.Contains("1\n2\n3 meters"), "Native equal scaling band boundaries");
+            Check(scaled.Contains("Banded circle") && scaled.Contains("1\n2\n3 meters"), "Native equal scaling band boundaries");
             typeof(Data.TargetInfo).GetField("useCustomSegments", Instance).SetValue(targetInfo, true);
             typeof(Data.TargetInfo).GetField("customSegments", Instance).SetValue(targetInfo, new List<int> { 25, 75 });
             scaled = (string)geometry.Invoke(null, new object[] { shape, targetInfo });
@@ -273,7 +273,7 @@ public static class InkboundProbe
             consistent(RangeMode.SkillShot, 2, 0, "Projectile");
             consistent(RangeMode.SecondarySkillshot, 2, 0, "Projectile");
             consistent(RangeMode.SecondaryStraightLine, 2, 0, "Line");
-            consistent(RangeMode.ScaledRadialDistance, 4, 0, "Scaling circle");
+            consistent(RangeMode.ScaledRadialDistance, 4, 0, "Banded circle");
             var describeShape = assembly.GetType("InkboundAccess.Combat.ZoneShapeText").GetMethod("Describe", Static);
             set("Kind", Enum.Parse(kindType, "Circle")); set("Outer", 5.0); set("Inner", 0.0);
             Check((string)describeShape.Invoke(null, new object[] { shape, null, true, true }) == "Aura\nRadius 5 meters", "Active totem aura retains semantic name");

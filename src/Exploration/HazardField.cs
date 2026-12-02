@@ -11,12 +11,16 @@ namespace InkboundAccess.Exploration
         internal ShapeKind Kind;
         internal Point Center, End;
         internal double Inner, Outer, Width;
+        internal HazardShape Clip;
+        internal bool ExclusiveOuter;
 
         internal bool Contains(Point p)
         {
+            if (Clip != null && !Clip.Contains(p)) return false;
             switch (Kind)
             {
-                case ShapeKind.Circle: return ZoneBoundary.InCircle(p, Center, Outer);
+                case ShapeKind.Circle: return ExclusiveOuter ? ZoneBoundary.Length(p - Center) < Outer
+                    : ZoneBoundary.InCircle(p, Center, Outer);
                 case ShapeKind.Ring: return ZoneBoundary.InRing(p, Center, Inner, Outer);
                 case ShapeKind.Rectangle: return ZoneBoundary.InRectangle(p, Center, End, Width);
                 default: return ZoneBoundary.InSector(p, Center, End, Inner, Outer, Width);

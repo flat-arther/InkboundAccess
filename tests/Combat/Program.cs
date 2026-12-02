@@ -120,6 +120,17 @@ internal static class Program
         if (entries.Exited.Find(zone => zone.Id == "pool:12").Name != "Pool source")
             throw new Exception("Exits must retain copied source labels after native objects or records disappear");
         _checks++;
+        current.Add(Zone("circle:5:band:1", "18"));
+        current.Add(Zone("circle:5:band:2", ""));
+        current.Add(Zone("circle:6", "9"));
+        Read("circle:5:band:1;circle:5:band:2;circle:6");
+        current[0].Damage = "10";
+        Read("");
+        current.RemoveAt(0);
+        Read("", "circle:5:band:1");
+        current.Add(Zone("circle:5:band:1", "10"));
+        Read("circle:5:band:1");
+        Read("");
 
         var location = new ZoneLocation();
         void Location(string expected, string id, string name, string context = "stage:player")
