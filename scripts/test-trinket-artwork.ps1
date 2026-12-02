@@ -6,8 +6,8 @@ $root=Split-Path $PSScriptRoot -Parent
 $catalog=@(Import-Csv (Join-Path $root 'docs/trinket-artwork-descriptions.csv'))
 $mapping=@(Import-Csv (Join-Path $root 'docs/trinket-artwork-player-art.csv'))
 $audit=@(Import-Csv (Join-Path $root 'docs/trinket-artwork-audit.csv'))
-$locale=Get-Content (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/assets/locale/en-US/ui.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$sourceLocale=Get-Content (Join-Path $root 'assets/locale/en-US/ui.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$locale=Get-Content (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/assets/locale/en-US/artwork.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$sourceLocale=Get-Content (Join-Path $root 'assets/locale/en-US/artwork.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($catalog.Count -ne 21 -or $mapping.Count -ne 63 -or $audit.Count -ne 21) { throw 'Unexpected trinket catalog coverage.' }
 $texts=@{}; $audits=@{}
 foreach ($entry in $catalog) {

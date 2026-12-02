@@ -113,20 +113,29 @@ namespace InkboundAccess.Localization
                 Plugin.Log.LogInfo($"[loc] no locale dir: {dir}");
                 return;
             }
+            var merged = new Dictionary<string, string>();
             foreach (var file in Directory.GetFiles(dir, "*.json"))
             {
                 try
                 {
                     if (!(Json.Parse(File.ReadAllText(file)) is Dictionary<string, object> obj))
                         throw new FormatException("expected a JSON object");
-                    var entries = obj.ToDictionary(p => p.Key, p => p.Value as string);
-                    if (entries != null) target[Path.GetFileNameWithoutExtension(file)] = entries;
+                    foreach (var p in obj)
+                    {
+                        if (p.Value is string s)
+                        {
+                            if (merged.ContainsKey(p.Key))
+                                Plugin.Log.LogWarning($"[loc] duplicate key '{p.Key}' in {file}");
+                            merged[p.Key] = s;
+                        }
+                    }
                 }
                 catch (Exception e)
                 {
                     Plugin.Log.LogError($"[loc] failed to load {file}: {e.Message}");
                 }
             }
+            target[Loc.Table] = merged;
         }
     }
 }

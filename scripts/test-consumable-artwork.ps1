@@ -15,8 +15,8 @@ $audit = @(Import-Csv "$root/docs/consumable-artwork-audit.csv")
 if ($inventory.Count -ne 31 -or $mapping.Count -ne 49 -or $catalog.Count -ne 21 -or $audit.Count -ne 31) { throw 'Unexpected consumable audit coverage' }
 if (@($inventory | Where-Object logbook).Count -ne 17 -or @($mapping | Where-Object sha256).Count -ne 42) { throw 'Unexpected Logbook or extracted-image coverage' }
 $plugin = Join-Path $GameDir 'BepInEx/plugins/InkboundAccess'
-$sourceLocale = [IO.File]::ReadAllText("$root/assets/locale/en-US/ui.json") | ConvertFrom-Json
-$locale = [IO.File]::ReadAllText("$plugin/assets/locale/en-US/ui.json") | ConvertFrom-Json
+$sourceLocale = [IO.File]::ReadAllText("$root/assets/locale/en-US/artwork.json") | ConvertFrom-Json
+$locale = [IO.File]::ReadAllText("$plugin/assets/locale/en-US/artwork.json") | ConvertFrom-Json
 $seen = @{}
 foreach ($entry in $catalog) {
     if ($seen.ContainsKey($entry.dataId)) { throw "Duplicate description: $($entry.dataId)" }

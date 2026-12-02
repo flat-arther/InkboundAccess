@@ -1,4 +1,4 @@
-# Check world description mappings, text and coverage records without starting the game.
+﻿# Check world description mappings, text and coverage records without starting the game.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ function Read-Pairs([string]$Path) {
 }
 
 $texts = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-foreach ($pair in Read-Pairs 'assets/locale/en-US/ui.json') {
+foreach ($pair in Read-Pairs 'assets/locale/en-US/world.json') {
     if (!$pair[0].StartsWith('world_description.') -or $pair[0] -ceq 'world_description.none') { continue }
     Check (!$texts.ContainsKey($pair[0])) "Duplicate text key $($pair[0])"
     $texts[$pair[0]] = $pair[1]

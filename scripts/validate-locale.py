@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural validation for InkboundAccess locale files (assets/locale/<lang>/ui.json)."""
+"""Structural validation for InkboundAccess locale files (assets/locale/<lang>/*.json)."""
 
 import argparse
 import json
@@ -43,67 +43,95 @@ def load_strict(path: Path) -> tuple[dict[str, str], list[str]]:
     return clean, errors
 
 
-def validate_locale(en: dict[str, str], target_path: Path, allow_partial: bool = False) -> list[str]:
-    target, errors = load_strict(target_path)
-    if not target and errors:
-        return errors
+def load_locale_dir(lang_dir: Path) -> tuple[dict[str, dict[str, str]], list[str]]:
+    files: dict[str, dict[str, str]] = {}
+    errors: list[str] = []
+    seen_keys: dict[str, str] = {}
 
-    name = target_path.parent.name
-    for k in target:
-        if k not in en:
-            errors.append(f"{name}: {k}: unknown key (not in en-US)")
+    for path in sorted(lang_dir.glob("*.json")):
+        data, errs = load_strict(path)
+        errors.extend(errs)
+        for k in data:
+            if k in seen_keys:
+                errors.append(f"{lang_dir.name}/{path.name}: duplicate key '{k}' (already in {seen_keys[k]})")
+            else:
+                seen_keys[k] = path.name
+        files[path.name] = data
 
-    if not allow_partial:
-        for k in en:
-            if k not in target:
-                errors.append(f"{name}: {k}: missing key")
+    return files, errors
 
-    for k, val in target.items():
-        if k not in en:
+
+def validate_locale(
+    en_files: dict[str, dict[str, str]],
+    target_dir: Path,
+    allow_partial: bool = False,
+) -> tuple[int, list[str]]:
+    tg_files, errors = load_locale_dir(target_dir)
+    name = target_dir.name
+    total_keys = sum(len(v) for v in tg_files.values())
+
+    for fname in tg_files:
+        if fname not in en_files:
+            errors.append(f"{name}/{fname}: unexpected file (not in en-US)")
+
+    for fname, en_map in en_files.items():
+        if fname not in tg_files:
+            if not allow_partial:
+                errors.append(f"{name}/{fname}: missing file")
             continue
-        en_val = en[k]
-        if en_val.strip() != "" and val.strip() == "":
-            errors.append(f"{name}: {k}: empty value")
-        en_vars = sorted(VAR_RE.findall(en_val))
-        tg_vars = sorted(VAR_RE.findall(val))
-        if en_vars != tg_vars:
-            errors.append(f"{name}: {k}: placeholder mismatch: expected {en_vars}, got {tg_vars}")
-        for ch in FORBIDDEN_PUNCT:
-            if ch in val and ch not in en_val:
-                errors.append(f"{name}: {k}: contains forbidden typographic punctuation {repr(ch)}")
+        tg_map = tg_files[fname]
+        for k in tg_map:
+            if k not in en_map:
+                errors.append(f"{name}/{fname}: {k}: unknown key (not in en-US/{fname})")
+        if not allow_partial:
+            for k in en_map:
+                if k not in tg_map:
+                    errors.append(f"{name}/{fname}: {k}: missing key")
+        for k, val in tg_map.items():
+            if k not in en_map:
+                continue
+            en_val = en_map[k]
+            if en_val.strip() != "" and val.strip() == "":
+                errors.append(f"{name}/{fname}: {k}: empty value")
+            en_vars = sorted(VAR_RE.findall(en_val))
+            tg_vars = sorted(VAR_RE.findall(val))
+            if en_vars != tg_vars:
+                errors.append(f"{name}/{fname}: {k}: placeholder mismatch: expected {en_vars}, got {tg_vars}")
+            for ch in FORBIDDEN_PUNCT:
+                if ch in val and ch not in en_val:
+                    errors.append(f"{name}/{fname}: {k}: contains forbidden typographic punctuation {repr(ch)}")
 
-    return errors
+    return total_keys, errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("locales", nargs="*", help="Locale codes to validate (default: all non-en-US)")
-    parser.add_argument("--partial", action="store_true", help="Allow missing keys (for in-progress drafts)")
+    parser.add_argument("--partial", action="store_true", help="Allow missing keys/files (for in-progress drafts)")
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
     locale_root = repo / "assets" / "locale"
-    en_path = locale_root / "en-US" / "ui.json"
-    en, en_errors = load_strict(en_path)
+    en_files, en_errors = load_locale_dir(locale_root / "en-US")
     if en_errors:
         print("\n".join(en_errors), file=sys.stderr)
         return 1
+    en_total = sum(len(v) for v in en_files.values())
 
     if args.locales:
-        targets = [locale_root / loc / "ui.json" for loc in args.locales if loc != "en-US"]
+        targets = [locale_root / loc for loc in args.locales if loc != "en-US"]
     else:
-        targets = sorted(p for p in locale_root.glob("*/ui.json") if p.parent.name != "en-US")
+        targets = sorted(p for p in locale_root.iterdir() if p.is_dir() and p.name != "en-US")
 
     all_errors: list[str] = []
     for t in targets:
         if not t.exists():
-            all_errors.append(f"Missing file: {t}")
+            all_errors.append(f"Missing locale directory: {t}")
             continue
-        errs = validate_locale(en, t, allow_partial=args.partial)
+        count, errs = validate_locale(en_files, t, allow_partial=args.partial)
         all_errors.extend(errs)
         if not errs:
-            tg, _ = load_strict(t)
-            print(f"OK: {t.parent.name} ({len(tg)}/{len(en)} keys)")
+            print(f"OK: {t.name} ({count}/{en_total} keys across {len(en_files)} files)")
 
     if all_errors:
         print("\n".join(all_errors[:100]), file=sys.stderr)

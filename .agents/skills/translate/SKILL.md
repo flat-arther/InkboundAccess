@@ -1,11 +1,11 @@
 ---
 name: translate
-description: Translate the mod's authored strings into one game-supported language, end to end - verify game locale support, harvest the game's own vocabulary from Unity Localization, decide register, draft assets/locale/<lang>/ui.json, validate mechanically, verify composed lines against the live game, review, and commit. Use when asked to translate the mod or add/update a language.
+description: Translate the mod's authored strings into one game-supported language, end to end - verify game locale support, harvest the game's own vocabulary from Unity Localization, decide register, draft assets/locale/<lang>/*.json, validate mechanically, verify composed lines against the live game, review, and commit. Use when asked to translate the mod or add/update a language.
 argument-hint: <locale-code>
 ---
 
-Produce a complete `assets/locale/<lang>/ui.json` for the target locale (e.g. `fr-FR`, `de-DE`, `ja-JP`, `zh-CN`).
-The translation source is `assets/locale/en-US/ui.json`.
+Produce a complete set of `assets/locale/<lang>/*.json` files for the target locale (e.g. `fr-FR`, `de-DE`, `ja-JP`, `zh-CN`).
+The translation source is `assets/locale/en-US/*.json` (`ui.json`, `combat.json`, `world.json`, `settings.json`, `tutorials.json`, `appearance.json`, `artwork.json`).
 
 Work through the phases in order. Each depends on the one before it.
 
@@ -42,9 +42,9 @@ Decide formality and register BEFORE drafting:
 - Match the register of the game's own localization in the target language (e.g., French `vous`, German `du`, Japanese `です・ます`, Chinese `你`), as shown by the harvested `UIStaticStringTable` and `DialogStaticStringTable` strings.
 - For diglossic languages where spoken TTS diverges from written style, confirm the variety with the user before drafting.
 
-## Phase 3 - Draft `assets/locale/<lang>/ui.json`
+## Phase 3 - Draft `assets/locale/<lang>/*.json`
 
-Translate all keys from `assets/locale/en-US/ui.json` in exact key order:
+Translate all keys from each `assets/locale/en-US/<file>.json` into the matching `assets/locale/<lang>/<file>.json` in exact key order:
 - **Screen-reader style:** terse, spoken-first phrasing, distinguishing word first, matching capitalization conventions of the English entry (respecting target-language orthography such as German noun capitalization).
 - **Plain punctuation only:** NO em-dashes (`—`), en-dashes (`–`), or typographic/curly quotes (`“ ” ‘ ’`). Use plain ASCII quotes or hyphens.
 - **Locale-appropriate joining:** do not blindly copy English spaces or commas around `{var}` slots into CJK or other scripts; use the target language's own punctuation/spacing.
@@ -58,11 +58,11 @@ Run the structural validator:
 ```powershell
 python scripts\validate-locale.py <lang>
 ```
-This gates valid UTF-8 JSON, no duplicate keys, exact key parity with `en-US/ui.json`, no empty values, exact `{var}` placeholder parity, and no forbidden typographic punctuation. Fix until it exits 0.
+This gates valid UTF-8 JSON, no duplicate keys within or across files, exact file and key parity with `en-US/*.json`, no empty values, exact `{var}` placeholder parity, and no forbidden typographic punctuation. Fix until it exits 0.
 
 ## Phase 5 - Verify against the live game
 
-Deploy `assets/locale/<lang>/ui.json` to `<GameDir>\BepInEx\plugins\InkboundAccess\assets\locale\<lang>\ui.json`, switch `LocalizationSettings.SelectedLocale` to `<lang>`, reload the mod (`.\scripts\dev-game.ps1 -Command reload`), and verify composed outputs via `eval`:
+Deploy `assets/locale/<lang>/*.json` to `<GameDir>\BepInEx\plugins\InkboundAccess\assets\locale\<lang>\`, switch `LocalizationSettings.SelectedLocale` to `<lang>`, reload the mod (`.\scripts\dev-game.ps1 -Command reload`), and verify composed outputs via `eval`:
 - `LocalizationManager.Language`
 - `Loc.T("game_view")`, `Loc.T("position", ...)`
 - Counted/pluralized keys (`tree.item_count_one` / `tree.item_count`, `binding.cooldown_one` / `binding.cooldown`, `trinkets.keys_one` / `trinkets.keys`)
@@ -73,8 +73,8 @@ Restore `LocalizationSettings.SelectedLocale` back to `en-US` when done.
 
 ## Phase 6 - Fresh-eyes review
 
-Spawn ONE clean-context review subagent comparing `assets/locale/<lang>/ui.json` against `assets/locale/en-US/ui.json` and the harvested vocabulary. Instruct it to report ONLY factual mistranslations, terminology mismatches, register breaks, or dropped information (not stylistic preferences). Apply fixes, re-run `validate-locale.py`, and re-verify any touched composed lines.
+Spawn ONE clean-context review subagent comparing `assets/locale/<lang>/*.json` against `assets/locale/en-US/*.json` and the harvested vocabulary. Instruct it to report ONLY factual mistranslations, terminology mismatches, register breaks, or dropped information (not stylistic preferences). Apply fixes, re-run `validate-locale.py`, and re-verify any touched composed lines.
 
 ## Phase 7 - Commit
 
-Commit `assets/locale/<lang>/ui.json` on its own commit (e.g., `Locale: add French (fr-FR) translation`).
+Commit `assets/locale/<lang>/*.json` on its own commit (e.g., `Locale: add French (fr-FR) translation`).

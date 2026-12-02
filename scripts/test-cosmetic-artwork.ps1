@@ -6,7 +6,7 @@ $root=Split-Path $PSScriptRoot -Parent
 $catalog=@(Import-Csv (Join-Path $root 'docs/cosmetic-artwork-descriptions.csv'))
 $mapping=@(Import-Csv (Join-Path $root 'docs/cosmetic-artwork-player-art.csv'))
 $audit=@(Import-Csv (Join-Path $root 'docs/cosmetic-artwork-audit.csv'))
-$locale=Get-Content (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/assets/locale/en-US/ui.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$locale=Get-Content (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/assets/locale/en-US/artwork.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($catalog.Count -ne 542 -or $mapping.Count -ne 1582 -or $audit.Count -ne 542) { throw 'Unexpected catalogue, mapping or audit coverage.' }
 $texts=@{}; $audits=@{}; $hashes=@{}
 foreach ($entry in $catalog) {

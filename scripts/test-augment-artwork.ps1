@@ -14,7 +14,7 @@ $audit = @(Import-Csv "$root/docs/augment-artwork-audit.csv")
 if ($inventory.Count -ne 380 -or $links.Count -ne 1807 -or $audit.Count -ne 168) { throw 'Unexpected augment coverage' }
 $plugin = Join-Path $GameDir 'BepInEx/plugins/InkboundAccess'
 if ((Get-FileHash "$root/assets/augment-artwork.json").Hash -cne (Get-FileHash "$plugin/assets/augment-artwork.json").Hash) { throw 'Installed artwork map is stale' }
-$locale = [IO.File]::ReadAllText("$plugin/assets/locale/en-US/ui.json") | ConvertFrom-Json
+$locale = [IO.File]::ReadAllText("$plugin/assets/locale/en-US/artwork.json") | ConvertFrom-Json
 $art = @(Import-Csv "$root/docs/binding-artwork-player-art.csv")
 $catalog = @(Import-Csv "$root/docs/binding-artwork-descriptions.csv")
 foreach ($row in $audit) {
