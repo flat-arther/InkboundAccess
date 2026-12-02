@@ -6,6 +6,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
