@@ -122,6 +122,7 @@ namespace InkboundAccess.Buffers
                     return Array.Empty<string>();
                 var info = widget.GetInfo();
                 return new[] { info.Label, info.Value, info.Description }
+                    .Concat(widget.ReviewDetails?.Invoke() ?? Array.Empty<string>())
                     .SelectMany(text => TextUtil.ReviewSections(text, UIPreferences.ReviewLength?.Value ?? 75)).ToArray();
             });
         }

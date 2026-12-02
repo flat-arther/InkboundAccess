@@ -32,10 +32,23 @@ Text parts use newlines and the shared localized icon formatter.
 Keyword readout composition is shared with Collection through `GameText.WithKeywords`;
 the aspect's native helper selection and localization contexts remain in use.
 
-The native screen also shows a rotatable character preview and aspect-specific background/banner art.
-Appearance descriptions are not yet supplied: they require visual inspection of each preview, and
-should describe the aspect outfit, weapon, silhouette and distinctive effects without inventing details
-or confusing the player's personal cosmetics with the aspect's appearance.
+## Appearance and artwork
+
+Each aspect row describes the default outfit and weapon shown in the character preview,
+including on locked rows. The preview may show your character's personal customization.
+The Interface review buffer contains the row's text followed by **Banner artwork** and
+**Background artwork**. Use the existing Alt review controls to read those entries.
+
+The December 2, 2026 audit covered all eight native aspect rows. Four angles of each model
+were saved from the live preview using a fresh offline test character. The descriptions leave out
+the test character's head and skin, the idle pose, and shared preview particles. Each draft was
+checked a second time against the saved views. The eight banner crops match their positions and
+colors in the live canvas, and the five background images are described from their visible area
+between the side panels. Shared backgrounds use the same localized text.
+
+Local evidence is in `.local-tools/appearance-captures/`. The `aspects.tsv` lists each aspect GUID,
+banner address and background address. The `aspect-*.png` files show the rotatable preview,
+`screen-*.png` show the native canvas, and `source-banner-*.png` show the matching atlas crops.
 
 The adapter captures independent read services rather than retaining pooled native callback Components.
 Aspect actions resolve the current entry and native button by the aspect's stable GUID.

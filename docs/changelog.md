@@ -6,6 +6,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - Added rising and falling chimes when your character, or the navigation cursor it follows, enters or leaves a friendly aura during your turn. They sound different from the hazard sounds, play once per totem, use the hazard entry and leave volume, and are listed in the F12 Audio glossary.
@@ -33,7 +35,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added one-time tutorials for review buffers, managing items, trinkets, tracking quests and pings. They appear when you first need them. The multiplayer tutorial explains chat.
 - Added sound preview buttons to the Moving, Scanning, Exits, Finding an enemy, orb and Hazard audio tutorials, right after the text about each sound. Wall tones, sizzles and pulses each have one button that plays north, south, east, then west. Sonar previews cover characters, tracking, exits, open passages, enemies and orbs, and use your chosen sounds. Scanning and Finding an enemy explain when sonar sounds play. Previews use your volume settings, but quiet sounds are raised to at least 20% before the master volume. Hazard and sonar sounds that are off have no button. The buttons are also in Help.
 - Added a confirmation dialog when you select a vestige to destroy. Vestige Extractors read the permanent gain for each set and include the resulting total when you have points from other sources. The question's review buffers include the affected sets and their bonuses.
-- Added descriptions of how many rooms, passages, enemies, characters and other objects look. X describes the object selected in the scanner. Shift+X describes the zone at the cursor when the camera follows it, otherwise the zone at your character. Both say "No description" when there isn't one, and both can be remapped. The Scanner and Navigation cursor buffers end with the object's description, when there is one.
+- Added visual descriptions of players, enemies, objects, rooms and passages. X describes the scanner target. Shift+X describes the zone at the cursor when the camera follows it, or at your character otherwise. Both keys can be remapped. The scanner and navigation cursor buffers include the same object descriptions. Player descriptions include visible customization, clothing, weapons and cosmetic effects.
+- Added hairstyle and face paint descriptions in Appearance, plus each aspect's default look in Aspect Selection. The Interface review buffer also describes the aspect's banner and background.
 
 ### Changed
 
@@ -45,7 +48,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed tutorial objectives to start with "Tutorial objective" in announcements and Events. O reads the current objective before your tracked quests.
 - Changed the inside hazard sound's name to thrum in the Audio glossary and settings, so it isn't confused with the sizzles outside.
 - Changed the Movement stat explanation in Player Stats and review buffers to explain that it is measured in tenths of a meter, so 10 is 1 meter. Player Stats also gives your current Movement in meters.
-- Changed the zones-at-cursor key from X to Z. X, Shift+X and Alt+X are now free.
+- Changed the zones-at-cursor key from X to Z.
+- Changed Current Appearance to describe how the character looks in complete sentences, including applied colors and face paint.
 - Changed the inside hazard thrum to rise at most one octave, reached at 50 damage, so heavy hits no longer become shrill and loud.
 - Changed selecting the binding you are aiming again to say "Cancelled" when it cancels the aim.
 - Changed binding shape readouts to give fixed sizes plainly and to describe lengths that follow the cursor as "Line, up to 5 meters" or "Line, from 2 to 5 meters". Shapes cast from a totem name it, such as "Line from Shardglobe, 6 meters, 1.5 wide"; placement and selection ranges say "within 6.5 meters of you"; a minimum range reads "Starts 2 meters out". Follow-up areas say where they sit, such as "At line end:", "Around target:" or "Past impact:", and "Past cursor" replaces "past aim".

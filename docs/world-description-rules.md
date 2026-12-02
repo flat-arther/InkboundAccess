@@ -46,7 +46,8 @@ covers the feature, capture process and coverage. Card and menu artwork follows
   captured pose, animation, highlights, status effects and other temporary states.
 - For lasting changes such as boss phases, choose a version from live game state. The fallback must
   be true of every version.
-- Player cosmetics are handled separately. Don't describe a player from a default model.
+- Player appearance text uses current world customization and the hairstyle and face paint
+  captures from [Appearance](appearance.md). Check headwear before describing hair and face paint.
 - Objects sharing a model can share text. Use a data ID override when they look different.
 - A dropped item's description covers what is on the ground, not its card artwork.
 

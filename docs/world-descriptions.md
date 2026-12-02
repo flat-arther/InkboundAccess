@@ -17,6 +17,58 @@ Scanner and navigation cursor buffers end with the same object description. They
 there is none. In-world items, such as vestiges on the ground, never use card artwork there.
 Cards, inventory and other UI items keep their artwork descriptions.
 
+## Players
+
+Select a player with Comma or Shift+Comma, then press X to describe their appearance. The readout
+uses the player's in-world skin tint, hairstyle, hair colors and face paint. It shares the prose with
+[Current Appearance](appearance.md#current-appearance) and adds the headwear, outfit and weapon
+cosmetics equipped on the world model. Headwear replaces hair. For one eye design at neutral
+placement, the readout includes paint when the combination has been checked in the game. It
+describes recognizable crosses and the designs visible under the chef's hat. Where headwear
+obscures the shape, it can still report the visible paint color. Equipped wearables without an
+audited description use their localized name when available.
+A revival orb uses its own identity in the scanner and has no player appearance readout.
+
+The readout also describes the Head Effect, Back Effect and Kwill when their world effects are
+active and visible on the selected player. It describes an active Trail in terms of what it
+leaves as the player moves, including when you inspect them at rest. Empty slots and hidden
+effects contribute no text.
+Both review buffers use the same description. Current Appearance is the customization preview
+for skin, hair and face paint.
+
+When the headwear and outfit both use “They wear,” the description combines them in one
+sentence with “along with.” Any additional details stay in their own sentences. Worn weapon
+pieces such as guards and gauntlets use wearing language in a separate sentence. Shardglobes and
+similar weapons with a verified hovering model are described floating nearby. Carrying applies
+to weapons that may be in hand or stowed.
+
+The worn-equipment audit used native preview overrides in an isolated offline session. Four
+angles per item covered 122 headwear, 34 outfit and 158 weapon definitions. Weapon captures
+include the worn view and a separate pass of the attached weapon with the rest of the model hidden.
+The 312 descriptions exclude the starter body placeholder, which has no visible outfit, and one
+weapon placeholder with no wearable asset. Local evidence and stable IDs are in
+`.local-tools/appearance-captures/worn/` and `.local-tools/appearance-captures/worn-weapons/`.
+
+The headwear and face paint audit checked 16 eye designs on each of four pieces: the Gourmet's
+Toque, Valkyrie's Helm, Scribe's Stealth Mask and Skullcap. A review of the previous cyan cross
+captures verified recognizable crosses with 15 additional pieces. Local renders and the pilot's
+ID mapping are in `.local-tools/appearance-captures/headwear-paint/`. Custom placement, mirrored
+designs, overlapping layers and other unchecked combinations keep the headwear description.
+
+On December 2, 2026, a separate accuracy pass compared all 312 descriptions against the
+saved views. Seventy-two items received enlarged angle checks. The pass revised 9 headwear,
+7 outfit and 16 weapon descriptions and confirmed the two placeholder exclusions. The
+[item-by-item audit](worn-cosmetic-description-audit.csv) records the evidence, earlier wording
+and corrections. Its `player_readout` column records each item's standalone phrasing. The audit
+used saved renders and covered one compatible aspect per item.
+
+The [cosmetic effect audit](cosmetic-effect-description-audit.csv) covers all 16 Head Effects,
+9 Back Effects, 20 Trails and 24 Kwills, including unowned cosmetics. It records text keys and
+local renders. Head Effects, Back Effects and Kwills were captured on an offline world model.
+The Trail captures used the native running preview and checked additional angles and animation
+samples. Scribbles Paw Prints did not render visibly in the preview or during an offline run,
+so its active slot uses the game's localized name.
+
 ## Data
 
 `assets/world-descriptions.json` maps game identities to text keys in `assets/locale/en-US/ui.json`:
@@ -32,7 +84,7 @@ models. One pouch covers 255 equipment items. These counts include unused defini
 show what players meet.
 
 `src/Exploration/WorldDescriptions.cs` looks up current game data on each request and keeps no
-native objects. Players have no description. Hazards, auras and combat areas don't have them either.
+native objects. Hazards, auras and combat areas have no descriptions.
 `scripts/test-world-descriptions.ps1` checks mappings, text and coverage records offline.
 [world-descriptions.csv](world-descriptions.csv) records the evidence and review for each identity.
 Its `status` values are:

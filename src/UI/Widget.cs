@@ -112,6 +112,8 @@ namespace InkboundAccess.UI
         public Dynamic<string> Description { get => _description; set => SetProperty(ref _description, value, nameof(Description)); }
         /// <summary>Optional live description renderer. Returning null uses the ordinary Description.</summary>
         public Func<string> DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
+        /// <summary>Additional text for the focused widget's Interface review buffer.</summary>
+        internal Func<string[]> ReviewDetails { get; set; }
         public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
 
         /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>

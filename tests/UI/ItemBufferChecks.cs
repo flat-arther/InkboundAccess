@@ -350,7 +350,9 @@ public static class ItemBufferChecks
         Check(!setTooltip.Contains("Eviscerator 2") && !setTooltip.Contains("+5 Bleed Damage") && setTooltip.Contains("Vigor"),
             "Shared tooltip explanations must omit tier breakdowns while retaining their keywords");
         Check(Loc.T("buffers.movement", new { remaining = "5", max = "8" }) == "Movement: 5 of 8 meters"
-            && !Loc.Has("stats.movement_conversion"), "Movement reads remaining distance and allowance without obsolete conversion text");
+            && Loc.T("stats.movement_conversion", new { name = "Movement" }) ==
+                "Movement is measured in tenths of a meter, so 10 is 1 meter.",
+            "Movement reads remaining distance and allowance and explains the stat's units");
         var setEntries = new List<string>();
         addSetDetails.Invoke(null, new object[] { setEntries, set, 4, null, false });
         Check(setEntries.SequenceEqual(new[] { "Earned set count: 4", "Set bonuses:\n1: +1 Shielding\nEarned",
@@ -440,7 +442,8 @@ public static class ItemBufferChecks
             && source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { snapshotRow }) == null,
             "Copied snapshots cannot fabricate a native item ping");
         var trinketRow = root.Add(new TreeItem("trinket"));
-        source.GetMethod("Trinket", Static).Invoke(null, new object[] { trinketRow, new Func<Data.TrinketData>(() => trinket), null });
+        source.GetMethod("Trinket", Static).Invoke(null,
+            new object[] { trinketRow, new Func<Data.TrinketData>(() => trinket), null, null });
         Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { trinketRow }) == null
             && !trinketRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")),
             "Trinkets retain their existing controls without a ping action or subject");

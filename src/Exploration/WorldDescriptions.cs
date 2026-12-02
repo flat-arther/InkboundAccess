@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FixedPointy;
 using InkboundAccess.Localization;
+using InkboundAccess.Screens;
+using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.SharedDataLoader;
 using Data = ShinyShoe.Ares.SharedSOs;
@@ -69,9 +72,10 @@ namespace InkboundAccess.Exploration
             switch (world.GetEntityDBRo().GetEntityType(handle, false))
             {
                 case EntityType.Unit:
-                    // Players wear cosmetics, and a revival orb stands in for its player.
-                    if (!string.IsNullOrEmpty(world.GetUnitCombatDBRo().GetPlayerId(handle))
-                        || world.GetRespawnOrbDBRo().GetHasEntity(handle)) return null;
+                    if (world.GetRespawnOrbDBRo().GetHasEntity(handle)) return null;
+                    var units = world.GetUnitCombatDBRo();
+                    if (UnitCombatDBHelper.GetUnitIsPlayer(units, handle))
+                        return PlayerAppearance(handle, world, library, units.GetDisplayName(handle));
                     var unit = WorldModel.GetData<Data.UnitData>(handle, world, library);
                     id = unit?.Guid;
                     model = unit?.AssetAddress;
@@ -98,6 +102,68 @@ namespace InkboundAccess.Exploration
                     break;
             }
             return Text("data:" + id) ?? Text("model:" + model);
+        }
+
+        private static string PlayerAppearance(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library, string name)
+        {
+            var inventory = world.GetInventoryDBRo();
+            if (!inventory.GetHasEntity(handle) ||
+                !WorldModel.Application.GetAppViewersDBRo().TryGetViewer<IDataViewerEntityEquipment>(handle, out var viewer) ||
+                !(viewer is EquipmentVisualController equipment) || equipment == null) return null;
+
+            // The native renderer puts headwear in the same slot as hair.
+            equipment.activeEquipment.TryGetValue(EquipmentType.Hair, out var head);
+            equipment.activeEquipment.TryGetValue(EquipmentType.Body, out var body);
+            equipment.activeEquipment.TryGetValue(EquipmentType.Weapon, out var weapon);
+            var global = library.GetOrLoadGlobalGameData();
+            var skin = CharacterAppearanceHelper.GetCharacterBodyTint(handle, inventory, global);
+            var hair = CharacterAppearanceHelper.GetCharacterHairTints(handle, inventory, global);
+            var paint = CharacterAppearanceHelper.GetCharacterFaceDecals(handle, inventory, global).ToList();
+            CharacterFaceDecalHelper.ConvertDecalPlacementsToUI(paint, library);
+            var effects = PlayerCosmeticEffects(handle);
+            var outfit = body as Data.CosmeticData;
+            string clothing = AppearanceDescription.CombinedClothing(head, outfit);
+            return Message.Join("\n",
+                Message.Raw(AppearanceDescription.Describe(name, skin.ToColor(), head, hair.primary.ToColor(), hair.secondary.ToColor(), paint, library, clothing)),
+                Message.Raw(AppearanceDescription.Effect(effects.head)),
+                Message.Raw(clothing == null ? AppearanceDescription.Worn(outfit, "outfit") : ""),
+                Message.Raw(AppearanceDescription.Worn(weapon as Data.CosmeticData, "weapon")),
+                Message.Raw(AppearanceDescription.Effect(effects.back)),
+                Message.Raw(AppearanceDescription.Effect(effects.trail)),
+                Message.Raw(AppearanceDescription.Effect(effects.kwill))).Resolve();
+        }
+
+        private static (Data.CosmeticData head, Data.CosmeticData back, Data.CosmeticData trail, Data.CosmeticData kwill)
+            PlayerCosmeticEffects(EntityHandle handle)
+        {
+            var app = WorldModel.Application;
+            var player = app.UnityEntities.GetWorldUnitController(handle);
+            if (player == null || !player.GetEntityVisible()) return default;
+
+            Data.CosmeticData head = null, back = null, trail = null, kwill = null;
+            using (var effects = app.GetVisualEffectsStateRequest().GetActiveFxInstancesEnumerator<FxStateCosmetic>())
+            {
+                while (effects.MoveNext(player))
+                {
+                    var effect = effects.Current;
+                    var data = effect.CosmeticData;
+                    if (data == null || !effect.IsSpawned || !effect.gameObject.activeInHierarchy ||
+                        effect.DisableUpdateHandlers || effect.IsFxStateActive(FxState.Hidden)) continue;
+
+                    switch (data.CosmeticSlotType)
+                    {
+                        case CosmeticSlotType.HeadVfx: head = data; break;
+                        case CosmeticSlotType.BackVfx: back = data; break;
+                        // The active trail shows while the player moves. Its wording describes movement.
+                        case CosmeticSlotType.FeetVfx: trail = data; break;
+                        case CosmeticSlotType.Kwill:
+                            // The native hide action shrinks the Kwill to one percent of its normal size.
+                            if (effect.transform.localScale.sqrMagnitude > 3 * .01f * .01f) kwill = data;
+                            break;
+                    }
+                }
+            }
+            return (head, back, trail, kwill);
         }
 
         private static string Text(string identity)
