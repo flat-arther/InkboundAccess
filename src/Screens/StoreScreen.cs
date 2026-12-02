@@ -41,6 +41,7 @@ namespace InkboundAccess.Screens
         private static bool _closing;
 
         private static Dictionary<string, Target> Targets = new Dictionary<string, Target>();
+        private static readonly HashSet<CharacterClassType> Aspects = new HashSet<CharacterClassType>();
         private static readonly HashSet<CosmeticSlotType> Types = new HashSet<CosmeticSlotType>();
         private static readonly HashSet<CosmeticSlotType> KnownTypes = new HashSet<CosmeticSlotType>();
         internal static bool BlocksWorldInput => _shell != null && _shell.IsVisible();
@@ -85,20 +86,23 @@ namespace InkboundAccess.Screens
             _tree = _root.Add(new Tree("store:tree") { Label = new Dynamic<string>(() => HasBalance
                 ? Loc.T("store.tree_balance", new { amount = Balance.ToString("N0"), currency = CurrencyName(Balance) }) : Loc.T("store.tree_loading")) });
             _filters = _root.Add(new ListWidget("store:filters") { Label = new Dynamic<string>(() => Loc.T("store.filters")) });
+            // The native checkboxes filter whole pages and treat an empty selection as all aspects.
             foreach (var radio in _store.classRadioButtons)
             {
-                var native = radio.checkbox;
-                _filters.Add(new Checkbox("store:aspect:" + radio.classType)
+                var aspect = radio.classType;
+                Aspects.Add(aspect);
+                _filters.Add(new Checkbox("store:aspect:" + aspect)
                 {
-                    Label = new Dynamic<string>(() => GameText.Key(_assets.GetOrLoadGlobalGameData().AllCharacterClassData.FirstOrDefault(a => a.ClassType == radio.classType)?.NameKey)),
+                    Label = new Dynamic<string>(() => GameText.Key(_assets.GetOrLoadGlobalGameData().AllCharacterClassData.FirstOrDefault(a => a.ClassType == aspect)?.NameKey)),
                     Enabled = new Dynamic<bool>(() => Ready),
-                    ValueGetter = () => native.IsChecked,
+                    ValueGetter = () => Aspects.Contains(aspect),
                     ValueSetter = value => Guard(() =>
                     {
-                        if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == native.IsChecked) return;
-                        // Use the native checkbox handler while our visual preview owns the native top layer.
-                        native.Button.PlaySelectAudio(); native.Toggle();
-                        _store.OnFilterUpdated?.Invoke(_store.hideFullyOwnedCosmeticPagesCheckbox.IsChecked); DataChanged();
+                        if (!Ready || UIManager.Instance?.ActiveRoot != _root) return;
+                        bool changed = value ? Aspects.Add(aspect) : Aspects.Remove(aspect);
+                        if (!changed) return;
+                        radio.checkbox.Button.PlaySelectAudio();
+                        DataChanged();
                     }),
                 });
             }
@@ -141,7 +145,6 @@ namespace InkboundAccess.Screens
         private static void Reconcile()
         {
             var sets = _assets.GetOrLoadGlobalGameData().AllCosmeticSets;
-            var aspects = new HashSet<CharacterClassType>(_store.classRadioButtons.Where(a => a.checkbox.IsChecked).Select(a => a.classType));
             foreach (var type in sets.SelectMany(StoreCatalog.Entries).Select(StoreCatalog.Type).Distinct().OrderBy(t => (int)t))
             {
                 if (KnownTypes.Add(type)) Types.Add(type);
@@ -160,7 +163,7 @@ namespace InkboundAccess.Screens
                 var items = new List<Target>();
                 foreach (var entry in entries)
                 {
-                    if (!StoreCatalog.Matches(entry, Types, aspects)) continue;
+                    if (!StoreCatalog.Matches(entry, Types, Aspects)) continue;
                     string id = "store:set:" + set.Guid + ":item:" + StoreCatalog.Key(entry);
                     var target = new Target { Id = id, Entry = entry };
                     nextTargets[id] = target; items.Add(target);
@@ -311,6 +314,7 @@ namespace InkboundAccess.Screens
             CancelConfirmation();
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _tree = null; _filters = null; _previewId = null;
+            Aspects.Clear();
             _closing = false;
             _mounted = _ownsPreview = _previewOpening = _buying = _purchaseSeenBusy = false; Targets.Clear();
         }

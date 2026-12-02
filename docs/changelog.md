@@ -72,6 +72,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed the Cosmetic Vault aspect filters. All aspects start checked. Unchecking an aspect hides cosmetics and bundles exclusive to it, and clearing every aspect leaves only universal entries that pass the other filters.
 - Fixed moving the aiming cursor onto a unit already in your aim saying nothing when its result has not changed. It now reads the unit's name and current health. Results that already include the unit, such as after a scanner jump or Home, still have no extra name and health. Units the binding cannot affect are also read, and scanner following describes them.
 - Fixed Reroll in drafts, such as the Store of Value, staying available after purchases leave you without enough quillings. Reroll, item availability and store prices stay up to date while the draft is open, on screen too.
 - Fixed Abandon run or Leave party in the pause menu, and Invite or Kick in a player's menu, keeping their old name and availability when the party changes. If the focused button's name changes, it is read again. Each button only works while its name matches what it does, so selecting Invite no longer kicks a player who has already joined.

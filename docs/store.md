@@ -49,13 +49,15 @@ ownership, balance readiness, affordability, native lock/button state and quoted
 source/preview price. Changed prices require opening a fresh confirmation. A pending native
 request blocks repeat submissions; the game owns the transaction, errors and currency refresh.
 
-Filters comprise native aspect checkboxes, one checkbox per cosmetic type present in the catalogue
+Filters comprise aspect checkboxes, one checkbox per cosmetic type present in the catalogue
 (all emotes share Emote; appearance slots, nameplate and effect slots use native labels), Bundles,
-and Hide fully owned cosmetic pages. Types/Bundles start enabled and retain process-local choices. Selected
-aspects and types combine per item; no selected aspects means all aspects, and universal cosmetics
-remain eligible. Disabling every type shows no results. Bundles follow their own checkbox and
-retain complete contents. Sets with no matching items disappear. Hide fully owned cosmetic pages follows
-the native whole-set ownership rule. Native aspect/ownership checkbox callbacks still run.
+and Hide fully owned cosmetic pages. Aspect boxes start checked when the accessible Vault opens.
+Unchecking an aspect hides its exclusive cosmetics and bundles. Entries shared with a checked
+aspect remain visible. When all aspect boxes are unchecked, only universal entries remain eligible.
+Type and bundle boxes start checked and retain process-local choices. Disabling every type and
+Bundles shows no results. Expanded bundles retain their complete contents. Sets with no matching
+entries disappear. Hide fully owned cosmetic pages uses the native whole-set ownership rule and
+checkbox callback.
 
 | Control | Action |
 | --- | --- |
@@ -67,7 +69,7 @@ the native whole-set ownership rule. Native aspect/ownership checkbox callbacks 
 | Enter on a set | Toggle expansion |
 | Focus an item or bundle-content row | Preview visually without purchasing |
 | Enter on an affordable unowned item or bundle | Open purchase confirmation |
-| Enter / Space on a filter | Toggle through its native checkbox handler |
+| Enter / Space on a filter | Toggle the filter |
 | Left / Right or Up / Down in confirmation | Browse Purchase and Cancel |
 | Enter / Space on Purchase | Revalidate and submit the native purchase |
 | Escape in confirmation | Cancel and restore the store selection |
