@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>InkboundAccess</RootNamespace>
+    <DefineConstants>$(DefineConstants);INKBOUND_HOST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.*" IncludeAssets="compile" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.29" IncludeAssets="compile" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Mono.Cecil" HintPath="$(GameDir)\BepInEx\core\Mono.Cecil.dll" Private="false" />
+    <Reference Include="Unity.InputSystem" HintPath="$(GameManaged)\Unity.InputSystem.dll" Private="false" />
+    <Compile Include="..\Core\Json.cs" />
+    <Compile Include="..\Diagnostics\DebugBridge.cs;..\Diagnostics\DebugWindow.cs;..\Diagnostics\DevServer.cs;..\Diagnostics\DevHttpServer.cs;..\Diagnostics\DevJson.cs" />
+  </ItemGroup>
+</Project>

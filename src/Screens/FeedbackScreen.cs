@@ -199,7 +199,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), "OnRegisterVisual")]
-        private static void Register(NativeScreen __instance, FeedbackScreenVisual visual) => Guard(() =>
+        internal static void Register(NativeScreen __instance, FeedbackScreenVisual visual) => Guard(() =>
         {
             Shutdown();
             _screen = __instance;

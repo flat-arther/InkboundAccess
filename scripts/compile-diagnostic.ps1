@@ -1,5 +1,6 @@
 # Shared client-side compiler. No compilation or NuGet dependency is added to the running game.
-function Build-DiagnosticAssembly([string]$GameDir, [string]$Source, [string]$Assembly) {
+function Build-DiagnosticAssembly([string]$GameDir, [string]$Source, [string]$Assembly,
+    [string]$ModuleReference = (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll')) {
     $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2'
     if (-not (Test-Path -LiteralPath $framework)) { throw 'The .NET Framework 4.7.2 targeting pack is required.' }
     $dotnetRoot = Split-Path (Get-Command dotnet).Source -Parent
@@ -11,7 +12,8 @@ function Build-DiagnosticAssembly([string]$GameDir, [string]$Source, [string]$As
         (Join-Path $framework 'mscorlib.dll'),
         (Join-Path $framework 'System.dll'),
         (Join-Path $framework 'System.Core.dll'),
-        (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll')
+        $ModuleReference,
+        (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.Host.dll')
     )
     foreach ($dll in Get-ChildItem -LiteralPath (Join-Path $GameDir 'Inkbound_Data\Managed') -Filter '*.dll') {
         $replacement = Join-Path $framework $dll.Name

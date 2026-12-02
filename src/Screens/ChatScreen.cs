@@ -360,7 +360,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.ChatScreen), "OnRegisterVisual")]
-        private static void Register(ShinyShoe.ChatScreen __instance, ChatScreenVisual visual, ShinyShoe.ChatScreen.Components comps) => Guard(() =>
+        internal static void Register(ShinyShoe.ChatScreen __instance, ChatScreenVisual visual, ShinyShoe.ChatScreen.Components comps) => Guard(() =>
         {
             if (_visual != visual) RemovePanel();
             _screen = __instance; _visual = visual; _messaging = comps.messaging;

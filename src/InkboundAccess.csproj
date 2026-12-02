@@ -19,6 +19,11 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Host\**\*.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
+    <ProjectReference Include="Host\InkboundAccess.Host.csproj" />
+  </ItemGroup>
+
   <!-- Game assemblies, referenced straight from the install. Publicize exposes private members for patching. -->
   <ItemGroup>
     <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)\Assembly-CSharp.dll" Private="false" Publicize="true" />
@@ -39,6 +44,20 @@
   </ItemGroup>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="Exists('$(GameDir)\BepInEx')">
+    <PropertyGroup>
+      <HostBinary>$(TargetDir)InkboundAccess.Host.dll</HostBinary>
+    </PropertyGroup>
+    <GetFileHash Files="$(HostBinary)" Condition="'$(ModuleOnly)' == 'true'">
+      <Output TaskParameter="Hash" PropertyName="NewHostHash" />
+    </GetFileHash>
+    <Error Condition="'$(ModuleOnly)' == 'true' and !Exists('$(PluginDir)\InkboundAccess.Host.dll')"
+           Text="Install the host with a full deployment while Inkbound is closed." />
+    <GetFileHash Files="$(PluginDir)\InkboundAccess.Host.dll" Condition="'$(ModuleOnly)' == 'true'">
+      <Output TaskParameter="Hash" PropertyName="InstalledHostHash" />
+    </GetFileHash>
+    <Error Condition="'$(ModuleOnly)' == 'true' and '$(NewHostHash)' != '$(InstalledHostHash)'"
+           Text="The host changed. Close Inkbound and run a full deployment before using module-only builds." />
+    <Copy SourceFiles="$(HostBinary)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <!-- Retire exact unused files from older deployments and incremental output. -->
     <ItemGroup>
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
@@ -54,10 +73,28 @@
       <DeployAssets Include="$(TargetDir)assets\**\*" />
       <DeployLicenses Include="$(TargetDir)native\LICENSES\**\*" />
     </ItemGroup>
-    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
+    <PropertyGroup Condition="'$(ModuleOnly)' == 'true'">
+      <ModuleTemporary>$(PluginDir)\InkboundAccess.$([System.Guid]::NewGuid().ToString('N')).tmp</ModuleTemporary>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(ModuleTemporary)" Condition="'$(ModuleOnly)' == 'true'" />
     <Copy SourceFiles="@(DeployAssets)" DestinationFolder="$(PluginDir)\assets\%(RecursiveDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(DeployLicenses)" DestinationFolder="$(PluginDir)\native\LICENSES\%(RecursiveDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(TargetDir)native\NOTICE" DestinationFolder="$(PluginDir)\native" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="@(DeployLicenses)" DestinationFolder="$(PluginDir)\native\LICENSES\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="$(TargetDir)native\NOTICE" DestinationFolder="$(PluginDir)\native" SkipUnchangedFiles="true" />
+    <PublishModule Source="$(ModuleTemporary)" Destination="$(PluginDir)\InkboundAccess.dll" Condition="'$(ModuleOnly)' == 'true'" />
     <Message Importance="high" Text="Deployed to $(PluginDir)" />
   </Target>
+  <UsingTask TaskName="PublishModule" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        try { File.Replace(Source, Destination, null); }
+        finally { if (File.Exists(Source)) File.Delete(Source); }
+      ]]></Code>
+    </Task>
+  </UsingTask>
 </Project>

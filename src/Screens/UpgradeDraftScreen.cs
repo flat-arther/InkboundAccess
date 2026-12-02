@@ -555,7 +555,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), "OnRegisterVisual")]
-        private static void Register(GameScreen __instance, UpgradeDraftScreenVisual visual, GameScreen.Components comps) => Guard(() =>
+        internal static void Register(GameScreen __instance, UpgradeDraftScreenVisual visual, GameScreen.Components comps) => Guard(() =>
         {
             Remove();
             _draft = false;

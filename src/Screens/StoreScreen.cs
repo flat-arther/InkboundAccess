@@ -320,9 +320,9 @@ namespace InkboundAccess.Screens
         }
         internal static void Shutdown() { RemoveStore(); _shell = null; _store = null; _buy = null; _assets = null; _network = null; _inventory = null; _currency = null; }
         [HarmonyPostfix, HarmonyPatch(typeof(LevelPassStoreScreen), "OnRegisterVisual")]
-        private static void RegisterShell(LevelPassStoreScreenVisual visual) => Guard(() => { if (_shell != visual) RemoveStore(); _shell = visual; });
+        internal static void RegisterShell(LevelPassStoreScreenVisual visual) => Guard(() => { if (_shell != visual) RemoveStore(); _shell = visual; });
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.StoreScreen), "OnRegisterVisual")]
-        private static void RegisterStore(StoreScreenVisual visual, ShinyShoe.StoreScreen.Components comps) => Guard(() =>
+        internal static void RegisterStore(StoreScreenVisual visual, ShinyShoe.StoreScreen.Components comps) => Guard(() =>
         {
             if (_store != visual) RemoveStore();
             _store = visual; _assets = comps.assetLibrary; _network = comps.network; _inventory = comps.inventoryDbRo;
@@ -330,7 +330,7 @@ namespace InkboundAccess.Screens
             _currency = Resources.FindObjectsOfTypeAll<CurrencyVisualData>().FirstOrDefault();
         });
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreen), "OnRegisterVisual")]
-        private static void RegisterBuy(StoreBuyItemScreenVisual visual) => Guard(() => _buy = visual);
+        internal static void RegisterBuy(StoreBuyItemScreenVisual visual) => Guard(() => _buy = visual);
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreenVisual), nameof(StoreBuyItemScreenVisual.Set))]
         private static void SetPreview(StoreBuyItemScreenVisual __instance) => Guard(() => { if (__instance == _buy) DataChanged(); });
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

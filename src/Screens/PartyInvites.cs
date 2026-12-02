@@ -23,7 +23,7 @@ namespace InkboundAccess.Screens
         private static readonly Dictionary<string, (string Label, string Value)> FriendStates = new Dictionary<string, (string, string)>();
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PartyInviteScreen), "OnRegisterVisual")]
-        private static void RegisterInvite(PartyInviteScreenVisual visual) => Guard(() =>
+        internal static void RegisterInvite(PartyInviteScreenVisual visual) => Guard(() =>
         {
             _inviteRoot?.RemoveFromParent(destroy: true);
             ClearInvite();

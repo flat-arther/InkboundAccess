@@ -7,7 +7,7 @@ Install the .NET SDK, install Inkbound through Steam, then close the game and ru
 ```
 
 The root script installs BepInEx 5 x64 and the required unstripped Unity core libraries when missing,
-configures Doorstop, then builds and installs the plugin, symbols, Prism, miniaudio, sound files,
+configures Doorstop, then builds and installs the BepInEx host, reloadable mod, symbols, Prism, miniaudio, sound files,
 licenses and localization assets to `<game>\BepInEx\plugins\InkboundAccess\`.
 Initial runtime installation and NuGet restore require internet access. A complete runtime installation
 is reused; repair preserves unrelated Doorstop settings and existing mod configuration.
@@ -15,7 +15,9 @@ The community package supplies only core libraries; its InkboundModEnabler plugi
 The script refuses to install while Inkbound is running and does not launch the game.
 
 For subsequent development builds, `.\scripts\deploy.ps1` builds and installs using the existing
-runtime setup. `dotnet build` also installs directly. Decompilation with `.\scripts\decompile.ps1`
+runtime setup. `dotnet build` also installs directly. The full build installs both
+`InkboundAccess.Host.dll` and `InkboundAccess.dll`. To deploy managed changes with Inkbound
+running, use `scripts\deploy.ps1 -ModuleOnly` and follow the [reload workflow](dev-server.md). Decompilation with `.\scripts\decompile.ps1`
 is optional for source inspection and is not required to build or play.
 
 If the game isn't at the default Steam path, create `GamePath.user.props` next to `Directory.Build.props`:

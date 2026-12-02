@@ -138,11 +138,11 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), nameof(NativeScreen.OnRegisterVisual))]
-        private static void Register(NativeScreen __instance, StatDetailsScreenVisual visual, NativeScreen.Components comps)
+        internal static void Register(NativeScreen __instance, StatDetailsScreenVisual visual, NativeScreen.Components comps)
             => Guard(() => Build(__instance, visual, comps));
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.MenuBarScreen), nameof(ShinyShoe.MenuBarScreen.OnRegisterVisual))]
-        private static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
+        internal static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

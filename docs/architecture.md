@@ -2,7 +2,7 @@
 
 | Path | What it holds |
 | --- | --- |
-| `src/` | Mod source (net472 BepInEx plugin) |
+| `src/` | Mod source and BepInEx host (net472) |
 | `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
 | `src/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
 | `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
@@ -17,8 +17,12 @@
 
 ## Mod structure
 
-- `src/`: the mod (net472). `src/Core/Plugin.cs` is the entry point (startup order matters); `src/Core/Ticker.cs`
-  drives per-frame work and shutdown.
+- `src/Host/`: the BepInEx entry point, persistent Unity ticker, module loader and diagnostic session.
+- `src/`: the reloadable mod (net472). `src/Core/Plugin.cs` owns mod startup, and
+  `src/Core/Ticker.cs` owns mod updates and shutdown. Each loaded generation has its own Harmony
+  methods and static state. The host keeps the debug session connected across module replacements.
+  During a reload, `Diagnostics/ReloadState` reads the current game screen registry and uses
+  each adapter's normal registration path to rebuild accessible controls around the live run.
   - `Speech/`: Prism bindings and the `ScreenReader` wrapper.
     Native availability callbacks set an atomic flag; the ticker handles output changes on the game
     thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
@@ -191,7 +195,7 @@
     enemy attacks and hazard buffers; dynamic geometry resolves through the native arena model.
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
   - `Diagnostics/`: the opt-in file bridge and loopback HTTP development server. Socket requests
-    dispatch through the ticker on Unity's thread; live C# queries expose native state through
+    dispatch through the host ticker on Unity's thread; live C# queries expose native state through
     `DevContext`. See [development server](dev-server.md).
   - `Localization/GameIcons.cs`: reusable localized TMP icon formatting, run by `TextUtil` before rich-text
     stripping; `assets/text-icons.json` references audited native label keys and preserves token/stat context.

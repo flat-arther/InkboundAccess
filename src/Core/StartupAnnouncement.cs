@@ -20,6 +20,8 @@ namespace InkboundAccess
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
 
+        internal static void Skip() => _announced = true;
+
         internal static void Tick()
         {
             if (_announced || !ScreenReader.CanSpeak(Application.isFocused)) return;

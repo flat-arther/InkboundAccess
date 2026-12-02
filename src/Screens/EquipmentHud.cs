@@ -502,9 +502,9 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(AbilityHandScreen), "OnRegisterVisual")]
-        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
+        internal static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(InventoryHandScreen), "OnRegisterVisual")]
-        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
+        internal static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
     }
 }

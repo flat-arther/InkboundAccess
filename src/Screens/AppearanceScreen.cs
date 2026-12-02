@@ -462,7 +462,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CharacterCustomizationScreen), nameof(CharacterCustomizationScreen.OnRegisterVisual))]
-        private static void Register(CharacterCustomizationScreen __instance, CharacterCustomizationScreenVisual visual, CharacterCustomizationScreen.Components comps) => Guard("register", () =>
+        internal static void Register(CharacterCustomizationScreen __instance, CharacterCustomizationScreenVisual visual, CharacterCustomizationScreen.Components comps) => Guard("register", () =>
         {
             Teardown(); _screen = __instance; _visual = visual; _assets = comps.assetLibrary; _global = comps.globalGameData; GameText.Localization = comps.localizationRo;
             ScreenLifecycle.Schedule(NativeRefresh);

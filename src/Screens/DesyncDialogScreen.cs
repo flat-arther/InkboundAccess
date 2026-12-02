@@ -117,7 +117,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DesyncDialogScreen), "OnRegisterVisual")]
-        private static void Register(DesyncDialogScreenVisual visual) => Guard(() => Build(visual));
+        internal static void Register(DesyncDialogScreenVisual visual) => Guard(() => Build(visual));
 
         [HarmonyPostfix, HarmonyPatch(typeof(DesyncDialogScreenVisual), "SetMode")]
         private static void Mode(DesyncDialogScreenVisual __instance) => Guard(() =>

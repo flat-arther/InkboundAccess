@@ -4,86 +4,156 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
-using BepInEx;
-using InkboundAccess.Exploration;
-using ShinyShoe;
+using BepInEx.Logging;
+using UnityEngine;
 
 namespace InkboundAccess.Diagnostics
 {
-    /// <summary>Live query context. Access only inside game-thread dev queries; refresh native references each call.</summary>
-    public static class DevContext
-    {
-        public static ClientApplicationState App => WorldModel.Application;
-        // Store scalar IDs and copied facts, not pooled Components or scene-bound Unity objects.
-        public static readonly Dictionary<string, object> Values = new Dictionary<string, object>();
-        public static Dictionary<string, object> Object(params object[] pairs)
-        {
-            var result = new Dictionary<string, object>();
-            for (int i = 0; i < pairs.Length; i += 2) result[(string)pairs[i]] = pairs[i + 1];
-            return result;
-        }
-    }
-
-    internal static partial class DebugBridge
+    public static partial class DebugBridge
     {
         private static DevHttpServer _server;
+        private static ModuleLoader _loader;
+        private static ManualLogSource _log;
+
+        private static void CheckGeneration(Dictionary<string, object> request)
+        {
+            if (_loader.Active == null || !int.TryParse(Get(request, "generation"), out int generation) || generation != _loader.Generation)
+                throw new InvalidOperationException("The active module changed. Compile the query again against the current generation.");
+        }
 
         private static void StartServer(string directory)
         {
             // A fresh token for each process. No URL reservation, firewall rule or runtime compiler dependency.
             string token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
             _server = new DevHttpServer(0, token, HandleHttp,
-                error => Plugin.Log.LogWarning("[devserver] " + error));
+                error => _log.LogWarning("[devserver] " + error));
             WriteAtomic(Path.Combine(directory, "http.json"), Obj("protocol", 1,
                 "pid", Process.GetCurrentProcess().Id, "url", "http://127.0.0.1:" + _server.Port,
                 "token", token));
-            Plugin.Log.LogInfo("[devserver] Listening on loopback port " + _server.Port);
+            _log.LogInfo("[devserver] Listening on loopback port " + _server.Port);
         }
 
-        private static string HandleHttp(string method, string target, string body)
+        private static Func<string> HandleHttp(string method, string target, string body)
         {
-            object response;
             try
             {
                 int queryAt = target.IndexOf('?');
                 string path = queryAt < 0 ? target : target.Substring(0, queryAt);
-                var request = new Dictionary<string, object>();
-                if (method == "POST")
-                    request = Json.Parse(body) as Dictionary<string, object> ?? throw new ArgumentException("Expected a JSON object.");
+                var request = method == "POST" && (!string.IsNullOrWhiteSpace(body) || path != "/reload")
+                    ? Json.Parse(body) as Dictionary<string, object> ?? throw new ArgumentException("Expected a JSON object.")
+                    : new Dictionary<string, object>();
                 if (queryAt >= 0)
                     foreach (string pair in target.Substring(queryAt + 1).Split('&'))
                     {
                         var parts = pair.Split(new[] { '=' }, 2);
                         request[Uri.UnescapeDataString(parts[0])] = parts.Length == 2 ? Uri.UnescapeDataString(parts[1]) : "";
                     }
-                object data;
-                if (path == "/eval" && method == "POST")
+                var operation = DispatchHttp(method, path, request);
+                return () =>
                 {
-                    var assembly = Assembly.Load(Convert.FromBase64String(Get(request, "assembly")));
-                    var run = assembly.GetType("InkboundQuery", true).GetMethod("Run", BindingFlags.Public | BindingFlags.Static,
-                        null, Type.EmptyTypes, null);
-                    if (run == null || run.ReturnType != typeof(object))
-                        throw new ArgumentException("Query must expose public static object InkboundQuery.Run().");
-                    data = run.Invoke(null, null);
-                }
-                else if (method == "GET" && (path == "/health" || path == "/state" || path == "/tree" || path == "/speech" || path == "/logs"))
-                {
-                    request["command"] = path == "/health" ? "ping" : path.Substring(1);
-                    data = Execute(request);
-                }
-                else throw new ArgumentException("Routes: GET /health /state /tree /speech?since=N /logs?since=N; POST /eval.");
-                response = Obj("ok", true, "data", data);
-                // Serialize on Unity's thread too: lazy enumerables must never escape to the socket thread.
-                var output = new StringBuilder();
-                WriteJson(output, response);
-                return output.ToString();
+                    try
+                    {
+                        var result = operation();
+                        return result == null ? null : Encode(result);
+                    }
+                    catch (Exception error) { return Encode(ErrorResponse(error)); }
+                };
             }
-            catch (Exception e)
+            catch (Exception error) { return () => Encode(ErrorResponse(error)); }
+        }
+
+        private static Func<Dictionary<string, object>> DispatchHttp(string method, string path, Dictionary<string, object> request)
+        {
+            if (method == "POST")
             {
-                var output = new StringBuilder();
-                WriteJson(output, ErrorResponse(e));
-                return output.ToString();
+                switch (path)
+                {
+                    case "/eval":
+                        var query = LoadQuery(request);
+                        return () => Success(query());
+                    case "/wait":
+                        if (!int.TryParse(Get(request, "timeout"), out int timeout)) timeout = 5000;
+                        if (timeout < 1 || timeout > 10000) throw new ArgumentOutOfRangeException("timeout", "Use 1..10000 ms.");
+                        var predicate = LoadQuery(request);
+                        var elapsed = Stopwatch.StartNew();
+                        return () =>
+                        {
+                            if (!(predicate() is bool ready)) throw new ArgumentException("The wait query must return a boolean.");
+                            return ready || elapsed.ElapsedMilliseconds >= timeout
+                                ? Success(Obj("matched", ready, "elapsedMs", elapsed.ElapsedMilliseconds))
+                                : null;
+                        };
+                    case "/input":
+                        StartKey(request);
+                        return () => Held.Count == 0 && Time.frameCount >= _settleFrame ? Success(Snapshot(false)) : null;
+                    case "/type":
+                        return () =>
+                        {
+                            if (Held.Count != 0 || _pendingResponse != null)
+                                throw new InvalidOperationException("Wait for the current input command to finish.");
+                            return Success(Execute(WithCommand(request, "text")));
+                        };
+                    case "/reload":
+                        return () =>
+                        {
+                            if (Held.Count != 0 || _pendingResponse != null)
+                                throw new InvalidOperationException("Wait for the current input command to finish.");
+                            _loader.Reload();
+                            return Success(_loader.Status(includePatches: true));
+                        };
+                }
             }
+            if (method == "GET")
+            {
+                switch (path)
+                {
+                    case "/module": return () => Success(_loader.Status(includePatches: true));
+                    case "/typeinfo": return () => Success(_loader.FindTypes(Get(request, "name")));
+                    case "/focus": return () => Success(_loader.Active?.NativeFocus());
+                    case "/gui": return () => Success(_loader.Active?.InspectGui());
+                    case "/screenshot":
+                        string image = Path.Combine(_directory, "frame-" + Guid.NewGuid().ToString("N") + ".png");
+                        ScreenCapture.CaptureScreenshot(image);
+                        return () => File.Exists(image) && new FileInfo(image).Length > 0
+                            ? Success(Obj("path", image))
+                            : null;
+                    case "/nav":
+                    case "/state":
+                    case "/tree":
+                    case "/speech":
+                    case "/logs":
+                    case "/health":
+                        return () => Success(Execute(WithCommand(request, path == "/health" ? "ping" : path == "/nav" ? "state" : path.Substring(1))));
+                }
+            }
+            throw new ArgumentException("Unknown dev route: " + method + " " + path);
+        }
+
+        private static Func<object> LoadQuery(Dictionary<string, object> request)
+        {
+            CheckGeneration(request);
+            var assembly = Assembly.Load(Convert.FromBase64String(Get(request, "assembly")));
+            var method = assembly.GetType("InkboundQuery", true).GetMethod("Run", BindingFlags.Public | BindingFlags.Static,
+                null, Type.EmptyTypes, null);
+            if (method == null || method.ReturnType != typeof(object))
+                throw new ArgumentException("Query must expose public static object InkboundQuery.Run().");
+            return (Func<object>)Delegate.CreateDelegate(typeof(Func<object>), method);
+        }
+
+        private static Dictionary<string, object> WithCommand(Dictionary<string, object> request, string command)
+        {
+            request["command"] = command;
+            return request;
+        }
+
+        private static Dictionary<string, object> Success(object data) => Obj("ok", true, "data", data);
+
+        private static string Encode(Dictionary<string, object> response)
+        {
+            // Enumerate Unity-backed query results on the game thread too.
+            var output = new StringBuilder();
+            WriteJson(output, response);
+            return output.ToString();
         }
     }
 }

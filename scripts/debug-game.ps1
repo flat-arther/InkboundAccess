@@ -91,7 +91,9 @@ if ($Command -eq 'probe') {
     [void][IO.Directory]::CreateDirectory($probeDir)
     $assembly = Join-Path $probeDir ('InkboundProbe_' + [Guid]::NewGuid().ToString('N') + '.dll')
     . (Join-Path $PSScriptRoot 'compile-diagnostic.ps1')
-    Build-DiagnosticAssembly $GameDir $source $assembly
+    $activeModule = Get-Content -LiteralPath (Join-Path $session 'module.json') -Raw | ConvertFrom-Json
+    Build-DiagnosticAssembly $GameDir $source $assembly (Join-Path $session $activeModule.assembly)
+    $request.generation = $activeModule.generation
     $request.assembly = $assembly
     $request.type = $ProbeType
 }

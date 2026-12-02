@@ -40,7 +40,7 @@ namespace InkboundAccess.Screens
             _pending = GameButtons.Click(_visual.redeemButton);
         }
 
-        private static void Build(CodeRedeemScreenVisual visual)
+        internal static void Build(CodeRedeemScreenVisual visual)
         {
             Shutdown();
             if (UIManager.Instance == null) return;

@@ -311,10 +311,10 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.OnRegisterVisual))]
-        private static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => { Build(__instance, visual, comps); ScreenLifecycle.Schedule(Tick); });
+        internal static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => { Build(__instance, visual, comps); ScreenLifecycle.Schedule(Tick); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.MenuBarScreen), nameof(ShinyShoe.MenuBarScreen.OnRegisterVisual))]
-        private static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
+        internal static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

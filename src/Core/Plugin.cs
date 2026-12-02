@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using InkboundAccess.Audio;
@@ -9,15 +11,15 @@ using InkboundAccess.Localization;
 using InkboundAccess.Screens;
 using InkboundAccess.Speech;
 using InkboundAccess.UI;
+using UnityEngine.InputSystem;
 
 namespace InkboundAccess
 {
-    [BepInPlugin(Guid, Name, Version)]
-    public class Plugin : BaseUnityPlugin
+    public sealed class Plugin : IModModule
     {
-        public const string Guid = "inkbound.access";
-        public const string Name = "Inkbound Access";
-        public const string Version = "0.3.0";
+        public const string Guid = PluginHost.ModGuid;
+        public const string Name = PluginHost.ModName;
+        public const string Version = PluginHost.ModVersion;
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -26,10 +28,12 @@ namespace InkboundAccess
 
         private static UIManager _ui;
 
-        private void Awake()
+        private readonly Ticker _ticker = new Ticker();
+
+        void IModModule.Start(ManualLogSource log, string directory, ConfigFile config, object reloadState)
         {
-            Log = Logger;
-            PluginDir = Path.GetDirectoryName(Info.Location);
+            Log = log;
+            PluginDir = directory;
             ScreenReader.Initialize(PluginDir);
             LocalizationManager.Initialize(PluginDir);
             GameIcons.ReportMissing = message => Log.LogWarning("[text-icons] " + message);
@@ -47,20 +51,45 @@ namespace InkboundAccess
             _ui.Start();
             GameViewScreen.Initialize(_ui);
             Exploration.Scanner.Initialize();
-            Exploration.NavigationCursor.Initialize(Config);
-            Exploration.WallToneSystem.Initialize(Config);
-            Exploration.HazardAudioSystem.Initialize(Config);
-            Exploration.SonarSystem.Initialize(Config);
-            Events.GameEventLog.Initialize(Config);
-            ScreenReader.InitializeSettings(Config);
-            UIPreferences.Initialize(Config);
-            ModSettingsScreen.Initialize(Config);
-            ModTutorialScreen.Initialize(Config);
-            WelcomeScreen.Initialize(Config);
-            Ticker.Create();
-            Diagnostics.DebugBridge.Start();
+            Exploration.NavigationCursor.Initialize(config);
+            Exploration.WallToneSystem.Initialize(config);
+            Exploration.HazardAudioSystem.Initialize(config);
+            Exploration.SonarSystem.Initialize(config);
+            Events.GameEventLog.Initialize(config);
+            ScreenReader.InitializeSettings(config);
+            UIPreferences.Initialize(config);
+            ModSettingsScreen.Initialize(config);
+            ModTutorialScreen.Initialize(config);
+            WelcomeScreen.Initialize(config);
+            if (reloadState != null)
+            {
+                StartupAnnouncement.Skip();
+                Diagnostics.ReloadState.Restore(reloadState);
+            }
 
             Log.LogInfo($"{Name} {Version} loaded");
+        }
+
+        object IModModule.CaptureReloadState() => Diagnostics.ReloadState.Capture(Exploration.WorldModel.Application);
+
+        void IModModule.Update() => _ticker.Update();
+        void IModModule.LateUpdate() => _ticker.LateUpdate();
+        void IModModule.Stop()
+        {
+            try { _ticker.Stop(); }
+            finally { Harmony?.UnpatchSelf(); }
+        }
+
+        Dictionary<string, object> IModModule.Snapshot(bool includeTree) => Diagnostics.ModDiagnostics.Snapshot(includeTree);
+        object IModModule.NativeFocus() => Diagnostics.ModDiagnostics.NativeFocus();
+        object IModModule.InspectGui() => Diagnostics.ModDiagnostics.InspectGui();
+        bool IModModule.IsKeyPressed(Key key) => ModInput.IsPressed(key);
+        void IModModule.InjectKey(Key key, bool pressed) => ModInput.InjectTransition(key, pressed);
+        bool IModModule.InjectText(string text)
+        {
+            var input = new CharInputEvent { Text = text };
+            ModInput.CharInput.Throw(input);
+            return input.Prevented;
         }
 
         private static void InitializeAudio()
@@ -93,17 +122,19 @@ namespace InkboundAccess
         }
 
         /// <summary>
-        /// Called from the ticker on quit. Not tied to this component's OnDestroy: some Unity games destroy the
-        /// BepInEx manager object early, which must not shut the mod down.
+        /// Called from the ticker when the module stops for reload or game shutdown.
         /// </summary>
         internal static void Shutdown()
         {
-            Diagnostics.DebugBridge.Shutdown();
-            Exploration.NavigationCamera.Shutdown();
-            _ui?.Destroy();
-            ModInput.Shutdown();
-            Audio?.Dispose();
-            ScreenReader.Shutdown();
+            Ticker.Run(Exploration.NavigationCamera.Shutdown, "camera-shutdown");
+            Ticker.Run(() => _ui?.Destroy(), "ui-shutdown");
+            Ticker.Run(ModInput.Shutdown, "input-shutdown");
+            Ticker.Run(() => Audio?.Dispose(), "audio-shutdown");
+            Ticker.Run(ScreenReader.Shutdown, "speech-shutdown");
+            _ui = null;
+            Audio = null;
+            Exploration.WorldModel.Application = null;
+            GameText.Localization = null;
         }
     }
 }

@@ -134,7 +134,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), "OnRegisterVisual")]
-        private static void Register(GameScreen __instance, EndRunScreenVisual visual, GameScreen.Components comps) => Guard(() =>
+        internal static void Register(GameScreen __instance, EndRunScreenVisual visual, GameScreen.Components comps) => Guard(() =>
         {
             Get(visual).Screen = __instance;
             GameText.Localization = comps.localizationRo;

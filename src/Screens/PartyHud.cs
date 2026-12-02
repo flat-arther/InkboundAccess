@@ -212,7 +212,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PartyScreen), "OnRegisterVisual")]
-        private static void Register(PartyScreenVisual visual) { _visual = visual; ScreenLifecycle.Schedule(Refresh); }
+        internal static void Register(PartyScreenVisual visual) { _visual = visual; ScreenLifecycle.Schedule(Refresh); }
 
         internal static void Reset() { _tree?.ClearChildren();  }
     }

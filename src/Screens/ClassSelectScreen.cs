@@ -323,7 +323,7 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.ClassSelectScreen), nameof(ShinyShoe.ClassSelectScreen.OnRegisterVisual))]
-        private static void RegisterPostfix(ShinyShoe.ClassSelectScreen __instance, ClassSelectScreenVisual visual, ShinyShoe.ClassSelectScreen.Components comps) => Guard("Register", () =>
+        internal static void RegisterPostfix(ShinyShoe.ClassSelectScreen __instance, ClassSelectScreenVisual visual, ShinyShoe.ClassSelectScreen.Components comps) => Guard("Register", () =>
         {
             GameText.Localization = comps.localizationRo;
             Build(__instance, visual, comps);

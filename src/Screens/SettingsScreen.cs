@@ -18,7 +18,7 @@ namespace InkboundAccess.Screens
         public const float Layer = 60;
 
         private static SettingsScreenVisual _visual;
-        private static ShinyShoe.SettingsScreen.Components _comps;
+        private static ClientApplicationState _app;
         private static Panel _root;
         private static TabControl _tabs;
         private static readonly List<SettingsScreenVisual.ButtonToPageEntry> Pages = new List<SettingsScreenVisual.ButtonToPageEntry>();
@@ -26,12 +26,12 @@ namespace InkboundAccess.Screens
         private static bool _syncing;
         private static bool _visible;
 
-        private static void Build(SettingsScreenVisual visual, ShinyShoe.SettingsScreen.Components comps)
+        internal static void Build(SettingsScreenVisual visual, ClientApplicationState app)
         {
             if (UIManager.Instance == null) return;
             Teardown();
             _visual = visual;
-            _comps = comps;
+            _app = app;
             _root = new Panel("settings")
             {
                 Label = SettingsControls.Label("title"), Layer = Layer,
@@ -78,7 +78,9 @@ namespace InkboundAccess.Screens
                     // the new list's hidden/enabled predicates are valid before focus enters it.
                     var entry = Pages[e.Index];
                     entry.Button.PlaySelectAudio();
-                    visual.SelectButtonPage(entry, comps);
+                    var current = new ShinyShoe.SettingsScreen.Components();
+                    current.Init(app, app.GetGameFsmRo().GetGameState());
+                    visual.SelectButtonPage(entry, current);
                 });
             });
             SettingsControls.BindClose(_root, Close);
@@ -100,13 +102,13 @@ namespace InkboundAccess.Screens
         private static void BuildVolume(ListWidget list, VolumeSettingsPage page)
         {
             Volume(list, "master", page.masterVolumeUI, VolumeSettingsPage.VolumeType.Master,
-                () => _comps.preferences.GlobalVolumeRaw, () => _comps.preferences.GlobalVolumeEnabled);
+                () => _app.Preferences.GlobalVolumeRaw, () => _app.Preferences.GlobalVolumeEnabled);
             Volume(list, "music", page.bgmVolumeUI, VolumeSettingsPage.VolumeType.Bgm,
-                () => _comps.preferences.BgmVolumeRaw, () => _comps.preferences.BgmVolumeEnabled);
+                () => _app.Preferences.BgmVolumeRaw, () => _app.Preferences.BgmVolumeEnabled);
             Volume(list, "effects", page.sfxVolumeUI, VolumeSettingsPage.VolumeType.Sfx,
-                () => _comps.preferences.SfxVolumeRaw, () => _comps.preferences.SfxVolumeEnabled);
+                () => _app.Preferences.SfxVolumeRaw, () => _app.Preferences.SfxVolumeEnabled);
             Volume(list, "voice", page.voiceVolumeUI, VolumeSettingsPage.VolumeType.Voice,
-                () => _comps.preferences.VoiceVolumeRaw, () => _comps.preferences.VoiceVolumeEnabled);
+                () => _app.Preferences.VoiceVolumeRaw, () => _app.Preferences.VoiceVolumeEnabled);
             Check(list, "mute_background", page.muteInBackgroundCheckbox);
         }
 
@@ -125,7 +127,7 @@ namespace InkboundAccess.Screens
                 Value = new Dynamic<string>(() => GameText.Of(page.onlineModeLocEvent)),
             }.Mirror(page.onlineModeButton));
             var language = Choice(list, "language", page.languageDropdown,
-                i => page.OnLanguageOptionChanged?.Invoke(_comps.localizationRo.AvailableLanguages[i].Identifier.Code));
+                i => page.OnLanguageOptionChanged?.Invoke(_app.GetLocalizationRo().AvailableLanguages[i].Identifier.Code));
             language.Description = new Dynamic<string>(() => page.languageDropdown.CanBeActivated()
                 ? "" : GameText.UI("UI_Settings_Language_Locked"));
             list.Add(new Button("settings:delete", () => Run(() => GameButtons.Click(page.deleteButton)))
@@ -166,7 +168,7 @@ namespace InkboundAccess.Screens
                 ValueSetter = value => Run(() =>
                 {
                     if (!game.Slider.CanBeActivated()) return;
-                    var prefs = _comps.preferences;
+                    var prefs = _app.Preferences;
                     float volume = (float)(value / 100);
                     // Cache the visual value too: VolumeSettingsPage.Update must not send stale values back.
                     game.Slider.Slider.value = volume;
@@ -220,7 +222,7 @@ namespace InkboundAccess.Screens
             _root = null;
             _tabs = null;
             _visual = null;
-            _comps = null;
+            _app = null;
             _visible = false;
             Pages.Clear();
             Choices.Clear();
@@ -230,7 +232,7 @@ namespace InkboundAccess.Screens
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.SettingsScreen), nameof(ShinyShoe.SettingsScreen.OnRegisterVisual))]
         private static void RegisterPostfix(SettingsScreenVisual visual, ShinyShoe.SettingsScreen.Components comps) =>
-            SettingsControls.Guard("Register", () => Build(visual, comps));
+            SettingsControls.Guard("Register", () => Build(visual, comps.appStateInit));
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(SettingsScreenVisual), nameof(SettingsScreenVisual.RefreshCurrentPage))]

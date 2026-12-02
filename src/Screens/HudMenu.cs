@@ -124,9 +124,9 @@ namespace InkboundAccess.Screens
         internal static void Shutdown() { _list = null; _menu = null; _endTurn = null; _endTurnScreen = null; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(MenuBarScreen), "OnRegisterVisual")]
-        private static void Register(MenuBarScreenVisual visual) => Guard(() => _menu = visual);
+        internal static void Register(MenuBarScreenVisual visual) => Guard(() => _menu = visual);
         [HarmonyPostfix, HarmonyPatch(typeof(EndTurnScreen), "OnRegisterVisual")]
-        private static void RegisterEndTurn(EndTurnScreen __instance, EndTurnScreenVisual visual, EndTurnScreen.Components comps) => Guard(() =>
+        internal static void RegisterEndTurn(EndTurnScreen __instance, EndTurnScreenVisual visual, EndTurnScreen.Components comps) => Guard(() =>
         {
             _endTurn = visual; _endTurnScreen = __instance;
             TurnStatus.Synchronize(comps.worldStateRo, comps.networkRo.LocalEntityHandleInWorld);

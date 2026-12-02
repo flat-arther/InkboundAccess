@@ -331,7 +331,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.RunDetailsScreen), nameof(ShinyShoe.RunDetailsScreen.OnRegisterVisual))]
-        private static void Register(RunDetailsScreenVisual visual) => Guard(() => Build(visual));
+        internal static void Register(RunDetailsScreenVisual visual) => Guard(() => Build(visual));
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

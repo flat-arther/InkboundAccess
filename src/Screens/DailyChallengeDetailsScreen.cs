@@ -199,7 +199,7 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DailyChallengeDetailsScreen), "OnRegisterVisual")]
-        private static void Register(DailyChallengeDetailsScreenVisual visual) => Guard(() => Build(visual));
+        internal static void Register(DailyChallengeDetailsScreenVisual visual) => Guard(() => Build(visual));
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

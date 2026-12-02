@@ -19,7 +19,7 @@ namespace InkboundAccess.Screens
         private static SettingsControls.Choice _regions;
         private static bool _offline;
 
-        private static void Build(OfflineModalScreenVisual visual, bool offline)
+        internal static void Build(OfflineModalScreenVisual visual, bool offline)
         {
             if (UIManager.Instance == null) return;
             Teardown();

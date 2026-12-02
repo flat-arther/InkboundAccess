@@ -16,6 +16,7 @@ namespace InkboundAccess.Screens
         private static RunStartScreenVisual _visual;
         private static Dialog _root;
         private static bool _completed, _closing;
+        private static Action _nativeCompletion, _nativeClose, _completionWrapper, _closeWrapper;
 
         private static bool Usable => _visual != null && !_closing && _visual.IsVisible() && _visual.IsInteractable();
 
@@ -79,6 +80,12 @@ namespace InkboundAccess.Screens
         internal static void Shutdown()
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
+            if (_visual != null)
+            {
+                if (_visual.OnIntroAnimationCompleted == _completionWrapper) _visual.OnIntroAnimationCompleted = _nativeCompletion;
+                if (_visual.OnCloseSelected == _closeWrapper) _visual.OnCloseSelected = _nativeClose;
+            }
+            _nativeCompletion = _nativeClose = _completionWrapper = _closeWrapper = null;
             _root = null;
             _visual = null;
             _completed = _closing = false;
@@ -86,19 +93,19 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.RunStartScreen), nameof(ShinyShoe.RunStartScreen.OnRegisterVisual))]
-        private static void Register(RunStartScreenVisual visual) => Guard(() =>
+        internal static void Register(RunStartScreenVisual visual) => Guard(() =>
         {
             Shutdown();
             _visual = visual;
-            var completed = visual.OnIntroAnimationCompleted;
-            visual.OnIntroAnimationCompleted = () => Guard(() =>
+            var completed = _nativeCompletion = visual.OnIntroAnimationCompleted;
+            visual.OnIntroAnimationCompleted = _completionWrapper = () => Guard(() =>
             {
                 if (visual != _visual || _completed || _closing) return;
                 _completed = true;
                 completed?.Invoke();
             });
-            var close = visual.OnCloseSelected;
-            visual.OnCloseSelected = () => Guard(() =>
+            var close = _nativeClose = visual.OnCloseSelected;
+            visual.OnCloseSelected = _closeWrapper = () => Guard(() =>
             {
                 if (visual != _visual || _closing) return;
                 visual.KillAnimation();

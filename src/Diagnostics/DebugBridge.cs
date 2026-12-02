@@ -8,17 +8,13 @@ using System.Reflection;
 using System.Text;
 using BepInEx;
 using BepInEx.Logging;
-using InkboundAccess.Input;
-using InkboundAccess.Speech;
-using InkboundAccess.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace InkboundAccess.Diagnostics
 {
     /// <summary>Opt-in local mailbox. All commands and probes execute on Unity's game thread.</summary>
-    internal static partial class DebugBridge
+    public static partial class DebugBridge
     {
         private static string _directory;
         private static double _nextPoll;
@@ -34,8 +30,10 @@ namespace InkboundAccess.Diagnostics
         private static int _settleFrame;
         private static string _pendingResponse;
 
-        public static void Start()
+        internal static void Start(ModuleLoader loader, ManualLogSource log)
         {
+            _loader = loader;
+            _log = log;
             bool http = File.Exists(Path.Combine(Paths.ConfigPath, "InkboundAccess", "devserver.enabled"));
             if (!http && Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") != "1") return;
             try
@@ -49,16 +47,17 @@ namespace InkboundAccess.Diagnostics
                 _logListener = new BridgeLogListener();
                 BepInEx.Logging.Logger.Listeners.Add(_logListener);
                 Application.logMessageReceivedThreaded += OnUnityLog;
+                _loader.SetSnapshotDirectory(directory);
                 WriteAtomic(Path.Combine(directory, "session.json"), Obj(
                     "protocol", 1, "pid", Process.GetCurrentProcess().Id, "directory", directory,
                     "startedUtc", DateTime.UtcNow.ToString("o")));
-                Plugin.Log.LogInfo("[debug] Local bridge ready: " + directory);
+                _log.LogInfo("[debug] Local bridge ready: " + directory);
                 if (http) StartServer(directory);
             }
             catch (Exception e)
             {
                 Shutdown();
-                Plugin.Log.LogError("[debug] Startup failed: " + e);
+                _log.LogError("[debug] Startup failed: " + e);
             }
         }
 
@@ -123,8 +122,8 @@ namespace InkboundAccess.Diagnostics
         {
             for (int i = Held.Count - 1; i >= 0; i--)
             {
-                try { ModInput.InjectTransition(Held[i], false); }
-                catch (Exception e) { Plugin.Log.LogError("[debug] Key release failed: " + e); }
+                try { _loader.Active.InjectKey(Held[i], false); }
+                catch (Exception e) { _log.LogError("[debug] Key release failed: " + e); }
             }
             Held.Clear();
         }
@@ -140,7 +139,7 @@ namespace InkboundAccess.Diagnostics
                 _pendingResponse = null;
                 Reply(response, () => Snapshot(false));
             }
-            if (Time.realtimeSinceStartupAsDouble < _nextPoll) return;
+            if (Held.Count != 0 || Time.frameCount < _settleFrame || Time.realtimeSinceStartupAsDouble < _nextPoll) return;
             _nextPoll = Time.realtimeSinceStartupAsDouble + 0.1;
             var file = Directory.EnumerateFiles(_directory, "*.request.json").OrderBy(f => f).FirstOrDefault();
             if (file == null) return;
@@ -193,10 +192,9 @@ namespace InkboundAccess.Diagnostics
                         return Obj("lastSequence", _logSequence, "entries", Logs
                             .Where(entry => (long)entry["sequence"] > logSince).ToArray());
                 case "text":
-                    var input = new CharInputEvent { Text = Get(request, "text") };
-                    ModInput.CharInput.Throw(input);
-                    return Obj("delivered", true, "handled", input.Prevented);
+                    return Obj("delivered", true, "handled", _loader.Active.InjectText(Get(request, "text")));
                 case "probe":
+                    CheckGeneration(request);
                     var path = Path.GetFullPath(Get(request, "assembly"));
                     var type = Get(request, "type");
                     if (string.IsNullOrEmpty(type)) type = "InkboundProbe";
@@ -213,6 +211,7 @@ namespace InkboundAccess.Diagnostics
 
         private static void StartKey(Dictionary<string, object> request)
         {
+            if (Held.Count != 0 || _pendingResponse != null) throw new InvalidOperationException("Input is already in progress.");
             if (!Enum.TryParse(Get(request, "key"), true, out Key key) || key == Key.None ||
                 !Enum.IsDefined(typeof(Key), key)) throw new ArgumentException("Unknown Input System key.");
             int milliseconds = int.TryParse(Get(request, "holdMilliseconds"), out var hold) ? hold : 0;
@@ -223,50 +222,29 @@ namespace InkboundAccess.Diagnostics
             if (Get(request, "alt") == "True") keys.Add(Key.LeftAlt);
             if (Get(request, "gui") == "True") keys.Add(Key.LeftMeta);
             keys.Add(key);
-            if (keys.Distinct().Count() != keys.Count || keys.Any(ModInput.IsPressed))
+            if (keys.Distinct().Count() != keys.Count || keys.Any(_loader.Active.IsKeyPressed))
                 throw new InvalidOperationException("A requested key is already held or duplicated.");
             _releaseAt = Time.realtimeSinceStartupAsDouble + milliseconds / 1000.0;
-            foreach (var item in keys)
+            try
             {
-                Held.Add(item);
-                ModInput.InjectTransition(item, true);
+                foreach (var item in keys)
+                {
+                    Held.Add(item);
+                    _loader.Active.InjectKey(item, true);
+                }
+            }
+            catch
+            {
+                ReleaseKeys();
+                throw;
             }
         }
 
         private static object Snapshot(bool includeTree)
         {
-            var ui = UIManager.Instance;
-            var data = Obj("frame", Time.frameCount, "scene", SceneManager.GetActiveScene().name,
-                "runInBackground", Application.runInBackground,
-                "windowFocused", Application.isFocused,
-                "windowVisibility", DebugWindow.Visibility,
-                "focused", WidgetData(ui?.FocusedWidget), "path", ui?.CurrentPath.Select(w => w.Id).ToArray(),
-                "roots", ui?.GetQueue().Select(WidgetData).ToArray(), "reader", ScreenReader.ActiveReader);
-            if (includeTree && ui != null)
-            {
-                var nodes = ui.GetQueue().SelectMany(w => w.Walk()).Take(2001).ToArray();
-                data["truncated"] = nodes.Length > 2000;
-                data["widgets"] = nodes.Take(2000).Select(WidgetData).ToArray();
-            }
-            return data;
-        }
-
-        private static object WidgetData(Widget widget)
-        {
-            if (widget == null) return null;
-            var data = Obj("id", widget.Id, "parent", widget.Parent?.Id, "type", widget.GetType().Name);
-            try
-            {
-                data["label"] = widget.GetLabel();
-                data["value"] = widget.GetValue();
-                data["description"] = widget.GetDescription();
-                data["state"] = widget.GetState();
-                data["role"] = widget.Role;
-                data["hidden"] = widget.IsHidden();
-                data["enabled"] = widget.IsEnabled();
-                data["focusable"] = widget.Focusable;
-            }
-            catch (Exception e) { data["error"] = e.Message; }
+            var data = _loader.Active?.Snapshot(includeTree) ?? Obj("frame", Time.frameCount, "moduleLoaded", false);
+            data["windowVisibility"] = DebugWindow.Visibility;
+            data["windowIsForeground"] = DebugWindow.IsForeground;
             return data;
         }
 
@@ -278,10 +256,10 @@ namespace InkboundAccess.Diagnostics
             WriteAtomic(path, response);
         }
 
-        private static object ErrorResponse(Exception error)
+        private static Dictionary<string, object> ErrorResponse(Exception error)
         {
             if (error is TargetInvocationException invocation && invocation.InnerException != null) error = invocation.InnerException;
-            Plugin.Log.LogError("[debug] " + error);
+            _log.LogError("[debug] " + error);
             return Obj("ok", false, "error", error.ToString());
         }
 
@@ -296,8 +274,9 @@ namespace InkboundAccess.Diagnostics
             {
                 File.Delete(Path.Combine(_directory, "session.json"));
                 File.Delete(Path.Combine(_directory, "http.json"));
+                _loader.SetSnapshotDirectory(null);
             }
-            catch (Exception e) { Plugin.Log.LogWarning("[debug] Cleanup failed: " + e.Message); }
+            catch (Exception e) { _log.LogWarning("[debug] Cleanup failed: " + e.Message); }
             _directory = null;
         }
 

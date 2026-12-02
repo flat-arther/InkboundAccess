@@ -42,7 +42,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.NameChangeScreen), nameof(ShinyShoe.NameChangeScreen.OnRegisterVisual))]
-        private static void Register(NameChangeScreenVisual visual) => Guard(() =>
+        internal static void Register(NameChangeScreenVisual visual) => Guard(() =>
         {
             Teardown();
             if (UIManager.Instance == null) return;

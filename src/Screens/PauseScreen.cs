@@ -88,7 +88,7 @@ namespace InkboundAccess.Screens
         [HarmonyPostfix, HarmonyPatch(typeof(PartySystem), "SetParty")]
         private static void PartyChanged() => ScreenLifecycle.Schedule(RefreshAbandon);
 
-        private static void Build(PauseScreenVisual visual)
+        internal static void Build(PauseScreenVisual visual)
         {
             Shutdown();
             if (UIManager.Instance == null) return;

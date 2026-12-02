@@ -1,9 +1,8 @@
 # Live development server
 
-Inkbound has an opt-in HTTP server inside the mod, modeled on Grimdark's development loop.
-Launch the game **through Steam**. The server does not need environment variables inherited
-from a launcher, a special game executable, a runtime compiler, or an administrator URL reservation.
-It is disabled by default. No player key bindings are added.
+Inkbound's opt-in loopback server supports live C# queries, input and mod reloads. Its persistent
+host and module workflow follows NonVisualCalculus, adapted to the Unity Mono runtime.
+Launch **through Steam**. The server is disabled by default.
 
 With the game closed, enable it once, then launch Inkbound normally in Steam:
 
@@ -30,9 +29,36 @@ and overrides the native global volume getter. It does not save changes to audio
 `-Mute` also removes it. Tests can restore sound before shutdown by invoking the game-thread
 `DebugTestMute.SetMuted(false)` diagnostic method; remove the marker too before the next launch.
 
+## Reload mod code without restarting Inkbound
+
+Install the host with Inkbound closed and enable the dev server. You can build and reload
+while exploring or during combat. You can also reload from Pause, in-game Settings, or the idle
+title menu.
+
+```powershell
+.\scripts\deploy.ps1 -ModuleOnly
+.\scripts\dev-game.ps1 -Command reload
+.\scripts\dev-game.ps1 -Command module
+```
+
+The module-only build deploys the managed mod and assets directly into the game. Host and native
+library changes require a full deployment with Inkbound closed. Reload replaces the mod on
+Unity's thread and reattaches its accessible controls to the game's current screens. The run,
+room, position and turn stay live. Focus follows the same control when it is available.
+The server keeps its connection details and speech/log cursors. Mod session data such as
+scanner selection and query values starts fresh.
+
+If a scene is loading, a binding is being aimed, or a blocking dialog is open, finish or
+cancel the current interaction before retrying. You can stay in the same run.
+
+The module status reports the loaded generation, installed and loaded write times, and current
+Harmony patch counts. A malformed build leaves the active generation running. If initialization
+fails after the old generation stops, the host attempts to restore the previous build. Mono
+retains old managed assemblies until the process exits.
+
 ## Query native state directly
 
-`-Code` accepts a C# method body. It compiles locally against the **installed** mod, game and
+`-Code` accepts a C# method body. It compiles locally against the **active mod generation**, the installed game and
 BepInEx assemblies, uploads the DLL, then runs it synchronously on Unity's thread. Each query
 uses a fresh assembly identity. No saved probe file or new endpoint is needed for a new question.
 
@@ -65,7 +91,7 @@ to approximately 2 MiB. Prefer small projections over dumping whole worlds.
 Use `-Source path.cs` instead of `-Code` for a complete class exposing
 `public static object InkboundQuery.Run()`. Both forms require the .NET SDK and .NET Framework
 4.7.2 targeting pack on the client machine. Native public APIs compile directly; use reflection
-when investigating inaccessible implementation details. This does not replace the running mod.
+when investigating inaccessible implementation details. Use `-Command reload` to activate a new build.
 
 `scripts/probes/InspectHazardCoverage.cs` compares native hits with reconstructed audio footprints
 at the current listening position. It also checks a nearby 13 by 13 grid in an independent world
@@ -80,6 +106,28 @@ synchronous; arbitrary code can block or crash the game. HTTP times out after 15
 cancels work that has not started. Executing C# cannot be interrupted. The client never retries
 automatically: inspect state before retrying any mutation. Loaded assemblies remain until exit.
 
+## Drive input and wait for game state
+
+```powershell
+.\scripts\dev-game.ps1 -Command input -Key DownArrow
+.\scripts\dev-game.ps1 -Command input -Key Enter
+.\scripts\dev-game.ps1 -Command wait -Code 'InkboundAccess.UI.UIManager.Instance.ActiveRoot?.Id == "settings"'
+.\scripts\dev-game.ps1 -Command input -Key Escape
+```
+
+`input` uses Unity Input System key names and the mod's input dispatch. It returns a state snapshot
+after the injected keys release and the UI settles. Add `-Shift`, `-Ctrl`, `-Alt`, `-Gui` or
+`-HoldMilliseconds` when testing a chord or a held key. `type -Text 'example'` sends text to the
+focused mod handler. Both work without operating the desktop. The wait evaluates a C# boolean
+expression once per game frame for up to `-WaitMilliseconds` (default 5000, max 10000) and returns
+whether it matched. Use `typeinfo -Name ClientApplicationState` to discover types and public members.
+
+`focus` inspects the native uGUI selection, `nav` reports the mod's accessible focus, and
+`gui` lists active Canvas descendants and their components. `screenshot` requests a game-frame
+PNG under the debug session directory. Window visibility is controlled separately through
+the file bridge. `windowFocused` reports Unity's focus flag and `windowIsForeground` reports
+whether the game's window owns the Windows foreground.
+
 ## HTTP interface and lifecycle
 
 | Method | Route | Result |
@@ -87,9 +135,17 @@ automatically: inspect state before retrying any mutation. Loaded assemblies rem
 | GET | `/health` | Protocol and frame, proving Unity dispatched the request |
 | GET | `/state` | Scene, widget roots/focus, visibility and background-update state |
 | GET | `/tree` | State plus accessible widget tree |
+| GET | `/nav`, `/focus`, `/gui` | Accessible focus, native selection and active native UI |
+| GET | `/typeinfo?name=TYPE` | Matching loaded types and public members for a unique match |
+| GET | `/screenshot` | Captured PNG path |
+| GET | `/module` | Active generation, build timestamps and Harmony patches |
 | GET | `/speech?since=N` | Recorded speech since a sequence cursor |
 | GET | `/logs?since=N` | Warnings/errors since a separate sequence cursor |
-| POST | `/eval` | JSON body `{"assembly":"base64 DLL"}`; returns the query result |
+| POST | `/eval` | JSON with `assembly` (base64 DLL) and `generation`; returns the query result |
+| POST | `/wait` | Same query payload, plus `timeout` in milliseconds |
+| POST | `/input` | JSON with `key`, optional modifiers and `holdMilliseconds` |
+| POST | `/type` | JSON with `text` |
+| POST | `/reload` | Activates the installed module and returns its status |
 
 Responses are `{"ok":true,"data":...}` or `{"ok":false,"error":"..."}`. Query errors retain
 their diagnostic exception text. HTTP transport failures use non-success status codes.
@@ -98,7 +154,7 @@ The server processes requests sequentially; send one request at a time. Requests
 
 The server binds an OS-assigned port on `127.0.0.1` only. Each process has a fresh bearer token.
 Connection details live in `BepInEx/config/InkboundAccess/debug/<pid>-<session>/http.json`, alongside
-the existing `session.json`. Send `Authorization: Bearer <token>` on every route. Browser Origin
+the existing `session.json`. `module.json` names the current generation?s compilation reference. Send `Authorization: Bearer <token>` on every route. Browser Origin
 requests are refused and no CORS support is provided. Treat local access to the debug directory
 as permission to run code in the game; do not share its token or expose the listener through a proxy.
 The client validates session PID/start time and never prints the token.
@@ -106,8 +162,7 @@ The client validates session PID/start time and never prints the token.
 `BepInEx/config/InkboundAccess/devserver.enabled` enables the server at mod startup;
 `devserver.hidden` separately requests a hidden game window. Removing these files takes effect
 at the next launch. The original `INKBOUND_ACCESS_DEBUG=1` mailbox opt-in still works.
-Startup order is unchanged. `DebugBridge.Tick`, called by `Ticker`, dispatches HTTP work in
-LateUpdate; socket threads never access Unity state. Shutdown closes sockets and cancels pending
+`DebugBridge.Tick`, called by the host ticker, dispatches HTTP work in LateUpdate; socket threads never access Unity state. Shutdown closes sockets and cancels pending
 requests without joining a worker that might be waiting for the game thread.
 
 `scripts/test-devserver.ps1` checks the real socket transport without launching the game,

@@ -222,7 +222,7 @@ namespace InkboundAccess.Screens
         internal static void Shutdown() { Remove(); _screen = null; _visual = null; _requestOpen = _linkEmotes = false; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), "OnRegisterVisual")]
-        private static void Register(NativeScreen __instance, CosmeticsScreenVisual visual, NativeScreen.Components comps) => Guard(() =>
+        internal static void Register(NativeScreen __instance, CosmeticsScreenVisual visual, NativeScreen.Components comps) => Guard(() =>
         {
             if (_visual != visual) Remove();
             _screen = __instance; _visual = visual; GameText.Localization = comps.localizationRo;

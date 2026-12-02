@@ -2,7 +2,6 @@ using System;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.UI;
-using UnityEngine;
 
 namespace InkboundAccess
 {
@@ -11,22 +10,14 @@ namespace InkboundAccess
     /// processes them before Update; repeats and locale changes run in Update; deferred UI work runs in
     /// LateUpdate, after the game's own updates have settled.
     /// </summary>
-    internal sealed class Ticker : MonoBehaviour
+    internal sealed class Ticker
     {
         private bool _shuttingDown;
 
-        public static Ticker Create()
-        {
-            var go = new GameObject("InkboundAccess.Ticker") { hideFlags = HideFlags.HideAndDontSave };
-            DontDestroyOnLoad(go);
-            return go.AddComponent<Ticker>();
-        }
-
-        private void Update()
+        internal void Update()
         {
             if (_shuttingDown) return;
-            Speech.ScreenReader.SetGameFocused(Application.isFocused);
-            Run(Diagnostics.DebugBridge.Update, "debug-input");
+            Speech.ScreenReader.SetGameFocused(UnityEngine.Application.isFocused);
             Run(Speech.ScreenReader.Tick, "speech-detection");
             Run(StartupAnnouncement.Tick, "startup-announcement");
             Run(Screens.ModSettingsScreen.Tick, "mod-settings");
@@ -41,7 +32,7 @@ namespace InkboundAccess
             Run(ModInput.Tick, "input");
         }
 
-        private void LateUpdate()
+        internal void LateUpdate()
         {
             if (_shuttingDown) return;
             var manager = UIManager.Instance;
@@ -62,10 +53,9 @@ namespace InkboundAccess
             // end of frame N + 1.
             Run(manager.EndTick, "ui");
             manager.BeginTick();
-            Run(Diagnostics.DebugBridge.Tick, "debug");
         }
 
-        private void OnApplicationQuit()
+        internal void Stop()
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
@@ -96,12 +86,12 @@ namespace InkboundAccess
             Run(Screens.StoreScreen.Shutdown, "store-shutdown");
             Run(Screens.HudMenu.Shutdown, "hud-menu-shutdown");
             Run(Screens.NotificationScreens.Shutdown, "notifications-shutdown");
-            LocalizationManager.Shutdown();
-            Screens.ScreenLifecycle.Shutdown();
+            Run(LocalizationManager.Shutdown, "locale-shutdown");
+            Run(Screens.ScreenLifecycle.Shutdown, "screen-lifecycle-shutdown");
             Plugin.Shutdown();
         }
 
-        private static void Run(Action action, string name)
+        internal static void Run(Action action, string name)
         {
             try { action(); }
             catch (Exception e) { Plugin.Log.LogError($"[tick:{name}] {e}"); }

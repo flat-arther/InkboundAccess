@@ -106,7 +106,7 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.WorldScreen), "OnRegisterVisual")]
-        private static void RegisterPostfix(WorldScreenVisual visual) => Guard("Register", () =>
+        internal static void RegisterPostfix(WorldScreenVisual visual) => Guard("Register", () =>
         {
             Close();
             _visual = visual;

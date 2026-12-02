@@ -1,5 +1,5 @@
 # Builds Inkbound Access and installs it directly through the project's DeployToGame target.
-# Usage: .\scripts\deploy.ps1 [-GameDir <path>] [-Configuration Debug|Release] [-NoRestore]
+# Usage: .\scripts\deploy.ps1 [-GameDir <path>] [-Configuration Debug|Release] [-NoRestore] [-ModuleOnly]
 # Without -GameDir, uses Directory.Build.props (including GamePath.user.props).
 [CmdletBinding()]
 param(
@@ -9,7 +9,9 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Debug',
 
-    [switch]$NoRestore
+    [switch]$NoRestore,
+
+    [switch]$ModuleOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +39,7 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $effectiveGameDir 'BepInEx') -PathType Container)) {
         throw "BepInEx is not installed at '$effectiveGameDir'. Run scripts\install-bepinex.ps1 first."
     }
-    if (Get-Process -Name Inkbound -ErrorAction SilentlyContinue) {
+    if (-not $ModuleOnly -and (Get-Process -Name Inkbound -ErrorAction SilentlyContinue)) {
         throw 'Close Inkbound before deploying; the running game locks the plugin DLL.'
     }
 
@@ -54,6 +56,7 @@ try {
         throw "Cannot write to '$pluginDir'. Deployment stopped before building or replacing installed files. $($_.Exception.Message)"
     }
 
+    if ($ModuleOnly) { $properties += '-p:ModuleOnly=true' }
     $buildArgs = @('build', $project, '--configuration', $Configuration) + $properties
     if ($NoRestore) { $buildArgs += '--no-restore' }
     & dotnet @buildArgs
