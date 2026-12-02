@@ -19,6 +19,9 @@ namespace InkboundAccess.Combat
         }
 
         private Dictionary<string, Target> _previous;
+        private readonly HashSet<int> _named = new HashSet<int>();
+        /// <summary>Units the latest readout gave a result for. Unchanged targets and departures are not included.</summary>
+        internal ICollection<int> Named => _named;
         internal void Reset() => _previous = null;
 
         internal string Read(IList<Target> targets, bool repeat)
@@ -27,6 +30,7 @@ namespace InkboundAccess.Combat
         internal IReadOnlyList<string> Entries(IList<Target> targets, bool repeat)
         {
             var lines = new List<Message>();
+            _named.Clear();
             if (!repeat && _previous != null)
             {
                 var ids = new HashSet<string>(targets.Select(t => t.Identity));
@@ -46,6 +50,7 @@ namespace InkboundAccess.Combat
                 .OrderByDescending(group => group.Key.Entered)
                 .ThenBy(group => group.Key.Entered ? 0 : group.Key.Priority))
             {
+                _named.UnionWith(group.Select(t => t.Id));
                 var names = group.Select(t => Message.Raw(t.Name)).ToArray();
                 var list = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
                     names.Length == 2 ? "log.list_pair" : "log.list_last", new

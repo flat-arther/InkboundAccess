@@ -69,7 +69,8 @@ namespace InkboundAccess.Screens
             {
                 var entry = entries[i];
                 var button = visual.classButtons[i];
-                string guid = entry.characterClassData.Guid;
+                var data = entry.characterClassData;
+                string guid = data.Guid;
                 var item = new TreeItem("classselect:class:" + guid)
                 {
                     Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(entry.characterClassData.NameKey)),
@@ -77,7 +78,13 @@ namespace InkboundAccess.Screens
                         Message.Raw(HasQuest(entry) ? Loc.T("class_select.quest") : "")).Resolve()),
                     Description = new Dynamic<string>(() => Message.Join("\n", Message.Raw(Difficulty(entry.characterClassData)),
                         Message.Raw(GameText.Format(entry.characterClassData.DescriptionKey, null)),
-                        Message.Raw(DetailsFor(entry)?.Unlock), Message.Raw(HasQuest(entry) ? Loc.T("class_select.quest_hint") : "")).Resolve()),
+                        Message.Raw(DetailsFor(entry)?.Unlock), Message.Raw(HasQuest(entry) ? Loc.T("class_select.quest_hint") : ""),
+                        Message.Raw(DescribeArtwork("preview", guid, "class_select.default_appearance"))).Resolve()),
+                    ReviewDetails = () => new[]
+                    {
+                        DescribeArtwork("banner", data.AssetAddressClassSelectTopBanner, "class_select.banner_art"),
+                        DescribeArtwork("background", data.AssetAddressClassSelectBackground, "class_select.background_art"),
+                    },
                 };
                 // Input bubbles through ancestors; inspecting a child must never equip its aspect.
                 item.GetBinding("Activate").When = e => item.IsFocused;
@@ -87,7 +94,6 @@ namespace InkboundAccess.Screens
                 {
                     if (e.When == EventWhen.After && e.Direction == FocusDirection.Enter) Run(() => Select(guid));
                 });
-                var data = entry.characterClassData;
                 item.Add(new TreeItem("classselect:passive:" + guid)
                 {
                     Label = new Dynamic<string>(() => DetailsFor(entry)?.PassiveName ?? ""),
@@ -134,6 +140,13 @@ namespace InkboundAccess.Screens
             });
             ScreenLifecycle.Track(visual, _root);
             manager.Add(_root);
+        }
+
+        private static string DescribeArtwork(string kind, string id, string caption)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            string key = "artwork.aspect." + kind + "." + id;
+            return Loc.Has(key) ? Loc.T(caption, new { text = Loc.T(key) }) : "";
         }
 
         /// <summary>Runs a deferred activation only while the screen it was built for is still up.</summary>
@@ -323,7 +336,7 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.ClassSelectScreen), nameof(ShinyShoe.ClassSelectScreen.OnRegisterVisual))]
-        private static void RegisterPostfix(ShinyShoe.ClassSelectScreen __instance, ClassSelectScreenVisual visual, ShinyShoe.ClassSelectScreen.Components comps) => Guard("Register", () =>
+        internal static void RegisterPostfix(ShinyShoe.ClassSelectScreen __instance, ClassSelectScreenVisual visual, ShinyShoe.ClassSelectScreen.Components comps) => Guard("Register", () =>
         {
             GameText.Localization = comps.localizationRo;
             Build(__instance, visual, comps);

@@ -91,12 +91,12 @@ namespace InkboundAccess.UI.Widgets
             BindStep("PageIncrease", Key.PageUp, 1, true, "action.page_increase");
             Bind(new InputBinding
             {
-                Id = "Minimum", Key = Key.Home, Description = "action.minimum",
+                Id = "Minimum", Key = Key.Home, Description = "action.minimum", Group = InputBindingGroups.Standard,
                 Action = e => { e.Prevent(); SetValue(GetRange().Min); },
             });
             Bind(new InputBinding
             {
-                Id = "Maximum", Key = Key.End, Description = "action.maximum",
+                Id = "Maximum", Key = Key.End, Description = "action.maximum", Group = InputBindingGroups.Standard,
                 Action = e => { e.Prevent(); SetValue(GetRange().Max); },
             });
         }
@@ -126,7 +126,7 @@ namespace InkboundAccess.UI.Widgets
 
         private void BindStep(string id, Key key, int direction, bool page, string description) => Bind(new InputBinding
         {
-            Id = id, Key = key, Description = description,
+            Id = id, Key = key, Description = description, Group = InputBindingGroups.Standard,
             Action = e => { e.Prevent(); Increment(direction, page); },
         });
 

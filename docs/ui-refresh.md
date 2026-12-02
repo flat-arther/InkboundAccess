@@ -8,6 +8,14 @@ Escape follows the independent cancellation mapping. Hidden or disabled defaults
 
 `Hidden` and `Enabled` are live predicates, not cached availability values. Focus and navigation
 read visibility; activation and input dispatch read availability. Disabled controls remain readable.
+
+Screens never disable their containers (panels, lists, trees, dialogs, tab controls and pages).
+`Enabled` is inherited, so a disabled container would swallow navigation into it and read every
+control as disabled. Each UI instead puts its loading, modal and transaction locks on the individual
+activatable controls (buttons, values, tree and table rows, dropdowns, tabs); lock a tab page through
+`TabControl.GetTab(index).Enabled`. A disabled control still disables its own children, such as a
+vestige's set rows. A disabled tree row cannot be activated (Enter and Space are consumed) but still
+expands and collapses, because expansion is inspection rather than activation.
 Input dispatch also checks that the current focus path is still valid before delivering input.
 There is no periodic scan of widget predicates or text to discover changes.
 
@@ -74,7 +82,15 @@ existing widgets, reconcile changed rows, or replace only the affected subtree. 
 reserved for actual closure, destruction or a different native visual.
 
 For structural updates, capture focus before mutation, batch the changes, then restore focus.
-`Widget.ReplaceChildren` already performs this capture/batch/restore for its subtree. Stable
+`Widget.ReplaceChildren` already performs this capture/batch/restore for its subtree.
+
+Restoration announces according to how overt the refresh is. By default (`announce: null`) an
+equivalent restore (matching focus key) is silent and a move to a different control is announced,
+since event-driven refreshes usually follow the player's own action. Pass `announce: true` to always
+announce the landing control (for example after a reroll), and `announce: false` only for background
+refreshes the player is not meant to notice (HUD, chat, events, native re-sends). Within one batch,
+any announced focus move speaks the final path once; a later silent equivalent restore does not
+cancel it. Stable
 `FocusKey` values (or stable widget IDs) let `UIManager.RestoreFocus` restore an equivalent control
 silently. If it disappeared, restoration follows the captured child positions, clamping and skipping
 hidden controls. A collapsed surviving ancestor is the positional fallback boundary. Matching a
@@ -102,7 +118,7 @@ for future screen work.
 | Binding and item replacement/modification | Retain panel/Cancel and refresh choices with focus restoration, including repeated local opening updates. A change in choices container type replaces only that container. Native closure removes the root. |
 | Logbook and its pages | Retain root/tabs; rebuild affected page content with focus restoration, including language updates. Collection/leaderboard filters remain mounted while their results change. |
 | Trinkets | Retain panel, catalogue tree and favorites list; refresh their rows and preserve stable item focus and expanded categories. |
-| Run results, party details, emotes and explicit cards | Retain panels, trees and action controls during Set updates; refresh content and restore focus/expansion. Party member updates retain their outer row. Native party Clear starts repopulation rather than removing the root. |
+| Run results | Retain panels, trees and action controls during Set updates; refresh content and restore focus/expansion. Party player rows are retained across preview updates. |
 | Sea Breach choices | Reconcile choice buttons in the existing dialog and restore focus; story/state changes refresh existing widgets. Native container closure removes it. |
 | Events log | Reconcile event rows and restore focus in its mounted list; closing returns to the previously captured UI. |
 | HUD menu, emotes, Cosmetics and Cosmetic Vault | Retain menu buttons, emote list, cosmetic categories/dropdowns and store catalogue tree/filters. Reconcile changed slot/GUID rows/options with scoped silent focus restoration; store focus updates one native visual preview without an accessible details root. Native closure/destruction removes roots. |
@@ -125,7 +141,7 @@ use the shared lifecycle notifications; mod-owned roots open and close through e
 | Drafts and binding/item replacement | Native Set/lock/container/purchase changes and existing local opening/closure events. Draft submission retains its real deferred transaction bookkeeping. |
 | Logbook | Native page-wrapper, tab and leaderboard result/error updates; existing dirty-page callbacks schedule affected content. |
 | Trinkets | Native `SetSrcList`, `Set` and filter changes update both retained projections. |
-| Results, party details, explicit cards and emotes | Native Set/Clear operations and lifecycle events. |
+| Run results | Native Set/SetPlayerPreview operations and lifecycle events. |
 | Run configuration and daily challenge | Native rank/choice/daily data setters and existing request-completion callbacks. |
 | Sea Breach | Native Set/description/lock/container changes. |
 | Cosmetics and Cosmetic Vault | Native Set/display-item/catalogue/currency/preview updates and explicit filter actions. No periodic store reconciliation remains. |

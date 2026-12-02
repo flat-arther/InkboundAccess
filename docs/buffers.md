@@ -121,7 +121,7 @@ The complete cycle follows this order, omitting unavailable sources:
    outside the party. Your own HP and enemy HP retain numeric readouts.
    Stackable effects read count before name (`3 Heat`), even
    when it is one and the visual UI hides that numeral. Aspect passives use the native HUD's
-   referenced counter status when present (for example Shuriken), including zero when absent.
+   referenced counter status when present (for example Shuriken), including zero when absent, and are headed `Passive:`, e.g. `Passive: 0 Heat`.
    Each effect includes its native count/progress display, formatted
    description and supplemental keyword explanations where supplied by the game. The aspect's
    HUD passive is included. Combat movement is one entry, such as
@@ -161,11 +161,13 @@ The complete cycle follows this order, omitting unavailable sources:
 7. Events: the short session event history described above. Alt+Equals selects it directly.
 
 Movement appears only in Player, with no movement-cost entries in either cursor buffer.
+Both object buffers end with the [world description](world-descriptions.md) of how the object looks,
+when there is one, including for invulnerable enemies. They never use card artwork.
 World item descriptions use the native equipment localization context before entering either
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Invulnerable enemies expose their name and `invulnerable`, without HP, shielding, statuses
+Invulnerable enemies expose their name, `invulnerable` and their world description, without HP, shielding, statuses
 or attack details, including bosses. Normal entries return when invulnerability clears.
 Both object buffers otherwise include the currently exposed enemy attack. Enemy entry one groups HP and
 shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with
@@ -199,7 +201,7 @@ is under the cursor; overlapping hazards remain individually available in the ha
 1. Geometry and facing use the [shared shape catalog](targeting.md) as one sentence, such as
    `Line 8 meters, 2 wide`, `Cone 60 degrees, 6 meters` or `Ring 2 to 5 meters from center`.
    Projectiles add `Hits first unit` and charges `Stops at first unit`. One facing phrase includes compass
-   direction and clockwise degrees from north. Fully circular shapes have no facing. Scaling circles
+   direction and clockwise degrees from north. Fully circular shapes have no facing. Banded circles
    include their authored/equal native damage-band boundaries and whether damage is stronger up close. Dynamic shapes use the current
    targeting index and native arc resolution rather than generic ability dimensions.
 2. Grouped results use the aiming readout's formatter, with one entry per distinct result:
@@ -217,8 +219,9 @@ is under the cursor; overlapping hazards remain individually available in the ha
 4. The native formatted ability/aura description appears once, last. Team-wide effects retain
    a separate timing/target-selection entry without repeating geometry, target names or description.
 
-Space outside aiming uses these same geometry-first entries for each zone covering the character,
-with its source identifying the block. It omits cursor estimates and keeps harmful zones before
+Shift+Space outside aiming uses these same geometry-first entries for each zone covering the character,
+after the nearest step to one fewer hazard. Each layer of a banded circle counts toward that step.
+The source identifies each block. The readout omits cursor estimates and keeps harmful zones before
 helpful ones. Space while aiming retains the binding preview. Spawn markers use geometry and
 their explanation, without affected-unit claims.
 

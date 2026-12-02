@@ -5,11 +5,23 @@ and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt
 and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed
 gestures also work in dialogs and text fields; see [Review buffers](buffers.md).
 
-Space (`BindingReadPreview`) reads the temporary hazards and beneficial effects covering the
-character when no binding is being aimed. It includes source, shape, dimensions, compass bearing
-for directional shapes, damage/effect and affected names. While aiming it repeats the short binding
-preview. Shift+Space (`BindingReadDetailedPreview`) repeats the detailed binding preview, including
-predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
+In combat, Space (`BindingReadPreview`) outside aiming first gives the distance and direction from the
+character to the nearest reachable clear ground (the point the inside hazard pointer uses), then a
+short list of the hazards covering the character, with their damage, followed by the names of
+friendly auras covering it. Shift+Space
+(`BindingReadDetailedPreview`) outside aiming first gives the nearest reachable point covered by
+one fewer hazard ("Down to 2 hazards", or "Clear ground" when only one covers the character),
+counting each layer of a banded circle. It then gives the full breakdown: source, shape, dimensions, compass bearing for directional shapes,
+damage/effect and affected names, followed by beneficial effects. Either says "No clear ground in
+reach" or "No spot with fewer hazards in reach" when no point is reachable within 15 meters and the
+turn's movement, and adds "Out of reach after committing movement" when the point is reachable now
+but not after a binding or pickup commits movement here. With nothing covering the position, the list says "No
+active zones". Z (`CursorReadZones`) and Shift+Z (`CursorReadZonesDetailed`) give the same readouts
+for the inspection cursor, in combat whether or not you are aiming: distance and direction are measured from the
+cursor, but only to points your character can reach this turn, and the commit warning is judged
+from the character's position. Outside combat, Space and Shift+Space read the zone (room or
+passage) at the character and Z and Shift+Z the zone at the cursor, or "No zone". While aiming, Space repeats the short binding preview and Shift+Space the detailed binding
+preview, including predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
 menus retain their own Space activation. See [Movement](movement.md).
 
 Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
@@ -19,21 +31,17 @@ Setup naming, display-name changes, redemption, chat, feedback and appearance he
 read their character limits from their corresponding native input field; zero means unlimited.
 The same limit applies to typing and paste, including selection replacement.
 
-During the first combat's short movement lesson, the current Read movement binding
-(default R) advances to anchor return. The current Return to anchor binding (default
-Alt+R), followed by confirmed native anchor position, releases the temporary gate on
-casting, consumables and pickups. End turn stays gated until the first confirmed
-binding use; selecting or aiming alone does not count. Readouts and return requests count on
-initial presses; holding a key does not complete another step. See [Tutorials](tutorials.md).
+During the prologue's first fight, End turn is blocked on the first turn until a binding is
+used. Selecting or aiming one doesn't count. Nothing else is blocked. See [Tutorials](tutorials.md).
 
-Tutorial Continue adds the practice objective to the existing Events log and speaks
-it according to normal Progression/Self output settings. Alt+Left/Right selects
-Events; Alt+Up/Down reviews entries and Alt+End reaches the latest event. Objectives
-remain in chronological history. No tutorial-specific shortcut is added.
-See [Tutorials](tutorials.md).
+Objectives are added to Events and spoken according to the Progression/Self output settings.
+Each starts with "Tutorial objective". O (`ReadTrackedQuests`) repeats the current one.
+
+F11 opens Help, Ctrl+H lists and runs the input bindings available now, and Shift+F1 reads the focused
+control's. All three are fixed. See [Help and input bindings](help.md).
 
 F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
-Audio glossary and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
+Audio glossary, Help and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
 an active search before cancelling the current dropdown or closing the panel. Closing restores
 the previous focus. Holding F12 does not
 reopen or duplicate the panel. The Controls branch supports immediate rebinding, unbinding and
@@ -149,7 +157,7 @@ Page Up/Down browsing and the same Home or `/` placement. Period and Shift+perio
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
-Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. X reads zones, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. Shift+X is reserved for visual descriptions. Shift+K is unbound,
+Enter confirms casts while aiming. K reads cursor position/direction and the hovered object. Z reads hazards or zones at the cursor, Space reads binding results, and Ctrl+Space ends the turn. Scanner browsing includes the entry description. X (`ScannerDescribeTarget`) describes the selected scanner object, and Shift+X (`ReadZoneDescription`) the zone at the cursor or character, whichever the camera follows. Alt+X is unassigned. See [World descriptions](world-descriptions.md). Shift+K is unbound,
 and Shift+C switches character/cursor camera and audio follow in exploration as well as combat.
 
 T (`ReadTurn`) reads the native turn number followed by active party names, or Enemies' turn.
@@ -182,7 +190,7 @@ when the game allows it.
 
 The [Party tree](party-hud.md) follows Equipment in Tab order. Right/Left expand teammate builds;
 your own entry expands into [Tracked quests](objectives.md). Enter on a tracked quest opens it in
-Logbook. O in gameplay (`ReadTrackedQuests`) reads current tracked quest names and statuses/progress
+Logbook. O in gameplay (`ReadTrackedQuests`) reads the tutorial objective during the guided prologue, then tracked quest names, objectives and progress/statuses
 without moving focus; held repeats do not read again. Enter on a teammate or their build descendants opens their native
 actions list. Escape returns to gameplay, or closes an actions/invitation popup. Invite players
 and Cancel matchmaking follow the members when native controls are available. Invitation lists
@@ -197,7 +205,9 @@ Up/Down browse; Right/Left expand/collapse tree categories and navigate parents.
 Home/End move within a tree level, Ctrl+Home/End to the first/last visible tree row;
 Favorites uses Home/End for its endpoints. Shared Page Up/Down navigation remains available.
 Enter on a trinket performs its native Unlock/Equip/Unequip action. Ctrl+Enter toggles
-favorite in either control and never performs the default action. Enter on a category
+favorite in either control and never performs the default action. Delete in Favorites
+removes the focused trinket from favorites. Enter on a category
 toggles expansion only. Escape closes through the game handler. Initial focus prefers
-nonempty Favorites, otherwise the main tree. Focus follows trinkets moved by state
-changes; removing the last favorite returns focus to the tree.
+nonempty Favorites, otherwise the main tree. Equipping keeps focus at the same position
+in the group being browsed; other moves (unequip, unlock) follow the trinket. Removing
+the last favorite returns focus to the tree.

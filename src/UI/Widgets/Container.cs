@@ -17,12 +17,12 @@ namespace InkboundAccess.UI.Widgets
         public Container(string id = null, bool navigation = false) : base(id)
         {
             if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
-            Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace",
+            Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace", Group = InputBindingGroups.Standard,
                 When = e => Manager?.TypeToFind.Active(this) == true,
                 Action = e => { if (Manager?.TypeToFind.Backspace(this) == true) e.Prevent(); } });
             Bind(new InputBinding { Id = "SearchClear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 When = e => Manager?.TypeToFind.Active(this) == true,
-                Description = "modsettings.search_clear", Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
+                Description = "modsettings.search_clear", Group = InputBindingGroups.Standard, Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
         }
 
         public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
@@ -61,7 +61,11 @@ namespace InkboundAccess.UI.Widgets
         public T Add<T>(T child, int index = -1) where T : Widget => AddChild(child, index);
         public Widget Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
 
-        protected void EmitNavigationWrap(int direction) => Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+        protected void EmitNavigationWrap(int direction)
+        {
+            Emit(_navigationWrap, new NavigationEvent { Direction = direction });
+            Manager?.HandleNavigationWrap();
+        }
         internal void NotifySearchWrap(int direction) => EmitNavigationWrap(direction);
 
         /// <summary>Visible children that can take focus.</summary>
@@ -133,12 +137,12 @@ namespace InkboundAccess.UI.Widgets
         {
             Bind(new InputBinding
             {
-                Id = "Previous", Key = previousKey, Description = "action.previous_item",
+                Id = "Previous", Key = previousKey, Description = "action.previous_item", Group = InputBindingGroups.Navigation,
                 Action = e => { if (Manager?.TypeToFind.Navigate(this, -1) == true || Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
             Bind(new InputBinding
             {
-                Id = "Next", Key = nextKey, Description = "action.next_item",
+                Id = "Next", Key = nextKey, Description = "action.next_item", Group = InputBindingGroups.Navigation,
                 Action = e => { if (Manager?.TypeToFind.Navigate(this, 1) == true || Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
         }
@@ -147,12 +151,12 @@ namespace InkboundAccess.UI.Widgets
         {
             Bind(new InputBinding
             {
-                Id = "NextControl", Key = Key.Tab, Description = "action.next_item",
+                Id = "NextControl", Key = Key.Tab, Description = "action.next_stop", Group = InputBindingGroups.Navigation,
                 Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
             Bind(new InputBinding
             {
-                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_item",
+                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_stop", Group = InputBindingGroups.Navigation,
                 Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
         }
@@ -165,10 +169,10 @@ namespace InkboundAccess.UI.Widgets
 
         protected void BindEdgeNavigation()
         {
-            Bind(new InputBinding { Id = "First", Key = Key.Home, Description = "action.first_item", Action = e => { if (NavigateToFirst()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Last", Key = Key.End, Description = "action.last_item", Action = e => { if (NavigateToLast()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PagePrevious", Key = Key.PageUp, Description = "action.previous_page", Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PageNext", Key = Key.PageDown, Description = "action.next_page", Action = e => { if (NavigatePage(1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "First", Key = Key.Home, Description = "action.first_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateToFirst()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "Last", Key = Key.End, Description = "action.last_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateToLast()) e.Prevent(); } });
+            Bind(new InputBinding { Id = "PagePrevious", Key = Key.PageUp, Description = "action.previous_page", Group = InputBindingGroups.Navigation, Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "PageNext", Key = Key.PageDown, Description = "action.next_page", Group = InputBindingGroups.Navigation, Action = e => { if (NavigatePage(1)) e.Prevent(); } });
         }
     }
 

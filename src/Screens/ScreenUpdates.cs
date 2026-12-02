@@ -28,6 +28,7 @@ namespace InkboundAccess.Screens
             new Rule(typeof(LogbookScreenVisual), LogbookScreen.Tick, "SetQuestsWrapper", "SetSeasonWrapper", "SetSuperlativesWrapper", "SetCollectionsWrapper", "SetNextTab", "SetTabActive", "SetLeaderboardEntries", "SetLeaderboardErrorState"),
             new Rule(typeof(CollectionInnerAreaUI), LogbookScreen.CollectionRefreshed, "RenderCurrentPage"),
             new Rule(typeof(CosmeticsScreenVisual), CosmeticsScreen.Tick, "Set", "SetLocked", "UpdateDisplayItems"),
+            new Rule(typeof(MenuBarScreenVisual), CosmeticsScreen.MenuChanged, "SetLocked", "SetCanReadInputs"),
             new Rule(typeof(EmotePlayScreenVisual), EmoteScreen.Tick, "Set", "Clear", "SetLocked"),
             new Rule(typeof(StoreScreenVisual), StoreScreen.DataChanged, "RefreshItems", "SetPremiumCurrency", "SetCosmeticSets"),
             new Rule(typeof(StoreBuyItemScreenVisual), StoreScreen.DataChanged, "Set", "SetLocked"),
@@ -40,15 +41,16 @@ namespace InkboundAccess.Screens
             // native content hash changes. Keep the refresh inside that gate.
             new Rule(typeof(AbilityHandScreenVisual), EquipmentHud.Refresh, "UpdatePile", "SetSwapInteractionType", "SetLocked"),
             new Rule(typeof(InventoryHandScreenVisual), EquipmentHud.Refresh, "SetItem", "SetSwapInteractionType", "SetForVestigeAction"),
+            new Rule(typeof(InventoryHandScreenVisual), EquipmentSwapScreen.Tick, "SetItem", "SetSwapInteractionType", "SetForVestigeAction"),
             new Rule(typeof(SeaBreachScreenVisual), SeaBreachScreen.Tick, "Set", "UpdateDescription", "SetLocked", "SetContainerActive"),
             new Rule(typeof(RunDetailsScreenVisual), RunConfigScreen.Tick, "SetRankedRun", "SetRankChoiceOptions"),
             new Rule(typeof(DailyChallengeDetailsScreenVisual), DailyChallengeDetailsScreen.Tick, "SetDailyChallenge", "Clear"),
             new Rule(typeof(UpgradeDraftScreenVisual), UpgradeDraftScreen.Tick, "Set", "SetLocked", "UpdatePurchasedState", "SetContainerActive"),
+            // Native resets this area only when its hash of currency, inventory and status effects changes.
+            new Rule(typeof(InventoryHandScreenVisual), UpgradeDraftScreen.RefreshAvailability, "ResetInventoryArea"),
             new Rule(typeof(SwapScreenVisual), BindingSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(SwapScreenVisual), EquipmentSwapScreen.Tick, "Set", "SetLocked", "Clear"),
             new Rule(typeof(EndRunScreenVisual), EndRunScreen.Tick, "Set", "SetPlayerPreview"),
-            new Rule(typeof(PartyDetailsScreenVisual), EndRunScreen.Tick, "Set", "Clear"),
-            new Rule(typeof(CardScreenVisual), EndRunScreen.Tick, "Set", "Clear"),
             new Rule(typeof(OfflineModalScreenVisual), OfflineModalScreen.Sync, "PopulateAvailableRegionsDropdown"),
             new Rule(typeof(NpcDialogueScreenVisual), NpcDialogueScreen.Tick, "Set"),
         };
@@ -71,7 +73,7 @@ namespace InkboundAccess.Screens
                 {
                     string name = __originalMethod.Name;
                     if (name == "SetLocked" || name == "SetContainerActive" || name == "SetVisualMode"
-                        || name == "SetOverrideVisible" || visual is CardScreenVisual)
+                        || name == "SetOverrideVisible")
                         ScreenLifecycle.Notify(visual);
                     else ScreenLifecycle.ContentChanged(visual);
                 }

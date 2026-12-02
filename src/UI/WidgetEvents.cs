@@ -60,6 +60,9 @@ namespace InkboundAccess.UI
         public FocusDirection Direction;
         public IReadOnlyList<Widget> OldPath;
         public IReadOnlyList<Widget> Path;
+
+        /// <summary>Focus is leaving for help, which returns to this control and its unfinished state.</summary>
+        public bool OpensHelp => Direction == FocusDirection.Leave && Path.Count > 0 && Path[0].PreservesPreviousFocus;
     }
 
     /// <summary>Activation, Cancel, Opened and Closed: a Before phase that can be prevented, then a deferred After.</summary>

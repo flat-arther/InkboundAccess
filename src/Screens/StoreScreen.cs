@@ -41,6 +41,7 @@ namespace InkboundAccess.Screens
         private static bool _closing;
 
         private static Dictionary<string, Target> Targets = new Dictionary<string, Target>();
+        private static readonly HashSet<CharacterClassType> Aspects = new HashSet<CharacterClassType>();
         private static readonly HashSet<CosmeticSlotType> Types = new HashSet<CosmeticSlotType>();
         private static readonly HashSet<CosmeticSlotType> KnownTypes = new HashSet<CosmeticSlotType>();
         internal static bool BlocksWorldInput => _shell != null && _shell.IsVisible();
@@ -81,28 +82,32 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             _root = new Panel("store") { Layer = 65, TrapInput = true, Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_LevelPassStoreTitle")),
-                Hidden = new Dynamic<bool>(() => !BlocksWorldInput), Enabled = new Dynamic<bool>(() => Ready) };
+                Hidden = new Dynamic<bool>(() => !BlocksWorldInput) };
             _tree = _root.Add(new Tree("store:tree") { Label = new Dynamic<string>(() => HasBalance
                 ? Loc.T("store.tree_balance", new { amount = Balance.ToString("N0"), currency = CurrencyName(Balance) }) : Loc.T("store.tree_loading")) });
             _filters = _root.Add(new ListWidget("store:filters") { Label = new Dynamic<string>(() => Loc.T("store.filters")) });
+            // The native checkboxes filter whole pages and treat an empty selection as all aspects.
             foreach (var radio in _store.classRadioButtons)
             {
-                var native = radio.checkbox;
-                _filters.Add(new Checkbox("store:aspect:" + radio.classType)
+                var aspect = radio.classType;
+                Aspects.Add(aspect);
+                _filters.Add(new Checkbox("store:aspect:" + aspect)
                 {
-                    Label = new Dynamic<string>(() => GameText.Key(_assets.GetOrLoadGlobalGameData().AllCharacterClassData.FirstOrDefault(a => a.ClassType == radio.classType)?.NameKey)),
-                    ValueGetter = () => native.IsChecked,
+                    Label = new Dynamic<string>(() => GameText.Key(_assets.GetOrLoadGlobalGameData().AllCharacterClassData.FirstOrDefault(a => a.ClassType == aspect)?.NameKey)),
+                    Enabled = new Dynamic<bool>(() => Ready),
+                    ValueGetter = () => Aspects.Contains(aspect),
                     ValueSetter = value => Guard(() =>
                     {
-                        if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == native.IsChecked) return;
-                        // Use the native checkbox handler while our visual preview owns the native top layer.
-                        native.Button.PlaySelectAudio(); native.Toggle();
-                        _store.OnFilterUpdated?.Invoke(_store.hideFullyOwnedCosmeticPagesCheckbox.IsChecked); DataChanged();
+                        if (!Ready || UIManager.Instance?.ActiveRoot != _root) return;
+                        bool changed = value ? Aspects.Add(aspect) : Aspects.Remove(aspect);
+                        if (!changed) return;
+                        radio.checkbox.Button.PlaySelectAudio();
+                        DataChanged();
                     }),
                 });
             }
             var hide = _store.hideFullyOwnedCosmeticPagesCheckbox;
-            _filters.Add(new Checkbox("store:hide-owned") { Label = new Dynamic<string>(() => GameText.UI("UI_StoreScreen_OwnedCosmeticsFilter")), ValueGetter = () => hide.IsChecked,
+            _filters.Add(new Checkbox("store:hide-owned") { Label = new Dynamic<string>(() => GameText.UI("UI_StoreScreen_OwnedCosmeticsFilter")), Enabled = new Dynamic<bool>(() => Ready), ValueGetter = () => hide.IsChecked,
                 ValueSetter = value => Guard(() =>
                 {
                     if (!Ready || UIManager.Instance?.ActiveRoot != _root || value == hide.IsChecked) return;
@@ -134,30 +139,19 @@ namespace InkboundAccess.Screens
                 if (e.When == EventWhen.Before && e.Direction == FocusDirection.Enter && UIManager.Instance?.ActiveRoot == _root)
                 { _previewId = id; UpdatePreview(); }
             }));
-            // Disabled bundles must still expand for read-only inspection.
-            row.Bind(new InputBinding { Id = "ExpandContents", Key = UnityEngine.InputSystem.Key.RightArrow, AllowDisabled = true, Description = "action.expand",
-                When = e => row.IsFocused && row.Children.Count > 0, Action = e =>
-                {
-                    e.Prevent();
-                    if (!row.Expanded) { row.Expand(silent: true); row.Announce(SpeechElement.Value); }
-                    else UIManager.Instance.SetFocus(row.Children[0]);
-                } });
-            row.Bind(new InputBinding { Id = "CollapseContents", Key = UnityEngine.InputSystem.Key.LeftArrow, AllowDisabled = true, Description = "action.collapse",
-                When = e => row.IsFocused && row.Expanded, Action = e => { e.Prevent(); row.Collapse(silent: true); row.Announce(SpeechElement.Value); } });
             return row;
         }
 
         private static void Reconcile()
         {
             var sets = _assets.GetOrLoadGlobalGameData().AllCosmeticSets;
-            var aspects = new HashSet<CharacterClassType>(_store.classRadioButtons.Where(a => a.checkbox.IsChecked).Select(a => a.classType));
             foreach (var type in sets.SelectMany(StoreCatalog.Entries).Select(StoreCatalog.Type).Distinct().OrderBy(t => (int)t))
             {
                 if (KnownTypes.Add(type)) Types.Add(type);
                 string id = "store:type:" + type;
                 if (_filters.Children.Any(w => w.Id == id)) continue;
                 var filter = type;
-                _filters.Add(new Checkbox(id) { Label = new Dynamic<string>(() => TypeName(filter)), ValueGetter = () => Types.Contains(filter),
+                _filters.Add(new Checkbox(id) { Label = new Dynamic<string>(() => TypeName(filter)), Enabled = new Dynamic<bool>(() => Ready), ValueGetter = () => Types.Contains(filter),
                     ValueSetter = enabled => { if (enabled) Types.Add(filter); else Types.Remove(filter); DataChanged(); } }, _filters.Children.Count - 1);
             }
             var nextTargets = new Dictionary<string, Target>();
@@ -169,7 +163,7 @@ namespace InkboundAccess.Screens
                 var items = new List<Target>();
                 foreach (var entry in entries)
                 {
-                    if (!StoreCatalog.Matches(entry, Types, aspects)) continue;
+                    if (!StoreCatalog.Matches(entry, Types, Aspects)) continue;
                     string id = "store:set:" + set.Guid + ":item:" + StoreCatalog.Key(entry);
                     var target = new Target { Id = id, Entry = entry };
                     nextTargets[id] = target; items.Add(target);
@@ -320,14 +314,15 @@ namespace InkboundAccess.Screens
             CancelConfirmation();
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _tree = null; _filters = null; _previewId = null;
+            Aspects.Clear();
             _closing = false;
             _mounted = _ownsPreview = _previewOpening = _buying = _purchaseSeenBusy = false; Targets.Clear();
         }
         internal static void Shutdown() { RemoveStore(); _shell = null; _store = null; _buy = null; _assets = null; _network = null; _inventory = null; _currency = null; }
         [HarmonyPostfix, HarmonyPatch(typeof(LevelPassStoreScreen), "OnRegisterVisual")]
-        private static void RegisterShell(LevelPassStoreScreenVisual visual) => Guard(() => { if (_shell != visual) RemoveStore(); _shell = visual; });
+        internal static void RegisterShell(LevelPassStoreScreenVisual visual) => Guard(() => { if (_shell != visual) RemoveStore(); _shell = visual; });
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.StoreScreen), "OnRegisterVisual")]
-        private static void RegisterStore(StoreScreenVisual visual, ShinyShoe.StoreScreen.Components comps) => Guard(() =>
+        internal static void RegisterStore(StoreScreenVisual visual, ShinyShoe.StoreScreen.Components comps) => Guard(() =>
         {
             if (_store != visual) RemoveStore();
             _store = visual; _assets = comps.assetLibrary; _network = comps.network; _inventory = comps.inventoryDbRo;
@@ -335,7 +330,7 @@ namespace InkboundAccess.Screens
             _currency = Resources.FindObjectsOfTypeAll<CurrencyVisualData>().FirstOrDefault();
         });
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreen), "OnRegisterVisual")]
-        private static void RegisterBuy(StoreBuyItemScreenVisual visual) => Guard(() => _buy = visual);
+        internal static void RegisterBuy(StoreBuyItemScreenVisual visual) => Guard(() => _buy = visual);
         [HarmonyPostfix, HarmonyPatch(typeof(StoreBuyItemScreenVisual), nameof(StoreBuyItemScreenVisual.Set))]
         private static void SetPreview(StoreBuyItemScreenVisual __instance) => Guard(() => { if (__instance == _buy) DataChanged(); });
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]

@@ -20,8 +20,11 @@ namespace InkboundAccess.Diagnostics
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int capacity);
         [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+
+        public static bool IsForeground => _window != IntPtr.Zero && GetForegroundWindow() == _window;
 
         public static string Visibility => _window == IntPtr.Zero || !IsWindow(_window)
             ? "pending" : IsWindowVisible(_window) ? "visible" : "hidden";

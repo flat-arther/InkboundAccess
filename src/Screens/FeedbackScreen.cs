@@ -199,7 +199,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), "OnRegisterVisual")]
-        private static void Register(NativeScreen __instance, FeedbackScreenVisual visual) => Guard(() =>
+        internal static void Register(NativeScreen __instance, FeedbackScreenVisual visual) => Guard(() =>
         {
             Shutdown();
             _screen = __instance;
@@ -229,7 +229,7 @@ namespace InkboundAccess.Screens
         private static void BindNewline(EditBox input) => input.Bind(new InputBinding
         {
             Id = "Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false,
-            Description = "feedback.newline",
+            Description = "feedback.newline", Available = () => input.IsEditing,
             Action = e => { e.Prevent(); input.InsertText("\n"); },
         });
     }

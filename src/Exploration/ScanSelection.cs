@@ -8,6 +8,8 @@ namespace InkboundAccess.Exploration
     internal sealed class ScanSelection
     {
         public int? Selected { get; private set; }
+        /// <summary>The last Browse/Review stepped past an end and continued from the other.</summary>
+        public bool Wrapped { get; private set; }
         private int _index;
         private bool _entered;
 
@@ -25,12 +27,17 @@ namespace InkboundAccess.Exploration
 
         public int Browse(IList<int> ids, int direction)
         {
+            Wrapped = false;
             if (ids.Count == 0) { Reset(); return -1; }
             int previous = Selected.HasValue ? ids.IndexOf(Selected.Value) : -1;
             if (previous >= 0) _index = previous;
             else _index = Math.Min(_index, ids.Count - 1);
             if (_entered && previous >= 0 && direction != 0)
-                _index = (_index + direction + ids.Count) % ids.Count;
+            {
+                int next = _index + direction;
+                Wrapped = next < 0 || next >= ids.Count;
+                _index = (next + ids.Count) % ids.Count;
+            }
             Selected = ids[_index];
             _entered = true;
             return _index;

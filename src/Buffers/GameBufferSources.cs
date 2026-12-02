@@ -115,7 +115,7 @@ namespace InkboundAccess.Buffers
             return Loc.T("buffers.movement", new
             {
                 remaining = BufferValues.Number(BufferValues.MovementRemaining(radius.ToFloat(), used)),
-                max = BufferValues.Number(Math.Max(0, units.GetFunctionalStat(local, "h9srdbWs") / 10.0))
+                max = BufferValues.Number(BufferValues.MovementMeters(units.GetFunctionalStat(local, BufferValues.MovementStat)))
             });
         }
 
@@ -198,11 +198,16 @@ namespace InkboundAccess.Buffers
             bool unit = item.Id >= 0 && units.GetHasEntity(handle);
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
             if (enemy && InvulnerableEnemy(handle, world))
-                return new[] { item.Name, Loc.T("preview.immune") };
+            {
+                var immune = new List<string> { item.Name, Loc.T("preview.immune") };
+                AddDescription(item, immune);
+                return immune;
+            }
             if (unit && !enemy && !string.IsNullOrEmpty(units.GetPlayerId(handle)))
                 lines.Add(IdentityLine(handle, world));
             if (enemy) lines.AddRange(EnemyOverview(handle, world, EnemyAttack(handle, world)));
             if (!equipment && !string.IsNullOrWhiteSpace(item.Description)) lines.Add(item.Description);
+            AddTotemAuras(handle, world, lines);
             if (unit)
             {
                 if (!enemy) AddHealth(handle, world, lines, false);
@@ -211,7 +216,15 @@ namespace InkboundAccess.Buffers
             }
             if (navigation && NavigationCursor.Aiming && item.Id >= 0)
                 lines.Add(BindingPreview.Individual(item.Id));
+            AddDescription(item, lines);
             return lines;
+        }
+
+        // How the object looks in the world. Card artwork belongs to UI items only.
+        private static void AddDescription(ScanItem item, List<string> lines)
+        {
+            string description = WorldDescriptions.For(item);
+            if (description != null) lines.Add(description);
         }
 
         // Shield and HP share the first entry so the attack always occupies entry two.
@@ -301,6 +314,7 @@ namespace InkboundAccess.Buffers
                 else if (data.IsStackable && (player || state.stacks != 1 || !data.HideNumeralWhenOneStackCount))
                     count = state.stacks;
                 string heading = count.HasValue ? Loc.T("buffers.effect_stacked", new { count = count.Value, name }) : name;
+                if (location == VisualizeInUILocation.ClassPassiveHudIcon) heading = Loc.T("buffers.passive", new { heading });
                 if (!detailed) { lines.Add(heading); continue; }
                 StatusEffectStateLocalizationContext context;
                 using (StatusEffectStateLocalizationContext.GetFromPool(data, Player, handle, world, app.AssetLibrary, out context))
@@ -326,6 +340,23 @@ namespace InkboundAccess.Buffers
             || (!player && location == VisualizeInUILocation.EnemyChallengeBuff)
             || (player && location == VisualizeInUILocation.ClassPassiveHudIcon);
 
+        /// <summary>
+        /// Whether a hidden status is the stack count behind the local player's aspect icon (Heat,
+        /// Psionic Charge): an active ClassPassiveHudIcon status references it as its numeral.
+        /// </summary>
+        internal static bool AspectCounter(EntityHandle target, Data.StatusEffectData data, WorldState.IReadonly world, ShinyShoe.SharedDataLoader.AssetLibrary library)
+        {
+            var statuses = world.GetStatusEffectDBRo();
+            foreach (var state in statuses.GetStatusEffects(target))
+            {
+                if (state.Stacks <= 0 || !statuses.TryFindStatusEffectDataId(target, state.InstanceHandle, out var id)
+                    || !library.TryGetData<Data.StatusEffectData>(id, out var icon, false)) continue;
+                if (icon.GetVisualizeInUILocation() == VisualizeInUILocation.ClassPassiveHudIcon
+                    && icon.ClassPassiveStatusEffectNumeralReferenceGuid == data.Guid) return true;
+            }
+            return false;
+        }
+
         internal static bool InvulnerableEnemy(EntityHandle handle, WorldState.IReadonly world)
         {
             var units = world.GetUnitCombatDBRo();
@@ -334,6 +365,26 @@ namespace InkboundAccess.Buffers
 
         internal static bool UsePercentHealth(EntityHandle handle, EntityHandle local, WorldState.IReadonly world)
             => handle != local && UnitCombatDBHelper.GetUnitIsPlayer(world.GetUnitCombatDBRo(), handle);
+
+        // A totem's active auras as keyword entries: the scanner description names them and who
+        // they affect; the buffer adds what each one does.
+        private static void AddTotemAuras(EntityHandle handle, WorldState.IReadonly world, List<string> lines)
+        {
+            var totems = world.GetTotemDBRo();
+            var library = WorldModel.Application.AssetLibrary;
+            if (handle.Handle < 0 || !totems.TryGetTotemDataGuid(handle, out var id)
+                || !library.TryGetData<Data.TotemData>(id, out var data, false)
+                || !totems.TryGetCreatorUnitHandle(handle, out var creator)
+                || !world.GetUnitCombatDBRo().GetHasEntity(creator)) return;
+            foreach (var aura in AuraZones.Active(world, handle, creator, data))
+            {
+                string description;
+                using (TotemAuraDataLocalizationContext.GetFromPool(aura.Aura, Player, creator, handle,
+                    DamagePreviewType.TotemAuraState, world, library, out var context))
+                    description = GameText.Format(aura.Aura.DescriptionKey, context);
+                lines.Add(Message.Join("\n", Message.Raw(GameText.Key(aura.Aura.NameKey)), Message.MaybeRaw(description)).Resolve());
+            }
+        }
 
         internal static string AbilityDescription(Data.AbilityData ability, EntityHandle owner, WorldState.IReadonly world)
         {

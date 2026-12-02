@@ -100,11 +100,9 @@ namespace InkboundAccess.Screens
             {
                 Layer = 50, Label = new Dynamic<string>(() => T("title")),
                 Hidden = new Dynamic<bool>(() => !BlocksWorldInput || (!_presented && !_visual.IsInteractable())),
-                Enabled = new Dynamic<bool>(() => BlocksWorldInput && _visual.IsInteractable()),
             };
             _tabs = _root.Add(new TabControl("logbook:tabs") {
-                Hidden = new Dynamic<bool>(() => !_presented && !Ready),
-                Enabled = new Dynamic<bool>(() => Ready) });
+                Hidden = new Dynamic<bool>(() => !_presented && !Ready) });
             foreach (NativeTab tab in Enum.GetValues(typeof(NativeTab)))
             {
                 if (tab == NativeTab.NONE) continue;
@@ -112,12 +110,11 @@ namespace InkboundAccess.Screens
                 var page = _tabs.AddPage(new TabPage("logbook:" + tab)
                 {
                     Label = new Dynamic<string>(() => GameText.Label(native)),
-                    Enabled = new Dynamic<bool>(() => tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled),
                     Hidden = new Dynamic<bool>(() => tab == NativeTab.Leaderboard && _visual.isOfflineMode),
                 }, new Dynamic<string>(() => Message.Join("\n", new[] { GameText.Label(native), Attention(tab) ? T("attention") : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve()));
                 Pages.Add(tab, page);
-                var stripTab = _tabs.TabStrip.Children[_tabs.PageCount - 1];
-                stripTab.Description = new Dynamic<string>(() => tab == NativeTab.VictoryBoard ? VictoryProgress() : "");
+                var stripTab = _tabs.GetTab(_tabs.PageCount - 1);
+                stripTab.Enabled = new Dynamic<bool>(() => Ready && (tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled));
                 stripTab.SetFocusSound(() => native.PlayHoverAudio());
                 MarkDirty(tab);
             }
@@ -307,17 +304,17 @@ namespace InkboundAccess.Screens
             ++_generation;
             if (_root != null && !_root.Destroyed) _root.Destroy();
             _root = null; _tabs = null; _screen = null; _visual = null; _context = null;
-            _pending = false; _building = false; _presented = false;
+            _pending = false; _building = false; _presented = false; _tracking = null; _claimRefocus = null;
             _animationWasPlaying = false; _selectedTab = NativeTab.NONE;
             Pages.Clear(); Dirty.Clear(); SyncFilters.Clear();
             ClearLeaderboard();
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), nameof(GameScreen.OnRegisterVisual))]
-        private static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => { Build(__instance, visual, comps); ScreenLifecycle.Schedule(Tick); });
+        internal static void Register(GameScreen __instance, LogbookScreenVisual visual, GameScreen.Components comps) => Guard(() => { Build(__instance, visual, comps); ScreenLifecycle.Schedule(Tick); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.MenuBarScreen), nameof(ShinyShoe.MenuBarScreen.OnRegisterVisual))]
-        private static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
+        internal static void RegisterMenu(MenuBarScreenVisual visual) => _menu = visual;
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

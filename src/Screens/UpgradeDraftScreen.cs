@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Events;
+using InkboundAccess.Exploration;
 using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -32,6 +33,7 @@ namespace InkboundAccess.Screens
         private static bool _draft, _dirty;
         private static bool _choicesPending;
         private static int _generation;
+        private static (CurrencyType currencyType, int amount) _rerollCost;
         private static readonly List<Choice> Choices = new List<Choice>();
 
         private sealed class Choice
@@ -42,27 +44,6 @@ namespace InkboundAccess.Screens
 
         internal static bool Ready => _draft && _screen != null && !_screen.IsClosing && _visual != null
             && DraftPresentation.CanBrowse(_visual);
-
-        internal static string TutorialKind
-        {
-            get
-            {
-                if (!Ready) return null;
-                switch (_visual.mode)
-                {
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityUpgrade: return "augments";
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityAscension: return "ascensions";
-                    case UpgradeDraftScreenVisual.DraftMode.Ability:
-                    case UpgradeDraftScreenVisual.DraftMode.AbilityCheat: return "bindings";
-                    case UpgradeDraftScreenVisual.DraftMode.StatusEffectPassive: return "passives";
-                    case UpgradeDraftScreenVisual.DraftMode.Item:
-                        return _visual.cards.Any(card => card != null && card.gameObject.activeSelf
-                            && card.ItemData is ShinyShoe.Ares.SharedSOs.EquipmentData item
-                            && item.EquipmentType == EquipmentType.Accessory) ? "vestiges" : "items";
-                    default: return "";
-                }
-            }
-        }
 
         // Keep world bindings disabled during opening, before an accessible panel is ready to mount.
         internal static bool BlocksWorldInput => _draft && _visual != null && _visual.IsVisible()
@@ -95,12 +76,11 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.Of(visual.screenTitleLocEvent)),
                 Layer = 50,
-                Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && _visual == visual),
             };
             root.Add(list);
             var choices = CreateChoices(vestiges);
-            FillList(list, choices);
-            AddAction(root, "reroll", visual.rerollButton, () => Message.Join("\n",
+            FillList(list, choices, announce: false);
+            AddAction(root, "reroll", visual.rerollButton, () => _rerollPending ? Loc.T("draft.rerolling") : Message.Join("\n",
                 Message.Raw(GameText.Label(visual.rerollButton)), Message.Raw(GameText.Of(visual.rerollCostTextLocEvent))).Resolve());
             AddAction(root, "pass", visual.passButton, () => Message.Join("\n",
                 Message.Raw(GameText.Label(visual.passButton)), Message.Raw(GameText.Of(visual.passHealthTextLocEvent))).Resolve());
@@ -108,7 +88,7 @@ namespace InkboundAccess.Screens
             root.Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
-                // Keep the chord claimed while the disabled panel is waiting, without activating or silencing.
+                // Keep the chord claimed while rerolling, without activating.
                 When = e => _rerollPending || Ready && visual.leaveButton.CanBeActivated(),
                 Action = e => { e.Prevent(); if (!_rerollPending) Guard(() => Activate(visual.leaveButton)); },
             });
@@ -141,11 +121,10 @@ namespace InkboundAccess.Screens
                     Action activate = () => Guard(() =>
                     {
                         if (_rerollPending || !Ready || generation != _generation) return;
-                        var current = Resolve(id);
-                        if (current != null && current.Button.CanBeActivated())
+                        if (CanChoose(id))
                         {
                             DraftPresentation.PrepareForAction(_visual);
-                            DraftSubmission.Submit(_root, () => Ready && generation == _generation,
+                            DraftSubmission.Submit(_root, () => Ready && generation == _generation && CanChoose(id),
                                 () => GameButtons.Click(Resolve(id)?.Button));
                         }
                     });
@@ -162,7 +141,7 @@ namespace InkboundAccess.Screens
                     }
                     else widget = new Button("upgradedraft:choice:" + id, activate);
                     widget.Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && generation == _generation
-                        && Resolve(id)?.Button.CanBeActivated() == true);
+                        && CanChoose(id));
                 }
                 choice.Widget = widget;
                 ItemBufferSources.Card(widget, () => Resolve(id));
@@ -179,20 +158,21 @@ namespace InkboundAccess.Screens
             return choices;
         }
 
-        private static void FillList(Container list, List<Choice> choices)
+        /// <summary>Replaces the choices; <paramref name="announce"/> follows <see cref="Widget.ReplaceChildren"/>.</summary>
+        private static void FillList(Container list, List<Choice> choices, bool? announce)
         {
             var expanded = new HashSet<string>(list.Walk().OfType<TreeItem>().Where(w => w.Expanded).Select(w => w.Id));
             foreach (var row in choices.SelectMany(choice => choice.Widget.Walk()).OfType<TreeItem>())
                 if (expanded.Contains(row.Id)) row.Expand(silent: true, skipAnnouncement: true);
             list.DefaultIndex = 0;
             if (choices.Count == 0)
-                list.ReplaceChildren(new[] { new StaticText("upgradedraft:empty") { Label = GameText.Of(_visual.screenNoneAvailableText) } });
+                list.ReplaceChildren(new[] { new StaticText("upgradedraft:empty") { Label = GameText.Of(_visual.screenNoneAvailableText) } }, announce: announce);
             else
             {
-                list.ReplaceChildren(choices.Select(choice => choice.Widget));
+                list.ReplaceChildren(choices.Select(choice => choice.Widget), announce: announce);
                 // The original ascension binding stays at the top; initial focus starts on a choice.
                 for (int i = 0; i < choices.Count; i++)
-                    if (choices[i].Widget is IActivatable && Resolve(choices[i].Id)?.Button.CanBeActivated() == true) { list.DefaultIndex = i; break; }
+                    if (choices[i].Widget is IActivatable && CanChoose(choices[i].Id)) { list.DefaultIndex = i; break; }
             }
         }
 
@@ -202,18 +182,142 @@ namespace InkboundAccess.Screens
             {
                 if (!_rerollPending && Ready && _root == root) Activate(gameButton);
             })) { Label = new Dynamic<string>(label) }.Mirror(gameButton);
-            widget.Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && gameButton.CanBeActivated());
+            widget.Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && CanAct(gameButton));
             root.Add(widget);
         }
 
         private static void Activate(GameUIButton button)
         {
-            if (_rerollPending || !Ready || button == null || !button.CanBeActivated()) return;
+            if (_rerollPending || !Ready || button == null || !CanAct(button)) return;
             int generation = _generation;
             var root = _root;
             DraftPresentation.PrepareForAction(_visual);
-            DraftSubmission.Submit(root, () => Ready && generation == _generation && _root == root,
+            DraftSubmission.Submit(root, () => Ready && generation == _generation && _root == root && CanAct(button),
                 () => GameButtons.Click(button));
+        }
+
+        // Native buttons keep the affordability of their last refresh, so also ask the game's current rules.
+        private static bool CanAct(GameUIButton button) => button.CanBeActivated()
+            && (button != _visual.rerollButton || CanReroll());
+
+        private static bool CanChoose(string id)
+        {
+            var card = Resolve(id);
+            return card != null && card.Button.CanBeActivated() && ItemAllowed(card);
+        }
+
+        private static bool ItemAllowed(CardUI card) => _visual.mode != UpgradeDraftScreenVisual.DraftMode.Item
+            || ItemDraftHelper.CanDraftItem(_comps.networkRo.LocalEntityHandle, _visual.draftContextHandle,
+                card.ItemEntityHandle, _comps.worldStateRo, _comps.assetLibrary);
+
+        private static bool CanReroll() => RerollAllowed(_screen.draftMode, _visual.interactableHandle,
+            _visual.draftContextHandle, _comps);
+
+        private static bool RerollAllowed(UpgradeDraftScreenVisual.DraftMode mode, EntityHandle interactable,
+            EntityHandle draftContext, DraftReadContext context)
+        {
+            var player = context.networkRo.LocalEntityHandle;
+            var world = context.worldStateRo;
+            var assets = context.assetLibrary;
+            switch (mode)
+            {
+                case UpgradeDraftScreenVisual.DraftMode.AbilityUpgrade:
+                    return AbilityDraftHelper.CanRerollAbilityUpgradeDraft(player, interactable, context.abilityDraftDbRo,
+                        world.GetWorldGenerationDBRo(), world.GetInventoryDBRo(), assets);
+                case UpgradeDraftScreenVisual.DraftMode.Ability:
+                    return AbilityDraftHelper.CanRerollAbilityUnlockDraft(player, interactable, context.abilityDraftDbRo,
+                        world.GetWorldGenerationDBRo(), world.GetInventoryDBRo(), assets);
+                case UpgradeDraftScreenVisual.DraftMode.Item:
+                    return ItemDraftHelper.CanReroll(player, draftContext, world, assets);
+                case UpgradeDraftScreenVisual.DraftMode.AbilityAscension:
+                    return AbilityAscensionDraftHelper.CanRerollAbilityAscensionDraft(player, interactable,
+                        world.GetAbilityAscensionDraftDBRo(), context.abilityDbRo, world.GetWorldGenerationDBRo(),
+                        world.GetInventoryDBRo(), assets);
+                case UpgradeDraftScreenVisual.DraftMode.StatusEffectPassive:
+                    return StatusEffectHelper.CanRerollPassiveDraft(player, interactable, context.abilityDraftDbRo,
+                        world.GetWorldGenerationDBRo(), world.GetInventoryDBRo(), assets);
+                default: return false;
+            }
+        }
+
+        private static bool CanRefreshNative => _draft && (!_rerollPending || _rerollHasChoices) && _comps != null
+            && _screen != null && !_screen.IsClosing && _visual != null;
+
+        private static bool TryGetItemDraft(out ShinyShoe.Ares.SharedSOs.ItemDraftData data)
+        {
+            data = null;
+            return _visual.mode == UpgradeDraftScreenVisual.DraftMode.Item
+                && _comps.worldStateRo.GetItemDraftDBRo().TryGetItemDraftDataGuidForActiveDraft(
+                    _comps.networkRo.LocalEntityHandle, _visual.draftContextHandle, out string guid)
+                && _comps.assetLibrary.TryGetData(guid, out data);
+        }
+
+        /// <summary>The player's currency, inventory or status effects changed: update native prices and availability.</summary>
+        internal static void RefreshAvailability() => Guard(() =>
+        {
+            if (!CanRefreshNative) return;
+            // The native update also refreshes the reroll button, through Purchased.
+            if (UpdateItemPrices() || ItemAffordabilityChanged())
+                _visual.UpdatePurchasedState(_comps.networkRo.LocalEntityHandle,
+                    WorldModel.Application.WorldClient.GetWorldEngineRo(), _comps.worldStateRo, _comps.assetLibrary);
+            else RefreshReroll();
+        });
+
+        /// <summary>The visual keeps its opening prices, but the game charges the current ones.</summary>
+        private static bool UpdateItemPrices()
+        {
+            var entries = _visual.itemDraftEntries;
+            // Free drafts keep their native -1 price.
+            if (entries == null || !TryGetItemDraft(out var data) || !data.DoesDraftCostCurrency) return false;
+            var player = _comps.networkRo.LocalEntityHandle;
+            var units = _comps.worldStateRo.GetUnitCombatDBRo();
+            int multiplier = units.GetHasEntity(player) ? units.GetFunctionalStat(player, StatDataGuids.ShopCostMultiplier) : 0;
+            var costs = _comps.assetLibrary.GetOrLoadGlobalGameData().GetItemDraftCostData();
+            if (entries.All(entry => entry.Cost == costs.CostForRarity(entry.ItemData.Rarity, multiplier))) return false;
+            // The original entries belong to the game's draft event; replace rather than modify them.
+            _visual.itemDraftEntries = entries.Select(entry => new ItemDraftHelper.DraftableItemDesc(entry.ItemEntityHandle,
+                entry.ItemData, costs.CostForRarity(entry.ItemData.Rarity, multiplier), entry.Enabled,
+                entry.StatEntryList, entry.StatusEffectEntryList)).ToList();
+            return true;
+        }
+
+        private static bool ItemAffordabilityChanged()
+        {
+            var entries = _visual.itemDraftEntries;
+            if (entries == null || !TryGetItemDraft(out _)) return false;
+            var player = _comps.networkRo.LocalEntityHandle;
+            long owned = _comps.worldStateRo.GetInventoryDBRo().GetCurrencyAmount(player, CurrencyType.Run);
+            var drafted = new List<EntityHandle>();
+            _comps.worldStateRo.GetItemDraftDBRo().TryGetDraftedItemsForActiveDraft(player, _visual.draftContextHandle, drafted);
+            for (int i = 0; i < entries.Count && i < _visual.cards.Count; i++)
+                if (_visual.cards[i].IsAffordable != (owned >= entries[i].Cost && !drafted.Contains(entries[i].ItemEntityHandle)))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Repeats the reroll part of the native Set, the only place the game updates it.</summary>
+        private static void RefreshReroll()
+        {
+            if (!CanRefreshNative || _visual.mode == UpgradeDraftScreenVisual.DraftMode.AbilityCheat) return;
+            var visual = _visual;
+            // Only item draft rerolls depend on a stat; other modes keep their price until the next roll.
+            if (TryGetItemDraft(out var data) && _comps.worldStateRo.GetItemDraftDBRo().TryGetNumRollsForActiveDraft(
+                _comps.networkRo.LocalEntityHandle, visual.draftContextHandle, out int rolls))
+            {
+                int amount = ItemDraftHelper.CalculateRerollCost(_comps.networkRo.LocalEntityHandle, rolls, data,
+                    _comps.worldStateRo).amount;
+                if (amount != _rerollCost.amount)
+                {
+                    _rerollCost.amount = amount;
+                    visual.rerollCostTextLocEvent.SetIntVariable("cost", amount);
+                    ScreenLifecycle.ContentChanged(visual);
+                }
+            }
+            bool allowed = CanReroll();
+            visual.rerollCostText.color = allowed ? visual.currencyVisualData.GetCurrencyColor(_rerollCost.currencyType)
+                : visual.currencyVisualData.CostUnaffordableColor;
+            visual.rerollButton.Button.interactable = allowed;
+            visual.rerollButton.SetState(allowed ? GameUIButton.StateType.Enabled : GameUIButton.StateType.Disabled);
         }
 
         private static void BeginReroll()
@@ -225,10 +329,9 @@ namespace InkboundAccess.Screens
                 _rerollHasChoices = false;
                 _generation++;
                 Choices.Clear();
+                // The choices stay navigable; their placeholder takes (and announces) focus while waiting.
                 _list.ClearChildren();
                 var waiting = _list.Add(new StaticText("upgradedraft:waiting") { Label = Loc.T("draft.rerolling") });
-                waiting.Speech.State = false;
-                _root.Refresh();
                 waiting.Focus();
             });
         }
@@ -236,15 +339,17 @@ namespace InkboundAccess.Screens
         private static void FinishReroll()
         {
             var choices = CreateChoices(_list is Tree);
-            UIManager.Instance.Batch(() =>
+            var manager = UIManager.Instance;
+            manager.Batch(() =>
             {
+                // Land on the first choice only while the player is still waiting in the choices.
+                bool waiting = _list.Contains(manager.FocusedWidget);
                 _rerollPending = _rerollHasChoices = false;
-                FillList(_list, choices);
+                FillList(_list, choices, announce: true);
                 Choices.Clear();
                 Choices.AddRange(choices);
                 _dirty = false;
-                _root.Refresh();
-                _list.Children[_list.DefaultIndex].Focus();
+                if (waiting) _list.Children[_list.DefaultIndex].Focus();
             });
         }
 
@@ -410,11 +515,12 @@ namespace InkboundAccess.Screens
                         _list = vestiges ? (Container)new Tree("upgradedraft:choices") : new ListWidget("upgradedraft:choices");
                         _root.Add(_list, 0);
                     }
-                    FillList(_list, choices);
+                    FillList(_list, choices, announce: null);
                     Choices.Clear(); Choices.AddRange(choices);
                     _choicesPending = _dirty = false;
-                    if (focus != null) UIManager.Instance.RestoreFocus(_root, focus, announce: false);
-                }, announce: false);
+                    // Equivalent choices restore silently; a removed focused choice announces where focus lands.
+                    if (focus != null) UIManager.Instance.RestoreFocus(_root, focus);
+                });
             }
             if (!_dirty) return;
             UIManager.Instance.Batch(() =>
@@ -449,7 +555,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), "OnRegisterVisual")]
-        private static void Register(GameScreen __instance, UpgradeDraftScreenVisual visual, GameScreen.Components comps) => Guard(() =>
+        internal static void Register(GameScreen __instance, UpgradeDraftScreenVisual visual, GameScreen.Components comps) => Guard(() =>
         {
             Remove();
             _draft = false;
@@ -460,12 +566,14 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(UpgradeDraftScreenVisual), nameof(UpgradeDraftScreenVisual.Set))]
-        private static void Set(UpgradeDraftScreenVisual __instance, List<RarityType> setPassiveRarities) => Guard(() =>
+        private static void Set(UpgradeDraftScreenVisual __instance, List<RarityType> setPassiveRarities,
+            (CurrencyType currencyType, int amount) setRerollCost) => Guard(() =>
         {
             if (__instance != _visual) return;
             bool refreshing = _rerollPending && _root != null;
             _choicesPending = !refreshing && _root != null;
             _generation++;
+            _rerollCost = setRerollCost;
             _passiveRarities.Clear();
             _passiveRarities.AddRange(setPassiveRarities);
             _draft = _dirty = true;
@@ -476,23 +584,8 @@ namespace InkboundAccess.Screens
         private static void Rerolling(GameScreen __instance, EntityHandle interactableHandle, EntityHandle draftContextHandle, GameScreen.Components comps) => Guard(() =>
         {
             if (__instance != _screen) return;
-            var player = comps.networkRo.LocalEntityHandle;
-            bool allowed;
-            switch (__instance.draftMode)
-            {
-                case UpgradeDraftScreenVisual.DraftMode.AbilityUpgrade:
-                    allowed = AbilityDraftHelper.CanRerollAbilityUpgradeDraft(player, interactableHandle, comps.abilityDraftDbRo, comps.worldGenerationDbRo, comps.inventoryDbRo, comps.assetLibrary); break;
-                case UpgradeDraftScreenVisual.DraftMode.Ability:
-                    allowed = AbilityDraftHelper.CanRerollAbilityUnlockDraft(player, interactableHandle, comps.abilityDraftDbRo, comps.worldGenerationDbRo, comps.inventoryDbRo, comps.assetLibrary); break;
-                case UpgradeDraftScreenVisual.DraftMode.Item:
-                    allowed = ItemDraftHelper.CanReroll(player, draftContextHandle, comps.worldStateRo, comps.assetLibrary); break;
-                case UpgradeDraftScreenVisual.DraftMode.AbilityAscension:
-                    allowed = AbilityAscensionDraftHelper.CanRerollAbilityAscensionDraft(player, interactableHandle, comps.abilityAscensionDraftDbRo, comps.abilityDbRo, comps.worldGenerationDbRo, comps.inventoryDbRo, comps.assetLibrary); break;
-                case UpgradeDraftScreenVisual.DraftMode.StatusEffectPassive:
-                    allowed = StatusEffectHelper.CanRerollPassiveDraft(player, interactableHandle, comps.abilityDraftDbRo, comps.worldGenerationDbRo, comps.inventoryDbRo, comps.assetLibrary); break;
-                default: allowed = false; break;
-            }
-            if (allowed) BeginReroll();
+            if (RerollAllowed(__instance.draftMode, interactableHandle, draftContextHandle, DraftReadContext.Capture(comps)))
+                BeginReroll();
         });
 
         // Refresh on each local draft/reroll, including a new run using the same visual instance.
@@ -505,7 +598,19 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(UpgradeDraftScreenVisual), nameof(UpgradeDraftScreenVisual.UpdatePurchasedState))]
-        private static void Purchased(UpgradeDraftScreenVisual __instance) { if (__instance == _visual) _dirty = true; }
+        private static void Purchased(UpgradeDraftScreenVisual __instance) => Guard(() =>
+        {
+            if (__instance != _visual) return;
+            _dirty = true;
+            RefreshReroll();
+        });
+
+        // Correct the prices first, so the cards are redrawn and read once.
+        [HarmonyPrefix, HarmonyPatch(typeof(UpgradeDraftScreenVisual), nameof(UpgradeDraftScreenVisual.UpdatePurchasedState))]
+        private static void Purchasing(UpgradeDraftScreenVisual __instance) => Guard(() =>
+        {
+            if (__instance == _visual && CanRefreshNative) UpdateItemPrices();
+        });
 
         [HarmonyPostfix, HarmonyPatch(typeof(UpgradeDraftScreenVisual), nameof(UpgradeDraftScreenVisual.OnDestroyInternal))]
         private static void Destroy(UpgradeDraftScreenVisual __instance) => Guard(() =>

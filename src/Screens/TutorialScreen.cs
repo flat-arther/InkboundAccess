@@ -47,7 +47,7 @@ namespace InkboundAccess.Screens
             dialog.Layer = 80;
             dialog.Hidden = new Dynamic<bool>(() => !Usable(visual));
             // The game offers confirmation only; Escape must not dismiss or advance the tutorial.
-            dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
+            dialog.BlockCancel();
             Open[visual] = dialog;
 
             ScreenLifecycle.Track(visual, dialog);

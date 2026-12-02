@@ -12,7 +12,7 @@ effect names. Remaining inside and damage/text changes alone stay silent. A disa
 also reports Off. There is no top zone, repeated underlying aura or clear-ground transition.
 Initial map/player setup establishes membership silently. Hazard audio settings do not affect
 these announcements. Ordinary cursor-follow movement does not duplicate the zone readout;
-independent cursor inspection and explicit K/X reads retain their existing descriptions.
+independent cursor inspection and explicit K/Z reads retain their existing descriptions.
 
 Space (`BindingReadPreview`) reads details of every temporary zone covering the character when
 no binding is being aimed: source, native shape/dimensions and direct compass bearing for directional
@@ -26,12 +26,8 @@ markers have footprint details but no affected-unit claim. No coverage says No a
 This explicit read does not move the cursor or consume automatic transitions. While aiming,
 the same action retains the binding preview. Rebind it through F12 > Controls.
 
-The guided first combat briefly requires R to read movement, then Alt+R to return
-to the anchor. Trying a position is optional; an accepted return while already at
-the anchor counts. Casting, consumables, item pickups and End turn give a tutorial
-reminder until return is confirmed. Casting and item actions then become available;
-End turn waits for the first confirmed binding use. Scanning, walking, selecting
-bindings, aiming and previews remain available. See [Tutorials](tutorials.md).
+The prologue's first fight explains Movement and its anchor right after the introduction to
+combat. It doesn't restrict movement or require a movement exercise. See [Tutorials](tutorials.md).
 
 Player names under the cursor append typing, sending feedback or disconnected
 when the native world flags apply, matching scanner name readouts. K repeats the
@@ -58,13 +54,14 @@ Units and pickups do not block inspection. Home and `/` place the cursor directl
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
-Shift+P switches between grid and polar aiming without moving the cursor. Polar is the default;
+Shift+P switches between grid and polar aiming without moving the cursor. Grid is the default;
 the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
 Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
 In polar mode each Left/Right press rotates anticlockwise/clockwise by 30 degrees while preserving
 distance, and Up/Down moves outward/inward by 1 metre while preserving direction. Shift reduces
-these steps to 5 degrees and 0.5 metres. Holding a polar arrow repeats steps after the normal
-half-second input delay, at most once every 0.2 seconds per direction.
+these steps to 5 degrees and 0.5 metres, and Ctrl+Shift to 1 degree and 0.1 metres. Holding a
+polar arrow repeats steps after the normal half-second input delay, at most once every 0.2 seconds
+per direction.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
 origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
 active binding's range by default. F12 > Navigation > Binding range lock, saved as
@@ -102,8 +99,8 @@ Arrow repeats leave position speech for release. After the last arrow is release
 reads the final position once if a grid step moved it, even when the rounded text is identical.
 Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
-results, changed hazards and any hovered object not already identified by those results. Affected
-targets do not get a second name/health/intent block. Invalid aim and disabled prediction do not wait.
+results, changed hazards and any hovered object not given a result in that readout. Entering a unit
+that was already affected, with an unchanged result, reads its name and current health. Invalid aim and disabled prediction do not wait.
 Polar aiming speaks the changed coordinate only. Home and / repeat position and binding results
 or the compact object description, including on an unchanged destination; unchanged room and ground
 information stays silent. Ordinary enemy inspection reads name, current/max HP, shield and compact
@@ -114,7 +111,7 @@ applications aggregate, with localized commas/and. No displayed intent adds no f
 Automatic aiming omits enemy intent. Intent changes under an idle inspection cursor read the changed
 intent without repeating unchanged health. Enemy attack-area entry identifies the cursor explicitly.
 K repeats cursor position/direction and the object name, marker and current HP/shield, plus compact
-intent outside aiming. It does not expand information. X repeats zones; Space repeats binding results.
+intent outside aiming. It does not expand information. Z reads hazards or the zone at the cursor; Space repeats binding results.
 Regular movement and polling announce changes only.
 
 K and automatic cursor distance/direction readouts use the character as origin outside aiming.
@@ -151,6 +148,7 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
 | Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Grid 0.5-metre compass steps. Polar 1-metre or 30-degree steps. |
 | Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Grid 0.1-metre compass steps. Polar 0.5-metre or 5-degree steps. |
+| Ctrl+Shift+arrows | `CursorNorthPrecise` / `CursorSouthPrecise` / `CursorWestPrecise` / `CursorEastPrecise` | Polar aiming only: 0.1-metre or 1-degree steps. |
 | Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |
@@ -159,12 +157,14 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Escape | `WorldCancel` | Cancel aiming; otherwise bubble to the Game View panel to open Pause |
 | C | `CursorReset` | Return cursor to the character and resume following |
 | K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
-| X | `CursorReadZones` | Repeat all zones covering the cursor |
-| Space | `BindingReadPreview` | Repeat selected binding results and cast failure, if any |
-| Shift+Space | `BindingReadDetailedPreview` | Repeat detailed binding results, including predicted remaining HP/shield |
+| Z | `CursorReadZones` | Combat: nearest reachable clear ground from the cursor, then hazards covering it. Otherwise: zone at cursor |
+| Shift+Z | `CursorReadZonesDetailed` | Combat: nearest reachable point with one fewer hazard, then the detailed zone breakdown. Otherwise: zone at cursor |
+| Space | `BindingReadPreview` | Aiming: repeat selected binding results and cast failure, if any. Otherwise, in combat: nearest reachable clear ground, then the hazards covering the character; outside combat: zone at character |
+| Shift+Space | `BindingReadDetailedPreview` | Aiming: repeat detailed binding results, including predicted remaining HP/shield. Otherwise, in combat: nearest reachable point with one fewer hazard, then the detailed zone breakdown; outside combat: zone at character |
 | Shift+C | `ListenerToggle` | Switch camera follow between character and cursor; the listener stays with the camera |
 | 1–5 | `AimAbility1`–`AimAbility5` | Select an available ability to aim with the cursor |
 | Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn toggle, including the remaining-Will warning |
+| Shift+X | `ReadZoneDescription` | Describe the zone at the cursor when the camera follows it, otherwise at the character |
 | T | `ReadTurn` | Read turn number and players still taking their turns, or Enemies' turn |
 | R | `ReadMovement` | Read remaining/max movement in meters; unlimited outside combat |
 | E | `ReadWill` | Read current/max Will |
@@ -177,11 +177,11 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | I | `IncomingSummary` | Read the current incoming-damage forecast |
 | Alt+I | `IncomingDetails` | Read grouped per-source damage, with short area shapes |
 
-Room and passage zones also participate in cursor zone announcements and X. They use the native
+Room and passage zones also participate in cursor zone announcements and Z outside combat. They use the native
 current navigation room query, independent of object hover. Passage labels point toward the other
 room from the player's side; see [World scanner](scanner.md).
 Outside combat, room membership persists between cursor checks: staying in the same room is
-silent, while entering another room or pressing X reads its zone. Ending combat clears hazard
+silent, while entering another room or pressing Z reads its zone (Space reads the character's). Ending combat clears hazard
 membership without clearing the current room or restarting the zone polling interval.
 
 The movement anchor is the native `GetLastWorldPositionInCombat` position, refreshed
@@ -269,8 +269,10 @@ contains a movement-cost entry.
 
 Settled combat cursor speech starts with newly entered telegraphs or ground zones, for example
 "Inkling Cone 10 damage", before position/binding results and hovered objects. Moving within the
-same zone stays silent unless its damage changes, including crossing a scaling circle's damage band.
-These are explicitly named "Scaling circle", distinct from regular "Circle" zones.
+same zone stays silent unless its readout changes. Banded circles announce the band number and
+estimated damage at the cursor. Walking into a deeper band says On with its estimated damage.
+Walking back out says Off for the layer you left. Shift+Space and Shift+Z count each layer
+separately when looking for one fewer hazard.
 Overlapping sources track entry separately. Zone disappearance does not produce a named "out" announcement; returning to
 clear ground inside the arena says "Clear ground". The shrinking
 blight ring announces "Shrinking danger zone" and damage on entry. The inspection cursor can extend
@@ -278,11 +280,11 @@ outside the arena; it does not announce "Clear ground" there.
 
 Damage is estimated against the player at the cursor, including native damage-type names.
 Incoming spawn footprints announce their stable generic marker name as informational zones;
-X repeats them and their review buffers explain the intended location. They do not produce danger
+Shift+Z repeats them and their review buffers explain the intended location. They do not produce danger
 tones or outgoing-target changes. See [Incoming enemy spawns](incoming-spawns.md).
 Active, unlocked totem auras announce entry with their source and aura name. Friendly auras do not
-block the clear-ground announcement; applicable hostile auras join danger coverage. X repeats all
-covering zones, with current damage for attacks. Stationary settled
+block the clear-ground announcement; applicable hostile auras join danger coverage. Z lists the
+covering hazards with current damage for attacks; Shift+Z gives every covering zone in detail. Stationary settled
 inspection checks four times per second for changing threats during the player's turn; enemy-turn
 transitions pause zone reads. Scanner entries remain unchanged.
 

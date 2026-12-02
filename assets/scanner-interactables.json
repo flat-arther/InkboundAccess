@@ -29,18 +29,9 @@
     "xahGezb5":  "items.healing",
     "oPlMKXNO":  "items.healing",
     "Vhhsbdf4":  "items.healing",
-    "rxLQIAE5":  "environment.mechanisms",
-    "XM4Yeq4W":  "environment.mechanisms",
-    "VkeQmlTP":  "environment.mechanisms",
-    "pCaBdRaS":  "environment.mechanisms",
-    "RhuIv68d":  "environment.mechanisms",
     "hFKtOOBP":  "items.services",
     "NJvJnj38":  "items.services",
     "Cxh6VIL2":  "items.services",
-    "jGNpVbsp":  "environment.mechanisms",
-    "366nugA6":  "environment.mechanisms",
-    "9AOmQRfO":  "environment.mechanisms",
-    "0FhmH6nV":  "environment.mechanisms",
     "7XjGlycS":  "items.services",
     "PQGAYFWV":  "items.services",
     "dCSHBz8p":  "items.services",
@@ -48,6 +39,9 @@
     "k2HqRxs5":  "environment.destructibles",
     "kMNDKqNV":  "items.services",
     "z27TagfH":  "items.services",
+    "7sV5Mf50":  "units.characters",
+    "uhcHWPWp":  "units.characters",
+    "FH2z1Rv7":  "items.healing",
     "wxXP2OQb":  "environment.destructibles"
 }
 

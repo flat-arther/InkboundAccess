@@ -98,6 +98,20 @@ internal static class Program
         Check(true, "shutdown does not wait for game-thread work");
         server.Dispose();
         Check(true, "shutdown idempotent");
+        int prepared = 0, polls = 0;
+        using var deferred = new DevHttpServer(0, "secret", (method, target, body) =>
+        {
+            prepared++;
+            return () => ++polls == 3 ? "{\"ok\":true}" : null;
+        }, error => throw new Exception("Unexpected deferred server error", error), 1000);
+        var waiting = http.GetAsync("http://127.0.0.1:" + deferred.Port + "/wait");
+        deadline = DateTime.UtcNow.AddSeconds(3);
+        while (polls == 0 && DateTime.UtcNow < deadline) { deferred.Tick(); Thread.Sleep(1); }
+        Check(prepared == 1 && polls == 1 && !waiting.IsCompleted, "a deferred job yields after its first frame");
+        deferred.Tick();
+        Check(polls == 2 && !waiting.IsCompleted, "a deferred job polls at most once per frame");
+        deferred.Tick();
+        Check((await waiting).IsSuccessStatusCode && polls == 3 && prepared == 1, "a deferred job responds after its predicate matches");
         Console.WriteLine(_checks + " dev-server transport checks passed.");
     }
 }

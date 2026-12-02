@@ -11,6 +11,9 @@ namespace InkboundAccess.Audio
             new SoundDefinition("WallWest", "walltones", "west.wav", "walltones.west", "walltones.west_desc", 2.7f),
             new SoundDefinition("HazardEnter", "hazard", "hazard_enter.wav", "AudioHazardEnterName", "AudioHazardEnterDesc", 0f),
             new SoundDefinition("HazardLeave", "hazard", "hazard_leave.wav", "AudioHazardLeaveName", "AudioHazardLeaveDesc", 0f),
+            // Generated bell pairs for friendly aura coverage, unlike the hazard beeps.
+            new SoundDefinition("AuraEnter", "hazard", "aura_enter.wav", "AudioAuraEnterName", "AudioAuraEnterDesc", 0f),
+            new SoundDefinition("AuraLeave", "hazard", "aura_leave.wav", "AudioAuraLeaveName", "AudioAuraLeaveDesc", 0f),
             new SoundDefinition("TeamThreat", "hazard", "team-threat.wav", "threat.audio_name", "threat.audio_desc", 0f),
             // Outside danger: Grimdark's directional approach sizzles.
             new SoundDefinition("HazardNorth", "hazard", "sizzle/north.wav", "hazard_audio.north", "hazard_audio.north_desc", 0f),
@@ -25,6 +28,7 @@ namespace InkboundAccess.Audio
             new SoundDefinition("ObjectExit", "General", "object_exit.wav", "AudioObjectExitName", "AudioObjectExitDesc", 0f),
             new SoundDefinition("InBinding", "General", "InBinding.wav", "AudioInBindingName", "AudioInBindingDesc", 0f),
             new SoundDefinition("OutOfBinding", "General", "OutOfBinding.wav", "AudioOutOfBindingName", "AudioOutOfBindingDesc", 0f),
+            new SoundDefinition("OutOfBindingRange", "General", "OutOfBindingRange.wav", "AudioOutOfBindingRangeName", "AudioOutOfBindingRangeDesc", 0f),
             new SoundDefinition("ObjectTracking", "General", "tracking.wav", "sonar.tracking_name", "sonar.tracking_desc", 0f),
             new SoundDefinition("HazardZone", "hazard", "hazard-zone.wav", "AudioHazardZoneName", "AudioHazardZoneDesc", 0f),
             new SoundDefinition("Mechanism", "interactables", "mechanism.wav", "AudioMechanismName", "AudioMechanismDesc", 0f),
@@ -38,6 +42,8 @@ namespace InkboundAccess.Audio
             new SoundDefinition("UnitsEnemy", "interactables", "units-enemy.wav", "AudioUnitsEnemyName", "AudioUnitsEnemyDesc", 0f),
             new SoundDefinition("UnitsNeutral", "interactables", "units-neutral.wav", "AudioUnitsNeutralName", "AudioUnitsNeutralDesc", 0f),
             new SoundDefinition("Unknown", "interactables", "unknown.wav", "AudioUnknownName", "AudioUnknownDesc", 0f),
+            // Generated digital click when menu or scanner navigation wraps past an end.
+            new SoundDefinition("NavigationWrap", "ui", "wrap-click.wav", "AudioNavigationWrapName", "AudioNavigationWrapDesc", -9f),
         };
     }
 }

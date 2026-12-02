@@ -6,7 +6,7 @@ once the character is in range. This screen configures the party's next run, rat
 than starting it.
 
 The accessible UI is one panel containing Rank and Challenge dropdowns, one shared
-read-only Details list, then Close. There are no tabs. The Challenge dropdown follows
+read-only Details list. There are no tabs; Escape closes it. The Challenge dropdown follows
 native challenge availability; both dropdowns are hidden for non-leaders. The panel
 is prepared before mounting. Initial focus lands on the dropdown for the applied
 configuration, or directly in Details when no dropdown is visible.
@@ -26,6 +26,10 @@ There is no Apply or Start button.
 Submitting a changed option immediately replaces the Details list's contents with
 one Loading text row. The panel, dropdowns and list container remain mounted.
 Further submissions are blocked while awaiting the native transaction and party data.
+The option list stays open with focus on the chosen option until the request resolves;
+it then closes and focus returns once to the enabled dropdown, read with the applied
+rank or challenge (the previous one if the game rejected the change). Escape still
+closes the list at any time without cancelling the request.
 Confirmed data repopulates the list; immediate native rejection/no-op or a failed
 party refresh restores the last authoritative details. Closing/destruction invalidates
 pending response callbacks. Browsing options alone does not show Loading.
@@ -40,7 +44,7 @@ they otherwise produce misleading rows such as `-` or `0` without context.
 | Tab / Shift+Tab | Move between visible dropdowns and Details |
 | Enter / Space on dropdown | Open its options |
 | Up/Down in options or Details | Browse rows |
-| Enter on an option | Select an eligible rank or challenge |
+| Enter on an option | Select an eligible rank or challenge; the list closes once the game applies it |
 | Escape | Close an open dropdown first; otherwise close the panel |
 
 Selection and Escape use initial key-down without repeats; navigation retains repeats.

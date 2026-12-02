@@ -89,18 +89,18 @@ internal static class Program
         Equal("0.5 meters", Spatial.Meters(0.5), "retain half-meter distance");
         Equal("less than 0.1 meters", Spatial.Meters(0.049), "positive nearby distance must not read zero");
         Equal("1.0 meters", Spatial.Meters(1), "meters have no WotR feet conversion");
-        const bool offsets = true;
-        Equal("5 north, 4 west", Spatial.RelativePosition(-4, 5, offsets, false), "offsets have a comma separator and omit trailing zeros");
-        Equal("5.3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "shortened offsets retain tenths");
-        Equal("1.2 S, 3 E", Spatial.RelativePosition(3, -1.2, offsets, true), "southern and eastern offsets");
-        Equal("4 W", Spatial.RelativePosition(-4, .04, offsets, true), "omit north-south axis rounded to zero");
-        Equal("0.1 N", Spatial.RelativePosition(0, .05, offsets, true), "round a half-tenth away from zero");
-        Equal("here", Spatial.RelativePosition(.04, -.04, offsets, true), "both axes round to zero");
-        Equal("5.0 meters NE", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: true), "short compass readout");
-        Equal("5.0 meters northeast", Spatial.RelativePosition(3, 4, cardinalOffsets: false, shortened: false), "full compass readout");
+        const bool coordinates = true;
+        Equal("2, 3", Spatial.RelativePosition(2, 3, coordinates, false), "east then north, without trailing zeros");
+        Equal("-3, 2", Spatial.RelativePosition(-3, 2, coordinates, true), "west is negative");
+        Equal("3, -1.2", Spatial.RelativePosition(3, -1.24, coordinates, true), "south is negative and retains tenths");
+        Equal("-4, 0", Spatial.RelativePosition(-4, -.04, coordinates, true), "render the rounded axis as zero");
+        Equal("0, 0.1", Spatial.RelativePosition(0, .05, coordinates, true), "round a half-tenth away from zero");
+        Equal("here", Spatial.RelativePosition(.04, -.04, coordinates, true), "both axes round to zero");
+        Equal("5.0 meters NE", Spatial.RelativePosition(3, 4, coordinates: false, shortened: true), "short compass readout");
+        Equal("5.0 meters northeast", Spatial.RelativePosition(3, 4, coordinates: false, shortened: false), "full compass readout");
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
         Equal("0,5 meters", Spatial.Meters(0.5), "locale decimal formatting");
-        Equal("5,3 N, 4 W", Spatial.RelativePosition(-4, 5.34, offsets, true), "locale decimal formatting for offsets");
+        Equal("-4, 5,3", Spatial.RelativePosition(-4, 5.34, coordinates, true), "locale decimal formatting for coordinates");
 
         var selection = new ScanSelection();
         var ids = new List<int> { 10, 20, 30 };
@@ -111,7 +111,11 @@ internal static class Program
         Equal(2, selection.Browse(ids, 0), "read after distance re-sort");
         Equal(20, selection.Selected.Value, "identity preserved through re-sort");
         Equal(0, selection.Browse(ids, 1), "forward wraps");
+        Equal(true, selection.Wrapped, "forward wrap reported");
         Equal(2, selection.Browse(ids, -1), "backward wraps");
+        Equal(true, selection.Wrapped, "backward wrap reported");
+        Equal(2, selection.Browse(ids, 0), "reread");
+        Equal(false, selection.Wrapped, "reread does not wrap");
         ids.Remove(20);
         Equal(1, selection.Browse(ids, 1), "removed target selects successor without skipping");
         Equal(10, selection.Selected.Value, "replacement target");
@@ -125,6 +129,7 @@ internal static class Program
 
         ids = new List<int> { 10, 20, 30 };
         Equal(2, selection.Review(ids, -1), "backward review enters at farthest");
+        Equal(false, selection.Wrapped, "review entry does not wrap");
         Equal(1, selection.Review(ids, -1), "backward review continues from selection");
         Equal(2, selection.Review(ids, 1), "forward review continues from selection");
         Equal(0, selection.Review(ids, 1), "review wraps forward");
@@ -137,7 +142,7 @@ internal static class Program
 
         Equal("units", ScanTaxonomy.Categories[0].Key, "Units is the character category root");
         var progressRead = new InkboundAccess.Screens.QuestProgress(3, 5, false, false, true);
-        Equal("quests.in_progress", progressRead.StatusKey, "partial objective is in progress");
+        Equal(null, progressRead.StatusKey, "partial objective has no status, like the native HUD");
         Equal(3, progressRead.Current, "partial progress stays current");
         Equal(true, progressRead.ShowCount, "visible native progress is readable");
         progressRead = new InkboundAccess.Screens.QuestProgress(9, 5, false, false, true);
@@ -151,7 +156,7 @@ internal static class Program
         Equal("quests.complete", new InkboundAccess.Screens.QuestProgress(0, 0, false, false, false).StatusKey, "zero requirement follows native completion comparison");
         Equal(3, ScanTaxonomy.Categories[0].Children.Count, "Units has three subcategories");
         Equal("units.characters", ScanTaxonomy.Categories[0].Children[0].Key, "Characters is under Units");
-        Equal("units.players", ScanTaxonomy.Categories[0].Children[1].Key, "Players is under Units");
+        Equal("units.allies", ScanTaxonomy.Categories[0].Children[1].Key, "Allies is under Units");
         Equal("units.enemies", ScanTaxonomy.Categories[0].Children[2].Key, "Enemies is under Units");
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
         Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
@@ -352,33 +357,43 @@ internal static class Program
         Func<PolarCursorMotion, double> radius = p => Math.Sqrt(p.X * p.X + p.Z * p.Z);
         var polar = new PolarCursorMotion();
         polar.Reset(0, 5);
-        for (int i = 0; i < 3; i++) polar.Step(1, 0, 0, 0, false);
+        for (int i = 0; i < 3; i++) polar.Step(1, 0, 0, 0, CursorStep.Normal);
         Equal(true, Math.Abs(polar.X - 5) < 1e-9 && Math.Abs(polar.Z) < 1e-9, "three turns face east");
         Equal(true, Math.Abs(radius(polar) - 5) < 1e-9, "turning preserves radius");
-        polar.Step(0, 1, 0, 0, false);
+        polar.Step(0, 1, 0, 0, CursorStep.Normal);
         Equal(true, Math.Abs(polar.X - 6) < 1e-9, "normal outward step is one metre");
-        polar.Step(0, -1, 0, 0, true);
+        polar.Step(0, -1, 0, 0, CursorStep.Fine);
         Equal(true, Math.Abs(polar.X - 5.5) < 1e-9, "fine inward step is 0.5 metres");
-        polar.Step(-1, 0, 0, 0, true);
+        polar.Step(-1, 0, 0, 0, CursorStep.Fine);
         Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9, "fine turn is five degrees");
-        for (int i = 0; i < 10; i++) polar.Step(0, -1, 0, 0, false);
+        polar.Step(1, 0, 0, 0, CursorStep.Precise);
+        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9 && Math.Abs(radius(polar) - 5.5) < 1e-9,
+            "precise turn is one degree and preserves radius");
+        polar.Step(0, 1, 0, 0, CursorStep.Precise);
+        Equal(true, Math.Abs(radius(polar) - 5.6) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9,
+            "precise outward step is 0.1 metres and preserves bearing");
+        polar.Step(0, -1, 0, 0, CursorStep.Precise);
+        polar.Step(-1, 0, 0, 0, CursorStep.Precise);
+        Equal(true, Math.Abs(radius(polar) - 5.5) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9,
+            "precise steps reverse exactly");
+        for (int i = 0; i < 10; i++) polar.Step(0, -1, 0, 0, CursorStep.Normal);
         Equal(0.0, radius(polar), "inward steps never cross the caster");
         double remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, false);
+        polar.Step(0, 1, 0, 0, CursorStep.Normal);
         Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9 && Math.Abs(radius(polar) - 1) < 1e-9, "outward from caster retains bearing");
-        polar.Step(0, -1, 0, 0, false);
-        Equal(true, polar.Step(1, 0, 0, 0, false), "turning at zero radius signals speech change");
+        polar.Step(0, -1, 0, 0, CursorStep.Normal);
+        Equal(true, polar.Step(1, 0, 0, 0, CursorStep.Normal), "turning at zero radius signals speech change");
         remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, false);
+        polar.Step(0, 1, 0, 0, CursorStep.Normal);
         Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9, "outward step uses turn made at caster");
-        for (int i = 0; i < 48; i++) polar.Step(-1, 0, 0, 0, false);
+        for (int i = 0; i < 48; i++) polar.Step(-1, 0, 0, 0, CursorStep.Normal);
         Equal(true, polar.Heading >= -Math.PI && polar.Heading <= Math.PI, "multiple revolutions retain normalized bearing");
         polar.Reset(10, 35);
         polar.Constrain(10, 20, 2, 6);
         Equal(26.0, polar.Z, "distant placement clamps around offset casting origin");
-        for (int i = 0; i < 100; i++) polar.Step(0, 1, 10, 20, false, 2, 6);
+        for (int i = 0; i < 100; i++) polar.Step(0, 1, 10, 20, CursorStep.Normal, 2, 6);
         Equal(26.0, polar.Z, "outward steps stop at placement limit");
-        for (int i = 0; i < 100; i++) polar.Step(0, -1, 10, 20, false, 2, 6);
+        for (int i = 0; i < 100; i++) polar.Step(0, -1, 10, 20, CursorStep.Normal, 2, 6);
         Equal(22.0, polar.Z, "inward steps respect minimum placement distance");
         polar.Reset(5, 0);
         polar.Constrain(0, 0, 0, 6);

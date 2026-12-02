@@ -61,7 +61,7 @@ namespace InkboundAccess.Speech
         public static void Shutdown()
         {
             FreeBackend();
-            Prism.prism_shutdown(_context);
+            if (_context != IntPtr.Zero) Prism.prism_shutdown(_context);
             _context = IntPtr.Zero;
         }
 

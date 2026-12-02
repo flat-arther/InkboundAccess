@@ -35,9 +35,10 @@ namespace InkboundAccess.Exploration
         {
             LoadMap("scanner-interactables.json", AuthoredCategories);
             LoadMap("scanner-names.json", AuthoredNames);
+            WorldDescriptions.Initialize();
         }
 
-        private static void LoadMap(string file, Dictionary<string, string> target)
+        internal static void LoadMap(string file, Dictionary<string, string> target)
         {
             string path = Path.Combine(Plugin.PluginDir, "assets", file);
             if (!File.Exists(path)) return;
@@ -49,15 +50,16 @@ namespace InkboundAccess.Exploration
         public static void Clear() { LoggedFailures.Clear(); ScannerTelegraphs.Clear(); }
 
         public static List<ScanItem> Collect(out Vector3 origin, bool includeTelegraphs = false, bool includeLocal = false,
-            Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToCombatArea = true)
+            Vector3? comparisonOrigin = null, bool includeZoneDetails = false, bool limitToArea = true)
         {
             var app = Application;
             var world = app.GetWorldClientRo().GetPredictedWorldStateRo();
             var local = app.GetNetworkRo().LocalEntityHandleInWorld;
             var board = world.GetWorldBoardDBRo();
-            var area = limitToCombatArea ? CombatArea.ForPlayer(world, local) : default;
+            var area = limitToArea ? CombatArea.ForPlayer(world, local) : default;
             var viewers = app.GetAppViewersDBRo();
             var library = app.AssetLibrary;
+            var narrative = limitToArea ? NarrativeArea.ForPlayer(world, local, library) : default;
             GameText.Localization = app.GetLocalizationRo();
             origin = comparisonOrigin ?? Position(local, world, viewers);
             var contacts = new List<EntityHandle>();
@@ -76,18 +78,15 @@ namespace InkboundAccess.Exploration
                         && type != EntityType.Pickup && type != EntityType.Totem && type != EntityType.CombatZone) continue;
                     if (area.Active && (type == EntityType.CombatZone ? handle != area.Zone
                         : !area.Allows(board.GetEntityPosition(handle)))) continue;
+                    if (!narrative.Allows(board.GetEntityPosition(handle))) continue;
                     if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
                     var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
                     if (item == null) continue;
-                    if (handle == local) item.Name = Loc.T("binding.you");
                     item.Position = Position(handle, world, viewers);
                     if (markers.TryGetValue(handle.Handle, out var marker)) QuestMarkers.Apply(item, marker);
-                    if (includeTelegraphs && !item.IsZone)
-                    {
-                        // Match object inspection: native point contacts, with targeting/point fallback footprints.
-                        float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
-                        item.IsHere = contacts.Contains(handle) || item.DistanceTo(origin) <= radius;
-                    }
+                    if (!item.IsZone) item.Footprint = Footprint(handle, type, world);
+                    // Match object inspection: native point contacts, then the copied footprint.
+                    if (includeTelegraphs && !item.IsZone) item.IsHere = contacts.Contains(handle) || item.Contains(origin);
                     if (includeTelegraphs && type == EntityType.CombatZone)
                     {
                         var center = board.GetEntityPosition(handle);
@@ -100,6 +99,10 @@ namespace InkboundAccess.Exploration
                         item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
                     }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
+                    // Units are numbered by UnitNames; other objects free their numbers once gone.
+                    if (type != EntityType.Unit)
+                        item.Name = Combat.IdentityNames.Object(handle, item.Name, world,
+                            other => StillPresent(other, world, local, library));
                     if (type == EntityType.Interactable)
                         item.Name = VotingChoices.Annotate(item.Name, handle,
                             app.GetWorldClientRo().GetWorldStateRo(), local, library);
@@ -144,6 +147,12 @@ namespace InkboundAccess.Exploration
             return true;
         }
 
+        // Units use the targeting radius their hit and range tests use; other objects their blocking collider.
+        internal static ScanFootprint Footprint(EntityHandle handle, EntityType type, WorldState.IReadonly world)
+            => type == EntityType.Unit
+                ? ScanFootprint.Circle(world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat())
+                : ScanFootprint.Collider(world, handle);
+
         private static Vector3 Position(EntityHandle handle, WorldState.IReadonly world, AppViewersDB.IReadonly viewers)
         {
             if (viewers.TryGetViewer<IDataViewerEntityTransform>(handle, out var viewer) && viewer.GetGameObject != null)
@@ -151,7 +160,7 @@ namespace InkboundAccess.Exploration
             return world.GetWorldBoardDBRo().GetEntityPosition(handle).FixVec2ToVector3();
         }
 
-        private static T GetData<T>(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library) where T : class
+        internal static T GetData<T>(EntityHandle handle, WorldState.IReadonly world, AssetLibrary library) where T : class
         {
             if (world.GetScriptableObjectDBRo().TryGetGuid(handle, out string id) && library.TryGetData<T>(id, out var data, false))
                 return data;
@@ -184,23 +193,16 @@ namespace InkboundAccess.Exploration
                         item.Nodes.Add(unit.IsCombatZoneBlight ? "combat.blight" : "combat.ground");
                     else
                     {
-                        item.Nodes.Add(player ? "units.players"
+                        item.Nodes.Add(player ? "units.allies"
                             : units.GetTeam(handle).HasFlag(Team.Enemy) ? "units.enemies" : "units.characters");
                     }
                     break;
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
-                    // Check all authored states so a Sea Breach choice stays hidden after it is used.
-                    if (interactable.TryGetInteractionStateMachine(out var interaction, false)
-                        && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
-                        && !interaction.GetStates().Exists(entry => entry.CanInteract())) return null;
+                    if (InteractableUsedUp(handle, interactable, world, local)) return null;
                     if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
-                    // Resolve native per-player state, rather than treating a retained mesh as
-                    // an available interaction. Open passages are handled separately above.
                     bool hasState = InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
                         world.GetInteractableDBRo(), out var machine, out var state);
-                    if (hasState && machine.TryGetStateWrapper(state, out var wrapper, false)
-                        && InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())) return null;
                     ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
                     if (hasState && interactable.HasCurrencyCost() && machine.ShouldShowCost(state))
                         item.Description = Message.Join("\n", Message.Raw(InteractableCost(interactable)),
@@ -237,11 +239,32 @@ namespace InkboundAccess.Exploration
                 case EntityType.Totem:
                     if (!world.GetTotemDBRo().TryGetTotemDataGuid(handle, out var totemId)
                         || !library.TryGetData<Data.TotemData>(totemId, out var totem, false)) return null;
+                {
                     item.Name = WorldObjectNames.Totem(totem);
+                    string native;
                     using (UnitEntityLocalizationContext.GetFromPool(local, local, DamagePreviewType.TotemState, library, world, out var totemContext))
-                        item.Description = GameText.Format(totem?.DescriptionKey, totemContext);
-                    item.Nodes.Add("combat.totems");
+                        native = GameText.Format(totem?.DescriptionKey, totemContext);
+                    // Totems sit with their creator's side: the shared aura range first, then each
+                    // active aura and who it currently affects.
+                    var combatUnits = world.GetUnitCombatDBRo();
+                    bool owned = world.GetTotemDBRo().TryGetCreatorUnitHandle(handle, out var creator) && combatUnits.GetHasEntity(creator);
+                    var parts = new List<Message>();
+                    if (owned)
+                    {
+                        var auras = new List<Combat.AuraZones.Zone>(Combat.AuraZones.Active(world, handle, creator, totem));
+                        if (auras.Count > 0) parts.Add(Message.Raw(Loc.T("scanner.totem_aura_range", new { radius = totem.AuraRange.ToFloat().ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) })));
+                        foreach (var aura in auras)
+                        {
+                            parts.Add(Message.Raw(GameText.Key(aura.Aura.NameKey)));
+                            parts.Add(Message.Raw(Combat.ZoneDetails.Affecting(world, target => Combat.AuraZones.Affects(aura, target, world))));
+                        }
+                    }
+                    parts.Add(Message.MaybeRaw(native));
+                    item.Description = Message.Join("\n", parts.ToArray()).Resolve();
+                    bool enemy = owned && TeamAlignmentHelper.GetTeamAlignment(combatUnits.GetTeam(creator), combatUnits.GetTeam(local)) == TeamAlignment.Opponent;
+                    item.Nodes.Add(enemy ? "units.enemies" : "units.allies");
                     break;
+                }
                 case EntityType.CombatZone:
                     // An area entry, not an interactable. Do not expose future enemy waves or rewards.
                     // Finished zones can retain their viewer/root. Keep initial and active zones,
@@ -253,6 +276,69 @@ namespace InkboundAccess.Exploration
                     break;
             }
             return item;
+        }
+
+        // Whether an object still exists for numbering. Mirrors Build's removal rules only;
+        // temporary hiding (combat area, hidden for combat, out of view) keeps its number.
+        internal static bool StillPresent(EntityHandle handle, WorldState.IReadonly world, EntityHandle local, AssetLibrary library)
+        {
+            try
+            {
+                if (!world.GetWorldBoardDBRo().GetHasEntity(handle)) return false;
+                switch (world.GetEntityDBRo().GetEntityType(handle, false))
+                {
+                    case EntityType.Interactable:
+                        return InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var data)
+                            && !InteractableUsedUp(handle, data, world, local);
+                    case EntityType.Loot:
+                        return Application != null && LootFilterHelper.ShouldLootBeVisibleToPlayer(local, handle,
+                            Application.GetWorldClientRo().GetWorldEngineRo(), world, library);
+                    case EntityType.Pickup:
+                        return !(world.GetPickupDBRo().TryGetIsRemoved(handle, out bool removed) && removed);
+                    case EntityType.CombatZone:
+                        return !CombatZoneDBHelper.IsCombatFinished(handle, world.GetCombatZoneDBRo());
+                    default:
+                        return true;
+                }
+            }
+            catch (Exception e)
+            {
+                if (LoggedFailures.Add(handle.Handle)) Plugin.Log.LogError($"[scanner:present {handle}] {e}");
+                return true;
+            }
+        }
+
+        private static bool InteractableUsedUp(EntityHandle handle, Data.InteractableData interactable,
+            WorldState.IReadonly world, EntityHandle local)
+        {
+            // Check all authored states so a Sea Breach choice stays hidden after it is used.
+            if (interactable.TryGetInteractionStateMachine(out var interaction, false)
+                && interaction.GetStates().Exists(entry => entry.IsAvailableForEventChoice())
+                && !interaction.GetStates().Exists(entry => entry.CanInteract())) return true;
+            // Resolve native per-player state, rather than treating a retained mesh as
+            // an available interaction. Open passages are handled separately.
+            return InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
+                    world.GetInteractableDBRo(), out var machine, out var state)
+                && machine.TryGetStateWrapper(state, out var wrapper, false)
+                && (InteractableLifecycle.IsSpent(machine.name, wrapper.GetState().GetStateName(), wrapper.CanInteract())
+                    || IsFinalState(machine, wrapper));
+        }
+
+        // A non-interactable state the machine enters through a transition and never leaves,
+        // such as an opened Stylish Treasure or a used healing fountain. States without incoming
+        // transitions (portal, run entrance and purchase states) are set directly by the game
+        // and may be temporary, so they are not treated as used up.
+        private static bool IsFinalState(Data.InteractionStateMachine machine, Data.InteractionStateWrapper wrapper)
+        {
+            if (wrapper.CanInteract()) return false;
+            var state = wrapper.GetHandle();
+            bool entered = false;
+            foreach (var transition in machine.transitions)
+            {
+                if (transition.GetStateHandleFrom().Equals(state)) return false;
+                if (transition.GetStateHandleTo().Equals(state)) entered = true;
+            }
+            return entered;
         }
 
         internal static string DescribeItem(EntityHandle handle, Data.IItemable item, EntityHandle local,
@@ -304,7 +390,9 @@ namespace InkboundAccess.Exploration
             if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(data.Guid, out var key))
                 item.Name = Loc.T(key);
             if (string.IsNullOrWhiteSpace(item.Name)) item.Name = GameText.Key(vote?.Stage?.NameKey);
-            return item.Name;
+            var local = Application?.GetNetworkRo().LocalEntityHandleInWorld ?? default;
+            return Combat.IdentityNames.Object(handle, item.Name, world,
+                other => StillPresent(other, world, local, library));
         }
 
         private static void ReadInteractableText(EntityHandle handle, Data.InteractableData data,
@@ -382,18 +470,50 @@ namespace InkboundAccess.Exploration
                 _npcLibrary = library;
             }
             if (CharacterInteractables.Contains(data.Guid)) nodes.Add("units.characters");
-            if (data.IsSegmentPortal || data.StageToTransitionTo != null) nodes.Add("travel.portals");
+            bool hasMachine = data.TryGetInteractionStateMachine(out var machine, false);
+            // Narrative area exits (Leave) return to the previous stage without a stage reference.
+            if (data.IsSegmentPortal || data.StageToTransitionTo != null
+                || (hasMachine && HasCommand(machine, SequencingEventCommand.ForInstigatorClient_ExitNarrativeStage)))
+                nodes.Add("travel.portals");
             if (data.TryGetMerchantData(out var merchant)) nodes.Add("items.merchants");
             if (data.EquipmentModificationActionWrappers.Count > 0) nodes.Add("items.modifications");
             if (data.ItemDraftData != null) nodes.Add("items.vestiges");
             if (data.PassiveUpgradeDraftData != null) nodes.Add("items.stats");
             if (data.AbilityDraftData != null || data.AbilityUpgradeDraftData != null || data.AbilityAscensionDraftData != null)
                 nodes.Add("items.bindings");
-            if (data.GetExclusiveLootTableData() != null || data.GetSharedLootTableData() != null) nodes.Add("items.chests");
-            if (data.TryGetInteractionStateMachine(out var machine, false) && machine.IsVotingChoice()
+            // The Stylish Treasure grants a cosmetic vault reward instead of rolling a loot table.
+            if (data.GetExclusiveLootTableData() != null || data.GetSharedLootTableData() != null
+                || (hasMachine && HasCommand(machine, SequencingEventCommand.ForInstigatorClient_GrantCosmeticVaultReward)))
+                nodes.Add("items.chests");
+            if (hasMachine && machine.IsVotingChoice()
                 && !nodes.Contains("travel.portals")) nodes.Add("travel.choices");
             if (AuthoredCategories.TryGetValue(data.Guid, out string authored) && !nodes.Contains(authored)) nodes.Add(authored);
-            if (nodes.Count == 0) nodes.Add("environment.other");
+            if (nodes.Count > 0) return;
+            // Environment holds only objects the player cannot interact with (hub scenery,
+            // cinematics). Remaining interactables are NPCs or services.
+            if (!hasMachine || !IsPlayerInteractable(machine)) nodes.Add("environment.other");
+            else nodes.Add(data.IsNpcInteractable ? "units.characters" : "items.services");
+        }
+
+        // Whether the player can trigger the machine: a player input or collision transition
+        // leaving a state the authored machine marks interactable.
+        private static bool IsPlayerInteractable(Data.InteractionStateMachine machine)
+        {
+            foreach (var transition in machine.transitions)
+            {
+                var trigger = transition.GetTriggerSource();
+                if ((trigger == InteractionStateTransitionTrigger.PlayerInput || trigger == InteractionStateTransitionTrigger.PlayerCollision)
+                    && machine.CanInteractInState(transition.GetStateHandleFrom())) return true;
+            }
+            return false;
+        }
+
+        private static bool HasCommand(Data.InteractionStateMachine machine, SequencingEventCommand command)
+        {
+            foreach (var transition in machine.transitions)
+                foreach (var sequencing in transition.GetSequencingEvents())
+                    if (sequencing != null && sequencing.GetCommand() == command) return true;
+            return false;
         }
     }
 

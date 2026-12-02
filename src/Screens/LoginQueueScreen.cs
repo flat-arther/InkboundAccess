@@ -75,7 +75,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.LoginQueueScreen), "OnRegisterVisual")]
-        private static void Register(LoginQueueScreenVisual visual) => Guard(() => Build(visual));
+        internal static void Register(LoginQueueScreenVisual visual) => Guard(() => Build(visual));
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.LoginQueueScreen), "OnUnRegisterVisual")]
         private static void Unregister() => Guard(Shutdown);

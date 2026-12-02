@@ -1,0 +1,741 @@
+{
+ "comment": "Text of the credits video (Credits.mp4), transcribed and verified against its frames. Each cue is spoken when its line reaches the screen centre, in seconds from the start of playback. Lines within a cue are separated by newlines.",
+ "cues": [
+  {
+   "time": 1.0,
+   "text": "shiny shoe"
+  },
+  {
+   "time": 5.5,
+   "text": "Animation\nGriffin Coleman\nLee Greenwood"
+  },
+  {
+   "time": 11.0,
+   "text": "Art\nGenevive Bega\nLoy Bouttamy\nBrandon Garman\nYujin Kiem\nWilliam Smith"
+  },
+  {
+   "time": 17.0,
+   "text": "Community Management\nCamille Baumann-Jaeger"
+  },
+  {
+   "time": 23.5,
+   "text": "Design\nAlbert Antero\nAndrew Krausnick\nColin Krausnick\nBrendan Rafeld"
+  },
+  {
+   "time": 29.5,
+   "text": "HR/Office Management\nMio Cooke"
+  },
+  {
+   "time": 35.0,
+   "text": "Production\nMark Cooke"
+  },
+  {
+   "time": 41.5,
+   "text": "Programmers\nMuhammad Abdul-Rahim\nBrian Cronin\nTyran Daley\nMerlyn Morgan-Graham\nOwen Lockett\nMatthew Russell\nBrian Sowers\nSteve Thoms"
+  },
+  {
+   "time": 47.5,
+   "text": "Music and Sound Design\nJordan Chin"
+  },
+  {
+   "time": 53.8,
+   "text": "Writing"
+  },
+  {
+   "time": 54.67,
+   "text": "Brendan Rafeld"
+  },
+  {
+   "time": 55.53,
+   "text": "Cast"
+  },
+  {
+   "time": 56.48,
+   "text": "The Captive\nDaniel Amerman"
+  },
+  {
+   "time": 57.05,
+   "text": "The Stigmatist\nKeaver Brenai"
+  },
+  {
+   "time": 57.62,
+   "text": "The Gardener\nDB Cooper"
+  },
+  {
+   "time": 58.19,
+   "text": "The Troubadour\nDarby Cupit"
+  },
+  {
+   "time": 58.76,
+   "text": "The Counselor\nCourtney Hogg"
+  },
+  {
+   "time": 59.33,
+   "text": "The Underborn\nAmanda Hufford"
+  },
+  {
+   "time": 59.9,
+   "text": "The Gatekeeper\nDave Luukkonen"
+  },
+  {
+   "time": 60.47,
+   "text": "The Chronicler\nEd Mace"
+  },
+  {
+   "time": 61.04,
+   "text": "Nib, Bin, The Carver\nJared Martzell"
+  },
+  {
+   "time": 61.61,
+   "text": "The Tinkerer, The Spooler\nBruce Miles"
+  },
+  {
+   "time": 62.18,
+   "text": "The Narrator, The Abstract\nShogo Miyakita"
+  },
+  {
+   "time": 62.75,
+   "text": "The Scribe, Ohm\nKevin Powe"
+  },
+  {
+   "time": 65.45,
+   "text": "Additional Animation & Rigging"
+  },
+  {
+   "time": 66.43,
+   "text": "Javid Ali"
+  },
+  {
+   "time": 67.0,
+   "text": "James Gross"
+  },
+  {
+   "time": 67.57,
+   "text": "David LeVecchio"
+  },
+  {
+   "time": 68.14,
+   "text": "Aaron Tzeng"
+  },
+  {
+   "time": 70.88,
+   "text": "Additional Concept and Modelers"
+  },
+  {
+   "time": 71.91,
+   "text": "Luke Banke"
+  },
+  {
+   "time": 72.48,
+   "text": "Taylor Bray"
+  },
+  {
+   "time": 73.05,
+   "text": "Kaja Berry"
+  },
+  {
+   "time": 73.62,
+   "text": "Hung Bui"
+  },
+  {
+   "time": 74.19,
+   "text": "Daniel Sarmiento Chuquisengo"
+  },
+  {
+   "time": 74.76,
+   "text": "Stephanie Coleman"
+  },
+  {
+   "time": 75.33,
+   "text": "Leonardo Dionisi"
+  },
+  {
+   "time": 75.9,
+   "text": "Mitchell Dixon"
+  },
+  {
+   "time": 76.47,
+   "text": "Cassidy Elem"
+  },
+  {
+   "time": 77.04,
+   "text": "Jason Felix"
+  },
+  {
+   "time": 77.61,
+   "text": "Kelly Johnson"
+  },
+  {
+   "time": 78.18,
+   "text": "Aubrey Kim"
+  },
+  {
+   "time": 78.75,
+   "text": "Aaron Lovett"
+  },
+  {
+   "time": 79.32,
+   "text": "Nathan Mullhollen"
+  },
+  {
+   "time": 79.89,
+   "text": "Mary Ngai"
+  },
+  {
+   "time": 80.46,
+   "text": "Kai Oliver"
+  },
+  {
+   "time": 81.03,
+   "text": "Steven Snow"
+  },
+  {
+   "time": 81.6,
+   "text": "Ina Tomecek"
+  },
+  {
+   "time": 82.17,
+   "text": "Timothy Williams"
+  },
+  {
+   "time": 84.03,
+   "text": "Additional Voiceover Editing"
+  },
+  {
+   "time": 85.04,
+   "text": "Joshua “Joe Sua” Matthews"
+  },
+  {
+   "time": 85.61,
+   "text": "Fabian \"Fogheart\" Measures"
+  },
+  {
+   "time": 86.18,
+   "text": "Tiago Rodrigues"
+  },
+  {
+   "time": 89.46,
+   "text": "Localization"
+  },
+  {
+   "time": 90.49,
+   "text": "Mio Cooke"
+  },
+  {
+   "time": 91.06,
+   "text": "Bihyu Lin"
+  },
+  {
+   "time": 92.26,
+   "text": "Lionbridge Games"
+  },
+  {
+   "time": 93.17,
+   "text": "Business Development Director\nLukasz Dorosz"
+  },
+  {
+   "time": 94.52,
+   "text": "Localization (Barcelona)"
+  },
+  {
+   "time": 95.32,
+   "text": "Site Manager\nIina Sainio"
+  },
+  {
+   "time": 95.89,
+   "text": "Program Manager\nEnrique García Treviño"
+  },
+  {
+   "time": 97.12,
+   "text": "Translation Team"
+  },
+  {
+   "time": 98.03,
+   "text": "French\nCécile Gindrat"
+  },
+  {
+   "time": 98.6,
+   "text": "Julien Schroiff"
+  },
+  {
+   "time": 99.17,
+   "text": "Nouria Yanaouri"
+  },
+  {
+   "time": 100.31,
+   "text": "German\nPhilipp Techen"
+  },
+  {
+   "time": 100.88,
+   "text": "Jan Truper"
+  },
+  {
+   "time": 101.45,
+   "text": "Isabelle Lange"
+  },
+  {
+   "time": 102.59,
+   "text": "Japanese\nGo Endo"
+  },
+  {
+   "time": 103.16,
+   "text": "Mai Otsuki"
+  },
+  {
+   "time": 104.3,
+   "text": "Chinese (Simplified)\nMa Yangyang"
+  },
+  {
+   "time": 104.87,
+   "text": "MZQi"
+  },
+  {
+   "time": 105.44,
+   "text": "Cuinan"
+  },
+  {
+   "time": 106.76,
+   "text": "Linguistic Coordinators"
+  },
+  {
+   "time": 107.69,
+   "text": "French\nThibauld Martin"
+  },
+  {
+   "time": 108.26,
+   "text": "German\nKathrin Wallwitz"
+  },
+  {
+   "time": 108.83,
+   "text": "Japanese\nKei Matsumoto"
+  },
+  {
+   "time": 109.4,
+   "text": "Chinese (Simplified)\nZhang Wanying"
+  },
+  {
+   "time": 113.1,
+   "text": "Tara Bruno PR"
+  },
+  {
+   "time": 114.24,
+   "text": "Tara Bruno"
+  },
+  {
+   "time": 114.81,
+   "text": "Jeff Cork"
+  },
+  {
+   "time": 115.38,
+   "text": "Tom Green"
+  },
+  {
+   "time": 117.87,
+   "text": "Special Thanks"
+  },
+  {
+   "time": 118.88,
+   "text": "France Bega\nCarlene Krausnick"
+  },
+  {
+   "time": 119.45,
+   "text": "The Bouttamy Family\nJacob Pernell"
+  },
+  {
+   "time": 120.02,
+   "text": "Jack Blanchard\nBetsey Rafeld"
+  },
+  {
+   "time": 120.59,
+   "text": "Eric Grossman\nMike and Cindy Rafeld"
+  },
+  {
+   "time": 121.16,
+   "text": "Lauren Chin\nPhil Song"
+  },
+  {
+   "time": 121.73,
+   "text": "Matthew Cook\nBeth and Kady Thoms"
+  },
+  {
+   "time": 122.3,
+   "text": "Anne Cooke\nVeronica Tawdul"
+  },
+  {
+   "time": 122.87,
+   "text": "Emma Cooke\nLisel Anne Valdez"
+  },
+  {
+   "time": 123.44,
+   "text": "Andrew Grant\nLauren Warner"
+  },
+  {
+   "time": 124.54,
+   "text": "Trailer Farm\nYotta Studios"
+  },
+  {
+   "time": 126.86,
+   "text": "Beta Testers"
+  },
+  {
+   "time": 127.79,
+   "text": "Ajcannon\nMissingPlatypus"
+  },
+  {
+   "time": 128.25,
+   "text": "Alexander \"Amphidsf\" Gross\nNeoshine"
+  },
+  {
+   "time": 128.7,
+   "text": "axolotunes\nPål \"risbolla\" Ravna"
+  },
+  {
+   "time": 129.16,
+   "text": "Bruce \"KnightOwl\" Hampton\nPips"
+  },
+  {
+   "time": 129.61,
+   "text": "Cinnamon\nRawsome"
+  },
+  {
+   "time": 130.07,
+   "text": "CoDRaZieL\nRisen"
+  },
+  {
+   "time": 130.52,
+   "text": "Cody \"RisingDusk\" Thompson\nRodrick \"Ermong\" Barrow II"
+  },
+  {
+   "time": 130.97,
+   "text": "Damien \"Devox\" Gagnon\nRratvar"
+  },
+  {
+   "time": 131.43,
+   "text": "Daniel \"Mumzy\" Robinson\nShadowKing"
+  },
+  {
+   "time": 131.88,
+   "text": "Danwulfe\nShaheen Rabiee"
+  },
+  {
+   "time": 132.34,
+   "text": "Davlin \"Twonky\" Stoy\nShaun \"FluxPoint\" Ramsey"
+  },
+  {
+   "time": 132.79,
+   "text": "Dibby\nSirLiveAlot"
+  },
+  {
+   "time": 133.25,
+   "text": "Karnivool\nSora \"Plushpet\" Hikari"
+  },
+  {
+   "time": 133.7,
+   "text": "Keith aka KgtheJerk\nSybilznBitz"
+  },
+  {
+   "time": 134.16,
+   "text": "Kitru\nThe_Killer_Tomato"
+  },
+  {
+   "time": 134.61,
+   "text": "Leto\nTwinTea"
+  },
+  {
+   "time": 135.07,
+   "text": "Maxwell \"Maxx Saigen\" Skenandore\nTyler \"Shadarlogoth\" Johnson"
+  },
+  {
+   "time": 135.52,
+   "text": "Michael \"bubbles\" Worcester\nWiffle"
+  },
+  {
+   "time": 135.98,
+   "text": "Mimii Le Gentil\nXtraSonic"
+  },
+  {
+   "time": 136.93,
+   "text": "Adri\nGreatNate\nPoseidon"
+  },
+  {
+   "time": 137.37,
+   "text": "Aeryxz\ngruffgorilla\npowerlink"
+  },
+  {
+   "time": 137.81,
+   "text": "Ai\nGuardianAngelz\nPrimerDimer"
+  },
+  {
+   "time": 138.24,
+   "text": "Alexandre \"Newguy12354\" B. Dufour\nGuinness\nPyrowyrmPata"
+  },
+  {
+   "time": 138.68,
+   "text": "Alla\nharb\nPyrrhicSilva"
+  },
+  {
+   "time": 139.12,
+   "text": "Amarizine\nHarness\nRaven"
+  },
+  {
+   "time": 139.56,
+   "text": "Amor\nHeliosAflame\nResolve"
+  },
+  {
+   "time": 139.99,
+   "text": "Apostle of Ruin\nHerba\nroningick"
+  },
+  {
+   "time": 140.43,
+   "text": "arctic_mists\nHi_Voltg3\nRory “gazgod” Swanson"
+  },
+  {
+   "time": 140.87,
+   "text": "ArmBandito\nhoplitejoe\nRyan"
+  },
+  {
+   "time": 141.31,
+   "text": "Artrindupinga\nhoplos1337\nSad"
+  },
+  {
+   "time": 141.74,
+   "text": "Ashiaka\nItzVince\nSarcasticSalamander"
+  },
+  {
+   "time": 142.18,
+   "text": "Avarus\nJack\nSate"
+  },
+  {
+   "time": 142.62,
+   "text": "Axel \"Proqed\" Fransson\nJao/Jesp\nschild"
+  },
+  {
+   "time": 143.06,
+   "text": "Bitdragon\njasdoyle\nScorned"
+  },
+  {
+   "time": 143.49,
+   "text": "Blaeed\nJason Votava\nshadonda"
+  },
+  {
+   "time": 143.93,
+   "text": "Blastmcptalex\nJohnDeJordy\nShadowOfGlass"
+  },
+  {
+   "time": 144.37,
+   "text": "blaze2201\nJon \"Mussol\" Cornu\nShunpoSkill"
+  },
+  {
+   "time": 144.81,
+   "text": "BlueFox\nJonathon .M .Safin\nSinbu"
+  },
+  {
+   "time": 145.24,
+   "text": "Bob.\nK-Roc\nSinOosh"
+  },
+  {
+   "time": 145.68,
+   "text": "BrItneY\nKalaina\nSisGibbon2"
+  },
+  {
+   "time": 146.12,
+   "text": "brunifede\nKay\nSix"
+  },
+  {
+   "time": 146.56,
+   "text": "Bryan AKA Althor\nkayzeno\nslaybegun"
+  },
+  {
+   "time": 147.0,
+   "text": "Bunger\nKeleas\nSnuggy Serian"
+  },
+  {
+   "time": 147.43,
+   "text": "Bzdura\nKelhsy Bladesong\nSolitaun"
+  },
+  {
+   "time": 147.87,
+   "text": "Capi\nKhlydo\nSonOfAVondruke"
+  },
+  {
+   "time": 148.31,
+   "text": "Cathal\nkindath\nsorfid"
+  },
+  {
+   "time": 148.75,
+   "text": "Cerebrawl\nKingkarate1\nSoySauceChicken"
+  },
+  {
+   "time": 149.18,
+   "text": "ChrisG\nKubsonoX (Princess of Friendship)\nSquidPoeQuo"
+  },
+  {
+   "time": 149.62,
+   "text": "ChroniclerDelta\nkubus\nStave"
+  },
+  {
+   "time": 150.06,
+   "text": "Chumm\nlaz0r_viking\nstealthy_ngtz"
+  },
+  {
+   "time": 150.5,
+   "text": "ciarán\nLazy Nox\nStimar31"
+  },
+  {
+   "time": 150.93,
+   "text": "Conan The Librarian\nLevi\nStonevulture"
+  },
+  {
+   "time": 151.37,
+   "text": "countcyrillus\nLinya\nsujak89"
+  },
+  {
+   "time": 151.81,
+   "text": "Cranberry\nLogan Riley\nswishie"
+  },
+  {
+   "time": 152.25,
+   "text": "CroutonJones\nLoginError\nTaban"
+  },
+  {
+   "time": 152.68,
+   "text": "CZ\nLokken\nTaco"
+  },
+  {
+   "time": 153.12,
+   "text": "Czmag\nLurker\nThaewyn"
+  },
+  {
+   "time": 153.56,
+   "text": "Dabor\nLZFX\nThanatos168"
+  },
+  {
+   "time": 154.0,
+   "text": "Daeman\nMadi Simpson\nThat Guy Called Max"
+  },
+  {
+   "time": 154.43,
+   "text": "Darkwalker\nMagerBlutooth\nTheAntiCampter"
+  },
+  {
+   "time": 154.87,
+   "text": "Dashstart\nMalloc\ntia"
+  },
+  {
+   "time": 155.31,
+   "text": "Datagne\nmanygooses\nTiaF"
+  },
+  {
+   "time": 155.75,
+   "text": "Dave Grier\nMaru\nTigerNet"
+  },
+  {
+   "time": 156.19,
+   "text": "deee\nMegaManRocks\nTMRodrigues"
+  },
+  {
+   "time": 156.62,
+   "text": "Delano\nMiyokari\ntonehack"
+  },
+  {
+   "time": 157.06,
+   "text": "DireAvenger20\nMonkeychow01\nTraintruction"
+  },
+  {
+   "time": 157.5,
+   "text": "DJF1107\nMonkeygogobeans\nTrickapotamus"
+  },
+  {
+   "time": 157.94,
+   "text": "dodofish\nMythmast3r\nUltisol"
+  },
+  {
+   "time": 158.37,
+   "text": "DoubleSummon\nNaucitos\nUnbeared"
+  },
+  {
+   "time": 158.81,
+   "text": "Dragik\nNauk\nUncertaintyCrossing"
+  },
+  {
+   "time": 159.25,
+   "text": "Ekallo\nNickesty\nVelorath"
+  },
+  {
+   "time": 159.69,
+   "text": "Emergency Rations\nNicolai Diegmann (Bossfightmedia)\nviperesque"
+  },
+  {
+   "time": 160.12,
+   "text": "Empathic\nNiklas \"Tomagathericon\" Bickel\nVladimir Lemon"
+  },
+  {
+   "time": 160.56,
+   "text": "Emperor_Blaze\nNisage\nVoxt"
+  },
+  {
+   "time": 161.0,
+   "text": "Ernest \"Erixen\" Lycett\nNowaki\nvoyix"
+  },
+  {
+   "time": 161.44,
+   "text": "FFEDCO\nNull Pointer\nVuhra"
+  },
+  {
+   "time": 161.87,
+   "text": "flamingaxe7\nnyquil\nWarrickB"
+  },
+  {
+   "time": 162.31,
+   "text": "fouxdufafa\nofficialysixxy\nWasin \"Ikkisen\" Pinsook"
+  },
+  {
+   "time": 162.75,
+   "text": "fozmonot\nOhaiguisy\nWhizzblaarp"
+  },
+  {
+   "time": 163.19,
+   "text": "Fraaz\nonebit\nWurps"
+  },
+  {
+   "time": 163.62,
+   "text": "Fussel\nPacattack25\nxshatterdx"
+  },
+  {
+   "time": 164.06,
+   "text": "Gabriot\nPairrot\nYariazen"
+  },
+  {
+   "time": 164.5,
+   "text": "Ganema\nParmzilla\nYaya Imhof"
+  },
+  {
+   "time": 164.94,
+   "text": "GarrettChan\nPet Pumpkin\nYoshi"
+  },
+  {
+   "time": 165.37,
+   "text": "Goblin\nPet0r\nZeelix"
+  },
+  {
+   "time": 165.81,
+   "text": "Godsplan0178\nPhoeni\nZer0"
+  },
+  {
+   "time": 166.25,
+   "text": "Gozengatta\nPissed Off Ewoks\nZomebit"
+  },
+  {
+   "time": 166.69,
+   "text": "GravityElk\nPolygonal Pants"
+  },
+  {
+   "time": 179.0,
+   "text": "“Back to the Sea”\nWritten by Jordan Chin\nPerformed by Betsey Streeter & Ian Harshman"
+  },
+  {
+   "time": 181.0,
+   "text": "Thanks for playing!"
+  }
+ ]
+}

@@ -23,7 +23,7 @@ namespace InkboundAccess.Screens
         private static readonly Dictionary<string, (string Label, string Value)> FriendStates = new Dictionary<string, (string, string)>();
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PartyInviteScreen), "OnRegisterVisual")]
-        private static void RegisterInvite(PartyInviteScreenVisual visual) => Guard(() =>
+        internal static void RegisterInvite(PartyInviteScreenVisual visual) => Guard(() =>
         {
             _inviteRoot?.RemoveFromParent(destroy: true);
             ClearInvite();
@@ -95,7 +95,7 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < 2; i++)
             {
                 var native = i == 0 ? visual.partiesButton : visual.friendsButton;
-                _inviteTabs.GetPage(i).Enabled = new Dynamic<bool>(() => native != null && native.Button.IsInteractable()
+                _inviteTabs.GetTab(i).Enabled = new Dynamic<bool>(() => native != null && native.Button.IsInteractable()
                     && (native.State == GameUIButton.StateType.Enabled || native.State == GameUIButton.StateType.Activated));
                 _inviteTabs.TabStrip.Children[i].SetFocusSound(() => native.PlayHoverAudio());
             }

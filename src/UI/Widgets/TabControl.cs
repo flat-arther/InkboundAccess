@@ -52,7 +52,7 @@ namespace InkboundAccess.UI.Widgets
             });
             Bind(new InputBinding
             {
-                Id = "NextControl", Key = Key.Tab, Description = "action.next_item",
+                Id = "NextControl", Key = Key.Tab, Description = "action.next_stop", Group = InputBindingGroups.Navigation,
                 Action = e =>
                 {
                     var page = ActivePage;
@@ -61,16 +61,18 @@ namespace InkboundAccess.UI.Widgets
             });
             Bind(new InputBinding
             {
-                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_item",
+                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_stop", Group = InputBindingGroups.Navigation,
                 Action = e =>
                 {
                     var page = ActivePage;
                     if (page != null && page.HasFocus && Manager.SetFocus(_pages[ActiveIndex].Tab)) e.Prevent();
                 },
             });
-            Bind(new InputBinding { Id = "NextPage", Key = Key.Tab, Ctrl = true, Description = "action.next_tab", Action = e => { if (ChangePage(1)) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PreviousPage", Key = Key.Tab, Ctrl = true, Shift = true, Description = "action.previous_tab", Action = e => { if (ChangePage(-1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "NextPage", Key = Key.Tab, Ctrl = true, Description = "action.next_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(1)) e.Prevent(); } });
+            Bind(new InputBinding { Id = "PreviousPage", Key = Key.Tab, Ctrl = true, Shift = true, Description = "action.previous_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(-1)) e.Prevent(); } });
         }
+
+        internal bool CanChangePage() => _pages.Exists(p => p.Page != ActivePage && !p.Page.IsLocallyHidden() && p.Tab.IsEnabled());
 
         public HorizontalList TabStrip { get; }
 
@@ -87,6 +89,9 @@ namespace InkboundAccess.UI.Widgets
         public Widget ActivePage => ActiveIndex >= 0 && ActiveIndex < _pages.Count ? _pages[ActiveIndex].Page : null;
         public Widget GetPage(int index) => index >= 0 && index < _pages.Count ? _pages[index].Page : null;
         public Widget GetPageById(string id) => _pages.Find(p => p.Page.Id == id).Page;
+        /// <summary>The page's tab; set its Enabled to lock selection of that page.</summary>
+        public Tab GetTab(int index) => _pages[index].Tab;
+
         public int GetPageIndex(Widget page) => _pages.FindIndex(p => p.Page == page);
 
         public override bool IsChildVisible(Widget child) => child == TabStrip || child == ActivePage;

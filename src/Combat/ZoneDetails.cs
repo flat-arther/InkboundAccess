@@ -14,7 +14,8 @@ namespace InkboundAccess.Combat
     // Explicit character inspection never moves the cursor or consumes automatic transition state.
     internal static class ZoneDetails
     {
-        internal static string Read()
+        // Position is the character's actual position or the inspection cursor.
+        internal static string Read(FixVec2 position)
         {
             if (!WorldModel.Available || !NavigationCursor.InCombat) return Loc.T("zones.none");
             var app = WorldModel.Application;
@@ -22,14 +23,17 @@ namespace InkboundAccess.Combat
             var world = new WorldState();
             app.WorldClient.GetPredictedWorldStateCopy(world);
             var local = NavigationCursor.Player;
-            var position = world.GetWorldBoardDBRo().GetEntityPosition(local);
+            world.GetWorldBoardDB().SetEntityPosition(local, position);
             var harmful = new List<Message>();
             var helpful = new List<Message>();
             foreach (var threat in ThreatZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle))
             {
                 if (threat.TeamWide || !ThreatZones.Covers(threat, world, local, position)) continue;
+                int band = ThreatZones.DamageBand(threat, world, local, position);
                 harmful.Add(Message.Join("\n",
                     Message.Raw(IncomingThreats.SourceName(threat.Owner, world)),
+                    Message.Raw(band > 0 ? Loc.T("zones.band_position", new {
+                        band, count = threat.Intent.Ability.GetTargetInfo().NumSegments }) : null),
                     Message.Join("\n", HazardBuffers.ThreatLines(threat, world).Select(text => Message.Raw(text)).ToArray())));
             }
             foreach (var aura in AuraZones.Collect(world, local).OrderBy(zone => zone.Owner.Handle).ThenBy(zone => zone.Aura.Guid))
@@ -62,6 +66,9 @@ namespace InkboundAccess.Combat
                 if (!board.GetHasEntity(target) || units.GetIsDead(target) || units.GetIsDespawned(target)
                     || units.IsPreSpawned(target) || units.GetIsUnitSuspended(target)
                     || units.GetCombatZoneEntityHandle(target) != combat) continue;
+                // Ground hazards and blight are units natively, but not anyone an area affects.
+                var data = WorldModel.GetData<ShinyShoe.Ares.SharedSOs.UnitData>(target, world, app.AssetLibrary);
+                if (data != null && (data.IsGroundGunk || data.IsCombatZoneBlight)) continue;
                 if (target != local && (!app.AppViewersDB.TryGetViewer<IDataViewerEntityGeneral>(target, out var viewer)
                     || !WorldModel.IsVisible(viewer))) continue;
                 if (affects(target)) names.Add(Message.Raw(GameBufferSources.PartyName(target, world)));

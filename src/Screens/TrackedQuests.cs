@@ -20,7 +20,7 @@ namespace InkboundAccess.Screens
     {
         private sealed class Entry
         {
-            internal string Id, QuestId, Label, Description;
+            internal string Id, QuestId, Label;
         }
 
         internal static void Initialize()
@@ -36,8 +36,11 @@ namespace InkboundAccess.Screens
                     try
                     {
                         var entries = Collect();
-                        ScreenReader.Say(entries.Count == 0 ? Loc.T("quests.empty")
-                            : Message.Join("\n", entries.Select(entry => Message.Raw(entry.Label)).ToArray()).Resolve());
+                        string objective = ModTutorialScreen.CurrentObjective;
+                        var lines = entries.Select(entry => Message.Raw(entry.Label));
+                        if (!string.IsNullOrEmpty(objective)) lines = new[] { Message.Raw(objective) }.Concat(lines);
+                        var readout = Message.Join("\n", lines.ToArray());
+                        ScreenReader.Say(readout.IsEmpty ? Loc.T("quests.empty") : readout.Resolve());
                     }
                     catch (Exception error) { Plugin.Log.LogError($"[TrackedQuests] {error}"); }
                 },
@@ -69,8 +72,9 @@ namespace InkboundAccess.Screens
                 if (current == null)
                 {
                     description = GameText.Key(info.IsStarted ? data.TurnInObjectiveText : data.PreObjectiveText);
-                    state = Loc.T(info.IsComplete ? "quests.complete" : !info.IsStarted ? "quests.not_started"
-                        : !data.AutoComplete && !string.IsNullOrWhiteSpace(description) ? "quests.turn_in" : "quests.in_progress");
+                    string key = info.IsComplete ? "quests.complete" : !info.IsStarted ? "quests.not_started"
+                        : !data.AutoComplete && !string.IsNullOrWhiteSpace(description) ? "quests.turn_in" : null;
+                    state = key == null ? "" : Loc.T(key);
                 }
                 else
                 {
@@ -83,13 +87,17 @@ namespace InkboundAccess.Screens
                     bool count = composite ? !current.HideCompositveObjectiveCount : sub?.SubObjectiveData.ShowCount == true;
                     description = hidden ? Loc.T("logbook.hidden_objective") : GameText.Key(composite ? current.CompositeObjectiveDescription : sub?.SubObjectiveData.Description);
                     var readout = new QuestProgress(progress, required, blocked, hidden, count);
-                    state = Message.Join("\n", Message.Raw(Loc.T(readout.StatusKey)),
-                        Message.Raw(readout.ShowCount ? Loc.T("quests.progress", new { current = readout.Current, required = readout.Required }) : "")).Resolve();
+                    state = readout.ShowCount ? Loc.T("quests.progress", new { current = readout.Current, required = readout.Required })
+                        : readout.StatusKey == null ? "" : Loc.T(readout.StatusKey);
                 }
-                string name = data.HideDisplayName || (data.Passive && data.UseObjectiveTextIfPassive) ? description : GameText.Key(data.NameKey);
-                if (string.IsNullOrWhiteSpace(name)) name = Loc.T("quests.objective");
+                // Name, then objective, then its count or status. Quests whose native name is hidden
+                // read only their objective, so it is not spoken twice.
+                bool nameless = data.HideDisplayName || (data.Passive && data.UseObjectiveTextIfPassive);
+                string name = nameless ? "" : GameText.Key(data.NameKey);
+                if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(description)) name = Loc.T("quests.objective");
+                if (name == description) description = "";
                 entries.Add(new Entry { Id = "quest:" + data.Guid, QuestId = data.Guid,
-                    Label = Message.Join("\n", Message.Raw(name), Message.Raw(state)).Resolve(), Description = description });
+                    Label = Message.Join("\n", Message.Raw(name), Message.Raw(description), Message.Raw(state)).Resolve() });
             }
             var pending = new List<(ShinyShoe.Ares.SharedSOs.QuestData, EntityHandle)>();
             ObjectivesHelper.CollectPendingItemDraftQuestRewards(player, pending, world, app.AssetLibrary);
@@ -97,6 +105,21 @@ namespace InkboundAccess.Screens
                 entries.Add(new Entry { Id = "reward:" + reward.Item1.Guid + ":" + reward.Item2.Handle, QuestId = reward.Item1.Guid,
                     Label = Message.Join("\n", Message.Raw(GameText.Key(reward.Item1.NameKey)), Message.Raw(Loc.T("quests.reward"))).Resolve() });
             return entries;
+        }
+
+        // Matches the Logbook's Tracked quests list: "Tracked quests, 2 of 5".
+        private static string BranchLabel()
+        {
+            if (!WorldModel.Available) return Loc.T("quests.tracked");
+            var app = WorldModel.Application;
+            var quests = app.WorldClient.GetWorldStateRo().GetQuestDBRo();
+            var player = app.GetNetworkRo().LocalEntityHandle;
+            if (!quests.GetHasEntity(player)) return Loc.T("quests.tracked");
+            var ids = new List<string>();
+            quests.GetAllTrackedQuests(player, ids);
+            int max = app.AssetLibrary.GetOrLoadGlobalGameData().GetMaxTrackedQuests();
+            return max > 0 ? Loc.T("logbook.tracked_quests", new { count = ids.Count, max })
+                : Loc.T("logbook.tracked_quests_unlimited", new { count = ids.Count });
         }
 
         private static Entry Resolve(string id) => Collect().FirstOrDefault(entry => entry.Id == id);
@@ -117,14 +140,18 @@ namespace InkboundAccess.Screens
 
         internal static void Refresh(TreeItem self)
         {
-            var branch = LivePartyBuild.Row(self, "tracked-quests", () => Loc.T("quests.tracked"));
+            var branch = LivePartyBuild.Row(self, "tracked-quests", BranchLabel);
             var entries = Collect();
             var keep = new HashSet<string>();
+            int index = 0;
             foreach (var entry in entries)
             {
                 string id = entry.Id;
-                var row = LivePartyBuild.Row(branch, id, () => Resolve(id)?.Label, () => Resolve(id)?.Description);
+                var row = LivePartyBuild.Row(branch, id, () => Resolve(id)?.Label);
                 keep.Add(row.Id);
+                // Follow the native order when quests are tracked, untracked or rewarded mid-session.
+                if (branch.GetChildIndex(row) != index) branch.ReorderChild(row, index);
+                index++;
                 if (row.GetBinding("OpenQuest") != null) continue;
                 row.Unbind("Activate");
                 row.Bind(new InputBinding

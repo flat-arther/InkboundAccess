@@ -11,7 +11,12 @@ namespace InkboundAccess
     /// Objects become <c>Dictionary&lt;string, object&gt;</c>, arrays <c>List&lt;object&gt;</c>, numbers
     /// <c>double</c>, plus <c>string</c>, <c>bool</c> and <c>null</c>.
     /// </summary>
-    public static class Json
+#if INKBOUND_HOST
+    internal
+#else
+    public
+#endif
+    static class Json
     {
         /// <summary>Parses a whole document. Throws <see cref="FormatException"/> on malformed input.</summary>
         public static object Parse(string text)

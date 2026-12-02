@@ -80,6 +80,10 @@ namespace InkboundAccess.Buffers
             _manager.BindGesture(new InputBinding {
                 Id = "Buffers.Select" + shortcut, Key = ShortcutKeys[shortcut], Alt = true,
                 Phase = InputPhase.Press, AllowRepeat = false, Description = "buffers.select",
+                HelpText = () => shortcut < 3 ? Loc.T("buffers.select." + (BufferSlot)shortcut)
+                    : shortcut == 9 ? Loc.T("buffers.select.Run") : shortcut == 10 ? Loc.T("buffers.select.Chat")
+                    : shortcut == 11 ? Loc.T("buffers.select.Events") : Loc.T("buffers.select_number", new { number = shortcut + 1 }),
+                Available = () => { using (GameBufferSources.BeginRead()) return Collection.HasShortcut(shortcut); },
                 Action = e => {
                     e.Prevent();
                     BufferReadout readout;
@@ -118,6 +122,7 @@ namespace InkboundAccess.Buffers
                     return Array.Empty<string>();
                 var info = widget.GetInfo();
                 return new[] { info.Label, info.Value, info.Description }
+                    .Concat(widget.ReviewDetails?.Invoke() ?? Array.Empty<string>())
                     .SelectMany(text => TextUtil.ReviewSections(text, UIPreferences.ReviewLength?.Value ?? 75)).ToArray();
             });
         }
@@ -159,6 +164,7 @@ namespace InkboundAccess.Buffers
             _manager.BindGesture(new InputBinding
             {
                 Id = "Buffers." + command, Key = key, Alt = true, Description = description,
+                Available = () => { using (GameBufferSources.BeginRead()) return Collection.HasAny(); },
                 Action = e =>
                 {
                     e.Prevent();

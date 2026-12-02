@@ -40,7 +40,7 @@ namespace InkboundAccess.Screens
             _pending = GameButtons.Click(_visual.redeemButton);
         }
 
-        private static void Build(CodeRedeemScreenVisual visual)
+        internal static void Build(CodeRedeemScreenVisual visual)
         {
             Shutdown();
             if (UIManager.Instance == null) return;
@@ -60,8 +60,12 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => GameText.Label(visual.redeemButton)),
             }.Mirror(visual.redeemButton);
+            var close = new Button("redeem:close", () => Guard(Close))
+            {
+                Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
+            }.Mirror(visual.xButton);
             _root = Dialog.Make("redeem", new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
-                new Widget[] { _code }, new[] { redeem });
+                new Widget[] { _code }, new[] { redeem, close });
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using FixedPointy;
 using InkboundAccess.Audio;
@@ -48,12 +49,16 @@ namespace InkboundAccess.Exploration
         private static readonly HazardBed Bed = new HazardBed();
         private static readonly HazardTransitions Transitions = new HazardTransitions();
         private static readonly HashSet<string> Coverage = new HashSet<string>();
+        // Friendly aura coverage at the listening point, and what has already sounded.
+        private static readonly HashSet<string> AuraCoverage = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly SortedSet<string> AuraHeard = new SortedSet<string>(StringComparer.Ordinal);
+        private static bool _auraKnown;
         private static WorldState _bedWorld;
         private static int _bedDamage;
         private static float _nextBedSample, _lastBedUpdate;
         private static ConfigEntry<bool> _enabled, _ground, _bed, _stackedTransitions;
         private static ConfigEntry<HazardAudioMode> _outsideMode, _insideMode;
-        private static ConfigEntry<float> _range, _volume, _nearPeriod, _farPeriod, _bedVolume, _guidanceVolume,
+        private static ConfigEntry<float> _range, _volume, _nearPeriod, _farPeriod, _bedVolume, _outsideGuidanceVolume, _insideGuidanceVolume,
             _exitPeriod, _roundGap, _transitionVolume;
         private static bool _known, _inside, _failed, _active, _pulseActive;
         private static int _cycle;
@@ -73,12 +78,20 @@ namespace InkboundAccess.Exploration
             _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Nearest,
                 new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled. Legacy tone selections use nearest clear point.",
                     new InsideGuidanceModes()));
-            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide sizzle inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
+            _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
             _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
-            _guidanceVolume = Number(config, "GuidanceVolume", 1, 0, 1);
+            // Seed both relative levels from the former shared guidance level, then drop it.
+            var legacyGuidance = config.Bind("Hazard audio", "GuidanceVolume", 1f, "Legacy shared guidance volume.");
+            float guidance = Mathf.Clamp01(legacyGuidance.Value);
+            config.Remove(legacyGuidance.Definition);
+            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", 1, 0, 1);
+            _insideGuidanceVolume = Number(config, "InsideGuidanceVolume", 1, 0, 1);
+            // Only a changed legacy level needs carrying over; defaults stay at full for Reset settings.
+            if (guidance != 1) _outsideGuidanceVolume.Value = _insideGuidanceVolume.Value = guidance;
+            config.Save();
             _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);
@@ -102,13 +115,51 @@ namespace InkboundAccess.Exploration
         private static ConfigEntry<float> Number(ConfigFile config, string key, float value, float min, float max)
             => config.Bind("Hazard audio", key, value, new ConfigDescription(key, new AcceptableValueRange<float>(min, max)));
 
-        internal static string TutorialDescription()
+        // Describe only the sounds that are switched on. Previews follow the text about them.
+        internal static List<Screens.TutorialRow> TutorialRows()
         {
-            if (_enabled?.Value != true) return Loc.T("tutorial.hazard.disabled");
-            return Message.Join("\n",
-                Message.Raw(Loc.T("tutorial.hazard.outside." + _outsideMode.Value)),
-                Message.Raw(Loc.T("tutorial.hazard.inside." + _insideMode.Value)),
-                Message.Raw(Loc.T(_bed.Value ? "tutorial.hazard.bed" : "tutorial.hazard.no_bed"))).Resolve();
+            var rows = new List<Screens.TutorialRow>();
+            var keys = new { hazardToggle = Screens.TutorialText.Binding("HazardAudioToggle") };
+            void Text(string key) => rows.AddRange(Screens.TutorialRow.Text(Loc.T("tutorial.hazard." + key, keys)));
+            void Sound(string id, Func<Screens.PreviewTone[]> tones) => rows.Add(Screens.TutorialRow.Sound(id, tones));
+            void Cue(string id, string cue, Func<float> volume, float pitch = 1) =>
+                Sound(id, () => new[] { new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * volume(), Pitch = pitch } });
+            // North, south, east, then west. Even the buzz finishes within its step at the low south pitch.
+            void Pulses(string id, string cue) => Sound(id, () => Screens.SoundPreview.Sequence(.5f, Directions.Select((direction, i) =>
+                new Screens.PreviewTone { Cue = cue, Volume = .7f * _volume.Value * _insideGuidanceVolume.Value, Pan = Pans[i],
+                    Pitch = (float)Math.Pow(2, direction.Z) })));
+            if (_enabled?.Value != true) { Text("off"); return rows; }
+
+            if (_outsideMode.Value != HazardAudioMode.Disabled)
+            {
+                Text("outside." + _outsideMode.Value);
+                if (_outsideMode.Value == HazardAudioMode.Tones)
+                    Sound("Sizzles", () => Screens.SoundPreview.Sequence(.8f, Tones.Take(4).Select((cue, i) =>
+                        new Screens.PreviewTone { Cue = cue, Volume = _volume.Value * _outsideGuidanceVolume.Value, Pan = Pans[i] })));
+                else Cue("HazardZone", "HazardZone", () => _outsideGuidanceVolume.Value);
+            }
+            if (_bed.Value)
+            {
+                Text(_outsideMode.Value == HazardAudioMode.Tones ? "bed_sizzles" : "bed");
+                Sound("Thrum", () => new[] { 4, 5 }.Select(i => new Screens.PreviewTone
+                {
+                    Cue = Tones[i], Volume = _volume.Value * _bedVolume.Value, Pan = i == 4 ? -.5f : .5f
+                }).ToArray());
+            }
+            if (_insideMode.Value != HazardAudioMode.Disabled)
+            {
+                Text("inside." + _insideMode.Value);
+                Pulses("Pulses", "HazardExitPointer");
+                Text("inside.commit");
+                Pulses("BuzzPulses", "HazardExitCommitWarning");
+            }
+            bool stacked = _stackedTransitions.Value;
+            Text(stacked ? "transitions.stacked" : "transitions.combined");
+            // When stacked, HazardTransitions raises the pitch one step for the first area.
+            Cue("EnterArea", "HazardEnter", () => _transitionVolume.Value, stacked ? (float)Math.Pow(2, 1 / 6.0) : 1);
+            Cue("LeaveArea", "HazardLeave", () => _transitionVolume.Value);
+            Text("notes");
+            return rows;
         }
 
         internal static void Tick()
@@ -137,7 +188,8 @@ namespace InkboundAccess.Exploration
                 _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                 var center = NavigationCursor.AudioCenter;
                 var point = new Point(center.X.ToFloat(), center.Y.ToFloat());
-                Collect(world, local, point);
+                CollectField(world, local, center, Field, _stackedTransitions.Value ? Coverage : null);
+                CollectFriendlyAuras(world, local, center);
                 bool inside = Field.Contains(point);
                 if ((!_known && inside) || (_known && inside != _inside))
                 {
@@ -166,7 +218,7 @@ namespace InkboundAccess.Exploration
                             navigation.OnMesh, navigation.Link);
                         float t = Mathf.Clamp01(distance / _range.Value);
                         gain = (1 - t) * (1 - t);
-                        gain *= _volume.Value * _guidanceVolume.Value;
+                        gain *= _volume.Value * _outsideGuidanceVolume.Value;
                     }
                     SetLoop(i, gain, Pans[i]);
                 }
@@ -183,7 +235,7 @@ namespace InkboundAccess.Exploration
                     double u = Math.Log(1 + distance) / Math.Log(1 + _range.Value);
                     _nextPulse = Time.unscaledTime + Mathf.Lerp(_nearPeriod.Value, Math.Max(_nearPeriod.Value, _farPeriod.Value), (float)u);
                     float gain = (float)(1 / (1 + distance / 3));
-                    Plugin.Audio.SetVolume("HazardZone", gain * _volume.Value * _guidanceVolume.Value);
+                    Plugin.Audio.SetVolume("HazardZone", gain * _volume.Value * _outsideGuidanceVolume.Value);
                     _pulseActive = Plugin.Audio.PlayAt("HazardZone", new Vector3((float)edge.X, 0, (float)edge.Z),
                         new PlaybackOptions { MaxDistance = _range.Value * 2 });
                 }
@@ -246,42 +298,99 @@ namespace InkboundAccess.Exploration
             // The warning's complete premixed buzzer must finish even at the low south pitch.
             _nextPulse = Time.unscaledTime + Math.Max(_exitPeriod.Value, commitWarning ? .22f / pitch + .025f : 0);
             Plugin.Audio.Stop(commitWarning ? "HazardExitPointer" : "HazardExitCommitWarning");
-            Plugin.Audio.SetVolume(cue, .7f * _volume.Value * _guidanceVolume.Value);
+            Plugin.Audio.SetVolume(cue, .7f * _volume.Value * _insideGuidanceVolume.Value);
             _pulseActive = Plugin.Audio.Play(cue, new PlaybackOptions {
                 Pan = (float)(delta.X / length), Pitch = pitch });
         }
 
         private static void PlayTransition()
         {
-            // Let the original 150 ms cues finish rather than cutting off queued notes.
-            if (Plugin.Audio.IsPlaying("HazardEnter") || Plugin.Audio.IsPlaying("HazardLeave")) return;
-            if (!_stackedTransitions.Value || !Transitions.TryNext(Time.unscaledTime, out bool entering, out float pitch)) return;
-            string cue = entering ? "HazardEnter" : "HazardLeave";
-            Plugin.Audio.SetVolume(cue, _volume.Value * _transitionVolume.Value);
-            Plugin.Audio.Play(cue, new PlaybackOptions { Pitch = pitch });
+            // Let the original 150 ms cues and aura chimes finish rather than cutting off queued notes.
+            if (Plugin.Audio.IsPlaying("HazardEnter") || Plugin.Audio.IsPlaying("HazardLeave")
+                || Plugin.Audio.IsPlaying("AuraEnter") || Plugin.Audio.IsPlaying("AuraLeave")) return;
+            if (_stackedTransitions.Value && Transitions.TryNext(Time.unscaledTime, out bool entering, out float pitch))
+            {
+                string cue = entering ? "HazardEnter" : "HazardLeave";
+                Plugin.Audio.SetVolume(cue, _volume.Value * _transitionVolume.Value);
+                Plugin.Audio.Play(cue, new PlaybackOptions { Pitch = pitch });
+                return;
+            }
+            PlayAuraTransition();
         }
 
-        private static void Collect(WorldState.IReadonly world, EntityHandle local, Point point)
+        private static void CollectFriendlyAuras(WorldState.IReadonly world, EntityHandle local, FixVec2 center)
         {
-            Field.Shapes.Clear();
-            Coverage.Clear();
+            AuraCoverage.Clear();
+            // One identity per totem: its auras share one radius and should chime once.
+            foreach (var aura in Combat.AuraZones.Collect(world, local))
+                if (!aura.Hostile && Combat.AuraZones.Covers(aura, local, world, center))
+                    AuraCoverage.Add("totem:" + aura.Owner.Handle);
+            // A fresh context starts silent; only later crossings chime.
+            if (!_auraKnown) { AuraHeard.Clear(); AuraHeard.UnionWith(AuraCoverage); _auraKnown = true; }
+        }
+
+        private static void PlayAuraTransition()
+        {
+            string changed = null;
+            foreach (string key in AuraHeard)
+                if (!AuraCoverage.Contains(key)) { changed = key; break; }
+            bool entering = changed == null;
+            if (entering)
+                foreach (string key in AuraCoverage)
+                    if (!AuraHeard.Contains(key)) { changed = key; break; }
+            if (changed == null) return;
+            if (entering) AuraHeard.Add(changed); else AuraHeard.Remove(changed);
+            string cue = entering ? "AuraEnter" : "AuraLeave";
+            Plugin.Audio.SetVolume(cue, _volume.Value * _transitionVolume.Value);
+            Plugin.Audio.Play(cue);
+        }
+
+        // Shared by the audio and the Space readout, so both describe the same danger union.
+        internal static void CollectField(WorldState.IReadonly world, EntityHandle local, FixVec2 position,
+            HazardField field, HashSet<string> coverage, bool includeBandLayers = false)
+        {
+            field.Clear();
+            coverage?.Clear();
+            var point = new Point(position.X.ToFloat(), position.Y.ToFloat());
+            int group = 0;
+            void Close(int start, string key, Combat.ThreatZones.Zone threat = null)
+            {
+                for (int i = start; i < field.Shapes.Count; i++) field.Groups.Add(group);
+                group++;
+                for (int i = start; coverage != null && i < field.Shapes.Count; i++)
+                    if (field.Shapes[i].Contains(point))
+                    {
+                        int band = threat == null ? 0 : Combat.ThreatZones.DamageBand(threat, world, local, position);
+                        if (band == 0) coverage.Add(key);
+                        else
+                        {
+                            int count = threat.Intent.Ability.GetTargetInfo().NumSegments;
+                            for (int layer = band; layer <= count; layer++)
+                                coverage.Add(Combat.ThreatZones.TransitionKey(threat, layer));
+                        }
+                        break;
+                    }
+            }
             foreach (var threat in Combat.ThreatZones.Collect(world, local))
                 if (!threat.TeamWide && (!threat.Ground || _ground.Value))
                 {
-                    int start = Field.Shapes.Count;
+                    int start = field.Shapes.Count;
                     TelegraphBoundary.AddFootprint(world, threat.Owner, local,
-                        threat.Intent.Ability.GetTargetInfo(), threat.Shape, Field.Shapes);
+                        threat.Intent.Ability.GetTargetInfo(), threat.Shape, field.Shapes);
                     // Expanded footprints can contain several shapes but remain one hazard.
-                    for (int i = start; i < Field.Shapes.Count; i++)
-                        if (Field.Shapes[i].Contains(point)) { Coverage.Add("threat:" + threat.Owner.Handle); break; }
+                    Close(start, "threat:" + threat.Owner.Handle, threat);
+                    if (includeBandLayers && field.Shapes.Count == start + 1)
+                    {
+                        Combat.ThreatZones.AddDamageBandLayers(threat, world, local, field.Shapes[start], field.Shapes);
+                        for (int i = start + 1; i < field.Shapes.Count; i++) field.Groups.Add(group++);
+                    }
                 }
             foreach (var aura in Combat.AuraZones.Collect(world, local))
                 if (aura.Hostile)
                 {
-                    int start = Field.Shapes.Count;
-                    HazardFootprint.Add(aura.Shape, world.GetUnitCombatDBRo().GetTargetingRadius(local).ToFloat(), Field.Shapes);
-                    for (int i = start; i < Field.Shapes.Count; i++)
-                        if (Field.Shapes[i].Contains(point)) { Coverage.Add(aura.Key); break; }
+                    int start = field.Shapes.Count;
+                    HazardFootprint.Add(aura.Shape, world.GetUnitCombatDBRo().GetTargetingRadius(local).ToFloat(), field.Shapes);
+                    Close(start, aura.Key);
                 }
         }
 
@@ -343,10 +452,12 @@ namespace InkboundAccess.Exploration
                 for (int i = 0; i < Tones.Length; i++) { Plugin.Audio.Stop(Tones[i]); Applied[i] = AppliedPitch[i] = -1; }
                 StopPulse();
                 Plugin.Audio.Stop("HazardEnter"); Plugin.Audio.Stop("HazardLeave");
+                Plugin.Audio.Stop("AuraEnter"); Plugin.Audio.Stop("AuraLeave");
                 Plugin.Audio.Stop("TeamThreat");
             }
-            Field.Shapes.Clear(); _known = false; _inside = false; _context = null;
+            Field.Clear(); _known = false; _inside = false; _context = null;
             Coverage.Clear(); Transitions.Clear();
+            AuraCoverage.Clear(); AuraHeard.Clear(); _auraKnown = false;
             Escape.Clear(); _cycle = 0; _nextSearch = 0; _hasNearestExit = false;
             Bed.Update(false, 0, 0); _bedWorld = null; _bedDamage = 0; _nextBedSample = _lastBedUpdate = 0;
             _active = false;

@@ -5,7 +5,7 @@ using System.Text;
 
 namespace InkboundAccess.Diagnostics
 {
-    internal static class DevJson
+    public static class DevJson
     {
         // Only bridge-owned dictionaries, arrays and scalars; no game JSON dependency or reflection.
         public static void Write(StringBuilder builder, object value, int depth = 0)

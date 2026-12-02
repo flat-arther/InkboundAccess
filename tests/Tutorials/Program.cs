@@ -1,302 +1,350 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using InkboundAccess.Tutorials;
 
 internal static class Program
 {
     private static int checks;
     private static void Check(bool value, string reason) { if (!value) throw new Exception(reason); checks++; }
-    private static LessonProgress Start(Lesson step) { var p = new LessonProgress(); p.Move(step); p.Acknowledge(10, 20); return p; }
+    private static LessonProgress At(Lesson step) { var p = new LessonProgress(); p.Move(step); return p; }
+    private static LessonProgress Start(Lesson step) { var p = At(step); p.Practising = true; return p; }
+
     public static void Main()
     {
-        using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        var titles = new System.Collections.Generic.HashSet<string>();
-        foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
-        {
-            var p = new LessonProgress(); p.Move(step);
-            Check(locale.RootElement.TryGetProperty("tutorial.objective." + step, out var objective) && objective.GetString().Length > 0,
-                "Missing review objective: " + step);
-            if (!p.Waiting && !p.Done)
-            {
-                Check(locale.RootElement.TryGetProperty("tutorial.lesson." + step, out var body)
-                    && body.GetString().Split('\n').Count(line => line.Length > 0) > 1,
-                    "Provide separate explanation rows: " + step);
-                if (step != Lesson.Walk && step != Lesson.Equipment)
-                    Check(locale.RootElement.TryGetProperty("tutorial.heading." + step, out var heading) && titles.Add(heading.GetString()),
-                    "Every dialog has a distinct topic title: " + step);
-            }
-            p = Start(step); p.Flags = 3; p.Turn = 7;
-            var restored = LessonProgress.Load(p.Save());
-            if (step == Lesson.ReviewBuffers)
-                Check(restored.Step == Lesson.FinishCombat, "Sequential buffer steps migrate to independent explanation progress");
-            else Check(restored.Save() == p.Save(), "Persist complete scalar progress: " + step);
-        }
-        Check(titles.Count == 11, "Sequential titles include anchor return and rewards and exclude independently triggered review buffers");
-        foreach (var property in locale.RootElement.EnumerateObject().Where(x => x.Name.StartsWith("tutorial.explanation.") && !x.Name.Contains(".screen.")))
-            Check(locale.RootElement.TryGetProperty(property.Name.Replace("tutorial.explanation.", "tutorial.concept_heading."), out _),
-                "Concept explanation has a topic title: " + property.Name);
-        var explanationSource = File.ReadAllText("src/Screens/TutorialExplanations.cs");
-        int argumentStart = explanationSource.IndexOf("new { stats =", StringComparison.Ordinal);
-        var argumentSource = explanationSource.Substring(argumentStart,
-            explanationSource.IndexOf("});", argumentStart, StringComparison.Ordinal) - argumentStart);
-        var argumentNames = System.Text.RegularExpressions.Regex.Matches(argumentSource, @"\b(\w+)\s*=(?!=)")
-            .Select(match => match.Groups[1].Value).ToHashSet();
-        foreach (var property in locale.RootElement.EnumerateObject().Where(x => x.Name.StartsWith("tutorial.explanation.")))
-            foreach (System.Text.RegularExpressions.Match argument in System.Text.RegularExpressions.Regex.Matches(property.Value.GetString(), @"\{(\w+)\}"))
-                Check(argumentNames.Contains(argument.Groups[1].Value), "Explanation control is supplied: " + property.Name + ": " + argument.Value);
-        foreach (string screen in FirstUseTutorials.Screens)
-        {
-            var plan = FirstUseTutorials.Get(screen);
-            var seen = new System.Collections.Generic.HashSet<string>();
-            Check(locale.RootElement.TryGetProperty("tutorial.explanation." + plan.Layout, out var layout)
-                && layout.GetString().Split('\n').Length >= 3, "Screen layout has explanatory rows: " + screen);
-            Check(FirstUseTutorials.Next(screen, seen.Contains) == plan.Layout,
-                "First use opens one combined screen tutorial: " + screen);
-            Check(!System.Text.RegularExpressions.Regex.IsMatch(layout.GetString(), @"does not|doesn't|does not mean|next dialog", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
-                "Screen tutorial uses affirmative explanations: " + screen);
-            if (plan.Concept != null) seen.Add(plan.Concept);
-            Check(FirstUseTutorials.Next(screen, seen.Contains) == plan.Layout,
-                "Legacy concept-only progress still receives the combined screen tutorial: " + screen);
-            seen.Add(plan.Layout);
-            Check(FirstUseTutorials.Next(screen, seen.Contains) == null, "Acknowledgement completes the single screen tutorial: " + screen);
-            if (plan.Concept != null)
-            {
-                seen.Remove(plan.Concept);
-                Check(FirstUseTutorials.Next(screen, seen.Contains) == null,
-                    "Completed layouts stay complete across the format change: " + screen);
-            }
-        }
-        Check(FirstUseTutorials.Next("unknown-screen", key => false) == null, "Unknown screens do not receive fabricated lessons");
-        var knownVestiges = new System.Collections.Generic.HashSet<string> { "vestiges", "screen.upgradedraft.vestiges" };
-        Check(FirstUseTutorials.Next("upgradedraft.augments", knownVestiges.Contains) == "screen.upgradedraft.augments",
-            "A vestige draft cannot acknowledge augment teaching");
-        Check(FirstUseTutorials.Next("upgradedraft.ascensions", knownVestiges.Contains) == "screen.upgradedraft.ascensions",
-            "A shared native draft root cannot skip ascension teaching");
+        CheckLocale();
+        CheckExploration();
+        CheckFirstFight();
+        CheckInterruptions();
+        CheckRemainingPrologue();
+        CheckPersistence();
+        CheckMigration();
+        CheckCatalog();
+        Console.WriteLine("PASS: " + checks + " tutorial progression, migration, catalog and locale checks");
+    }
 
-        var walk = Start(Lesson.Walk);
-        Check(walk.Step == Lesson.FindNpc && !walk.Practising, "Opening movement is explanation-only and immediately introduces the scanner");
-        var movement = Start(Lesson.CombatMovement);
-        Check(movement.CommitLocked && !movement.Observe(new LessonFacts()), "Combat movement waits for its readout, not movement or stopping");
-        Check(!movement.Action("ReadWill"), "An unrelated readout cannot complete movement teaching");
-        Check(movement.Action("ReadMovement") && movement.Step == Lesson.ReturnAnchor && movement.CommitLocked,
-            "Reading movement introduces anchor return and retains the short commit gate");
-        Check(!movement.Observe(new LessonFacts { AtAnchor = true }), "Already standing at the anchor does not replace the requested return action");
-        movement.Acknowledge(0, 0);
-        movement.RequestAnchorReturn();
-        Check(!movement.Observe(new LessonFacts()), "Return request alone is not a confirmed return");
-        movement = LessonProgress.Load(movement.Save());
-        Check(movement.Observe(new LessonFacts { AtAnchor = true }) && movement.Step == Lesson.FindEnemy && !movement.CommitLocked,
-            "Confirmed anchor return survives reload and releases committing actions");
-        var alreadyThere = Start(Lesson.ReturnAnchor);
-        alreadyThere.RequestAnchorReturn();
-        Check(alreadyThere.Observe(new LessonFacts { AtAnchor = true }), "Accepted return while already at the anchor counts without forced walking");
-        var notAcknowledged = new LessonProgress(); notAcknowledged.Move(Lesson.CombatMovement);
-        Check(!notAcknowledged.Action("ReadMovement"), "Movement explanation precedes its required readout");
-        Check(!Start(Lesson.CombatMovement).Observe(new LessonFacts { Played = true }), "An unexpected cast cannot bypass the movement lesson");
-        Check(LessonProgress.Load("4|Walk|1|0|0|0|0").Step == Lesson.FindNpc, "Old acknowledged opening walk exercises stop requiring displacement");
-        Check(!LessonProgress.Load("4|CombatMovement|1|4|0|0|0").Practising, "Old combat movement progress receives the new gate/readout explanation");
-        var npc = Start(Lesson.FindNpc);
-        Check(!npc.Observe(new LessonFacts { SelectedEnemy = true }), "Wrong entity cannot complete NPC selection");
-        Check(npc.Observe(new LessonFacts { SelectedNpc = true }), "Scanner selection completes finding the opening characters");
-        npc = Start(Lesson.FindNpc);
-        Check(npc.Observe(new LessonFacts { NearNpc = true }) && npc.Step == Lesson.ApproachNpc, "Walking directly to the NPC counts");
-        npc = Start(Lesson.ApproachNpc);
-        Check(!npc.Observe(new LessonFacts { NearNpc = true }), "Reaching the NPC is not completing the conversation");
-        Check(npc.Observe(new LessonFacts { OpeningComplete = true }) && npc.Step == Lesson.FindExit && !npc.Practising,
-            "Conversation introduces exits before combat");
-        Check(!npc.Reconcile(false, false, false, false, true), "Finished conversation cannot skip exit guidance");
-        Check(!npc.AppearanceConfirmed, "Conversation completion does not imply appearance confirmation");
-        npc.Acknowledge(0, 0);
-        Check(!npc.Practising, "Exits cannot be acknowledged before appearance is confirmed");
-        npc = LessonProgress.Load(npc.Save());
-        Check(!npc.AppearanceConfirmed, "Reload before confirmation keeps exits pending");
-        npc.ConfirmAppearance();
-        Check(npc.AppearanceConfirmed && !npc.Practising, "Successful appearance confirmation unlocks the pending explanation");
-        npc = LessonProgress.Load(npc.Save());
-        Check(npc.AppearanceConfirmed, "Appearance confirmation persists across reload");
-        npc.Acknowledge(0, 0);
-        npc.ConfirmAppearance();
-        Check(npc.Practising, "Repeated confirmation cannot reopen an acknowledged exits explanation");
-        Check(!npc.Observe(new LessonFacts()), "Acknowledge exit instructions without pretending combat started");
-        Check(npc.Reconcile(true, true, false, false, true) && npc.Step == Lesson.CombatMovement, "Actual combat starts combat teaching");
-        Check(npc.AppearanceConfirmed, "Lesson changes retain confirmed appearance");
-        var resumed = Start(Lesson.FindNpc);
-        Check(resumed.Reconcile(true, true, false, false, false) && resumed.Step == Lesson.CombatMovement, "Resume combat without a departed NPC");
-        var enemy = Start(Lesson.FindEnemy);
-        Check(enemy.EndTurnLocked && !enemy.CommitLocked, "After anchor return, casting and item actions unlock but End turn remains gated");
-        Check(enemy.Observe(new LessonFacts { SelectedEnemy = true }) && enemy.Step == Lesson.Equipment, "Any scanner route to an enemy counts");
-        var equipment = Start(Lesson.Equipment);
-        Check(equipment.Observe(new LessonFacts { Aiming = true }) && equipment.Step == Lesson.Aim, "Any available binding counts");
-        Check(equipment.EndTurnLocked, "Selecting and aiming a binding cannot unlock End turn");
-        var aim = Start(Lesson.Aim);
-        Check(!aim.Observe(new LessonFacts { Aiming = true }), "Updating or invalid aim does not pass preview teaching");
-        Check(aim.Observe(new LessonFacts { Aiming = true, ValidPreview = true }) && aim.Step == Lesson.Cast,
-            "Valid affected-enemy preview leads to commitment explanation without compulsory cancellation");
-        Check(aim.EndTurnLocked, "A valid preview cannot unlock End turn");
-        var cast = Start(Lesson.Cast);
-        Check(!cast.Observe(new LessonFacts { ValidPreview = true }), "Confirmation warning without a real cast does not count");
-        Check(cast.EndTurnLocked, "A confirmation request or cancelled warning retains the End turn gate");
-        Check(cast.Observe(new LessonFacts { Played = true }) && cast.Step == Lesson.EndTurn, "Real local cast advances");
-        Check(!cast.EndTurnLocked && !LessonProgress.Load(cast.Save()).EndTurnLocked,
-            "A confirmed binding play unlocks End turn and stays unlocked across reload");
-        foreach (var step in new[] { Lesson.FindEnemy, Lesson.Equipment, Lesson.Aim })
+    private static void CheckLocale()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
+        var locale = document.RootElement.EnumerateObject().Where(x => x.Name.StartsWith("tutorial."))
+            .ToDictionary(x => x.Name, x => x.Value.GetString());
+        string source = File.ReadAllText("src/Screens/TutorialText.cs").Replace("\r\n", "\n");
+        // Game titles and descriptions replace mod text where they exist.
+        var native = Regex.Matches(source, @"\[""(\w+)""\] = new Native \{([^}]*)\}")
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+        var lessons = Enum.GetValues(typeof(Lesson)).Cast<Lesson>().Where(LessonProgress.HasDialog).Select(x => x.ToString()).ToArray();
+        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(new[] { TutorialCatalog.Welcome, "tabs", "tables" }).ToArray();
+        Check(native.Keys.All(ids.Contains), "Native text belongs to a current tutorial");
+        Check(ids.Distinct().Count() == ids.Length, "Lessons and popups have distinct IDs");
+        foreach (string id in ids)
         {
-            var early = new LessonProgress(); early.Move(step);
-            Check(early.Observe(new LessonFacts { Played = true }) && early.Step == Lesson.EndTurn, "Credit a cast ahead of the script: " + step);
+            bool nativeTitle = native.TryGetValue(id, out var entry) && entry.Contains("Title =");
+            bool nativeText = entry != null && entry.Contains("Text =");
+            Check(nativeTitle != locale.ContainsKey("tutorial.title." + id), "Exactly one title source: " + id);
+            Check(nativeText || locale.ContainsKey("tutorial.text." + id) || id == "hazardaudio", "The dialog is never empty: " + id);
+            Check(nativeTitle == locale.ContainsKey("tutorial.fallback." + id), "Every game title has a fallback: " + id);
+            if (!locale.TryGetValue("tutorial.text." + id, out var text)) continue;
+            Check(text.Split('\n').Length <= 5, "At most five rows: " + id);
+            Check(text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 140, "Dialog stays concise: " + id);
+            Check(text.Split('\n').All(row => row.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 48), "Short rows: " + id);
         }
-        var turn = Start(Lesson.EndTurn); turn.Turn = 9;
-        Check(!turn.Reconcile(true, true, false, false, false), "Cancelled remaining-Will warning cannot end the lesson turn");
-        Check(turn.Reconcile(true, false, false, true, false) && turn.Step == Lesson.EnemyTurn, "Actual end turn waits for enemies");
-        Check(!turn.Reconcile(true, true, false, false, false), "Co-op resume is not a new turn");
-        var missedPhase = Start(Lesson.EndTurn);
-        missedPhase.Turn = 0;
-        Check(!missedPhase.Reconcile(true, true, false, false, false, 0),
-            "Same-turn co-op resumption cannot trigger the orb explanation");
-        missedPhase = LessonProgress.Load(missedPhase.Save());
-        Check(missedPhase.Reconcile(true, true, false, false, false, 1) && missedPhase.Step == Lesson.AwaitOrb,
-            "A turn-number increase recovers the orb handoff when every enemy phase was missed between ticks");
-        Check(missedPhase.Observe(new LessonFacts { OrbAvailable = true }) && missedPhase.Step == Lesson.CollectOrb,
-            "Recovered second-turn handoff opens the orb explanation");
-        var missedEnemy = Start(Lesson.EnemyTurn); missedEnemy.Turn = 0;
-        Check(missedEnemy.Reconcile(true, true, false, false, false, 1) && missedEnemy.Step == Lesson.AwaitOrb,
-            "Saved enemy-phase progress also recovers from authoritative turn identity");
-        Check(turn.Reconcile(true, true, true, false, false) && turn.Step == Lesson.AwaitOrb,
-            "Second player turn proceeds to orb explanation");
-        Check(!turn.Observe(new LessonFacts()), "Wait for the orb to exist before its initial introduction");
-        Check(turn.Observe(new LessonFacts { OrbAvailable = true }) && turn.Step == Lesson.CollectOrb, "A real orb introduces its explanation");
-        Check(!turn.Observe(new LessonFacts()), "Orb explanation waits for acknowledgement, not pickup");
-        turn.Acknowledge(0, 0);
-        Check(turn.Step == Lesson.FinishCombat && turn.Practising, "Continue ends orb explanation without any pickup requirement");
-        Check(!turn.ShouldOfferReview(false, 1), "Orb acknowledgement alone does not trigger buffer teaching");
-        Check(turn.ShouldOfferReview(true, 1), "Aiming on the second turn triggers buffer teaching");
-        Check(turn.ShouldOfferReview(true, 2), "Aiming on a later turn remains eligible");
-        Check(turn.Reconcile(false, false, false, false, false) && turn.Step == Lesson.Rewards && !turn.Practising,
-            "Finishing without picking up the orb introduces rewards before travel guidance");
-        foreach (var interrupted in new[] { Lesson.EnemyTurn, Lesson.AwaitOrb, Lesson.CollectOrb })
+        var listed = new[] { TutorialCatalog.Welcome }.Concat(TutorialCatalog.HelpGroups.SelectMany(group => group.Value)).ToArray();
+        Check(listed.Length == ids.Length && !ids.Except(listed).Any(), "Help lists every tutorial exactly once");
+        Check(TutorialCatalog.HelpGroups[0].Value.SequenceEqual(lessons), "Help lists the prologue in lesson order");
+        foreach (var group in TutorialCatalog.HelpGroups)
+            Check(document.RootElement.TryGetProperty("help.group." + group.Key, out _), "Help group has a name: " + group.Key);
+        foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
+            Check(locale.TryGetValue("tutorial.objective." + step, out var objective) && objective.Length > 0, "Objective exists: " + step);
+        foreach (string key in locale.Keys)
         {
-            var fastFinish = Start(interrupted);
-            Check(fastFinish.Reconcile(false, false, false, false, false) && fastFinish.Step == Lesson.Rewards,
-                "Combat finishing before optional teaching still introduces rewards: " + interrupted);
+            var parts = key.Split('.');
+            if (parts[1] == "text" || parts[1] == "title") Check(ids.Contains(parts[2]), "No text for a removed tutorial: " + key);
+            if (parts[1] == "objective") Check(Enum.TryParse(parts[2], out Lesson _), "No objective for a removed step: " + key);
+            Check(parts[1] != "explanation" && parts[1] != "concept_heading" && parts[1] != "lesson" && parts[1] != "heading",
+                "No text from the previous tutorials: " + key);
         }
-        turn = LessonProgress.Load(turn.Save());
-        Check(turn.Step == Lesson.Rewards && !turn.Practising && !turn.Done,
-            "Unacknowledged reward teaching survives reload without skipping to travel");
-        Check(!turn.Reconcile(false, false, false, false, false),
-            "Remaining outside combat cannot skip the reward explanation");
-        turn.Acknowledge(0, 0);
-        Check(turn.Step == Lesson.TalkAfterFight && turn.Practising && turn.Waiting,
-            "Reward acknowledgement assigns the follow-up conversation without a pickup requirement or another dialog");
-        Check(!turn.Observe(new LessonFacts { SelectedNpc = true, OpeningComplete = true }),
-            "Selecting Nib and Bin or completing their opening conversation cannot count as the follow-up conversation");
-        turn = LessonProgress.Load(turn.Save());
-        Check(turn.Step == Lesson.TalkAfterFight && turn.Waiting, "Follow-up conversation objective survives reload");
-        Check(turn.Observe(new LessonFacts { FollowupComplete = true }) && turn.Step == Lesson.StartGuardian && turn.Waiting,
-            "Native follow-up completion assigns onward travel without a dialog");
-        Check(!turn.Reconcile(false, false, false, false, true), "Travelling alone does not count as starting Guardian combat");
-        Check(!turn.Reconcile(true, true, false, false, true, 0),
-            "An unrelated or first encounter cannot complete the Guardian travel objective");
-        turn = LessonProgress.Load(turn.Save());
-        Check(turn.Step == Lesson.StartGuardian, "Guardian travel objective survives reload");
-        Check(turn.Reconcile(true, true, false, false, true, 0, true) && turn.Step == Lesson.GuardianFight,
-            "Actual Guardian combat completes the travel objective");
-        var ahead = new LessonProgress(); ahead.Move(Lesson.Rewards);
-        Check(ahead.Reconcile(true, true, false, false, true, 0, true) && ahead.Step == Lesson.GuardianFight,
-            "Starting Guardian combat ahead of the lessons cannot reopen first-fight reward teaching");
-        Check(LessonProgress.Load("5|Complete|0|4|0|0|1").Step == Lesson.TalkAfterFight,
-            "Older first-fight completion resumes at the added conversation objective");
-        Check(LessonProgress.Load(turn.Save()).Step == Lesson.GuardianFight, "Guardian fight resumes after reload");
-        Check(LessonProgress.Load("6|Complete|0|4|0|0|1").Step == Lesson.GuardianFight,
-            "Previously completed Guardian handoffs resume the remaining prologue");
-        Check(!turn.CommitLocked && !turn.EndTurnLocked && turn.Waiting,
-            "The Guardian fight has no binding, movement or End turn exercise gates");
-        Check(!turn.Reconcile(false, false, false, false, true),
-            "Leaving combat without the native victory record cannot count as defeating the Guardian");
-        Check(!turn.Reconcile(true, true, false, false, true, 0, true, true),
-            "A victory record cannot interrupt combat before combat has actually ended");
-        Check(turn.Reconcile(false, false, false, false, true, -1, false, true)
-            && turn.Step == Lesson.TalkAfterGuardian && turn.Waiting,
-            "Native Guardian victory assigns the final conversation objective without a dialog");
-        Check(!turn.Observe(new LessonFacts { FollowupComplete = true, SelectedNpc = true }),
-            "The earlier conversation or selecting Nib and Bin cannot complete their final conversation");
-        turn = LessonProgress.Load(turn.Save());
-        Check(turn.Step == Lesson.TalkAfterGuardian, "Final conversation objective survives reload");
-        Check(turn.Observe(new LessonFacts { FinalConversationComplete = true }) && turn.Step == Lesson.LeavePrologue,
-            "The native final conversation leads to the Atheneum portal objective");
-        Check(!turn.Reconcile(false, false, false, false, true, -1, false, true),
-            "Victory and final conversation do not claim arrival in the hub");
-        turn = LessonProgress.Load(turn.Save());
-        Check(turn.Step == Lesson.LeavePrologue && turn.Waiting, "Hub travel objective survives reload without a dialog");
-        Check(turn.Reconcile(false, false, false, false, true, -1, false, false, true) && turn.Done,
-            "Actual hub arrival completes the prologue");
-        Check(LessonProgress.Load(turn.Save()).Done, "Finished prologue remains complete after reload");
-        Check(!turn.Reconcile(false, false, false, false, true, -1, false, false, true),
-            "Remaining in the hub cannot repeat prologue completion");
-        var resumedVictory = LessonProgress.Load("6|Complete|0|4|0|0|1");
-        Check(resumedVictory.Reconcile(false, false, false, false, false, -1, false, true)
-            && resumedVictory.Step == Lesson.TalkAfterGuardian, "Native victory credits old saves after the Guardian is already defeated");
-        var resumedHub = LessonProgress.Load("5|Complete|0|4|0|0|1");
-        Check(resumedHub.Reconcile(false, false, false, false, false, -1, false, false, true) && resumedHub.Done,
-            "Old completed saves already in the hub skip obsolete prologue objectives");
-        Check(turn.ShouldOfferReview(true, 0), "Later combat remains eligible if independent buffer explanation is still pending");
-        Check(!turn.ShouldOfferReview(false, 0), "Merely entering later combat does not trigger review teaching");
-        var firstTurn = Start(Lesson.Equipment);
-        Check(!firstTurn.ShouldOfferReview(true, 0), "Aiming on the first player turn does not trigger review teaching");
-        Check(firstTurn.ShouldOfferReview(true, 1), "Native second-turn identity works even if earlier action lessons are unfinished");
-        var oldTask = LessonProgress.Load("3|CollectOrb|1|0|0|0|9");
-        Check(oldTask.Step == Lesson.FinishCombat && oldTask.Practising, "Old acknowledged pickup exercises stop waiting for collection");
-        Check(!oldTask.LegacyReviewAcknowledged, "An old pickup task has not already acknowledged review buffers");
-        var oldReview = LessonProgress.Load("3|ReviewBuffers|0|0|0|0|9");
-        Check(oldReview.Step == Lesson.FinishCombat && !oldReview.LegacyReviewAcknowledged,
-            "Old pending sequential buffer lessons migrate to independent aiming-triggered teaching");
-        var oldFinished = LessonProgress.Load("3|FinishCombat|1|0|0|0|9");
-        Check(oldFinished.LegacyReviewAcknowledged, "Preserve prior versions' acknowledged buffer lesson");
-        Check(!LessonProgress.Load(oldTask.Save()).LegacyReviewAcknowledged, "New saves do not mistake optional-orb progression for buffer acknowledgement");
-        var oldTurn = LessonProgress.Load("3|NextTurn|0|0|0|0|9");
-        Check(oldTurn.Waiting && oldTurn.Observe(new LessonFacts()) && oldTurn.Step == Lesson.AwaitOrb,
-            "Old new-turn explanations resume at the revised orb handoff");
-        var fight = Start(Lesson.CombatMovement);
-        Check(fight.Action("ReadMovement") && fight.Step == Lesson.ReturnAnchor,
-            "First-combat sequence: read movement before anchor teaching");
-        fight.Acknowledge(0, 0); fight.RequestAnchorReturn();
-        Check(fight.Observe(new LessonFacts { AtAnchor = true }) && fight.Step == Lesson.FindEnemy,
-            "First-combat sequence: confirmed anchor return unlocks enemy selection and committing actions");
-        fight.Acknowledge(0, 0);
-        Check(fight.Observe(new LessonFacts { SelectedEnemy = true }) && fight.Step == Lesson.Equipment,
-            "First-combat sequence: selected enemy leads to bindings");
-        fight.Acknowledge(0, 0);
-        Check(fight.Observe(new LessonFacts { Aiming = true }) && fight.Step == Lesson.Aim,
-            "First-combat sequence: selecting a binding leads to aim explanation");
-        fight.Acknowledge(0, 0);
-        Check(fight.Observe(new LessonFacts { Aiming = true, ValidPreview = true }) && fight.Step == Lesson.Cast,
-            "First-combat sequence: valid preview leads to casting");
-        fight.Acknowledge(0, 0);
-        Check(fight.Observe(new LessonFacts { Played = true }) && fight.Step == Lesson.EndTurn,
-            "First-combat sequence: confirmed cast leads to threat summary");
-        fight.Acknowledge(0, 0);
-        Check(fight.Reconcile(true, false, false, true, false) && fight.Step == Lesson.EnemyTurn,
-            "First-combat sequence: confirmed end waits for enemies");
-        Check(fight.Reconcile(true, true, true, false, false) && fight.Step == Lesson.AwaitOrb,
-            "First-combat sequence: second player turn introduces the orb");
-        Check(fight.Observe(new LessonFacts { OrbAvailable = true }) && fight.Step == Lesson.CollectOrb,
-            "First-combat sequence: available orb opens the explanation");
-        fight.Acknowledge(0, 0);
-        Check(fight.Step == Lesson.FinishCombat && fight.ShouldOfferReview(true, 1),
-            "First-combat sequence: orb is optional and review waits for aiming");
-        Check(fight.Reconcile(false, false, false, false, false) && fight.Step == Lesson.Rewards,
-            "First-combat sequence: actual encounter completion introduces rewards");
-        fight.Acknowledge(0, 0);
-        Check(fight.Step == Lesson.TalkAfterFight, "First-combat sequence: reward acknowledgement precedes the follow-up conversation");
-        Check(fight.Observe(new LessonFacts { FollowupComplete = true }) && fight.Step == Lesson.StartGuardian,
-            "First-combat sequence: follow-up conversation precedes the exit and Begin combat objective");
-        Check(LessonProgress.Migrate("5|1|0|0|0|3").Step == Lesson.FindExit, "Old waiting-for-combat progress now receives exit guidance");
-        Check(LessonProgress.Migrate("20|1|0|0|0|3").Step == Lesson.Aim, "Old cancel exercise becomes normal aiming");
-        Check(LessonProgress.Migrate("26|1|0|0|0|9").Turn == 9, "Migration preserves enemy-turn identity");
-        Check(LessonProgress.Migrate("34|0|0|0|0|9").Step == Lesson.TalkAfterFight,
-            "Completed prototype tutorials resume with the added follow-up objectives");
-        foreach (var bad in new[] { "", "junk", "999|1|0|0|0", "3|Cast|1|-1|0|0|1", "3|Cast|1|0|NaN|0|1", "3|Cast|1|0|Infinity|0|1", "3|999|1|0|0|0|1" })
-            Check(LessonProgress.Load(bad).Step == Lesson.Walk, "Malformed progress cannot invent completion");
-        Console.WriteLine("PASS: " + checks + " tutorial progression, persistence and locale checks");
+        int start = source.IndexOf("private static object Arguments()", StringComparison.Ordinal);
+        var arguments = Regex.Matches(source.Substring(start), @"\b(\w+) = ").Select(m => m.Groups[1].Value).ToHashSet();
+        foreach (var pair in locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.(text|objective|end_turn_binding|walltones)")))
+            foreach (Match argument in Regex.Matches(pair.Value, @"\{(\w+)\}"))
+                Check(arguments.Contains(argument.Groups[1].Value), "Placeholder is supplied: " + pair.Key + " " + argument.Value);
+        // Every binding ID named in the source is a registered action, apart from the numbered equipment slots.
+        string code = string.Join("\n", Directory.GetFiles("src", "*.cs", SearchOption.AllDirectories)
+            .Where(x => !Path.GetFileName(x).StartsWith("Tutorial") && !x.Contains("obj") && !x.Contains("bin")).Select(File.ReadAllText));
+        foreach (Match binding in Regex.Matches(source, @"Binding\(""(\w+)""\)"))
+        {
+            string id = Regex.Replace(binding.Groups[1].Value, @"(Fine|Precise|\d)$", "");
+            string group = Regex.Replace(id, "^ScannerReview(Next|Previous)", "");
+            Check(code.Contains("\"" + id + "\"") || code.Contains("\"" + group + "\""), "Binding exists: " + binding.Groups[1].Value);
+        }
+        foreach (string key in new[] { "off", "outside.Tones", "outside.Pulse", "inside.Nearest", "inside.Pulse", "inside.commit",
+            "bed", "bed_sizzles", "transitions.stacked", "transitions.combined", "notes" })
+            Check(locale.ContainsKey("tutorial.hazard." + key), "Hazard audio row exists: " + key);
+        Check(locale["tutorial.walltones"].Contains("{wallToggle}"), "Moving explains wall tones and how to turn them off");
+        string sounds = File.ReadAllText("src/Exploration/HazardAudioSystem.cs") + File.ReadAllText("src/Exploration/WallToneSystem.cs")
+            + File.ReadAllText("src/Exploration/SonarSystem.cs");
+        var previews = locale.Keys.Where(x => x.StartsWith("tutorial.sound.")).Select(x => x.Substring(15)).ToArray();
+        Check(previews.Length == 14 && previews.All(x => sounds.Contains("\"" + x + "\"")), "Every preview name belongs to a sound");
+        Check(locale.ContainsKey("tutorial.preview_sound") && locale.ContainsKey("tutorial.sonar.explore")
+            && locale.ContainsKey("tutorial.sonar.combat"), "Preview tooltip and sonar explanations exist");
+        foreach (var pair in new Dictionary<string, (int Line, string Text)> { ["FindNpc"] = (1, "{charactersNext}"),
+            ["FindExit"] = (2, "open passages"), ["FindEnemy"] = (0, "{enemiesNext}"), ["CollectOrb"] = (1, "{itemsNext}") })
+            Check(locale["tutorial.text." + pair.Key].Split('\n')[pair.Value.Line].Contains(pair.Value.Text)
+                && source.Contains("[nameof(Lesson." + pair.Key + ")] = " + (pair.Value.Line + 1)),
+                "Sonar sounds follow the text about them: " + pair.Key);
+        Check(locale["tutorial.hazard.off"].Contains("{hazardToggle}"), "Disabled hazard audio explains how to turn it on");
+        // Remappable keys must come from live bindings.
+        foreach (var pair in locale)
+            Check(!Regex.IsMatch(pair.Value, @"\b(WASD|Backspace|Page ?Up|Page ?Down|Ctrl\+Space|Ctrl\+F\d|Shift\+[A-Z]\b|Alt\+[A-Z]\b)"),
+                "No hard-coded remappable key: " + pair.Key);
+        foreach (var pair in locale)
+            Check(!Regex.IsMatch(pair.Value, "telegraph", RegexOptions.IgnoreCase), "Current terminology: " + pair.Key);
+        var all = document.RootElement.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString());
+        foreach (var pair in all.Where(x => x.Key.StartsWith("tutorial.text.") || x.Key.StartsWith("tutorial.hazard.")
+            || x.Key.StartsWith("hazard_audio.") || x.Key.StartsWith("modsettings.option.InsideMode.")))
+            Check(!Regex.IsMatch(pair.Value, @"obstacle|\bring\b|glowing|flame|goop", RegexOptions.IgnoreCase),
+                "No obstacle warnings or visual cues: " + pair.Key);
+        foreach (string key in new[] { "tutorial.hazard.bed", "tutorial.hazard.bed_sizzles", "hazard_audio.bed_desc", "modsettings.help.InsideBed" })
+            Check(all[key].Contains("thrum"), "The inside sound is a thrum: " + key);
+        foreach (string id in new[] { "ApproachNpc", "FindExit", "FindEnemy", "CollectOrb" })
+        {
+            string text = locale["tutorial.text." + id];
+            Check(text.Contains("{targetPosition}") && (!text.Contains("{travel}") || text.IndexOf("{targetPosition}") < text.IndexOf("{travel}"))
+                && !locale["tutorial.objective." + id].Contains("{travel}"), "Walking comes before automatic travel: " + id);
+        }
+        Check(locale["tutorial.current_objective"] == "Tutorial objective\n{objective}" && locale["tutorial.text.Walk"].Contains("{quests}"),
+            "Objectives have a header, and the first lesson gives the key that repeats them");
+        int words = locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound|sonar)\.|walltones$|preview_sound$)"))
+            .Sum(x => x.Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length);
+        Check(words < 3300, "Mod tutorial text stays within budget: " + words);
+    }
+
+    private static void CheckExploration()
+    {
+        var p = new LessonProgress();
+        Check(!p.Practising && p.Step == Lesson.Walk, "A new player starts with moving");
+        p.Acknowledge();
+        Check(p.Step == Lesson.FindNpc && !p.Practising, "Moving leads straight to scanning");
+        Check(!p.Observe(new LessonFacts { SelectedNpc = true }), "Scanning waits for its explanation");
+        p.Acknowledge();
+        Check(!p.Observe(new LessonFacts { SelectedEnemy = true }), "Another target does not count");
+        Check(p.Observe(new LessonFacts { SelectedNpc = true }) && p.Step == Lesson.ApproachNpc, "Scanning the characters counts");
+        Check(Start(Lesson.FindNpc).Observe(new LessonFacts { NearNpc = true }), "Walking straight there counts");
+        p.Acknowledge();
+        Check(!p.Observe(new LessonFacts { NearNpc = true }), "Arriving is not talking");
+        Check(p.Observe(new LessonFacts { OpeningComplete = true }) && p.Step == Lesson.FindExit, "Talking leads to exits");
+        p.Acknowledge();
+        Check(!p.Practising, "Exits wait for appearance");
+        p.ConfirmAppearance();
+        p.Acknowledge();
+        Check(p.Practising, "Exits follow appearance");
+        p.ConfirmAppearance();
+        Check(p.Practising, "Confirming twice does not reopen exits");
+        Check(p.Reconcile(true, true, false, false, true, 0) && p.Step == Lesson.CombatIntro && p.AppearanceConfirmed,
+            "Combat starts the fight lessons and keeps appearance");
+        Check(Start(Lesson.FindNpc).Reconcile(true, true, false, false, false, 0), "Combat can start ahead of exploration lessons");
+    }
+
+    private static void CheckFirstFight()
+    {
+        var p = At(Lesson.CombatIntro);
+        Check(p.EndTurnLocked, "End turn waits for a binding");
+        p.Acknowledge();
+        Check(p.Step == Lesson.Movement && !p.Practising && p.EndTurnLocked, "The introduction leads to movement");
+        p.Acknowledge();
+        Check(p.Step == Lesson.FindEnemy && !p.Practising, "Movement has no exercise and leads to finding an enemy");
+        p.Acknowledge();
+        Check(p.Observe(new LessonFacts { SelectedEnemy = true }) && p.Step == Lesson.Equipment, "Scanning an enemy leads to bindings");
+        p.Acknowledge();
+        Check(p.Observe(new LessonFacts { Aiming = true }) && p.Step == Lesson.Aim, "Selecting a binding leads to aiming");
+        p.Acknowledge();
+        Check(!p.Observe(new LessonFacts { Aiming = true }) && p.EndTurnLocked, "Aiming alone does not finish the lesson or unlock End turn");
+        Check(p.Observe(new LessonFacts { Played = true }) && p.Step == Lesson.Will && !p.EndTurnLocked, "Using a binding leads to Will and unlocks End turn");
+        Check(!p.Observe(new LessonFacts { WillSpent = true }), "Will is explained before it can complete");
+        p.Acknowledge();
+        Check(!p.Observe(new LessonFacts { Played = true }), "Using another binding with Will left does not complete Will");
+        Check(p.Observe(new LessonFacts { WillSpent = true }) && p.Step == Lesson.EndTurn, "Spending Will leads to ending the turn");
+        p.Acknowledge();
+        Check(!p.Reconcile(true, true, false, false, false, 0), "The same turn continues");
+        Check(p.Reconcile(true, false, false, true, false, 0) && p.Step == Lesson.EnemyTurn && p.Waiting, "Ending the turn waits for enemies");
+        Check(!p.Reconcile(true, true, false, false, false, 0), "Resuming the same turn is not a new one");
+        Check(p.Reconcile(true, true, false, false, false, 1) && p.Step == Lesson.WatchHealth && !p.Practising, "The next turn explains health");
+        Check(!p.Observe(new LessonFacts { OrbAvailable = true }), "Health comes before orbs");
+        p.Acknowledge();
+        Check(p.Step == Lesson.AwaitOrb && p.Waiting, "Health leads to waiting for an orb");
+        Check(!p.Observe(new LessonFacts()), "There is no orb explanation without an orb");
+        Check(p.Observe(new LessonFacts { OrbAvailable = true }) && p.Step == Lesson.CollectOrb && !p.Practising, "An orb brings its explanation");
+        p.Turn = 1;
+        Check(!p.Observe(new LessonFacts()), "The orb explanation waits for Continue");
+        p.Acknowledge();
+        Check(!p.Observe(new LessonFacts { OrbAvailable = true }) && !p.Reconcile(true, true, false, false, false, 1), "The orb is still available");
+        foreach (var fact in new[] { new LessonFacts(), new LessonFacts { OrbAvailable = true, Played = true } })
+        {
+            var orb = Start(Lesson.CollectOrb);
+            Check(orb.Observe(fact) && orb.Step == Lesson.FinishCombat && !orb.Practising, "Collecting or skipping the orb both continue");
+        }
+        Check(p.Reconcile(true, true, false, false, false, 2) && p.Step == Lesson.FinishCombat, "A new turn also moves on from the orb");
+        p.Acknowledge();
+        Check(p.Step == Lesson.FinishCombat && p.Practising, "Finishing the fight remains the objective");
+        Check(p.Reconcile(false, false, false, false, false) && p.Step == Lesson.TalkAfterFight && p.Waiting, "Winning leads to the conversation");
+    }
+
+    private static void CheckInterruptions()
+    {
+        foreach (var step in new[] { Lesson.CombatIntro, Lesson.Movement, Lesson.FindEnemy, Lesson.Equipment, Lesson.Aim })
+            foreach (bool acknowledged in new[] { false, true })
+            {
+                var early = At(step); early.Practising = acknowledged;
+                Check(early.Observe(new LessonFacts { Played = true }) && early.Step == Lesson.Will, "A binding used early counts: " + step);
+            }
+        Check(Start(Lesson.FindEnemy).Observe(new LessonFacts { Aiming = true, SelectedEnemy = true }), "Aiming early counts");
+        foreach (var step in new[] { Lesson.Movement, Lesson.FindEnemy, Lesson.Equipment, Lesson.Aim, Lesson.Will, Lesson.EndTurn })
+            foreach (bool enemyPhase in new[] { false, true })
+            {
+                var ended = At(step);
+                Check(ended.Reconcile(true, false, enemyPhase, !enemyPhase, false, 0) && ended.Step == Lesson.EnemyTurn,
+                    "A turn ending early cannot strand the player: " + step);
+            }
+        foreach (var step in new[] { Lesson.Will, Lesson.EndTurn, Lesson.EnemyTurn })
+        {
+            var missed = At(step); missed.Turn = 0;
+            missed = LessonProgress.Load(missed.Save());
+            Check(!missed.Reconcile(true, true, false, false, false, 0) && missed.Reconcile(true, true, false, false, false, 1)
+                && missed.Step == Lesson.WatchHealth, "A missed enemy phase still leads to health: " + step);
+        }
+        Check(At(Lesson.EnemyTurn).Reconcile(true, true, true, false, false, 0), "An observed enemy phase leads to health");
+        foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
+            if (step >= Lesson.CombatIntro && step <= Lesson.FinishCombat)
+            {
+                var won = At(step);
+                Check(won.Reconcile(false, false, false, false, true) && won.Step == Lesson.TalkAfterFight, "Winning early moves on: " + step);
+            }
+        Check(!Start(Lesson.Equipment).ShouldOfferReview(true, 0), "The first turn does not offer review buffers");
+        Check(Start(Lesson.Equipment).ShouldOfferReview(true, 1) && Start(Lesson.AwaitOrb).ShouldOfferReview(true, 0)
+            && !Start(Lesson.AwaitOrb).ShouldOfferReview(false, 1), "Aiming later offers review buffers");
+    }
+
+    private static void CheckRemainingPrologue()
+    {
+        var p = At(Lesson.TalkAfterFight);
+        Check(!p.Observe(new LessonFacts { SelectedNpc = true, OpeningComplete = true }), "The opening conversation does not count");
+        Check(p.Observe(new LessonFacts { FollowupComplete = true }) && p.Step == Lesson.StartGuardian, "The second conversation leads onward");
+        Check(!p.Reconcile(false, false, false, false, true) && !p.Reconcile(true, true, false, false, true, 0), "Only the Guardian fight counts");
+        Check(p.Reconcile(true, true, false, false, true, 0, true) && p.Step == Lesson.GuardianFight && !p.EndTurnLocked, "The Guardian fight has no End turn lock");
+        Check(!p.Reconcile(false, false, false, false, true) && !p.Reconcile(true, true, false, false, true, 0, true, true),
+            "Victory needs both the record and the end of combat");
+        Check(p.Reconcile(false, false, false, false, true, -1, false, true) && p.Step == Lesson.TalkAfterGuardian, "Victory leads to the last conversation");
+        Check(!p.Observe(new LessonFacts { FollowupComplete = true }), "The earlier conversation does not count");
+        Check(p.Observe(new LessonFacts { FinalConversationComplete = true }) && p.Step == Lesson.LeavePrologue, "The last conversation leads to the hub");
+        Check(p.Reconcile(false, false, false, false, true, -1, false, false, true) && p.Done, "Arriving completes the prologue");
+        Check(!p.Reconcile(false, false, false, false, true, -1, false, false, true), "Completion happens once");
+        foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
+            if (step < Lesson.GuardianFight)
+            {
+                var ahead = At(step);
+                Check(ahead.Reconcile(true, true, false, false, true, 0, true) && ahead.Step == Lesson.GuardianFight, "The Guardian fight takes over from: " + step);
+            }
+    }
+
+    private static void CheckPersistence()
+    {
+        foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
+            foreach (bool practising in new[] { false, true })
+            {
+                var p = At(step); p.Practising = practising || p.Waiting; p.Flags = 5; p.Turn = 7;
+                var restored = LessonProgress.Load(p.Save());
+                Check(restored.Save() == p.Save() && restored.LegacyTips.Count == 0, "Progress survives reload: " + step);
+            }
+        foreach (string bad in new[] { "", null, "junk", "8|Aim|2|0|0", "8|Aim|1|-1|0", "8|4|1|0|0", "8|Cast|1|0|0", "9|Aim|1|0|0", "8|Aim|1|0",
+            "999|1|0|0|0", "3|Cast|1|-1|0|0|1", "3|Cast|1|0|NaN|0|1", "3|Cast|1|0|Infinity|0|1", "3|999|1|0|0|0|1", "2|Cast|1|0|0|0|1", "8|Aim|1|0|0|0|1" })
+            Check(LessonProgress.Load(bad).Save() == new LessonProgress().Save(), "Malformed progress starts again: " + bad);
+    }
+
+    private static void CheckMigration()
+    {
+        // Old step, acknowledged, expected step, expected acknowledgement.
+        var cases = new (string Old, bool Read, Lesson Step, bool Practising)[]
+        {
+            ("Walk", false, Lesson.Walk, false), ("Walk", true, Lesson.FindNpc, false),
+            ("FindNpc", true, Lesson.FindNpc, true), ("ApproachNpc", false, Lesson.ApproachNpc, false),
+            ("FindExit", true, Lesson.FindExit, true),
+            ("CombatMovement", false, Lesson.CombatIntro, false), ("CombatMovement", true, Lesson.FindEnemy, false),
+            ("ReturnAnchor", false, Lesson.FindEnemy, false), ("ReturnAnchor", true, Lesson.FindEnemy, false),
+            ("FindEnemy", true, Lesson.FindEnemy, true), ("Equipment", false, Lesson.Equipment, false),
+            ("Aim", true, Lesson.Aim, true), ("Cast", false, Lesson.Aim, true), ("Cast", true, Lesson.Aim, true),
+            ("EndTurn", false, Lesson.EndTurn, false), ("EndTurn", true, Lesson.EndTurn, true),
+            ("EnemyTurn", true, Lesson.EnemyTurn, true), ("NextTurn", false, Lesson.AwaitOrb, true),
+            ("AwaitOrb", true, Lesson.AwaitOrb, true), ("CollectOrb", false, Lesson.CollectOrb, false),
+            ("CollectOrb", true, Lesson.FinishCombat, true), ("ReviewBuffers", false, Lesson.FinishCombat, true),
+            ("FinishCombat", true, Lesson.FinishCombat, true), ("Rewards", false, Lesson.TalkAfterFight, true),
+            ("Rewards", true, Lesson.TalkAfterFight, true), ("TalkAfterFight", true, Lesson.TalkAfterFight, true),
+            ("StartGuardian", true, Lesson.StartGuardian, true), ("GuardianFight", true, Lesson.GuardianFight, true),
+            ("TalkAfterGuardian", true, Lesson.TalkAfterGuardian, true), ("LeavePrologue", true, Lesson.LeavePrologue, true),
+        };
+        foreach (int version in new[] { 5, 6, 7 })
+            foreach (var c in cases)
+            {
+                var p = LessonProgress.Load(version + "|" + c.Old + "|" + (c.Read ? 1 : 0) + "|15|1.5|-2|9");
+                Check(p.Step == c.Step && p.Practising == c.Practising && p.Flags == 7 && p.Turn == 9,
+                    "Migrate version " + version + " " + c.Old + (c.Read ? " read" : " unread"));
+                Check(LessonProgress.Load(p.Save()).Save() == p.Save(), "Migration is stable: " + c.Old);
+            }
+        foreach (int version in new[] { 3, 4 })
+            Check(LessonProgress.Load(version + "|CombatMovement|1|4|0|0|0").Step == Lesson.CombatIntro,
+                "Older combat movement taught something else");
+        foreach (var pair in new[] { (3, Lesson.TalkAfterFight), (4, Lesson.TalkAfterFight), (5, Lesson.TalkAfterFight),
+            (6, Lesson.GuardianFight), (7, Lesson.Complete) })
+            Check(LessonProgress.Load(pair.Item1 + "|Complete|0|4|0|0|1").Step == pair.Item2, "Completion meant a different point in version " + pair.Item1);
+
+        string Tips(string save) => string.Join(",", LessonProgress.Load(save).LegacyTips);
+        Check(Tips("7|Walk|0|0|0|0|0") == "" && Tips("7|FindNpc|0|0|0|0|0") == "", "Old panel tips need no per-character acknowledgement");
+        Check(Tips("7|Aim|1|0|0|0|0") == "" && Tips("7|Cast|0|0|0|0|0") == "aimingmodes", "Aiming modes were taught before casting");
+        Check(Tips("3|FinishCombat|1|0|0|0|9").EndsWith("reviewbuffers") && Tips("3|Complete|0|0|0|0|9").EndsWith("reviewbuffers")
+            && !Tips("3|CollectOrb|1|0|0|0|9").Contains("reviewbuffers") && !Tips("4|FinishCombat|1|0|0|0|9").Contains("reviewbuffers"),
+            "Only version 3 taught review buffers as a lesson");
+        Check(LessonProgress.Load("7|Complete|0|0|0|0|1").LegacyTips.All(TutorialCatalog.IsPopup), "Taught tips are current tutorials");
+
+        LessonProgress Prototype(string save) => LessonProgress.Load(LessonProgress.MigratePrototype(save));
+        Check(Prototype("5|1|0|0|0|3").Step == Lesson.FindExit && Prototype("10|1|0|0|0|3").Step == Lesson.CombatIntro
+            && Prototype("20|1|0|0|0|3").Step == Lesson.Aim && Prototype("34|0|0|0|0|9").Step == Lesson.TalkAfterFight,
+            "Prototype progress migrates through version 7");
+        Check(Prototype("26|1|0|0|0|9").Turn == 9 && Prototype("4|0|7|0|0").Flags == 1, "Prototype turn and conversation are kept");
+        Check(Prototype("34|0|0|0|0|9").LegacyTips.SequenceEqual(new[] { "aimingmodes" }), "Prototype players keep their applicable tips");
+        foreach (string bad in new[] { "", null, "35|0|0|0|0", "x|0|0|0|0" })
+            Check(Prototype(bad).Save() == new LessonProgress().Save(), "Malformed prototype progress starts again");
+    }
+
+    private static void CheckCatalog()
+    {
+        HashSet<string> Seen(params string[] keys) { var set = new HashSet<string>(keys); TutorialCatalog.MigrateSeen(set); return set; }
+        Check(Seen("attackareas").IsSupersetOf(new[] { "attackareas", "areaattacks", "hazardaudio" }), "Old attack areas taught both new topics");
+        Check(!Seen("areaattacks").Contains("hazardaudio"), "Reading area attacks alone leaves hazard audio unread");
+        foreach (string key in new[] { "creepingblight", "groundeffects", "blight" })
+            Check(Seen(key).Contains("groundhazards"), "Ground hazards were taught by " + key);
+        Check(TutorialCatalog.MigratePending("blight").SequenceEqual(new[] { "groundhazards" }), "A pending Blight tutorial becomes ground hazards");
+        foreach (string key in new[] { "playerstats", "statupgrades", "screen.stats", "screen.upgradedraft.passives" })
+            Check(Seen(key).Contains("stats"), "Stats were taught by " + key);
+        Check(Seen("screen.upgradedraft.vestiges").Contains("vestiges"), "The vestige draft taught vestiges");
+        Check(Seen().Count == 0 && !Seen("shields", "carver").Any(TutorialCatalog.IsPopup), "Unrelated topics teach nothing new");
+        foreach (string id in TutorialCatalog.Popups)
+            Check(Seen(id).SetEquals(new[] { id }), "A current acknowledgement never spreads: " + id);
+        var twice = Seen("attackareas", "screen.stats");
+        Check(Seen(twice.ToArray()).SetEquals(twice), "Repeating the migration changes nothing");
+
+        Check(TutorialCatalog.MigratePending("attackareas").SequenceEqual(new[] { "areaattacks", "hazardaudio" }), "Pending attack areas become both topics");
+        foreach (string id in TutorialCatalog.Popups)
+            Check(TutorialCatalog.MigratePending(id).SequenceEqual(new[] { id }), "Current pending topics stay: " + id);
+        foreach (string key in new[] { "", "creepingblight", "groundeffects", "movement", "cooldowns", "shields", "carver", "atheneum", "consumables", "panels", "tabs", "tables", TutorialCatalog.Welcome })
+            Check(!TutorialCatalog.MigratePending(key).Any(), "Removed pending topics are dropped: " + key);
+
+        var pending = new List<string> { "crit", "reviewbuffers", "groundhazards", "aimingmodes" };
+        Check(TutorialCatalog.Next(pending, true) == "groundhazards" && TutorialCatalog.Next(pending, false) == "reviewbuffers",
+            "Blight comes first, and only tips appear in the first fight");
+        pending.Remove("groundhazards");
+        Check(TutorialCatalog.Next(pending, true) == "crit", "Other topics keep their order");
+        Check(TutorialCatalog.Next(new[] { "groundhazards", "crit" }, false) == null && TutorialCatalog.Next(new string[0], true) == null, "Nothing else appears early");
     }
 }

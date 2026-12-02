@@ -43,7 +43,7 @@ namespace InkboundAccess.Combat
                 // Use the actual character position in a private copy, never the inspection cursor.
                 if (_world == null) _world = new WorldState();
                 app.WorldClient.GetPredictedWorldStateCopy(_world);
-                zones.AddRange(CursorZones.Collect(_world, local, position, concise: true));
+                zones.AddRange(CursorZones.Collect(_world, local, position, concise: true, trackBandLayers: true));
             }
             string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + local.Handle;
             var entered = Entries.Read(context, zones);

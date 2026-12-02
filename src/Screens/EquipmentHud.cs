@@ -37,6 +37,9 @@ namespace InkboundAccess.Screens
         private static EntityHandle _movingItem;
         private static float _moveDeadline;
         private static readonly Dictionary<string, string> Identities = new Dictionary<string, string>();
+        // A selected consumable awaiting Enter, like an aimed binding awaiting its target.
+        private static int _pendingSlot = -1;
+        private static string _pendingIdentity;
 
         private static bool Available => WorldModel.Available && GameViewScreen.Root?.Manager != null;
         private static bool CanAct => Available && UIManager.Instance.ActiveRoot == GameViewScreen.Root
@@ -50,7 +53,6 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Loc.T("hud.equipment")),
                 Hidden = new Dynamic<bool>(() => !Available),
-                Enabled = new Dynamic<bool>(() => CanAct),
             });
             _bindings = _tree.Add(new TreeItem("equipment:bindings") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsAbilityHeader")) });
             _consumables = _tree.Add(new TreeItem("equipment:consumables") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsConsumableHeader")) });
@@ -78,6 +80,7 @@ namespace InkboundAccess.Screens
                     Key = (Key)((int)Key.Digit1 + i),
                     Description = i < 5 ? "nav.action.AimAbility" + (i + 1) : "hud.action.UseConsumable" + (i - 4),
                     When = e => WorldModel.Available,
+                    Available = () => CanAct && (slot < 5 ? BindingIdentity(slot) : ItemIdentity(Consumable(slot - 5))) != "",
                     Action = e =>
                     {
                         e.Prevent();
@@ -119,12 +122,17 @@ namespace InkboundAccess.Screens
             string failure = BindingAvailability.Failure(ui.AbilityHandle);
             if (failure != null) { ScreenReader.Say(BindingAvailability.NamedFailure(ui.AbilityHandle, failure)); return; }
             if (_bindingHand.isLocked || _bindingHand.swapInteractionType != SwapInteractionType.Default || !ui.isInteractable) return;
+            // Clicking the aimed binding again deselects it natively, without speech.
+            var targeting = WorldModel.Application.Targeting;
+            bool deselecting = targeting.GetIsTargeting() && targeting.AbilityHandle == ui.AbilityHandle;
             NavigationCursor.PrepareEquipmentActivation();
-            if (GameButtons.Click(ui.GetGameUIButton())) UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
+            if (!GameButtons.Click(ui.GetGameUIButton())) return;
+            UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
+            if (deselecting) NavigationCursor.Announce(Loc.T("nav.cancelled"));
         }
 
-        private static bool InventoryReady => CanAct && _inventoryHand != null && !_inventoryHand.isLocked
-            && _inventoryHand.swapInteractionType == SwapInteractionType.Default && !WorldModel.Application.Targeting.GetIsTargeting();
+        private static bool InventoryIdle => CanAct && _inventoryHand != null && !_inventoryHand.isLocked
+            && _inventoryHand.swapInteractionType == SwapInteractionType.Default;
 
         private static bool CurrentItem(InventoryItemUI ui) => ui != null && ui.ItemData != null
             && ui.InventoryHandle.IsValid && World.GetInventoryDBRo().HasInventoryState(Player, ui.InventoryHandle)
@@ -133,28 +141,110 @@ namespace InkboundAccess.Screens
 
         private static void UseConsumable(int slot, string identity)
         {
-            if (!InventoryReady || identity != ItemIdentity(Consumable(slot))) return;
+            if (!InventoryIdle || identity != ItemIdentity(Consumable(slot))) return;
             var ui = Consumable(slot);
             if (identity == "") { ScreenReader.Say(Loc.T("hud.empty_consumable", new { slot = slot + 1 })); return; }
             if (!ui.AllowClicks || !CurrentItem(ui)) return;
-            if (ModTutorialScreen.BlockCommit()) return;
+            UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
+            // The confirmation is only for an item that can be used now; restrictions come first.
+            if (CombatOnlyRefused(ui)) return;
+            // Selecting the pending consumable again deselects it, as a selected binding does.
+            if (ConsumablePending && _pendingSlot == slot)
+            {
+                ClearPendingConsumable();
+                NavigationCursor.Announce(Loc.T("nav.cancelled"));
+                return;
+            }
+            // The native item handler ignores consumables while a binding is aimed. Selecting a
+            // consumable replaces the aim, as selecting another binding does.
+            if (NavigationCursor.Aiming)
+            {
+                CursorTargeting.CancelPending();
+                WorldModel.Application.EventSystemState.AddEvent(EventAbilityDeactivate.Create(simForcedDeactivation: true));
+            }
+            _pendingSlot = slot;
+            _pendingIdentity = identity;
+            NavigationCursor.Announce(Loc.T("hud.consumable_confirm", new { name = GameText.Key(ui.ItemData.NameKey) }));
+        }
+
+        internal static bool ConsumablePending => _pendingSlot >= 0 && Available
+            && _pendingIdentity == ItemIdentity(Consumable(_pendingSlot));
+
+        internal static void ClearPendingConsumable() { _pendingSlot = -1; _pendingIdentity = null; }
+
+        /// <summary>Enter in gameplay: use the pending consumable. False when none is pending.</summary>
+        internal static bool ConfirmPendingConsumable()
+        {
+            if (_pendingSlot < 0) return false;
+            // A consumed, dropped or moved item ends the selection; Enter keeps its ordinary meaning.
+            if (!ConsumablePending || NavigationCursor.Aiming) { ClearPendingConsumable(); return false; }
+            var ui = Consumable(_pendingSlot);
+            if (!InventoryIdle || !ui.AllowClicks || !CurrentItem(ui))
+            {
+                NavigationCursor.Announce(Loc.T("hud.consumable_unavailable"));
+                return true;
+            }
+            if (CombatOnlyRefused(ui)) { ClearPendingConsumable(); return true; }
+            ClearPendingConsumable();
             NavigationCursor.PrepareEquipmentActivation();
-            if (GameButtons.Click(ui.GetGameUIButton())) UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
+            GameButtons.Click(ui.GetGameUIButton());
+            return true;
+        }
+
+        // Mirrors InventoryHandScreen's combat-only refusal: the native notification and fail
+        // sound, plus speech for the floating notification text.
+        private static bool CombatOnlyRefused(InventoryItemUI ui)
+        {
+            if (!(ui.ItemData is EquipmentData equipment)
+                || LootFilterHelper.CanConsumeLootInCurrentCombatState(Player, equipment, World.GetUnitCombatDBRo())) return false;
+            string key = _inventoryHand.CombatOnlyConsumableWarningNotifTextKey;
+            var events = WorldModel.Application.EventSystemState;
+            events.AddEvent(EventFireUnusableCombatOnlyConsumableNotification.Create(Player,
+                WorldModel.Application.GetLocalizationRo().Localize(key)));
+            events.AddEvent(EventPlaySound.Create(_inventoryHand.UseFailSound));
+            NavigationCursor.Announce(GameText.Key(key));
+            return true;
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
+        private static void BindingAimed(TargetingSystem.Components comps)
+        {
+            try { if (comps.targeting.IsTargeting) ClearPendingConsumable(); }
+            catch (Exception e) { Plugin.Log.LogError($"[equipment:aim] {e}"); }
+        }
+
+        private static bool ItemReady(int slot, bool consumable, string identity)
+        {
+            if (!InventoryIdle || identity == "") return false;
+            var ui = consumable ? Consumable(slot) : Vestige(slot);
+            return identity == ItemIdentity(ui) && CurrentItem(ui);
         }
 
         private static void DropItem(int slot, bool consumable, string identity)
         {
-            if (!InventoryReady || identity == "") return;
+            if (!ItemReady(slot, consumable, identity)) return;
             var ui = consumable ? Consumable(slot) : Vestige(slot);
-            if (identity != ItemIdentity(ui) || !CurrentItem(ui)) return;
+            if (NavigationCursor.Aiming) { ScreenReader.Say(Loc.T("hud.drop_aiming")); return; }
             // The native drop command validates combat, item restrictions, and vestige status effects.
             ui.GetGameUIButton().PlaySelectAudio();
             _inventoryHand.OnItemGamepadDropped?.Invoke(ui);
         }
 
+        private static bool CanSwap(InventoryItemUI source, InventoryItemUI target) =>
+            InventoryDBHelper.CanSwapInventorySlots(Player, source.InventoryLocation, source.InventoryHandle,
+                target.InventoryLocation, target.InventoryHandle, World, WorldModel.Application.AssetLibrary);
+
+        private static bool CanMoveConsumable(int slot, int direction, string identity)
+        {
+            int destination = slot + direction;
+            if (destination < 0 || destination > 1 || NavigationCursor.Aiming || !ItemReady(slot, true, identity)) return false;
+            var target = Consumable(destination);
+            return ItemReady(destination, true, ItemIdentity(target)) && CanSwap(Consumable(slot), target);
+        }
+
         private static void MoveConsumable(int slot, int direction, string identity)
         {
-            if (!InventoryReady || identity == "" || identity != ItemIdentity(Consumable(slot))) return;
+            if (!InventoryIdle || identity == "" || identity != ItemIdentity(Consumable(slot))) return;
             int destination = slot + direction;
             if (destination < 0 || destination > 1) return;
             var source = Consumable(slot);
@@ -166,8 +256,8 @@ namespace InkboundAccess.Screens
                 return;
             }
             if (!CurrentItem(target)) return;
-            if (!InventoryDBHelper.CanSwapInventorySlots(Player, source.InventoryLocation, source.InventoryHandle,
-                target.InventoryLocation, target.InventoryHandle, World, WorldModel.Application.AssetLibrary)) return;
+            if (NavigationCursor.Aiming) { ScreenReader.Say(Loc.T("hud.move_aiming")); return; }
+            if (!CanSwap(source, target)) return;
             source.GetGameUIButton().PlaySelectAudio();
             // Same command as the native inventory hand's drag-to-slot handler.
             WorldModel.Application.WorldClient.BufferWorldCommand(new WorldCommandSwapInventorySlots(Player, source.InventoryHandle, target.InventoryHandle));
@@ -185,6 +275,7 @@ namespace InkboundAccess.Screens
             row = new TreeItem(id);
             if (activate != null)
             {
+                row.Enabled = new Dynamic<bool>(() => CanAct);
                 row.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) Guard(activate); });
                 var current = row;
                 row.Bind(new InputBinding
@@ -331,6 +422,7 @@ namespace InkboundAccess.Screens
                         {
                             Id = "Drop", Key = Key.Delete, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.drop",
                             When = e => item.IsFocused,
+                            Available = () => !NavigationCursor.Aiming && ItemReady(slot, consumable, identity),
                             Action = e => { e.Prevent(); Guard(() => DropItem(slot, consumable, identity)); },
                         });
                     }
@@ -342,6 +434,7 @@ namespace InkboundAccess.Screens
                         {
                             Id = movement < 0 ? "MoveUp" : "MoveDown", Key = movement < 0 ? Key.UpArrow : Key.DownArrow,
                             Shift = true, Phase = InputPhase.Press, AllowRepeat = false, Description = movement < 0 ? "hud.move_up" : "hud.move_down",
+                            Available = () => CanMoveConsumable(slot, movement, identity),
                             Action = e => { e.Prevent(); Guard(() => MoveConsumable(slot, movement, identity)); },
                         });
                     }
@@ -394,7 +487,7 @@ namespace InkboundAccess.Screens
 
         internal static void Reset()
         {
-            Identities.Clear(); _player = -1; _moveTo = null;
+            Identities.Clear(); _player = -1; _moveTo = null; ClearPendingConsumable();
             if (_bindings == null) return;
             foreach (var category in new[] { _bindings, _vestiges, _consumables })
             {
@@ -409,9 +502,9 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(AbilityHandScreen), "OnRegisterVisual")]
-        private static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
+        internal static void BindingsRegistered(AbilityHandScreenVisual visual) => Guard(() => { _bindingHand = visual; ScreenLifecycle.Schedule(Refresh); });
 
         [HarmonyPostfix, HarmonyPatch(typeof(InventoryHandScreen), "OnRegisterVisual")]
-        private static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
+        internal static void InventoryRegistered(InventoryHandScreenVisual visual) => Guard(() => { _inventoryHand = visual; ScreenLifecycle.Schedule(Refresh); });
     }
 }

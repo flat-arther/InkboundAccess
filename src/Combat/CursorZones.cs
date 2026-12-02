@@ -79,7 +79,8 @@ namespace InkboundAccess.Combat
         }
 
         // The caller supplies an isolated world with the player at the inspected position.
-        internal static List<ZoneTransitions.Zone> Collect(WorldState world, EntityHandle local, FixVec2 position, bool concise = false)
+        internal static List<ZoneTransitions.Zone> Collect(WorldState world, EntityHandle local, FixVec2 position,
+            bool concise = false, bool trackBandLayers = false)
         {
             var zones = new List<ZoneTransitions.Zone>();
 
@@ -92,15 +93,37 @@ namespace InkboundAccess.Combat
                 // Temporary immunity is not a geometric escape from a marked zone.
                 if (!ThreatZones.Covers(zone, world, local, position)) continue;
                 string damage = DamageAtCursor(intent, world, local);
-                string name = ThreatZones.Label(zone, world);
-                string speech = zone.Unit?.IsCombatZoneBlight == true
-                    ? Message.Join("\n", Message.Raw(name), Message.Raw(damage)).Resolve()
-                    : AttackAreaText(IncomingThreats.SourceName(owner, world),
-                        IncomingThreats.ShortShape(intent.Ability.GetTargetInfo()), damage, zone.Ground, concise);
+                string sourceLabel = ThreatZones.Label(zone, world);
+                string name = sourceLabel;
+                int band = ThreatZones.DamageBand(zone, world, local, position);
+                string speech;
+                if (band > 0)
+                {
+                    name = Loc.T("zones.band", new { name, band });
+                    string entry = concise ? name : Loc.T("zones.cursor_band", new { name });
+                    speech = Message.Join("\n", Message.Raw(entry), Message.Raw(damage)).Resolve();
+                }
+                else
+                {
+                    speech = AttackAreaText(zone.Unit?.IsCombatZoneBlight == true ? name : IncomingThreats.SourceName(owner, world),
+                        ZoneShapeText.ResolvedName(zone.Shape, intent.Ability.GetTargetInfo()), damage, concise);
+                    if (zone.Ground && !concise)
+                        speech = Message.Join("\n", Message.Raw(speech), Message.Raw(damage)).Resolve();
+                }
                 // Zone changes belong to hazard inspection, never the binding's in/out list.
                 // Disappearing telegraphs do not imply that an entity left targeting range.
-                zones.Add(new ZoneTransitions.Zone { Id = "intent:" + owner.Handle + ":" + intent.Ability.Guid, Name = name,
-                    Damage = zone.Ground || concise ? damage : null, Speech = speech, Danger = true });
+                zones.Add(new ZoneTransitions.Zone { Id = ThreatZones.TransitionKey(zone, band), Name = name,
+                    Damage = band > 0 || zone.Ground || concise ? damage : null, Speech = speech, Danger = true });
+                if (trackBandLayers && band > 0)
+                {
+                    int count = intent.Ability.GetTargetInfo().NumSegments;
+                    for (int layer = band + 1; layer <= count; layer++)
+                    {
+                        string label = Loc.T("zones.band", new { name = sourceLabel, band = layer });
+                        zones.Add(new ZoneTransitions.Zone { Id = ThreatZones.TransitionKey(zone, layer),
+                            Name = label, Speech = label, Danger = true });
+                    }
+                }
             }
             AddAuras(world, local, position, zones, concise);
             var spawnPosition = position;
@@ -112,8 +135,8 @@ namespace InkboundAccess.Combat
             return zones;
         }
 
-        internal static string AttackAreaText(string name, string shape, string damage, bool ground, bool character)
-            => Loc.T(ground || character ? "cursor.zone" : "cursor.attack_area", new { name, shape, damage });
+        internal static string AttackAreaText(string name, string shape, string damage, bool character)
+            => Loc.T(character ? "cursor.zone" : "cursor.attack_area", new { name, shape, damage });
 
         internal static string DamageAtCursor(IncomingThreats.Intent intent, WorldState world, EntityHandle local, bool affectedFallback = false)
         {
@@ -127,7 +150,7 @@ namespace InkboundAccess.Combat
         }
 
         // The caller positions the player in its isolated world copy before estimating.
-        // Share the distance-context patch with spoken cursor damage, including scaling circles.
+        // Share the distance-context patch with spoken cursor damage, including banded circles.
         internal static int EstimateDamage(IncomingThreats.Intent intent, WorldState world, EntityHandle local)
         {
             var previous = _damageWorld;

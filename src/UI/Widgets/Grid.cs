@@ -28,15 +28,15 @@ namespace InkboundAccess.UI.Widgets
             BindMove("Right", Key.RightArrow, false, "action.right", () => NavigateHorizontal(1));
             BindMove("First", Key.Home, false, "action.first_item", () => NavigateTierEdge(-1));
             BindMove("Last", Key.End, false, "action.last_item", () => NavigateTierEdge(1));
-            BindMove("FirstGrid", Key.Home, true, "action.first_item", () => NavigateGridEdge(-1));
-            BindMove("LastGrid", Key.End, true, "action.last_item", () => NavigateGridEdge(1));
-            BindMove("PreviousColumn", Key.LeftArrow, true, "action.previous_item", () => NavigateColumn(-1));
-            BindMove("NextColumn", Key.RightArrow, true, "action.next_item", () => NavigateColumn(1));
+            BindMove("FirstGrid", Key.Home, true, "action.grid_first", () => NavigateGridEdge(-1));
+            BindMove("LastGrid", Key.End, true, "action.grid_last", () => NavigateGridEdge(1));
+            BindMove("PreviousColumn", Key.LeftArrow, true, "action.previous_column", () => NavigateColumn(-1));
+            BindMove("NextColumn", Key.RightArrow, true, "action.next_column", () => NavigateColumn(1));
         }
 
         private void BindMove(string id, Key key, bool ctrl, string description, Func<bool> move) => Bind(new InputBinding
         {
-            Id = id, Key = key, Ctrl = ctrl, Description = description,
+            Id = id, Key = key, Ctrl = ctrl, Description = description, Group = InputBindingGroups.Navigation,
             Action = e => { if (move()) e.Prevent(); },
         });
 

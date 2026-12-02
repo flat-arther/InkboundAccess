@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace InkboundAccess.Combat
 {
     // Entity IDs survive movement, targeting changes and death. Never recycle a number
-    // within an encounter, even after its owner disappears.
-    internal sealed class EnemyIdentityNumbers
+    // until the lifecycle reset, even after its owner disappears. Number 1 reads plain.
+    internal sealed class IdentityNumbers
     {
         private readonly Dictionary<int, int> _numbers = new Dictionary<int, int>();
         private readonly Dictionary<string, int> _counts = new Dictionary<string, int>(StringComparer.Ordinal);

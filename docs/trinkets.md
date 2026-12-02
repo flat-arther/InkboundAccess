@@ -139,7 +139,8 @@ also preserves supplementary flavor text when supplied by native trinket data.
 Focus order:
 
 1. Main trinket tree. Its label
-   includes the current Trinket Keys balance and native currency help text,
+   includes the current Trinket Keys balance (as "N Trinket Keys"; the native
+   counter is a bare number beside an icon) and native currency help text,
    composed with newlines. There is no separate balance/help focus stop.
 2. Favorites list, containing favorites in native order.
 
@@ -163,13 +164,23 @@ first row. Later updates preserve focus rather than repeating this initial rule.
 Trinket rows in the tree and Favorites have identical behavior:
 
 - Label: native name followed by Locked or Equipped when applicable. An unlocked,
-  unequipped trinket has no appended status. Do not append Favorite.
-- Tooltip: complete formatted effect, native keyword/helper explanations and
-  locked-item cost, preserving native supplementary details.
+  unequipped trinket has no appended status. Tree rows also append Favorite for
+  favorited trinkets (the native grid/checkbox mark); Favorites rows do not.
+- Tooltip: locked-item cost first, then the complete formatted effect and native
+  keyword/helper explanations, preserving native supplementary details. When the
+  balance is below the cost (natively only a red cost and a greyed Unlock button),
+  Not enough Trinket Keys follows the cost, and Enter says just that. The item
+  review buffer carries the same cost lines between the name and the description
+  (`ItemBufferSources.Trinket` `preface`).
 - Enter: current native default action, Unlock, Equip or Unequip. Unlock preserves
   the native Yes/No confirmation and affordability guard.
 - Ctrl+Enter: favorite/unfavorite that trinket, including from Favorites. Keep
   this binding exclusive of plain Enter so it cannot also unlock/equip.
+- Delete (Favorites only): remove that trinket from favorites, through the same
+  native favorite callback.
+- Results: once the native inventory reflects an action taken from a row, the
+  adapter says Favorited, Unfavorited, Equipped, Unequipped or Unlocked before any
+  focus announcement. A cancelled unlock confirmation says nothing.
 - Up/Down browse. The tree uses shared Right/Left expansion and parent navigation,
   Home/End within a level and Ctrl+Home/End across visible rows. Tab/Shift+Tab move
   between controls; Escape closes. Browsing updates the preview without mutation.
@@ -211,8 +222,10 @@ text cleanup preserves TMP line breaks between separate effects.
 
 Preserve focus by control-specific widget ID and trinket GUID through updates;
 the same trinket can occur in the tree and Favorites. Refresh its state in both.
-Preserve category expansion. When unlocking/equipping moves a tree leaf, retain
-focus on that GUID and reveal its new ancestor if necessary. Favoriting from the
+Preserve category expansion. Equipping from the tree moves the leaf to the top; focus
+keeps the same index in the group the player was browsing (clamped), so browsing can
+continue there. When unlocking/unequipping moves a tree leaf, retain focus on that GUID
+and reveal its new ancestor if necessary. Favoriting from the
 tree keeps focus there. Unfavoriting from Favorites
 selects its nearest remaining neighbor; removing its last entry transfers focus
 to the main tree. Empty controls must be understandable and expose no item action.

@@ -1,9 +1,18 @@
 # Steam-compatible HTTP dev client. -Code is an arbitrary C# method body returning JSON-compatible data.
 [CmdletBinding()]
 param(
-    [ValidateSet('health', 'state', 'tree', 'speech', 'logs', 'eval')][string]$Command = 'state',
+    [ValidateSet('health', 'state', 'tree', 'speech', 'logs', 'eval', 'module', 'reload', 'wait', 'input', 'type', 'focus', 'nav', 'gui', 'typeinfo', 'screenshot')][string]$Command = 'state',
     [string]$Code,
     [string]$Source,
+    [string]$Key,
+    [switch]$Shift,
+    [switch]$Ctrl,
+    [switch]$Alt,
+    [switch]$Gui,
+    [ValidateRange(0, 2000)][int]$HoldMilliseconds = 0,
+    [string]$Text,
+    [string]$Name,
+    [ValidateRange(1, 10000)][int]$WaitMilliseconds = 5000,
     [string]$GameDir,
     [switch]$Enable,
     [switch]$Disable,
@@ -82,7 +91,9 @@ $headers = @{ Authorization = 'Bearer ' + $connection.token }
 $parameters = @{ Uri = $connection.url + '/' + $Command; Headers = $headers; TimeoutSec = 20 }
 $temporaryFiles = @()
 try {
-    if ($Command -eq 'eval') {
+    if ($Command -in @('eval', 'wait')) {
+        $activeModule = Get-Content -LiteralPath (Join-Path $session 'module.json') -Raw | ConvertFrom-Json
+        if ($Command -eq 'wait' -and -not $Code) { throw 'Supply a C# boolean expression with -Code.' }
         if ([bool]$Code -eq [bool]$Source) { throw 'Supply exactly one of -Code (C# method body) or -Source (full InkboundQuery class).' }
         $queryDir = Join-Path $session 'queries'
         [void][IO.Directory]::CreateDirectory($queryDir)
@@ -91,6 +102,7 @@ try {
         if ($Code) {
             $Source = $assembly + '.cs'
             $temporaryFiles += $Source
+            $queryBody = if ($Command -eq 'wait') { "return ($Code);" } else { $Code }
             $query = @'
 using System;
 using System.Linq;
@@ -101,16 +113,30 @@ using InkboundAccess.Diagnostics;
 using static InkboundAccess.Diagnostics.DevContext;
 public static class InkboundQuery {
     public static object Run() {
-'@ + "`n" + $Code + "`n    }`n}"
+'@ + "`n" + $queryBody + "`n    }`n}"
             [IO.File]::WriteAllText($Source, $query, [Text.UTF8Encoding]::new($false))
         } else { $Source = (Resolve-Path -LiteralPath $Source).ProviderPath }
         . (Join-Path $PSScriptRoot 'compile-diagnostic.ps1')
-        Build-DiagnosticAssembly $GameDir $Source $assembly
-        $body = @{ assembly = [Convert]::ToBase64String([IO.File]::ReadAllBytes($assembly)) } | ConvertTo-Json -Compress
+        Build-DiagnosticAssembly $GameDir $Source $assembly (Join-Path $session $activeModule.assembly)
+        $body = @{ assembly = [Convert]::ToBase64String([IO.File]::ReadAllBytes($assembly))
+            generation = $activeModule.generation
+            timeout = $WaitMilliseconds
+        } | ConvertTo-Json -Compress
         if ([Text.Encoding]::UTF8.GetByteCount($body) -gt 2097152) { throw 'Query exceeds 2 MiB.' }
         $parameters.Method = 'Post'
         $parameters.ContentType = 'application/json; charset=utf-8'
         $parameters.Body = [Text.Encoding]::UTF8.GetBytes($body)
+    } elseif ($Command -in @('reload', 'input', 'type')) {
+        if ($Command -eq 'input' -and -not $Key) { throw 'Supply a Unity Input System key with -Key.' }
+        $parameters.Method = 'Post'
+        $parameters.ContentType = 'application/json; charset=utf-8'
+        $parameters.Body = [Text.Encoding]::UTF8.GetBytes((@{
+            key = $Key; shift = [bool]$Shift; ctrl = [bool]$Ctrl; alt = [bool]$Alt; gui = [bool]$Gui
+            holdMilliseconds = $HoldMilliseconds; text = $Text
+        } | ConvertTo-Json -Compress))
+    } elseif ($Command -eq 'typeinfo') {
+        if (-not $Name) { throw 'Supply a type name with -Name.' }
+        $parameters.Uri += '?name=' + [Uri]::EscapeDataString($Name)
     } elseif ($Command -in @('speech', 'logs')) { $parameters.Uri += '?since=' + $Since }
     # Never automatically retry: a timed-out query may already have run.
     $response = Invoke-RestMethod @parameters

@@ -158,7 +158,8 @@ settings define the endpoint rates. Every frame applies current distance to pend
 without temporal smoothing or waiting for an old interval to finish. Selecting a new scanner
 object starts a fresh tracking clock; pauses preserve progress. Playback allows overlapping tails.
 
-Each pulse snapshots its pitch, pan and distance gain at its start. Movement changes later pulses
+Each pulse snapshots its pitch, pan and distance gain at its start. Like scanner distances, a pulse
+sounds from the nearest edge of its object, and range limits and tracking rate use that edge distance. Movement changes later pulses
 without bending an already playing note. Stalls produce at most one pulse per source on return.
 Menus, focus loss and cinematics release voices and freeze tracking progress. Switching listening
 mode or gameplay profile releases old voices; tracking follows the current scanner selection while eligible.

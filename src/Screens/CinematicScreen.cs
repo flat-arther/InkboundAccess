@@ -75,7 +75,7 @@ namespace InkboundAccess.Screens
             Id = "SkipCinematic:" + key,
             Key = key,
             Phase = InputPhase.Press, AllowRepeat = false,
-            Description = "cinematic.skip",
+            Description = "cinematic.skip", Unusual = true, Available = () => !_skipRequested && CanSkip(),
             Action = e =>
             {
                 e.Prevent();
@@ -106,7 +106,7 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ShinyShoe.WorldScreen), "OnRegisterVisual")]
-        private static void RegisterPostfix(WorldScreenVisual visual) => Guard("Register", () =>
+        internal static void RegisterPostfix(WorldScreenVisual visual) => Guard("Register", () =>
         {
             Close();
             _visual = visual;

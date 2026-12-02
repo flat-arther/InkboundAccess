@@ -143,8 +143,14 @@ namespace InkboundAccess.Screens
             var hair = _tabs.AddPage(Label("hair"));
             var hairList = hair.Add(new Tree("appearance:hair:options"));
             var hairButtons = v.hairPanel.hairButtons.Where(b => b.gameObject.activeSelf).ToList();
-            _hair = Choice("hair:style", "hairstyle", hairButtons.Select((b, i) => Option(i.ToString(), () => HairName(b.ItemData as EquipmentData), i)), value =>
+            _hair = Choice("hair:style", "hairstyle", hairButtons.Select((b, i) =>
+            {
+                var option = Option(i.ToString(), () => HairName(b.ItemData as EquipmentData), i);
+                option.Description = new Dynamic<string>(() => AppearanceDescription.HairStyle(b.ItemData as EquipmentData));
+                return option;
+            }), value =>
                 v.OnHairButtonSelected(hairButtons[(int)value]), () => v.hairButton.GetGameUIButton(), value => hairButtons[(int)value].GetGameUIButton());
+            _hair.Description = new Dynamic<string>(() => AppearanceDescription.HairStyle(v.GetHair()));
             hairList.Add(_hair);
             ColorMenu(hairList, "hair:primary", "primary", v.hairPanel.hairColorPreviewArea);
             ColorMenu(hairList, "hair:accent", "accent", v.hairPanel.accentColorPreviewArea);
@@ -156,11 +162,18 @@ namespace InkboundAccess.Screens
             _layers.Description = Label("layer_help");
             paintList.Add(_layers);
             var designs = Paint.decalDesignButtons.Where(b => b.gameObject.activeSelf).ToList();
-            _design = Choice("paint:design", "design", designs.Select((b, i) => Option(i.ToString(), () => DesignName(b.DecalData), i)), value => Paint.SetDecalDataForActiveSelection(designs[(int)value].DecalData),
+            _design = Choice("paint:design", "design", designs.Select((b, i) =>
+            {
+                var option = Option(i.ToString(), () => DesignName(b.DecalData), i);
+                option.Description = new Dynamic<string>(() => DesignDescription(b.DecalData));
+                return option;
+            }), value => Paint.SetDecalDataForActiveSelection(designs[(int)value].DecalData),
                 () => (Paint.activeDecalButton ?? designs[0]).GetGameUIButton(), value => designs[(int)value].GetGameUIButton());
+            _design.Description = new Dynamic<string>(() => DesignDescription(Current?.decalData));
             paintList.Add(_design);
             var colorMenu = ColorMenu(paintList, "paint:color", "paint_color", Paint.colorPreviewArea);
-            colorMenu.Enabled = new Dynamic<bool>(() => HasPaint);
+            // The menu stays expandable; its editors are unavailable without paint.
+            foreach (var editor in colorMenu.Children) editor.Enabled = new Dynamic<bool>(() => HasPaint);
             AddPaintSlider(paintList, "horizontal", () => Eyes ? Loc.T("appearance.eye_spacing") : Loc.T("appearance.horizontal"), Paint.widthSlider,
                 Percent,
                 () => Loc.T(Eyes ? "appearance.spacing_help" : "appearance.horizontal_help"));
@@ -346,13 +359,13 @@ namespace InkboundAccess.Screens
         }
 
         private static string HairName(EquipmentData data) => data == null ? Loc.T("appearance.bald") : GameText.Key(data.NameKey);
+
         private static string DesignName(DecalData data)
         {
             if (data == null) return Loc.T("appearance.none");
             var name = GameText.Key(data.NameKey);
             if (!string.IsNullOrWhiteSpace(name)) return name;
-            // Five shipped designs have EmptyString name keys. Use inspected icon descriptions by stable ID,
-            // rather than dropdown positions, which include the None entry and can change with game data.
+            // Use stable IDs for the fallback labels of designs with missing native names.
             switch (data.Guid)
             {
                 case "4sBkjajl": return Loc.T("appearance.design.round_brush_eyes");
@@ -364,18 +377,17 @@ namespace InkboundAccess.Screens
             }
             return Loc.T("appearance.unknown_design");
         }
+        private static string DesignDescription(DecalData data)
+        {
+            if (data == null) return "";
+            string key = "appearance.design_description." + data.Guid;
+            return Loc.Has(key) ? Loc.T(key) : "";
+        }
         private static string Percent(double value) => Loc.T("appearance.percent", new { value });
         private static string Rotation(double value) => Loc.T(value == 0 || value == 360 ? "appearance.upright" : value == 180 ? "appearance.upside_down" : "appearance.degrees", new { value });
-        private static string Summary() => Loc.T("appearance.summary_value", new
-        {
-            name = GameText.Of(_visual.playerDisplayNameLabel), skin = AppearanceColors.Describe(_visual.GetSkinColor()), hair = HairName(_visual.GetHair()),
-            primary = AppearanceColors.Describe(_visual.GetHairMainColor()), accent = AppearanceColors.Describe(_visual.GetHairAccentColor()),
-            paint = Paint.decalSettings.All(s => s.decalData == null) ? Loc.T("appearance.no_paint") : string.Join("; ", Paint.decalSettings.Select((s, i) => s.decalData == null ? "" : Loc.T("appearance.paint_summary", new
-            {
-                layer = LayerLabel(i), color = AppearanceColors.Describe(s.color), horizontal = Percent(Mathf.RoundToInt(s.width * 100)),
-                vertical = Percent(Mathf.RoundToInt(s.height * 100)), size = Mathf.RoundToInt(s.scale * 100), rotation = Rotation(Mathf.RoundToInt(s.rotation)),
-            })).Where(s => s != "")),
-        });
+        private static string Summary() => AppearanceDescription.Describe(GameText.Of(_visual.playerDisplayNameLabel),
+            _visual.GetSkinColor(), _visual.GetHair(), _visual.GetHairMainColor(), _visual.GetHairAccentColor(),
+            _visual.GetFaceDecals(), _assets);
 
         private static void Sync()
         {
@@ -461,7 +473,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CharacterCustomizationScreen), nameof(CharacterCustomizationScreen.OnRegisterVisual))]
-        private static void Register(CharacterCustomizationScreen __instance, CharacterCustomizationScreenVisual visual, CharacterCustomizationScreen.Components comps) => Guard("register", () =>
+        internal static void Register(CharacterCustomizationScreen __instance, CharacterCustomizationScreenVisual visual, CharacterCustomizationScreen.Components comps) => Guard("register", () =>
         {
             Teardown(); _screen = __instance; _visual = visual; _assets = comps.assetLibrary; _global = comps.globalGameData; GameText.Localization = comps.localizationRo;
             ScreenLifecycle.Schedule(NativeRefresh);

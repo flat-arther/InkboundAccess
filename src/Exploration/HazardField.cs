@@ -11,12 +11,16 @@ namespace InkboundAccess.Exploration
         internal ShapeKind Kind;
         internal Point Center, End;
         internal double Inner, Outer, Width;
+        internal HazardShape Clip;
+        internal bool ExclusiveOuter;
 
         internal bool Contains(Point p)
         {
+            if (Clip != null && !Clip.Contains(p)) return false;
             switch (Kind)
             {
-                case ShapeKind.Circle: return ZoneBoundary.InCircle(p, Center, Outer);
+                case ShapeKind.Circle: return ExclusiveOuter ? ZoneBoundary.Length(p - Center) < Outer
+                    : ZoneBoundary.InCircle(p, Center, Outer);
                 case ShapeKind.Ring: return ZoneBoundary.InRing(p, Center, Inner, Outer);
                 case ShapeKind.Rectangle: return ZoneBoundary.InRectangle(p, Center, End, Width);
                 default: return ZoneBoundary.InSector(p, Center, End, Inner, Outer, Width);
@@ -95,7 +99,22 @@ namespace InkboundAccess.Exploration
     internal sealed class HazardField
     {
         internal readonly List<HazardShape> Shapes = new List<HazardShape>();
+        // Hazard index per shape; one hazard's expanded footprint may contain several shapes.
+        // Shapes without an entry count as separate hazards.
+        internal readonly List<int> Groups = new List<int>();
         private readonly List<double> _cuts = new List<double>();
+        private readonly HashSet<int> _counted = new HashSet<int>();
+
+        internal void Clear() { Shapes.Clear(); Groups.Clear(); }
+
+        // Distinct hazards covering a point: the depth of the overlap stack.
+        internal int Count(Point p)
+        {
+            _counted.Clear();
+            for (int i = 0; i < Shapes.Count; i++)
+                if (Shapes[i].Contains(p)) _counted.Add(i < Groups.Count ? Groups[i] : -1 - i);
+            return _counted.Count;
+        }
         internal bool Contains(Point p)
         {
             foreach (var shape in Shapes) if (shape.Contains(p)) return true;
@@ -161,10 +180,17 @@ namespace InkboundAccess.Exploration
         // Survey bearings rather than world-grid vertices so a nearby exit keeps its true
         // bearing. Analytic cuts preserve narrow clear intervals and overlapping footprints.
         internal bool TryClosestClear(Point origin, double range, Func<Point, bool> allowed, out Point nearest)
+            => TryClosest(origin, range, p => !Contains(p), allowed, out nearest);
+
+        // Nearest point satisfying a goal that only changes across shape boundaries. A remote
+        // origin (the inspection cursor) need not be allowed itself; it walks each goal interval
+        // for the first allowed point, since reachability can begin inside an interval.
+        internal bool TryClosest(Point origin, double range, Func<Point, bool> goal, Func<Point, bool> allowed, out Point nearest,
+            bool remote = false)
         {
             var best = default(Point);
             double distance = double.PositiveInfinity, angle = 0;
-            if (!Contains(origin) || !allowed(origin)) { nearest = best; return false; }
+            if (goal(origin) || (!remote && !allowed(origin))) { nearest = best; return false; }
             void Consider(double bearing)
             {
                 var direction = new Point(Math.Cos(bearing), Math.Sin(bearing));
@@ -175,11 +201,18 @@ namespace InkboundAccess.Exploration
                 for (int i = 0; i + 1 < _cuts.Count; i++)
                 {
                     double start = _cuts[i], end = _cuts[i + 1];
-                    if (end - start <= 1e-7 || Contains(origin + direction * ((start + end) / 2))) continue;
+                    if (end - start <= 1e-7 || !goal(origin + direction * ((start + end) / 2))) continue;
                     // Step beyond the inclusive boundary, without skipping a narrow safe gap.
                     double d = start + Math.Min(.02, (end - start) / 2);
                     var candidate = origin + direction * d;
-                    if (d >= distance || Contains(candidate) || !allowed(candidate)) continue;
+                    if (d >= distance || !goal(candidate)) continue;
+                    if (!allowed(candidate))
+                    {
+                        if (!remote) continue;
+                        do { d += .25; candidate = origin + direction * d; }
+                        while (d < end && d < distance && !allowed(candidate));
+                        if (d >= end || d >= distance) continue;
+                    }
                     best = candidate; distance = d; angle = bearing;
                     break;
                 }

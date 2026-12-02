@@ -50,7 +50,6 @@ namespace InkboundAccess.Screens
             {
                 Layer = 50,
                 Label = GameText.Of(_visual.abilitySwapLabel),
-                Enabled = new Dynamic<bool>(() => Ready),
             };
             var list = root.Add(new ListWidget("bindingswap:choices"));
             var incoming = _visual.GetAbilityCardUI();
@@ -169,7 +168,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), "OnRegisterVisual")]
-        private static void Register(GameScreen __instance, SwapScreenVisual visual, GameScreen.Components comps) => Guard(() =>
+        internal static void Register(GameScreen __instance, SwapScreenVisual visual, GameScreen.Components comps) => Guard(() =>
         {
             Remove();
             _screen = __instance;
@@ -179,7 +178,7 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(AbilityHandScreen), "OnRegisterVisual")]
-        private static void RegisterHand(AbilityHandScreenVisual visual) { _hand = visual; }
+        internal static void RegisterHand(AbilityHandScreenVisual visual) { _hand = visual; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(GameScreen), "HandleEventOpenSwapScreen")]
         private static void Open(GameScreen __instance, EventOpenSwapScreen ev, GameScreen.Components comps) => Guard(() =>

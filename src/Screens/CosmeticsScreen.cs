@@ -32,7 +32,11 @@ namespace InkboundAccess.Screens
             catch (Exception error) { Plugin.Log.LogError($"[CosmeticsScreen] {error}"); }
         }
 
+        // The emotes link waits until the wheel has closed and the native menu bar accepts input again.
+        // Closing a menu screen locks the menu bar for a few ticks; its unlock schedules the retry.
         internal static void RequestEmotes() { _requestOpen = _linkEmotes = true; ScreenLifecycle.Schedule(Tick); }
+        internal static void CancelRequest() => _requestOpen = _linkEmotes = false;
+        internal static void MenuChanged() { if (_requestOpen) ScreenLifecycle.Schedule(Tick); }
         private static string SlotName(CosmeticSlotType slot) => TextUtil.StripRichText(
             _visual.cosmeticSlotTypeVisualData.GetCosmeticSlotTypeLocString(slot, useFullEmoteName: true).GetLocalizedString());
         private static string Current(CosmeticSlotType slot) => _visual.cosmeticWrappers.FirstOrDefault(w => w.CosmeticSlot == slot)?.CosmeticData.Guid ?? "none";
@@ -72,7 +76,6 @@ namespace InkboundAccess.Screens
             {
                 Layer = 65, TrapInput = true, Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_CosmeticsTitle")),
                 Hidden = new Dynamic<bool>(() => !BlocksWorldInput),
-                Enabled = new Dynamic<bool>(() => Ready),
             };
             _tree = _root.Add(new Tree("cosmetics:slots") { Label = new Dynamic<string>(() => Loc.T("cosmetics.slots")) });
             _appearance = _tree.Add(new TreeItem("cosmetics:appearance") { Label = new Dynamic<string>(() => Loc.T("cosmetics.appearance")) });
@@ -103,6 +106,7 @@ namespace InkboundAccess.Screens
                     dropdown = new Dropdown("cosmetics:slot:" + slot)
                     {
                         Label = new Dynamic<string>(() => SlotName(slot)),
+                        Enabled = new Dynamic<bool>(() => Ready),
                         Description = new Dynamic<string>(() =>
                         {
                             var current = _visual?.cosmeticWrappers.FirstOrDefault(w => w.CosmeticSlot == slot);
@@ -185,8 +189,13 @@ namespace InkboundAccess.Screens
         {
             if (_requestOpen)
             {
-                if (!HudMenu.CosmeticsAvailable) { _requestOpen = _linkEmotes = false; }
-                else if (HudMenu.OpenCosmetics()) _requestOpen = false;
+                if (!HudMenu.CosmeticsAvailable) CancelRequest();
+                // One attempt once the wheel is gone and the menu is ready; never left pending afterwards.
+                else if (!EmoteScreen.BlocksWorldInput && HudMenu.CanOpenCosmetics)
+                {
+                    _requestOpen = false;
+                    if (!HudMenu.OpenCosmetics()) _linkEmotes = false;
+                }
             }
             if (_root == null) return;
             if (_mounted) SyncSelections();
@@ -213,7 +222,7 @@ namespace InkboundAccess.Screens
         internal static void Shutdown() { Remove(); _screen = null; _visual = null; _requestOpen = _linkEmotes = false; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(NativeScreen), "OnRegisterVisual")]
-        private static void Register(NativeScreen __instance, CosmeticsScreenVisual visual, NativeScreen.Components comps) => Guard(() =>
+        internal static void Register(NativeScreen __instance, CosmeticsScreenVisual visual, NativeScreen.Components comps) => Guard(() =>
         {
             if (_visual != visual) Remove();
             _screen = __instance; _visual = visual; GameText.Localization = comps.localizationRo;

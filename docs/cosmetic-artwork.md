@@ -1,5 +1,8 @@
 # Cosmetic artwork
 
+For the appearance of equipped models during world inspection, see
+[Player world descriptions](world-descriptions.md#players).
+
 ## Coverage and evidence
 
 Reviewed and audited on 2026-11-06. The catalog covers every extracted

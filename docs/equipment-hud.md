@@ -25,12 +25,12 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
   full effect text and ascended state. Expand a binding to review its augments, including rarity
   and effect descriptions. Enter/Space on a binding or an augment child selects that binding.
 - Consumables: two slots, including empty slots. Each occupied row reads its name, rarity and effect
-  description; Enter/Space uses that slot. Moving and dropping use keys on the slot, without child
-  action buttons.
+  description; Enter/Space selects that slot for use. Moving and dropping use keys on the slot,
+  without child action buttons.
 - Vestiges: seven slots, with name, rarity, combined primary/dynamic attribute totals and effect
   descriptions. Expand a vestige for its set names; use its custom buffer for current counts
   and all threshold breakdowns, as in draft and replacement buffers. Focus a vestige slot to drop it with Delete.
-- Trinket: equipped trinket name, with a live description and the native referenced counter where
+- Trinket: `Trinket: name` for the equipped trinket, with a live description and the native referenced counter where
   supplied, or No trinket. This is read-only and resolves current state on each read.
 
 | Control | Action |
@@ -38,13 +38,28 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Tab / Shift+Tab | Move between gameplay, Equipment, Party and Menu |
 | Up / Down | Browse visible tree rows |
 | Right / Left | Expand/enter details or return/collapse |
-| Enter / Space | Select a binding (including from an augment child), or use a consumable |
+| Enter / Space | Select a binding (including from an augment child) or a consumable |
 | Ctrl+Enter | Ping the containing binding, consumable or vestige to the party (`PingEquipment`); the same action works on valid native item contexts in other screens |
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
 | Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
-| 6 / 7 in gameplay | Use consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
+| 6 / 7 in gameplay | Select consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
+| Enter in gameplay with a consumable selected | Use it (`WorldConfirm`) |
+| Escape in gameplay with a consumable selected | Cancel the selection (`WorldCancel`) |
+
+Consumables use a two-step confirmation, like aiming a binding without a target. A consumable
+that cannot be used right now (a combat-only item outside combat) is refused on selection with the
+game's own warning text and fail sound, without a confirmation step or cancelling an aim. Selecting one
+moves focus to gameplay and says its name and "Press Enter to use"; Enter uses it, Escape says
+Cancelled. Selecting the same consumable again also cancels, and selecting the other one switches
+the selection. Selecting a binding silently replaces the selection with that binding's aim, and
+selecting a consumable while aiming silently cancels the aim. If the selected item is consumed,
+dropped or moved, the selection ends and Enter/Escape keep their ordinary meaning. When the
+inventory is locked at Enter, Enter says the consumable is unavailable and keeps the selection.
+Tutorial commit gates apply at Enter, and Enter repeats the combat-only check in case combat ended.
+Selecting the binding that is being aimed again (1 through 5 or its tree row) cancels the aim and
+says Cancelled.
 
 Number actions and the Equipment-only ping action remain remappable through `InputBindings.json`.
 See [Multiplayer pings](pings.md) for persistent chat entries and item review details.

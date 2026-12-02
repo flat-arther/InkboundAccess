@@ -9,7 +9,7 @@ it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
 restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
 
-The panel contains one treeview followed by two buttons: Audio glossary and Reset settings.
+The panel contains one treeview followed by three buttons: Audio glossary, [Help](help.md) and Reset settings.
 Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
 tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
 Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
@@ -34,7 +34,7 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
 
 - Audio cues: mod master volume, wall tones, hazard audio and Object sonar, including their volume, detection
   range and hazard inclusion/pulse settings. Hazard audio offers Nearest clear point (default), Four-area sweep or Off inside danger, with Four tones also available
-  outside danger, an independent inside bed and relative bed/guidance volumes.
+  outside danger, an independent inside bed and relative bed, outside guidance and inside guidance volumes.
   The bed rises in pitch with estimated area damage at the listening position, keeping a steady
   volume at its configured level. Areas without direct damage use the base pitch.
   Defaults use outside sizzles, inside nearest-clear-point pulses, the bed and stacked entry/leave sounds.
@@ -54,7 +54,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   effective category cue. Switching profiles preserves the root and dropdown focus. Reset settings
   includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor, walking relative to aim and Follow cursor while aiming (off by default).
+- Navigation: polar combat cursor (off by default, so aiming uses the grid), walking relative to aim
+  and Follow cursor while aiming (off by default).
   Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.
@@ -69,13 +70,13 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
   on each scanner selection, including category/subcategory browsing and quick review, as with Home.
   While aiming, selected units receive the same aim tracking as Home; the character does not move.
-  Cardinal directions defaults to Grid aiming only. It reads the grid aiming cursor as separate
-  distances in meters, north or south first, then east or west. Always also uses offsets for
-  exploration cursor positions, scanner targets, movement anchors, location pings and new
-  reinforcement notices. Off uses straight-line distance and compass direction for those position
-  readouts, including grid aiming. Shorten directions is on by default and uses abbreviations
-  such as N, W and NW. Turn it off for full direction names. Polar aiming keeps distance and
-  angle and uses the chosen direction labels.
+  Relative coordinates defaults to Grid aiming only. While aiming with the grid cursor, the
+  cursor, scanner targets, hazard step guidance, movement anchors and location pings read signed
+  X, Y coordinates in meters. East and north are positive. For example, 3 meters west and 2
+  meters north reads “-3, 2”. Always also uses coordinates outside grid aiming. Off uses
+  straight-line distance and compass direction. Shorten directions is on by default and uses
+  abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
+  The polar aiming cursor uses distance and angle with the chosen direction labels.
 - Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events review buffer and automatic speech;
   Log only keeps it in the buffer; Log and speech also reads new matching events. Category
@@ -96,6 +97,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   It expands to Primary binding and Secondary binding, each with its current chord
   and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
   chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
+  Change binding and Restore default binding say "Bound to" the resulting chord, or "Unbound" when
+  the default slot is empty; Unbind says "Unbound".
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
   malformed documents are not overwritten. Writes use a temporary file and retain a `.bak`.
 - Speech: Automatic or an available Prism output; its tooltip identifies the actual current output.
@@ -125,6 +128,7 @@ Enter/Space plays a short centered preview; Escape returns to the glossary butto
 Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
 Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
 on closure or application focus loss. They do not change live cue volumes or sonar emitters.
+`SoundPreview` plays these and the [tutorial](tutorials.md) previews.
 
 Category rows have short descriptions of the settings they contain. Object sonar remains a
 subtree under Audio cues, while UI settings remain flat apart from Roles.
@@ -134,6 +138,8 @@ and speech preferences, preserving keyboard bindings, diagnostics and unrelated 
 The dialog title is Reset mod settings, with a separate explanation that controls are kept and
 can be reset from Controls. The final Controls row, Reset to defaults, confirms before restoring
 both binding slots for every known action. Individual slots also have default-restoration buttons.
+After confirming, Reset settings says "Mod settings reset to defaults" and the Controls reset says
+"Keyboard bindings reset to defaults" before focus returns to the reset button.
 Close preserves changes. Simple settings omit redundant tooltips; shared explanations live on
 their category rather than being repeated on each switch.
 

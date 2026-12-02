@@ -14,6 +14,8 @@ namespace InkboundAccess.UI
         private Container _scope;
         private Widget _owner;
         private string _anchorKey, _query = "";
+        // The search underneath help, restored on return. Help can have its own search meanwhile.
+        private (Container Scope, Widget Owner, string Anchor, string Query)? _suspended;
         internal TypeToFind(UIManager manager) { _manager = manager; }
         internal string Query => _query;
         internal bool HasQuery => _scope != null && Active(_scope);
@@ -90,12 +92,23 @@ namespace InkboundAccess.UI
 
         internal void FocusChanged(IReadOnlyList<Widget> path)
         {
+            var root = path.FirstOrDefault();
+            if (_scope != null && root?.PreservesPreviousFocus == true && !_owner.PreservesPreviousFocus)
+            {
+                _suspended = (_scope, _owner, _anchorKey, _query);
+                Reset();
+            }
             if (_scope != null && !path.Contains(_scope)) Reset();
+            if (_suspended == null || _suspended.Value.Owner != root) return;
+            var search = _suspended.Value;
+            _suspended = null;
+            if (path.Contains(search.Scope)) (_scope, _owner, _anchorKey, _query) = search;
         }
 
         internal void Detached(Widget widget)
         {
             if (widget == _scope || widget == _owner) Reset();
+            if (widget == _suspended?.Scope || widget == _suspended?.Owner) _suspended = null;
         }
 
         internal void WidgetEvent(string name, WidgetEvent payload)

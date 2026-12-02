@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System;
 using FixedPointy;
 using InkboundAccess.Localization;
 using ShinyShoe;
@@ -12,7 +11,6 @@ namespace InkboundAccess.Exploration
     {
         // Reserved scanner point, distinct from real entities and telegraph IDs (int.MinValue upward).
         internal const int ScannerId = -2;
-        internal static event Action ReturnRequested;
 
         internal static bool Available(WorldState.IReadonly world, EntityHandle player)
             => world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player).IsValid
@@ -39,6 +37,20 @@ namespace InkboundAccess.Exploration
             items.Add(item);
         }
 
+        internal static bool CanRead => Available(NavigationCursor.World, NavigationCursor.Player);
+        internal static bool CanReturn => CanRead && MovementReady();
+
+        // Match MovementSystem.Update's native gates, retaining modal, loading and movement locks.
+        private static bool MovementReady()
+        {
+            var app = WorldModel.Application;
+            return NavigationCursor.Active && app.Movement.IsPlayerTurn
+                && !NavigationCursor.World.GetUnitCombatDBRo().GetHasEndedTurnState(NavigationCursor.Player)
+                && app.Movement.IsMovementAllowed && !app.RunSim.IsMovementInputLocked
+                && !app.GamepadUIContextSystem.Mode.BlocksWorldInputs()
+                && !app.Screens.IsAnyScreenBlockingInput(app.Screens);
+        }
+
         internal static void Read()
         {
             var world = NavigationCursor.World;
@@ -54,16 +66,9 @@ namespace InkboundAccess.Exploration
             var world = NavigationCursor.World;
             var player = NavigationCursor.Player;
             if (!Available(world, player)) { NavigationCursor.Announce(Loc.T("movement.no_anchor")); return; }
-            // Match MovementSystem.Update's native gates, retaining modal, loading and movement locks.
-            if (!NavigationCursor.Active || !app.Movement.IsPlayerTurn
-                || world.GetUnitCombatDBRo().GetHasEndedTurnState(player)
-                || !app.Movement.IsMovementAllowed || app.RunSim.IsMovementInputLocked
-                || app.GamepadUIContextSystem.Mode.BlocksWorldInputs()
-                || app.Screens.IsAnyScreenBlockingInput(app.Screens))
-            { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
+            if (!MovementReady()) { NavigationCursor.Announce(Loc.T("nav.cannot_move")); return; }
             ScannerMovement.Clear();
             app.WorldClient.BufferWorldCommand(new WorldCommandRecenterCombatPosition(player));
-            ReturnRequested?.Invoke();
         }
     }
 }

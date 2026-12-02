@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using InkboundAccess.Combat;
 using InkboundAccess.Localization;
@@ -204,6 +205,23 @@ internal static class PreviewChecks
         Equal("You and Hamada: 4 retaliation damage from Razorshade Counter Stance\nYou: heal 12",
             readout.Read(new[] { healing, you, ally }, true));
         Equal("", readout.Read(new[] { healing }, false));
+        // Cursor hover is skipped only for units the latest readout gave a result for.
+        string Named() => string.Join(",", readout.Named.OrderBy(id => id));
+        readout.Reset();
+        readout.Read(new[] { Target(1, "12 damage") }, false);
+        Equal("1", Named());
+        readout.Read(new[] { Target(1, "12 damage") }, false);
+        Equal("", Named());
+        readout.Read(new[] { Target(1, "12 damage") }, true);
+        Equal("1", Named());
+        readout.Read(new[] { Target(1, "12 damage"), Target(2, "12 damage") }, false);
+        Equal("2", Named());
+        readout.Read(new[] { Target(1, "8 damage"), Target(2, "12 damage") }, false);
+        Equal("1", Named());
+        readout.Read(new[] { Target(2, "12 damage") }, false);
+        Equal("", Named());
+        readout.Read(new[] { healing, you, ally }, true);
+        Equal("1,2", Named());
         Console.WriteLine($"PASS: {_checks} preview checks covering grouping, in/out, outcome changes, repeat, reset, statuses, lethal, immunity, dodge, healing, shielding and retaliation.");
     }
 }

@@ -23,7 +23,8 @@ internal static class Program
 
     private static void Main()
     {
-        CheckEnemyIdentities();
+        CheckObjectIdentities();
+        CheckReusableIdentities();
         Check("Combat area");
         Check(""); // Remaining on clear ground is silent.
         Check("cone 10", Zone("cone", "10"));
@@ -60,7 +61,7 @@ internal static class Program
         CheckTeamWarnings();
         CheckSpawnZones();
         CheckCharacterEntries();
-        Console.WriteLine($"PASS: {_checks} checks covering enemy identities, overlaps, scaling, blight, clear ground, auras, repeat, arena bounds, team warnings, character entries and reset.");
+        Console.WriteLine($"PASS: {_checks} checks covering object identities, overlaps, scaling, blight, clear ground, auras, repeat, arena bounds, team warnings, character entries and reset.");
     }
 
     private static void CheckCharacterEntries()
@@ -119,6 +120,17 @@ internal static class Program
         if (entries.Exited.Find(zone => zone.Id == "pool:12").Name != "Pool source")
             throw new Exception("Exits must retain copied source labels after native objects or records disappear");
         _checks++;
+        current.Add(Zone("circle:5:band:1", "18"));
+        current.Add(Zone("circle:5:band:2", ""));
+        current.Add(Zone("circle:6", "9"));
+        Read("circle:5:band:1;circle:5:band:2;circle:6");
+        current[0].Damage = "10";
+        Read("");
+        current.RemoveAt(0);
+        Read("", "circle:5:band:1");
+        current.Add(Zone("circle:5:band:1", "10"));
+        Read("circle:5:band:1");
+        Read("");
 
         var location = new ZoneLocation();
         void Location(string expected, string id, string name, string context = "stage:player")
@@ -181,18 +193,18 @@ internal static class Program
         _checks++;
     }
 
-    private static void CheckEnemyIdentities()
+    private static void CheckObjectIdentities()
     {
-        var numbers = new EnemyIdentityNumbers();
+        var numbers = new IdentityNumbers();
         void Identity(int expected, int entity, string name, string scenario)
         {
             int actual = numbers.Get(entity, name);
             if (expected != actual) throw new Exception($"{scenario}: expected {expected}, got {actual}");
             _checks++;
         }
-        Identity(1, 50, "Jabber", "first observed Jabber");
+        Identity(1, 50, "Jabber", "first observed Jabber (read without a number)");
         Identity(2, 10, "Jabber", "second Jabber has a distinct identity regardless of entity ordering");
-        Identity(1, 20, "Crab", "each enemy name has its own counter");
+        Identity(1, 20, "Crab", "a unique name stays number 1 and reads plain");
         Identity(2, 10, "Jabber", "scanner/cursor/events resolve the same entity");
         Identity(3, 60, "Jabber", "reinforcements do not reuse dead enemies' numbers");
         Identity(1, 50, "Jabber", "returning or dead entity keeps its original number");
@@ -204,5 +216,31 @@ internal static class Program
         numbers.Clear();
         numbers.Clear();
         Identity(1, 100, "Jabber", "repeated lifecycle resets are safe");
+    }
+
+    private static void CheckReusableIdentities()
+    {
+        var numbers = new ReusableIdentityNumbers();
+        var present = new HashSet<int> { 1, 2, 3, 4 };
+        void Identity(int expected, int entity, string name, string scenario)
+        {
+            int actual = numbers.Get(entity, name, id => present.Contains(id));
+            if (expected != actual) throw new Exception($"{scenario}: expected {expected}, got {actual}");
+            _checks++;
+        }
+        Identity(1, 1, "Chest", "first chest reads plain");
+        Identity(2, 2, "Chest", "second chest is numbered 2");
+        Identity(1, 3, "Gold", "a unique name reads plain");
+        Identity(3, 4, "Chest", "third chest is numbered 3");
+        present.Remove(2);
+        Identity(1, 1, "Chest", "present objects keep their numbers");
+        Identity(3, 4, "Chest", "removal does not renumber survivors");
+        present.Add(5);
+        Identity(2, 5, "Chest", "a new object takes the lowest freed number");
+        present.Remove(1); present.Remove(4); present.Remove(5); present.Add(6);
+        Identity(1, 6, "Chest", "a name left alone reads plain again");
+        present.Add(7);
+        Identity(2, 7, "Gold", "gold counts only its own present holders");
+        Identity(1, 3, "Coin", "a renamed entity is assigned under its new name");
     }
 }

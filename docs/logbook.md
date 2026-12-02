@@ -14,7 +14,6 @@ In the post-run flow, closing returns to the hub.
 Left/Right on the tab strip selects a tab. Tab enters its content; Shift+Tab returns to the strip.
 Ctrl+Tab / Ctrl+Shift+Tab switch tabs from within a page. Quests, Season and Victory Board announce
 the native "Needs attention" state, including when the selected tab's visual gleam is hidden.
-The Victory Board tab's tooltip reports completed objectives out of the total.
 
 Logbook's opening/closing fades and post-run reward animation sequence are disabled while
 the mod is enabled. Native scene loading and data initialization still run normally; current
@@ -23,37 +22,69 @@ Daily challenges retain their leaderboard request and destination. Other modal s
 native action locks still apply. Other menu fades are also disabled; their content animations remain enabled.
 Opening timestamps appear under `[screen-opening]` in the mod log.
 
-## First-use tutorials
+Vestige set rows in Collection read their current counts, thresholds and bonuses; item buffers
+add further keyword explanations. Tracking quests has its own tutorial. The first visit to each of
+the Progression and Victory Board tabs explains how to read its progress and claim rewards,
+including when the Logbook opens after a run. See [Tutorials](tutorials.md).
 
-A brief first-use Logbook introduction covers tab navigation and closing. Each tab
-then has its own independently acknowledged lesson: Quests, Progression, Milestones,
-Collection, Victory Board, Leaderboard and Statistics. The selected page must be
-built, visible and enabled. Its live tab name supplies the dialog title. The first
-selected tab follows the overall introduction; other lessons appear on first visit.
-Completed lessons persist across saves. Closing a lesson restores the same page and
-control. A page change retires an unfinished lesson for a later visit, and another
-modal retains focus.
-
-Collection's vestige guidance explains that focusing set rows reads their current
-counts, thresholds and bonuses; item buffers add further keyword explanations.
 ## Pages
 
-- **Quests:** tree of available native groups, sets, categories and quests. Distinct single-child levels
+- **Quests:** tree of available native groups, sets, sections and quests. Distinct single-child levels
   remain explicit; identical consecutive headings share a row. Unnamed binding sections use the
   native binding name, such as Bonk or Leaping Strike. Native-hidden groups and empty resolved
   objective text are omitted. Only active native status fields supply group tooltips.
-  Quest children contain only objectives. Rewards (and available reward descriptions) are listed in
-  the quest tooltip under `Rewards:`, separated by newlines. Count-only daily quests are leaves:
-  their labels include `name, current/required` and state, including composite daily counters.
+  The tree follows the native cards: group, quest set, section heading, quest, then the quest's steps.
+  Each row speaks its level right after its name, before progress and state (`Speak to the
+  Gatekeeper, objective, Complete`): `category` (a native group such as Orders of the
+  Inkbound or Daily Quests), `quest set` (an entry of the native quest list, such as Unbound Villains or
+  an aspect), `section` (a heading inside a quest set's page, such as Defeating the Menagerie or a
+  binding name), `quest` (one quest card, which can be tracked) and `objective` (a step of a quest).
+  Labels count progress after the level: categories, quest sets and sections read `3 of 5 quests
+  complete` over the quests the native page lists (binding pages list only bindings with both an
+  ascension and an augment quest), and `Complete` once all are done. A quest with one counted
+  objective keeps the native `0/7`; checklists such as aspect quests and quests with step rows read
+  `2 of 3 objectives complete, 1 hidden`. A complete quest reads only `Complete`. Objectives read `2 of 3`.
+  Category tooltips keep only the daily reset countdown, not the native available-quest count.
+  Quests are never nested inside quests; every card of a section is a sibling. A heading merges into
+  its quest when it holds only that quest, or when one of its quests carries the heading's name (or
+  hides its native title in favour of it); that quest takes the heading's description in its tooltip,
+  and the section's other quests follow it at the same level. A sole quest with a different name keeps
+  its own title, and the heading starts its tooltip. Quest labels read `name, current/required` where
+  the game counts progress, including binding ascension/augment and core binding checklists (finished
+  sub-objectives of all). Only Complete, Locked and Tracked are spoken; an incomplete quest has no
+  state word. A quest with obscured objectives adds `N hidden`.
+  A quest's children are only its steps. Quests the native card shows as one line (passive quests with
+  a single objective) are leaves; quests with a native objective list have step children. The first step
+  reads Complete once the quest has started and the turn-in step once the quest is complete, as on
+  the native card. An objective counted by other quests (for example `Defeat every Villain once more`
+  in The Menagerie) lists those still remaining in its tooltip once some are done. The link is the
+  native one: the counted quest's completion records are the records the composite sub-objectives count,
+  within the same native section.
+  Rewards are on the quest row: its tooltip names every reward under `Rewards:`, including currency and
+  XP, with each reward item's description after its name. Item rewards lead with the type the native
+  tooltip title shows (`Vestige: Ink Tap`, `Head Slot: Scarlet Miner's Helm`, loot packs and plain
+  items by their native type names); currency and XP have none. Each reward item (bindings, vestiges, consumables, trinkets, cosmetics and unlocks) adds its
+  review buffers to the row, like the equipment HUD; cosmetics add their artwork description. Binding
+  quests list the binding's own buffers first. Count-only daily quests are leaves, including composite
+  daily counters.
   Obscured objectives read `Hidden objective` instead of punctuation that speech may skip. Enter toggles
   tracking on available trackable quest rows using the native handler and tracking-limit dialog.
-  Left/Right collapses/expands; objective and reward children cannot activate their parent quest.
+  A **Tracked quests** list follows the tree (Tab), labelled `Tracked quests, 3 of 5` with the native
+  tracking limit. Each entry reads the quest and its quest set. Enter jumps to the quest's row in the
+  tree, expanding its path; Delete untracks it through the native tracking handler.
+  Tracking or untracking (from the tree or the list) says `Tracked` or `Untracked` and the quest name
+  once the game confirms it. The refresh stays quiet when focus is unchanged and keeps the tree's
+  remembered row; untracking a list entry then announces the entry focus lands on.
+  Left/Right collapses/expands; step children cannot activate their parent quest.
   Daily group tooltips read the native countdown without unsolicited timer announcements.
   Binding unlock quests remain separate even where the native visual combines them into one card.
   Direct links expand the ancestor path to their target quest.
 - **Progression** (native `Season` adapter): flat list of explicitly labeled level/XP, progression/cosmetic rewards, solo/group ranks and rewards, and
-  Return Home when present. Enter/Space claims an available reward. Upcoming requirements are tooltips.
-  Each rank and its reward share one row: for example, `Solo Rank 0`, `Reward Solo Challenger`,
+  Return Home when present. Enter/Space claims an available reward; focus then rereads the row, which
+  now shows the next reward. Each reward's tooltip gives its description (vestiges and other items add
+  their review buffers; cosmetics and bundles add their artwork description), followed by the native
+  status text, such as `Next reward available at Rank 4`.
+  Each rank and its reward share one row: for example, `Solo Rank 0`, `Reward: Solo Challenger`,
   `Locked`. The level/XP summary remains separate because it applies to both progression and cosmetic
   rewards. With all four reward tracks present, there are five focus stops (six with Return Home).
   A rank with no next reward remains visible as read-only text.
@@ -72,10 +103,15 @@ counts, thresholds and bonuses; item buffers add further keyword explanations.
   Escape closes the Logbook unless consumed by an open dropdown. Type/aspect/rarity dropdowns open with Enter
   or Space; Enter selects an option and Escape closes the options. Space/Enter toggles mastered-only.
   Filters retain their native applicability. Lore remains limited to mastered vestiges as in the game.
-- **Victory Board:** an Objectives tree with Complete and Incomplete categories, followed
-  by a sortable Reward / State / Required completions table.
-  Reward descriptions are tooltips on name cells. Enter/Space on a claimable reward row claims it;
-  objective rows are read-only. Progress is only in the tab tooltip, with no separate progress widget.
+- **Victory Board:** an Objectives tree labelled `Objectives, 24 of 108 complete`, with Complete and
+  Incomplete categories, followed by a sortable Reward / State / Required completions / Progress table.
+  The native highlight of the next reward reads as the `Next to unlock` state; Progress is the native
+  `24/36` count, shown until the reward is earned. Name cell tooltips give the reward's artwork
+  description, which each row also adds as a review buffer. Enter/Space on a claimable reward row
+  claims it; objective rows are read-only.
+- **Reward reveals:** the timed reveal after claiming a reward no longer blocks the Logbook; it
+  closes on its own and ignores input. A vestige shown by both the reveal and the unlock banner is
+  announced once.
 - **Leaderboard:** party-size/date/Steam-friends filters, one sortable Rank / Player names /
   Score / Time table, and a status list, all directly under the tab page. Player names are
   the character display names of the party members in that ranked run, matching the native row.

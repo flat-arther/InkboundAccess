@@ -36,8 +36,8 @@ separate check. Use `-GameDir` to select another install or `-GameProcessId` if 
 startup, including Unity stack traces. Its `lastSequence`/`-Since` cursor is independent of the speech cursor.
 Unity messages forwarded by BepInEx may appear twice with different sources. Keep using the full log files
 for startup failures that occur before the bridge starts. Captured messages and stack traces are capped at
-16,384 characters each. `state.windowFocused` reports focus, allowing background test runs to verify they
-are not taking over the desktop. Prefer the bridge for background work; use Computer Use for screenshots
+16,384 characters each. `state.windowFocused` reports Unity focus and `state.windowIsForeground` reports which window
+owns the desktop foreground. Prefer the bridge for background work; use Computer Use for screenshots
 or physical keyboard/mouse checks, bringing the game forward only when necessary.
 Debug launches automatically hide the game's own Unity window once it becomes available, without minimizing
 it. Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden`
@@ -45,7 +45,7 @@ to return to background work. `state.windowVisibility` reports `pending`, `hidde
 may briefly display the window before the mod starts hiding it. Normal launches retain normal visibility.
 
 Probes are ordinary C# files exposing `public static string InkboundProbe.Run()`; use `-ProbeType`
-for another class name. The script compiles against the installed mod and game assemblies using
+for another class name. The script compiles against the active mod generation and installed game assemblies using
 the .NET SDK and .NET Framework 4.7.2 targeting pack, then loads the DLL from bytes and runs it on
 Unity's main thread. Return diagnostic text or call game APIs. Give each invocation a fresh assembly
 identity (the script does this automatically). Loaded probe assemblies remain until game exit;

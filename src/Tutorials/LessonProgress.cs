@@ -1,68 +1,58 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace InkboundAccess.Tutorials
 {
     internal enum Lesson
     {
-        Walk, FindNpc, ApproachNpc, FindExit, CombatMovement, ReturnAnchor, FindEnemy,
-        Equipment, Aim, Cast, EndTurn, EnemyTurn, NextTurn, AwaitOrb,
-        CollectOrb, ReviewBuffers, FinishCombat, Rewards, TalkAfterFight, StartGuardian,
-        GuardianFight, TalkAfterGuardian, LeavePrologue, Complete
+        Walk, FindNpc, ApproachNpc, FindExit,
+        CombatIntro, Movement, FindEnemy, Equipment, Aim, Will, EndTurn, EnemyTurn, WatchHealth,
+        AwaitOrb, CollectOrb, FinishCombat,
+        TalkAfterFight, StartGuardian, GuardianFight, TalkAfterGuardian, LeavePrologue, Complete
     }
 
     // Dialogs introduce concepts; confirmed world results complete objectives.
-    // The short first-combat movement segment requires its readout and native anchor return.
     internal sealed class LessonProgress
     {
+        private const int AppearanceFlag = 4;
+
         internal Lesson Step;
         internal bool Practising;
         internal int Flags;
         internal int Turn;
-        internal double StartX, StartY;
-        internal bool LegacyReviewAcknowledged;
+        // Tips that the previous script taught inside its lessons. Only set when loading its saves.
+        internal readonly List<string> LegacyTips = new List<string>();
         internal bool Done => Step == Lesson.Complete;
-        internal bool Waiting => Step == Lesson.EnemyTurn || Step == Lesson.NextTurn
-            || Step == Lesson.AwaitOrb || Step == Lesson.ReviewBuffers || Step == Lesson.FinishCombat
-            || Step == Lesson.TalkAfterFight || Step == Lesson.StartGuardian || Step == Lesson.GuardianFight
-            || Step == Lesson.TalkAfterGuardian || Step == Lesson.LeavePrologue;
-        internal bool AppearanceConfirmed => Has(4);
-        internal bool CommitLocked => Step <= Lesson.CombatMovement || Step == Lesson.ReturnAnchor;
-        internal bool EndTurnLocked => Step < Lesson.EndTurn;
+        internal bool Waiting => !Done && !HasDialog(Step);
+        internal bool AppearanceConfirmed => Has(AppearanceFlag);
+        internal bool EndTurnLocked => Step < Lesson.Will;
         internal bool ShouldOfferReview(bool aiming, int currentTurn) => aiming
             && (currentTurn > 0 || Step >= Lesson.AwaitOrb);
+
+        internal static bool HasDialog(Lesson step) => step <= Lesson.FinishCombat
+            && step != Lesson.EnemyTurn && step != Lesson.AwaitOrb;
 
         internal void ConfirmAppearance()
         {
             if (AppearanceConfirmed) return;
-            Mark(4);
+            Mark(AppearanceFlag);
             // Earlier versions could acknowledge exits before customization was complete.
             if (Step == Lesson.FindExit) Practising = false;
         }
 
-        internal void Acknowledge(double x, double y)
+        internal void Acknowledge()
         {
             if (Practising || Done || (Step == Lesson.FindExit && !AppearanceConfirmed)) return;
             Practising = true;
-            StartX = x; StartY = y;
             if (Step == Lesson.Walk) Move(Lesson.FindNpc);
-            else if (Step == Lesson.NextTurn) Move(Lesson.AwaitOrb);
-            else if (Step == Lesson.CollectOrb || Step == Lesson.ReviewBuffers) Move(Lesson.FinishCombat);
-            else if (Step == Lesson.Rewards) Move(Lesson.TalkAfterFight);
+            else if (Step == Lesson.CombatIntro) Move(Lesson.Movement);
+            else if (Step == Lesson.Movement) Move(Lesson.FindEnemy);
+            else if (Step == Lesson.WatchHealth) Move(Lesson.AwaitOrb);
         }
 
         internal void Mark(int flag) { Flags |= flag; }
         internal bool Has(int flags) => (Flags & flags) == flags;
-        internal bool Action(string id)
-        {
-            if (!Practising || Step != Lesson.CombatMovement || id != "ReadMovement") return false;
-            Move(Lesson.ReturnAnchor);
-            return true;
-        }
-        internal void RequestAnchorReturn()
-        {
-            if (Step == Lesson.ReturnAnchor && Practising) Mark(8);
-        }
         internal void Move(Lesson step)
         {
             Step = step; Flags &= 6; Practising = Waiting;
@@ -72,8 +62,7 @@ namespace InkboundAccess.Tutorials
         {
             Lesson next = Step;
             // Accept actions taken ahead of the explanation instead of demanding a repeat.
-            if (Step >= Lesson.FindEnemy && Step <= Lesson.Cast && f.Played) next = Lesson.EndTurn;
-            else if (Step == Lesson.NextTurn) next = Lesson.AwaitOrb;
+            if (Step >= Lesson.CombatIntro && Step <= Lesson.Aim && f.Played) next = Lesson.Will;
             else if (Step == Lesson.AwaitOrb && f.OrbAvailable) next = Lesson.CollectOrb;
             else if (!Practising) return false;
             else switch (Step)
@@ -83,10 +72,14 @@ namespace InkboundAccess.Tutorials
                     else if (f.SelectedNpc || f.NearNpc) next = Lesson.ApproachNpc;
                     break;
                 case Lesson.ApproachNpc: if (f.OpeningComplete) next = Lesson.FindExit; break;
-                case Lesson.ReturnAnchor: if (Has(8) && f.AtAnchor) next = Lesson.FindEnemy; break;
-                case Lesson.FindEnemy: if (f.SelectedEnemy) next = Lesson.Equipment; break;
+                case Lesson.FindEnemy:
+                    if (f.Aiming) next = Lesson.Aim;
+                    else if (f.SelectedEnemy) next = Lesson.Equipment;
+                    break;
                 case Lesson.Equipment: if (f.Aiming) next = Lesson.Aim; break;
-                case Lesson.Aim: if (f.ValidPreview) next = Lesson.Cast; break;
+                case Lesson.Will: if (f.WillSpent) next = Lesson.EndTurn; break;
+                // The orb is optional: collecting it or using another binding continues.
+                case Lesson.CollectOrb: if (f.Played || !f.OrbAvailable) next = Lesson.FinishCombat; break;
                 case Lesson.TalkAfterFight: if (f.FollowupComplete) next = Lesson.StartGuardian; break;
                 case Lesson.TalkAfterGuardian: if (f.FinalConversationComplete) next = Lesson.LeavePrologue; break;
             }
@@ -98,75 +91,121 @@ namespace InkboundAccess.Tutorials
             bool guardianCombat = false, bool guardianDefeated = false, bool inHub = false)
         {
             Lesson next = Step;
-            if (inHub && Step >= Lesson.Rewards && !Done) next = Lesson.Complete;
-            else if (!combat && guardianDefeated && Step >= Lesson.Rewards && Step <= Lesson.GuardianFight) next = Lesson.TalkAfterGuardian;
-            else if (guardianCombat && Step >= Lesson.Rewards && Step < Lesson.GuardianFight) next = Lesson.GuardianFight;
-            // Completion takes precedence over an optional explanation that has not appeared yet.
-            else if (!combat && Step >= Lesson.CombatMovement && Step <= Lesson.FinishCombat) next = Lesson.Rewards;
-            else if (combat && Step <= Lesson.FindExit) next = Lesson.CombatMovement;
+            if (inHub && Step >= Lesson.TalkAfterFight && !Done) next = Lesson.Complete;
+            else if (!combat && guardianDefeated && Step >= Lesson.TalkAfterFight && Step <= Lesson.GuardianFight)
+                next = Lesson.TalkAfterGuardian;
+            else if (guardianCombat && Step < Lesson.GuardianFight) next = Lesson.GuardianFight;
+            // Completion takes precedence over an explanation that has not appeared yet.
+            else if (!combat && Step >= Lesson.CombatIntro && Step <= Lesson.FinishCombat) next = Lesson.TalkAfterFight;
+            else if (combat && Step <= Lesson.FindExit) next = Lesson.CombatIntro;
             else if (Step < Lesson.FindExit && openingComplete) next = Lesson.FindExit;
             // The simulation can finish the entire enemy phase between presentation ticks.
             // A real turn-number increase still proves that a new player turn has begun.
-            else if (combat && playerTurn && (Step == Lesson.EndTurn || Step == Lesson.EnemyTurn)
-                && currentTurn > Turn) next = Lesson.AwaitOrb;
-            else if (combat && Step >= Lesson.FindEnemy && Step <= Lesson.EndTurn && (ended || enemyPhase)) next = Lesson.EnemyTurn;
-            else if (Step == Lesson.EnemyTurn && enemyPhase && playerTurn) next = Lesson.AwaitOrb;
-            else if (Step == Lesson.CollectOrb && Practising) next = Lesson.FinishCombat;
+            else if (combat && playerTurn && Step >= Lesson.Will && Step <= Lesson.EnemyTurn && currentTurn > Turn)
+                next = Lesson.WatchHealth;
+            else if (combat && Step >= Lesson.CombatIntro && Step <= Lesson.EndTurn && (ended || enemyPhase)) next = Lesson.EnemyTurn;
+            else if (Step == Lesson.EnemyTurn && enemyPhase && playerTurn) next = Lesson.WatchHealth;
+            else if (combat && playerTurn && Step == Lesson.CollectOrb && Practising && currentTurn > Turn)
+                next = Lesson.FinishCombat;
             if (next == Step) return false;
             Move(next); return true;
         }
 
-        internal string Save() => string.Join("|", new[] { "7", Step.ToString(), Practising ? "1" : "0",
-            Flags.ToString(CultureInfo.InvariantCulture), StartX.ToString("R", CultureInfo.InvariantCulture),
-            StartY.ToString("R", CultureInfo.InvariantCulture), Turn.ToString(CultureInfo.InvariantCulture) });
+        internal string Save() => string.Join("|", new[] { "8", Step.ToString(), Practising ? "1" : "0",
+            Flags.ToString(CultureInfo.InvariantCulture), Turn.ToString(CultureInfo.InvariantCulture) });
 
         internal static LessonProgress Load(string text)
         {
-            var p = new LessonProgress();
             var parts = (text ?? "").Split('|');
-            if (parts.Length != 7 || (parts[0] != "3" && parts[0] != "4" && parts[0] != "5" && parts[0] != "6" && parts[0] != "7") || !Enum.TryParse(parts[1], out Lesson step)
+            if (parts.Length == 7) return LoadLegacy(parts);
+            var p = new LessonProgress();
+            if (parts.Length != 5 || parts[0] != "8" || !Enum.TryParse(parts[1], out Lesson step)
                 || !Enum.IsDefined(typeof(Lesson), step) || step.ToString() != parts[1]
-                || (parts[2] != "0" && parts[2] != "1") || !int.TryParse(parts[3], out int flags) || flags < 0
-                || !double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
-                || !double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out double y)
-                || double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y)
-                || !int.TryParse(parts[6], out int turn) || turn < 0) return p;
-            p.Step = step; p.Practising = parts[2] == "1" || p.Waiting; p.Flags = flags;
-            p.StartX = x; p.StartY = y; p.Turn = turn;
-            p.LegacyReviewAcknowledged = parts[0] == "3" && (step == Lesson.FinishCombat || step == Lesson.Complete);
-            // These old saves waited for a pickup or presented buffers as a sequential task.
-            // Orb acknowledgement now finishes the explanation; buffers have independent progress.
-            if ((p.Step == Lesson.CollectOrb && p.Practising) || p.Step == Lesson.ReviewBuffers)
-                p.Move(Lesson.FinishCombat);
-            if (p.Step == Lesson.Walk && p.Practising) p.Move(Lesson.FindNpc);
-            if ((parts[0] == "3" || parts[0] == "4") && p.Step == Lesson.CombatMovement) p.Practising = false;
-            // Earlier Complete records stopped at the first-fight or Guardian handoff.
-            if (parts[0] != "7" && p.Step == Lesson.Complete)
-                p.Move(parts[0] == "6" ? Lesson.GuardianFight : Lesson.TalkAfterFight);
+                || (parts[2] != "0" && parts[2] != "1") || !Number(parts[3], out int flags)
+                || !Number(parts[4], out int turn)) return p;
+            p.Step = step; p.Practising = parts[2] == "1" || p.Waiting; p.Flags = flags; p.Turn = turn;
             return p;
         }
 
-        // Preserve the previous prototype's position without interpreting its enum as the new one.
-        internal static LessonProgress Migrate(string text)
+        private static bool Number(string text, out int value) =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+
+        private static bool Coordinate(string text) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            && !double.IsNaN(value) && !double.IsInfinity(value);
+
+        // Step names stored by save versions 3 to 7, in their script order.
+        private static readonly string[] LegacySteps =
+        {
+            "Walk", "FindNpc", "ApproachNpc", "FindExit", "CombatMovement", "ReturnAnchor", "FindEnemy",
+            "Equipment", "Aim", "Cast", "EndTurn", "EnemyTurn", "NextTurn", "AwaitOrb",
+            "CollectOrb", "ReviewBuffers", "FinishCombat", "Rewards", "TalkAfterFight", "StartGuardian",
+            "GuardianFight", "TalkAfterGuardian", "LeavePrologue", "Complete"
+        };
+
+        private static LessonProgress LoadLegacy(string[] parts)
+        {
+            var p = new LessonProgress();
+            int old = Array.IndexOf(LegacySteps, parts[1]);
+            if (!Number(parts[0], out int version) || version < 3 || version > 7 || old < 0
+                || (parts[2] != "0" && parts[2] != "1") || !Number(parts[3], out int flags)
+                || !Coordinate(parts[4]) || !Coordinate(parts[5]) || !Number(parts[6], out int turn)) return p;
+            bool practising = parts[2] == "1";
+            switch (parts[1])
+            {
+                case "Walk": if (practising) p.Move(Lesson.FindNpc); break;
+                // The movement exercises are gone. Versions 3 and 4 taught something else in this step.
+                case "CombatMovement": p.Move(practising && version >= 5 ? Lesson.FindEnemy : Lesson.CombatIntro); break;
+                case "ReturnAnchor": p.Move(Lesson.FindEnemy); break;
+                // Aiming and casting are now one lesson, which this player has already read.
+                case "Cast": p.Move(Lesson.Aim); p.Practising = true; break;
+                case "NextTurn": p.Move(Lesson.AwaitOrb); break;
+                case "CollectOrb":
+                    p.Move(practising ? Lesson.FinishCombat : Lesson.CollectOrb);
+                    p.Practising = practising;
+                    break;
+                // These had no dialog left to read, so do not add one.
+                case "ReviewBuffers":
+                case "FinishCombat": p.Move(Lesson.FinishCombat); p.Practising = true; break;
+                case "Rewards": p.Move(Lesson.TalkAfterFight); break;
+                // Earlier Complete records stopped at the first-fight or Guardian handoff.
+                case "Complete":
+                    p.Move(version == 7 ? Lesson.Complete : version == 6 ? Lesson.GuardianFight : Lesson.TalkAfterFight);
+                    break;
+                default:
+                    p.Move((Lesson)Enum.Parse(typeof(Lesson), parts[1]));
+                    p.Practising = practising || p.Waiting;
+                    break;
+            }
+            // Keep the opening conversation and appearance; drop the removed anchor request.
+            p.Flags = flags & 7;
+            p.Turn = turn;
+            if (old > Array.IndexOf(LegacySteps, "Aim")) p.LegacyTips.Add("aimingmodes");
+            if (version == 3 && (parts[1] == "FinishCombat" || parts[1] == "Complete")) p.LegacyTips.Add("reviewbuffers");
+            return p;
+        }
+
+        /// <summary>Rewrite a numbered Prologue2 prototype record as a version 7 save, so Load migrates both.</summary>
+        internal static string MigratePrototype(string text)
         {
             var parts = (text ?? "").Split('|');
-            var p = new LessonProgress();
-            if ((parts.Length != 5 && parts.Length != 6) || !int.TryParse(parts[0], out int old) || old < 0 || old > 34)
-                return p;
-            p.Move(old <= 1 ? Lesson.Walk : old == 2 ? Lesson.FindNpc : old <= 4 ? Lesson.ApproachNpc
-                : old == 5 ? Lesson.FindExit : old <= 10 ? Lesson.CombatMovement : old <= 15 ? Lesson.FindEnemy
-                : old <= 17 ? Lesson.Equipment : old <= 21 ? Lesson.Aim : old == 22 ? Lesson.Cast
-                : old <= 25 ? Lesson.EndTurn : old == 26 ? Lesson.EnemyTurn : old == 27 ? Lesson.NextTurn
-                : old <= 32 ? Lesson.AwaitOrb : old == 33 ? Lesson.FinishCombat : Lesson.TalkAfterFight);
-            if (parts.Length == 6 && int.TryParse(parts[5], out int turn) && turn >= 0) p.Turn = turn;
-            if (old == 4 && int.TryParse(parts[2], out int flags)) p.Flags = flags & 1;
-            return p;
+            if ((parts.Length != 5 && parts.Length != 6) || !Number(parts[0], out int old) || old > 34) return "";
+            string step = old <= 1 ? "Walk" : old == 2 ? "FindNpc" : old <= 4 ? "ApproachNpc"
+                : old == 5 ? "FindExit" : old <= 10 ? "CombatMovement" : old <= 15 ? "FindEnemy"
+                : old <= 17 ? "Equipment" : old <= 21 ? "Aim" : old == 22 ? "Cast"
+                : old <= 25 ? "EndTurn" : old == 26 ? "EnemyTurn" : old == 27 ? "NextTurn"
+                : old <= 32 ? "AwaitOrb" : old == 33 ? "FinishCombat" : "TalkAfterFight";
+            int turn = 0, flags = 0;
+            if (parts.Length == 6) Number(parts[5], out turn);
+            if (old == 4 && Number(parts[2], out flags)) flags &= 1;
+            return string.Join("|", new[] { "7", step, "0", flags.ToString(CultureInfo.InvariantCulture), "0", "0",
+                turn.ToString(CultureInfo.InvariantCulture) });
         }
     }
 
     internal sealed class LessonFacts
     {
-        internal bool SelectedNpc, NearNpc, OpeningComplete, AtAnchor, FollowupComplete, FinalConversationComplete;
-        internal bool SelectedEnemy, Aiming, ValidPreview, Played, OrbAvailable;
+        internal bool SelectedNpc, NearNpc, OpeningComplete, FollowupComplete, FinalConversationComplete;
+        internal bool SelectedEnemy, Aiming, Played, WillSpent, OrbAvailable;
     }
 }

@@ -24,6 +24,13 @@ public static class StoreChecks
     private static int checks;
     private static object Call(string name, params object[] args) => Catalog.GetMethod(name, Static).Invoke(null, args);
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
+    private static void Press(UIManager manager, UnityEngine.InputSystem.Key key)
+    {
+        var input = new InputEvent();
+        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { InkboundAccess.Input.InputPhase.Press });
+        manager.Dispatch(input);
+    }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
     private static void Set(object obj, string field, object value) => obj.GetType().GetField(field, Instance).SetValue(obj, value);
     private static void Id(Data.BaseData obj, string id) => typeof(Data.BaseData).GetField("id", Instance).SetValue(obj, id);
@@ -81,10 +88,17 @@ public static class StoreChecks
             types.Add(CosmeticSlotType.Nameplate); types.Add(CosmeticSlotType.Helmet); types.Add(CosmeticSlotType.None);
             Check(Matches(entries[1]), "Universal cosmetics match selected aspects");
             Check(!Matches(entries[2]) && Matches(entries[3]), "Aspect/type intersection and bundles");
+            aspects.Add(CharacterClassType.C02);
+            Check(entries.All(Matches), "All aspects and types show the full catalogue");
+            aspects.Remove(CharacterClassType.C01);
+            Check(!Matches(entries[0]) && !Matches(entries[3]) && Matches(entries[2]), "Clearing one aspect hides its exclusive cosmetics and bundles");
+            var shared = Cosmetic("shared", CosmeticSlotType.Helmet, 100, CharacterClassType.C01, CharacterClassType.C02);
+            Check(Matches(new StoreItemEntry { cosmeticData = shared }), "Cosmetics shared with a selected aspect stay visible");
+            aspects.Clear();
+            Check(entries.Where(Matches).SequenceEqual(new[] { entries[1] }), "No selected aspects shows only universal entries");
+            aspects.Add(CharacterClassType.C01);
             types.Remove(CosmeticSlotType.None);
             Check(!Matches(entries[3]), "Bundle filter is independent");
-            aspects.Clear();
-            Check(Matches(entries[2]), "No selected aspect means all aspects");
             types.Clear();
             Check(!entries.Any(Matches), "No selected types means no items");
             Check(bundle.Cosmetics.Count == 3, "Filtering does not trim bundle contents");
@@ -94,7 +108,7 @@ public static class StoreChecks
             entries[0].currentCost = 250;
             Check(!(bool)Call("PriceMatches", entries[0], 200) && (bool)Call("PriceMatches", entries[0], 250), "Changed catalogue price needs a fresh quote");
 
-            // Exercise the actual store row's AllowDisabled expansion; no native UI is constructed.
+            // Exercise the actual store row with the shared tree keys; no native UI is constructed.
             var targetType = Screen.GetNestedType("Target", BindingFlags.NonPublic);
             var target = Activator.CreateInstance(targetType, true);
             targetType.GetField("Id", Instance).SetValue(target, "fixture:bundle");
@@ -106,12 +120,13 @@ public static class StoreChecks
             var root = new Panel("fixture:store"); var tree = root.Add(new Tree("fixture:tree")); tree.Add(row);
             manager.Add(root, announce: false, focusTarget: row);
             Check(!row.IsEnabled() && !row.Activate(), "Unavailable bundle cannot activate purchase");
-            row.GetBinding("ExpandContents").Action(new InputEvent());
+            Press(manager, UnityEngine.InputSystem.Key.RightArrow);
             Check(row.Expanded && !row.IsEnabled(), "Disabled bundle remains expandable");
             manager.SetFocus(row.Children[0], announce: false);
             Check(manager.FocusedWidget == row.Children[0], "Disabled bundle contents remain focusable");
-            manager.SetFocus(row, announce: false);
-            row.GetBinding("CollapseContents").Action(new InputEvent());
+            Press(manager, UnityEngine.InputSystem.Key.LeftArrow);
+            Check(manager.FocusedWidget == row && row.Expanded, "Left returns from disabled bundle contents to the bundle");
+            Press(manager, UnityEngine.InputSystem.Key.LeftArrow);
             Check(!row.Expanded, "Disabled bundle can collapse");
             var popup = new Panel("fixture:popup") { Layer = 100 }; var cancel = popup.Add(new Button("fixture:cancel"));
             manager.Add(popup, announce: false);

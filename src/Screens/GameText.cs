@@ -138,6 +138,36 @@ namespace InkboundAccess.Screens
         public static string CosmeticSlot(CosmeticSlotType slot, bool fullEmoteName = true) => Native("CosmeticSlotStaticStringTable",
             "CosmeticSlot_" + (!fullEmoteName && slot.IsEmoteSlot() ? "Emote" : slot == CosmeticSlotType.None ? "CosmeticBundle" : slot.ToString()));
 
+        private static TooltipTitleArea _tooltipTitle;
+
+        /// <summary>The item type the native tooltip title shows (Vestige, Head Slot, ...), or empty when the
+        /// game shows none or its type data is not loaded. Mirrors <c>TooltipTitleArea.Set</c>.</summary>
+        public static string ItemType(object data)
+        {
+            try
+            {
+                if (data is Data.CosmeticData cosmetic) return CosmeticSlot(cosmetic.CosmeticSlotType, fullEmoteName: false);
+                if (data is Data.CosmeticBundleData) return CosmeticSlot(CosmeticSlotType.None);
+                if (_tooltipTitle == null) _tooltipTitle = UnityEngine.Resources.FindObjectsOfTypeAll<TooltipTitleArea>().FirstOrDefault();
+                var equipmentTypes = _tooltipTitle != null ? _tooltipTitle.equipmentTypeVisualData : null;
+                var dataTypes = _tooltipTitle != null ? _tooltipTitle.dataTypesVisualData : null;
+                switch (data)
+                {
+                    case Data.EquipmentData equipment: return equipmentTypes == null ? "" : Safe(equipmentTypes.GetEquipmentTypeNameKey(equipment.EquipmentType));
+                    case Data.PlainItemData _: return dataTypes == null ? "" : Safe(dataTypes.GetPlainItemNameKey());
+                    case Data.QuestRewardLootPackData _: return dataTypes == null ? "" : Safe(dataTypes.GetQuestRewardLootPackNameKey());
+                    case Data.PlayerRecordLootPackData pack:
+                        return !string.IsNullOrEmpty(pack.ItemTypeName) ? Safe(pack.ItemTypeName) : dataTypes == null ? "" : Safe(dataTypes.GetPlayerRecordLootPackNameKey());
+                    default: return "";
+                }
+            }
+            catch (Exception error) { Plugin.Log.LogError($"[GameText] item type: {error}"); return ""; }
+        }
+
+        // The native title localizes type names with LocalizeSafe, which also accepts literal names.
+        private static string Safe(string key) =>
+            string.IsNullOrEmpty(key) || Localization == null ? "" : TextUtil.StripRichText(Localization.LocalizeSafe(key)) ?? "";
+
         private static string Native(string table, string key)
         {
             try
@@ -186,7 +216,10 @@ namespace InkboundAccess.Screens
             {
                 var icon = InkboundAccess.Localization.GameIcons.Keyword(name);
                 if (icon != null) return icon;
-                if (context != null && context.TryGetLocalizationParameterReplacementText(name, out var value))
+                // Totem aura contexts report every parameter as handled, with empty text for
+                // keyword replacements such as damage or Hex. Fall through to the native lookup.
+                if (context != null && context.TryGetLocalizationParameterReplacementText(name, out var value)
+                    && !string.IsNullOrEmpty(value))
                     return value;
                 int colon = name.IndexOf(':');
                 if (context != null && colon > 0 && context.TryGetLocalizationParameterPluralAmount(name.Substring(0, colon), out int amount))

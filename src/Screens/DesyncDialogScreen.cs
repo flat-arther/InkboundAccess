@@ -63,16 +63,19 @@ namespace InkboundAccess.Screens
             if (manager == null) return;
             _visual = visual;
             var buttons = new List<Button>();
-            void Add(string id, GameUIButton native)
+            void Add(string id, GameUIButton native, bool close = false)
             {
-                buttons.Add(new Button("desync:" + id, () => Guard(() => Click(visual, native)))
+                var button = new Button("desync:" + id, () => Guard(() => Click(visual, native)))
                 {
-                    Label = new Dynamic<string>(() => GameText.Label(native)),
-                }.Mirror(native));
+                    Label = new Dynamic<string>(() => close ? GameText.DialogOption("Close") : GameText.Label(native)),
+                }.Mirror(native);
+                button.Enabled = new Dynamic<bool>(() => !_pending && native != null && native.CanBeActivated());
+                buttons.Add(button);
             }
             Add("cancel", visual.cancelButton);
             Add("continue", visual.continueButton);
             Add("quit", visual.quitButton);
+            Add("close", visual.xButton, close: true);
             var text = new StaticText("desync:text")
             {
                 Label = new Dynamic<string>(() => Text(visual)),
@@ -81,7 +84,6 @@ namespace InkboundAccess.Screens
             _root = Dialog.Make("desync", "", new Widget[] { text }, buttons);
             _root.Layer = SimpleDialogScreen.Layer;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
-            _root.Enabled = new Dynamic<bool>(() => !_pending);
             _root.OnCancel.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;
@@ -115,7 +117,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.DesyncDialogScreen), "OnRegisterVisual")]
-        private static void Register(DesyncDialogScreenVisual visual) => Guard(() => Build(visual));
+        internal static void Register(DesyncDialogScreenVisual visual) => Guard(() => Build(visual));
 
         [HarmonyPostfix, HarmonyPatch(typeof(DesyncDialogScreenVisual), "SetMode")]
         private static void Mode(DesyncDialogScreenVisual __instance) => Guard(() =>

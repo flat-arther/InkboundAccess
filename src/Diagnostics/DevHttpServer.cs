@@ -16,11 +16,12 @@ namespace InkboundAccess.Diagnostics
     {
         private readonly TcpListener _listener;
         private readonly string _token;
-        private readonly Func<string, string, string, string> _handle;
+        private readonly Func<string, string, string, Func<string>> _handle;
         private readonly Action<Exception> _log;
         private readonly ConcurrentQueue<Job> _jobs = new ConcurrentQueue<Job>();
         private readonly object _gate = new object();
         private bool _stopped;
+        private Job _running;
         private TcpClient _active;
         private readonly int _timeout;
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -30,10 +31,15 @@ namespace InkboundAccess.Diagnostics
             public string Method, Target, Body;
             public int State; // 0 queued, 1 executing, 2 cancelled
             public DateTime Deadline;
+            public Func<string> Poll;
             public readonly TaskCompletionSource<string> Reply = new TaskCompletionSource<string>();
         }
 
         public DevHttpServer(int port, string token, Func<string, string, string, string> handle,
+            Action<Exception> log, int timeoutMilliseconds = 15000)
+            : this(port, token, (method, target, body) => () => handle(method, target, body), log, timeoutMilliseconds) { }
+
+        public DevHttpServer(int port, string token, Func<string, string, string, Func<string>> handle,
             Action<Exception> log, int timeoutMilliseconds = 15000)
         {
             _token = token;
@@ -48,14 +54,36 @@ namespace InkboundAccess.Diagnostics
         // Called only by the game-thread ticker, one request per frame.
         public void Tick()
         {
-            if (!_jobs.TryDequeue(out var job)) return;
-            if (DateTime.UtcNow >= job.Deadline || Interlocked.CompareExchange(ref job.State, 1, 0) != 0)
+            var job = _running;
+            if (job == null)
             {
-                job.Reply.TrySetResult(null);
-                return;
+                if (!_jobs.TryDequeue(out job)) return;
+                if (DateTime.UtcNow >= job.Deadline || Interlocked.CompareExchange(ref job.State, 1, 0) != 0)
+                {
+                    job.Reply.TrySetResult(null);
+                    return;
+                }
+                _running = job;
             }
-            try { job.Reply.TrySetResult(_handle(job.Method, job.Target, job.Body)); }
-            catch (Exception e) { job.Reply.TrySetException(e); }
+            try
+            {
+                if (DateTime.UtcNow >= job.Deadline)
+                {
+                    job.Reply.TrySetResult(null);
+                    _running = null;
+                    return;
+                }
+                if (job.Poll == null) job.Poll = _handle(job.Method, job.Target, job.Body);
+                string result = job.Poll();
+                if (result == null) return;
+                job.Reply.TrySetResult(result);
+                _running = null;
+            }
+            catch (Exception e)
+            {
+                job.Reply.TrySetException(e);
+                _running = null;
+            }
         }
 
         private void Loop()
@@ -169,6 +197,8 @@ namespace InkboundAccess.Diagnostics
                 _stopped = true;
                 _listener.Stop();
                 _active?.Close();
+                _running?.Reply.TrySetResult(null);
+                _running = null;
                 while (_jobs.TryDequeue(out var job))
                 {
                     Interlocked.CompareExchange(ref job.State, 2, 0);

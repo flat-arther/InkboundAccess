@@ -32,10 +32,7 @@ namespace InkboundAccess.Screens
         private static string[] _parameterVoices;
         private static Widget _owner;
         private static int _speechRevision;
-        private static string _preview;
-        private static float _previewEnd;
         private static readonly List<ConfigEntryBase> Exposed = new List<ConfigEntryBase>();
-        private const string PreviewVoice = "mod-settings:preview";
 
         private static Dynamic<string> L(string key) => new Dynamic<string>(() => Loc.T("modsettings." + key));
         private static string Id(ConfigEntryBase entry) => "modsettings:value:" + entry.Definition.Section + ":" + entry.Definition.Key;
@@ -51,6 +48,7 @@ namespace InkboundAccess.Screens
             UIManager.Instance.BindGesture(new InputBinding { Id = "ModSettings.Open", Key = Key.F12, Phase = InputPhase.Press,
                 Description = "modsettings.open", AllowRepeat = false,
                 Action = e => { e.Prevent(); Open(); } });
+            HelpScreen.Initialize();
         }
 
         private static void ApplyMaster()
@@ -62,7 +60,7 @@ namespace InkboundAccess.Screens
         {
             if (_root?.Manager != null) return;
             var manager = UIManager.Instance;
-            _owner = manager.ActiveRoot;
+            _owner = HelpOverlay.Owner(manager);
             _root = new Panel("modsettings") { Label = L("title"), TrapInput = true,
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
             _tree = _root.Add(new Tree("modsettings:tree") { Label = L("title"), ConsumeNavigationAtBoundary = true });
@@ -84,6 +82,7 @@ namespace InkboundAccess.Screens
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
             // Each button is a Tab stop. This row can grow without changing tree navigation.
             _root.Add(new Button("modsettings:glossary", OpenGlossary) { Label = L("glossary") });
+            _root.Add(new Button("modsettings:help", HelpScreen.Open) { Label = new Dynamic<string>(() => Loc.T("help.title")) });
             _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", "reset_confirm", Reset)) { Label = L("reset") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
@@ -182,7 +181,7 @@ namespace InkboundAccess.Screens
             switch (key)
             {
                 case "MasterVolume": case "GroundHazards":
-                case "InsideBed": case "BedVolume": case "GuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
+                case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
@@ -221,8 +220,9 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
-            if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "GuidanceVolume") return;
-            string cue = key == "BedVolume" ? "HazardBedLeft" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
+            if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "OutsideGuidanceVolume"
+                && key != "InsideGuidanceVolume") return;
+            string cue = key == "BedVolume" ? "HazardBedLeft" : key == "InsideGuidanceVolume" ? "HazardExitPointer" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
                 : "LootChest";
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }
@@ -279,11 +279,9 @@ namespace InkboundAccess.Screens
 
         internal static void Tick()
         {
-            if (_preview != null && (Time.unscaledTime >= _previewEnd || !Application.isFocused)) StopPreview();
             if (_root?.Manager == null) return;
             var manager = UIManager.Instance;
             if (_owner != null && _owner.Manager != manager) { Close(); return; }
-            if (manager.ActiveRoot != _root && _glossary?.Manager == null) StopPreview();
         }
 
         internal static void RefreshSpeech()
@@ -310,7 +308,7 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root == null) return;
-            StopPreview();
+            SoundPreview.Stop();
             manager.Batch(() =>
             {
                 if (_glossary?.Manager == manager) manager.Remove(_glossary.Id, destroy: true, announce: false);
@@ -335,6 +333,7 @@ namespace InkboundAccess.Screens
             finally { _config.SaveOnConfigSet = save; _config.Save(); }
             ScreenReader.ApplyParameters();
             if (_voiceChoice != null && ScreenReader.VoiceSetting != null) _voiceChoice.SetValue(ScreenReader.VoiceSetting.Value, silent: true);
+            ScreenReader.Say(Loc.T("modsettings.settings_reset"));
         }
 
         private static void Confirm(string title, string prompt, Action action)
@@ -362,16 +361,10 @@ namespace InkboundAccess.Screens
 
         private static void Preview(string cue, float volume)
         {
-            StopPreview();
-            if (cue == "silent" || Plugin.Audio == null || Diagnostics.DebugTestMute.Muted) return;
-            Plugin.Audio.PlayVoiceAt(PreviewVoice, cue, Vector3.zero, volume, new PlaybackOptions { Listener = Vector3.zero });
-            _preview = cue; _previewEnd = Time.unscaledTime + .65f;
-        }
-
-        private static void StopPreview()
-        {
-            if (_preview != null) Plugin.Audio?.ReleaseVoice(PreviewVoice);
-            _preview = null;
+            if (cue == "silent") SoundPreview.Stop();
+            else SoundPreview.Play(.65f, () => _root?.Manager != null
+                && (UIManager.Instance.ActiveRoot == _root || _glossary?.Manager != null),
+                new PreviewTone { Cue = cue, Volume = volume });
         }
 
         private static void OpenGlossary()
@@ -388,7 +381,7 @@ namespace InkboundAccess.Screens
             }
             void Dismiss()
             {
-                StopPreview();
+                SoundPreview.Stop();
                 manager.Batch(() => { manager.Remove(_glossary.Id, destroy: true); _glossary = null; });
             }
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
@@ -420,14 +413,14 @@ namespace InkboundAccess.Screens
                         Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
                         State = new Dynamic<string>(() => ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
-                    binding.Add(new Button(binding.Id + ":unbind", () => SaveBinding(action.Id, null, slot: slot)) { Label = L("unbind") });
-                    binding.Add(new Button(binding.Id + ":reset", () => SaveBinding(action.Id, null, reset: true, slot: slot)) { Label = L("reset_binding") });
+                    binding.Add(new Button(binding.Id + ":unbind", () => SaveAndSpeak(action.Id, null, slot: slot)) { Label = L("unbind") });
+                    binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_binding") });
                 }
                 parent.Add(group);
             }
             parent.Add(new Button("modsettings:controls:reset", () => Confirm("reset_controls_title", "reset_controls_confirm", () =>
             {
-                try { ModInput.ResetBindings(); }
+                try { ModInput.ResetBindings(); ScreenReader.Say(Loc.T("modsettings.controls_reset")); }
                 catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); }
             })) { Label = L("reset_defaults") });
         }
@@ -440,10 +433,18 @@ namespace InkboundAccess.Screens
                 gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
         }
 
-        private static void SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
+        private static bool SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
         {
-            try { ModInput.SaveBinding(id, chord, reset, slot); }
-            catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); }
+            try { ModInput.SaveBinding(id, chord, reset, slot); return true; }
+            catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); return false; }
+        }
+
+        /// <summary>Saves a slot and reads back its resulting binding: "Bound to" the chord, or Unbound.</summary>
+        private static void SaveAndSpeak(string id, InputBinding chord, bool reset = false, int slot = 0)
+        {
+            if (!SaveBinding(id, chord, reset, slot)) return;
+            var saved = ModInput.GetActionBinding(id, slot);
+            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = ChordText(saved) }));
         }
 
         private sealed class Capture : Widget, IKeyCapture
@@ -483,7 +484,8 @@ namespace InkboundAccess.Screens
                     capture.Description = Loc.T(reserved ? "modsettings.reserved" : "modsettings.conflict", new { action = clash == null ? "" : Loc.T(clash.Description) });
                     capture.Announce(); return;
                 }
-                SaveBinding(action.Id, action.WithChord(e.Key, e.Shift, e.Ctrl, e.Alt, e.Gui), slot: slot);
+                // Speak the saved chord before closing; the manager then announces the returning focus.
+                SaveAndSpeak(action.Id, action.WithChord(e.Key, e.Shift, e.Ctrl, e.Alt, e.Gui), slot: slot);
                 Dismiss();
             };
             manager.Add(panel, focusTarget: capture);

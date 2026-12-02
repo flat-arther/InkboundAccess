@@ -2,8 +2,8 @@
 
 Tutorial objectives are concise Progression/Self events. They speak according to
 the usual output settings and remain in chronological history without special
-pinning, replacement or retention. Full dialog text and first-use explanations
-are not copied into Events. See [Tutorials](tutorials.md).
+pinning, replacement or retention. Tutorial text is not copied into Events; reread it in
+[Help](help.md) with F11. See [Tutorials](tutorials.md).
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
@@ -98,10 +98,6 @@ contain only short messages. The normal Interface buffer can still review the fo
   bindings, for example **Bonk and Smash gained critical charge.** Teammate gains use Resources/Allies
   and name the player, for example **Sam gained critical charge.** or **Sam gained 2 critical charges.**
   Gains during turn setup follow the player-turn entry. Spending a charge generates no entry.
-- Newly revealed incoming reinforcement markers, grouped by distinct native entity in a resolution
-  batch under Combat/Enemies. Panel details retain their intended positions; automatic speech and
-  the Events buffer use the count. Initial hidden waves, future wave definitions and resume snapshots
-  do not generate these notices. See [Incoming enemy spawns](incoming-spawns.md).
 - Successful allied binding activations and consumable use. Internal action-node helper bindings,
   targeting previews and cancelled targeting do not announce use. Monster use/preparation is omitted.
 - Native binding selections, upgrades and ascensions, plus vestige selections, pickups and drops.
@@ -165,7 +161,7 @@ to FlatArther.”
 Short event messages use past-tense sentences (except the requested immunity state wording), spaces within sentences, and localized lists with
 commas and "and". This is the user's exception to the general newline composition rule. Panel-only
 descriptions and keyword explanations remain separated with newlines.
-Enemy names use the shared [enemy identities](enemy-names.md) across all readouts.
+Object names use the shared [object identities](object-names.md) across all readouts.
 Per-kind numbers persist through combat cleanup and reset at combat end; retained
 history keeps its original names. Removing one enemy never renumbers another.
 
@@ -185,7 +181,7 @@ The Events panel and F12 settings use the same event types:
 
 | Type | Events |
 | --- | --- |
-| Combat | Damage, critical hits, dodges, healing, shields, deaths and incoming enemy spawns |
+| Combat | Damage, critical hits, dodges, healing, shields and deaths |
 | Turns | Player-turn and enemy-turn announcements |
 | Actions | Binding activations and consumable use |
 | Effects | Status gains/losses, stack counters and immunity changes |

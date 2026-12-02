@@ -4,9 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using BepInEx.Configuration;
-using FixedPointy;
 using HarmonyLib;
-using InkboundAccess.Combat;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -34,7 +32,6 @@ namespace InkboundAccess.Screens
         private static bool _covered;
         private static EntityHandle _npc = EntityHandle.InvalidEntity;
         private static string _npcName;
-        private static int _enemy = -1;
         private static bool _introWorld, _combat, _playerTurn, _dialogueSeen, _openingComplete;
         private static bool _played, _enemyPhase;
         private static bool _resumeObjective;
@@ -45,52 +42,40 @@ namespace InkboundAccess.Screens
         {
             _config = config;
             ModInput.GameActionPerformed += ActionPerformed;
-            MovementAnchor.ReturnRequested += AnchorReturnRequested;
         }
 
         internal static void Shutdown()
         {
             ModInput.GameActionPerformed -= ActionPerformed;
-            MovementAnchor.ReturnRequested -= AnchorReturnRequested;
             Close();
         }
 
         private static void ActionPerformed(string id) => Guard(() =>
         {
-            if (id != "ReadMovement" || !UpdateContext() || !_introWorld || !_playerTurn
-                || UIManager.Instance?.ActiveRoot != GameViewScreen.Root || !GameViewScreen.View.HasFocus) return;
-            if (_lesson.Action(id)) { _resumeObjective = false; _played = false; Save(); }
+            if (id == "CursorModeToggle" && UpdateContext() && _combat) TutorialExplanations.Queue("aimingmodes");
         });
 
-        private static void AnchorReturnRequested() => Guard(() =>
-        {
-            if (!UpdateContext() || !_introWorld || !_playerTurn) return;
-            _lesson.RequestAnchorReturn();
-            Save();
-        });
+        /// <summary>Current guided objective, or null when there is none to show.</summary>
+        internal static string CurrentObjective => _lesson == null || _lesson.Done || !WorldModel.Available || !_introWorld
+            || (_lesson.Step == Lesson.FindExit && !_lesson.AppearanceConfirmed)
+            ? null : TutorialText.Objective(_lesson.Step.ToString());
 
-        internal static bool BlockCommit(bool endingTurn = false)
+        internal static string NpcName => _npcName;
+
+        /// <summary>Only the first fight's first turn is held, until a binding has been used.</summary>
+        internal static bool BlockEndTurn()
         {
-            if (_config == null || !UpdateContext() || !_introWorld || !_playerTurn
-                || !TutorialHelper.IsTutorialEncounter(1, World.GetWorldGenerationDBRo(), World.GetCombatZoneDBRo(),
-                    WorldModel.Application.AssetLibrary, out var firstEncounter)) return false;
-            if (_lesson.CommitLocked)
-            {
-                NavigationCursor.Announce(Loc.T(_lesson.Step == Lesson.ReturnAnchor
-                    ? "tutorial.commit_return" : "tutorial.commit_read", new
-                    { movement = Binding("ReadMovement"), back = Binding("ReturnMovementAnchor") }));
-                return true;
-            }
-            // _played is set by the confirmed local binding-play event, even before Tick
-            // has advanced the lesson. Selecting, aiming or confirming a warning cannot unlock it.
-            if (endingTurn && _lesson.EndTurnLocked && !_played)
-            {
-                NavigationCursor.Announce(Loc.T("tutorial.end_turn_binding", new
-                    { binding = Binding("AimAbility1"), confirm = Binding("WorldConfirm") }));
-                return true;
-            }
-            return false;
+            if (!EndTurnBlocked) return false;
+            NavigationCursor.Announce(TutorialText.EndTurnLocked());
+            return true;
         }
+
+        // _played is set by the confirmed local binding-play event, even before Tick
+        // has advanced the lesson. Selecting, aiming or confirming a warning cannot unlock it.
+        internal static bool EndTurnBlocked => _config != null && UpdateContext() && _introWorld && _playerTurn && CurrentTurn() == 0
+            && TutorialHelper.IsTutorialEncounter(1, World.GetWorldGenerationDBRo(), World.GetCombatZoneDBRo(),
+                WorldModel.Application.AssetLibrary, out _)
+            && _lesson.EndTurnLocked && !_played;
 
         [HarmonyPrefix, HarmonyPatch(typeof(TutorialSystem), "TryTransitionBecauseOfTrigger")]
         private static bool SuppressNative(ref bool __result) { __result = false; return false; }
@@ -122,14 +107,14 @@ namespace InkboundAccess.Screens
                 {
                     string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(profile))).Replace("-", "");
                     var previous = _config.Bind("Tutorial progress", "Prologue2." + key, "", "Previous guided prologue progress.");
-                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, LessonProgress.Migrate(previous.Value).Save(),
+                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, LessonProgress.MigratePrototype(previous.Value),
                         "Guided exploration/combat progress for this player and character.");
                     TutorialExplanations.SetProfile(_config, key);
                 }
                 _lesson = LessonProgress.Load(_saved.Value);
-                if (_lesson.LegacyReviewAcknowledged) TutorialExplanations.AcknowledgeScreen("reviewbuffers");
+                foreach (string tip in _lesson.LegacyTips) TutorialExplanations.Acknowledge(tip);
                 Save();
-                _npc = EntityHandle.InvalidEntity; _enemy = -1; _lastObjective = _objectiveStep = _lastCombatState = null;
+                _npc = EntityHandle.InvalidEntity; _npcName = null; _lastObjective = _objectiveStep = _lastCombatState = null;
                 _guardianObjectiveAt = null;
                 _dialogueSeen = _openingComplete = _played = _enemyPhase = false;
                 _dialogueSeen = _lesson.Step <= Lesson.ApproachNpc && _lesson.Has(1);
@@ -198,28 +183,28 @@ namespace InkboundAccess.Screens
                 + WorldEngineHelper.GetTurnPhase(World, Player) + ":" + _playerTurn : "outside-combat:" + _lesson.Step;
             if (combatState != _lastCombatState)
             { Plugin.Log.LogInfo("[tutorial] " + combatState); _lastCombatState = combatState; }
-            QueueAimingExplanations(NavigationCursor.Aiming);
-            RoomTutorials.Observe(World, Player);
+            QueueReview(NavigationCursor.Aiming);
             if (_lesson.Step >= Lesson.GuardianFight || !_introWorld) CombatTutorials.Observe(World, Player);
             bool secondCombat = GuardianCombat();
-            if (secondCombat) TutorialExplanations.Queue("attackareas");
+            if (secondCombat)
+            {
+                TutorialExplanations.Queue("areaattacks");
+                TutorialExplanations.Queue("hazardaudio");
+            }
             bool enemyPhase = WorldEngineHelper.GetTurnPhase(World, Player)?.IsEnemyTurn() == true;
             bool inHub = WorldGenerationHelper.IsCurrentWorldHub(World.GetWorldGenerationDBRo());
-            if ((_introWorld || (inHub && _lesson.Step >= Lesson.Rewards))
+            if ((_introWorld || (inHub && _lesson.Step >= Lesson.TalkAfterFight))
                 && _lesson.Reconcile(_combat, _playerTurn, enemyPhase || (_lesson.Step == Lesson.EnemyTurn && _enemyPhase),
                 World.GetUnitCombatDBRo().GetHasEndedTurnState(Player), _openingComplete, _combat ? CurrentTurn() : -1, secondCombat,
-                _introWorld && _lesson.Step >= Lesson.Rewards && StoryRecord("cIeksK6y"),
+                _introWorld && _lesson.Step >= Lesson.TalkAfterFight && StoryRecord("cIeksK6y"),
                 inHub))
             {
                 Close(); _played = false; _resumeObjective = false;
-                if (_lesson.Step == Lesson.CombatMovement) _enemyPhase = false;
-                if (_lesson.Step == Lesson.EnemyTurn) _lesson.Turn = CurrentTurn();
+                StepChanged();
                 if (_lesson.Waiting || _lesson.Done) PublishObjective();
                 Save();
             }
-            bool rewardsPending = !_combat && (_lesson.Step == Lesson.FinishCombat || _lesson.Step == Lesson.Rewards);
-            if (!rewardsPending && TutorialExplanations.Tick(_lesson.Step >= Lesson.GuardianFight || !_introWorld || secondCombat,
-                secondCombat && NavigationCursor.Aiming ? "bindingtargets" : "reviewbuffers")) return;
+            if (TutorialExplanations.Tick(_lesson.Step >= Lesson.GuardianFight || !_introWorld)) return;
             if (!_introWorld) { Close(); return; }
             // Dialogue closure precedes aspect/customization in the prologue. Wait for
             // the native successful customization event, not a transient gameplay gap.
@@ -248,7 +233,7 @@ namespace InkboundAccess.Screens
                 if (manager?.ActiveRoot != _dialog) _covered = true;
                 else if (_covered)
                 {
-                    TutorialDialogContent.Refresh(_dialog, Body());
+                    TutorialDialogContent.Refresh(_dialog, TutorialText.Rows(_lesson.Step.ToString()));
                     _covered = false;
                 }
                 return;
@@ -256,24 +241,19 @@ namespace InkboundAccess.Screens
             if (manager?.ActiveRoot != GameViewScreen.Root || !GameViewScreen.View.HasFocus)
             { Save(); return; }
             var items = Targets();
-            if (_resumeObjective || _lesson.Practising) { PublishObjective(); _resumeObjective = false; }
             Evaluate(items);
+            if (_lesson.Practising) PublishObjective();
+            _resumeObjective = false;
             if (!_lesson.Practising && !_lesson.Waiting && !_lesson.Done) Open();
             Save();
         }
 
         private static void Evaluate(List<ScanItem> items)
         {
-            var position = World.GetWorldBoardDBRo().GetEntityPosition(Player);
             int selected = Scanner.SelectedId ?? -1;
             var target = items.Find(i => i.Id == selected);
-            bool selectedEnemy = target != null && target.In("units.enemies");
-            if (selectedEnemy) _enemy = selected;
-            bool validPreview = NavigationCursor.Aiming && BindingPreview.Ready && _enemy >= 0
-                && BindingPreview.HoverPreview(_enemy, false) != null;
             var facts = new LessonFacts {
                 SelectedNpc = _npc.IsValid && selected == _npc.Handle,
-                AtAnchor = position == World.GetUnitCombatDBRo().GetLastWorldPositionInCombat(Player),
                 NearNpc = _npc.IsValid && InteractionTarget.Resolve()?.Id == _npc.Handle,
                 OpeningComplete = _openingComplete,
                 // The native prologue quest records its second Nib & Bin conversation.
@@ -284,64 +264,32 @@ namespace InkboundAccess.Screens
                 FinalConversationComplete = _lesson.Step == Lesson.TalkAfterGuardian
                     && !WorldModel.Application.Screens.IsScreenOpenAndVisible(ScreenName.NpcDialogue, out var finalDialogue)
                     && StoryRecord("3SDx6vSz"),
-                SelectedEnemy = selectedEnemy,
-                Aiming = NavigationCursor.Aiming, ValidPreview = validPreview, Played = _played,
+                SelectedEnemy = target != null && target.In("units.enemies"),
+                Aiming = NavigationCursor.Aiming, Played = _played,
+                WillSpent = _lesson.Step == Lesson.Will
+                    && World.GetUnitResourceDBRo().GetResourceCount(Player, ResourceType.ManaPoints) == 0,
                 OrbAvailable = items.Any(i => i.In("items.orbs"))
             };
             if (_lesson.Observe(facts))
             {
                 _played = false;
-                if (_lesson.Step == Lesson.EndTurn) { _enemyPhase = false; _lesson.Turn = CurrentTurn(); }
+                StepChanged();
                 if (_lesson.Waiting || _lesson.Done) PublishObjective();
                 Save();
             }
         }
-        private static string Binding(string id) => ModSettingsScreen.ChordText(
-            ModInput.GetActionBinding(id) ?? ModInput.GetActionBinding(id, 1));
 
-        private static string Body(string kind = "lesson", string step = null)
+        // Remember which turn these steps began on, to recognize the next player turn after a reload.
+        private static void StepChanged()
         {
-            string mode = Loc.T("tutorial.aim_" + (NavigationCursor.PolarMode ? "polar" : "grid"), new
+            switch (_lesson.Step)
             {
-                left = Binding("CursorWest"), right = Binding("CursorEast"),
-                up = Binding("CursorNorth"), down = Binding("CursorSouth")
-            });
-            return Loc.T("tutorial." + kind + "." + (step ?? _lesson.Step.ToString()), new
-            {
-                north = Binding("MoveNorth"), south = Binding("MoveSouth"), west = Binding("MoveWest"), east = Binding("MoveEast"),
-                next = Binding("ScannerNextItem"), previous = Binding("ScannerPreviousItem"),
-                travelNext = Binding("ScannerReviewNextTravel"),
-                travelPrevious = Binding("ScannerReviewPreviousTravel"),
-                charactersNext = Binding("ScannerReviewNextCharacters"), charactersPrevious = Binding("ScannerReviewPreviousCharacters"),
-                enemiesNext = Binding("ScannerReviewNextEnemies"), enemiesPrevious = Binding("ScannerReviewPreviousEnemies"),
-                itemsNext = Binding("ScannerReviewNextItems"), itemsPrevious = Binding("ScannerReviewPreviousItems"),
-                exits = Loc.T("scanner.category.travel"),
-                beginCombat = GameText.Key("InteractableData_interactableName-DgcyuPnQ-571141a4b11559245b9556096b6ef6bf"),
-                guardian = GameText.Key("UnitData_unitName-fTyd4nyn-eaec4982ce3b0f44cbb503a67c5154be"),
-                hub = GameText.Key("Stage_stageName-hT44YBMe-1702929278d56e64fbc6f912bb51baea"),
-                categoryNext = Binding("ScannerNextCategory"), categoryPrevious = Binding("ScannerPreviousCategory"),
-                subsetNext = Binding("ScannerNextSubcategory"), subsetPrevious = Binding("ScannerPreviousSubcategory"),
-                home = Binding("ScannerMoveToTarget"), travel = Binding("CursorMove"), interact = Binding("WorldConfirm"),
-                modeToggle = Binding("CursorModeToggle"),
-                reset = Binding("CursorReset"), cursor = Binding("CursorReadPosition"), zones = Binding("CursorReadZones"),
-                targetPosition = Binding("ScannerTargetPosition"),
-                cursorNorth = Binding("CursorNorth"), cursorSouth = Binding("CursorSouth"),
-                cursorWest = Binding("CursorWest"), cursorEast = Binding("CursorEast"),
-                movement = Binding("ReadMovement"), will = Binding("ReadWill"),
-                health = Binding("ReadHealth"), turn = Binding("ReadTurn"), anchor = Binding("ReadMovementAnchor"),
-                back = Binding("ReturnMovementAnchor"), incoming = Binding("IncomingSummary"), details = Binding("IncomingDetails"),
-                binding = Binding("AimAbility1"), preview = Binding("BindingReadPreview"), cancel = Binding("WorldCancel"),
-                end = Binding("WorldEndTurn"), npc = _npcName ?? Loc.T("tutorial.opening_npc"), mode,
-                units = Loc.T("scanner.category.units"), enemies = Loc.T("scanner.category.units.enemies"),
-                characters = Loc.T("scanner.category.units.characters"), everything = Loc.T("scanner.everything"),
-                items = Loc.T("scanner.category.items"), orbs = Loc.T("scanner.category.items.orbs"),
-                healing = Loc.T("scanner.category.items.healing"),
-                gameView = GameViewScreen.View.Label.Get(),
-                equipment = GameViewScreen.Root.Find(w => w.Id == "equipment")?.Label.Get(),
-                party = GameViewScreen.Root.Find(w => w.Id == "party")?.Label.Get(),
-                menu = GameViewScreen.Root.Find(w => w.Id == "hudmenu")?.Label.Get(),
-                bindings = GameViewScreen.Root.Find(w => w.Id == "equipment:bindings")?.Label.Get()
-            });
+                case Lesson.CombatIntro: _enemyPhase = false; break;
+                case Lesson.Will: _enemyPhase = false; _lesson.Turn = CurrentTurn(); break;
+                case Lesson.EndTurn:
+                case Lesson.EnemyTurn:
+                case Lesson.CollectOrb: _lesson.Turn = CurrentTurn(); break;
+            }
         }
 
         private static void PublishObjective(string step = null)
@@ -366,7 +314,7 @@ namespace InkboundAccess.Screens
             // Refresh remapped controls without formatting every binding on every frame.
             if (_objectiveStep == objectiveStep && now - _objectiveAt < .5f) return;
             _objectiveStep = objectiveStep; _objectiveAt = now;
-            string objective = Body("objective", objectiveStep);
+            string objective = TutorialText.Objective(objectiveStep);
             if (objective == _lastObjective) return;
             Events.GameEventLog.Instruction(objective);
             _lastObjective = objective;
@@ -378,14 +326,13 @@ namespace InkboundAccess.Screens
                 && !_npc.IsValid) return;
             var manager = UIManager.Instance;
             var owner = manager.ActiveRoot;
-            var rows = TutorialDialogContent.Create("modtutorial", Body());
-            _dialog = Dialog.Make("modtutorial", new Dynamic<string>(() => _lesson.Step == Lesson.Walk
-                ? GameViewScreen.View.Label.Get() : _lesson.Step == Lesson.Equipment
-                ? GameViewScreen.Root.Find(w => w.Id == "equipment")?.Label.Get()
-                : Loc.T("tutorial.heading." + _lesson.Step)), rows,
+            string step = _lesson.Step.ToString();
+            var rows = TutorialDialogContent.Create("modtutorial", TutorialText.Rows(step));
+            if (rows.Length == 0) return; // Native text is not loaded yet.
+            _dialog = Dialog.Make("modtutorial", new Dynamic<string>(() => TutorialText.Title(step)), rows,
                 new[] { new Button("modtutorial:continue", Acknowledge) { Label = new Dynamic<string>(() => Loc.T("tutorial.continue")) } });
             _dialog.Layer = Math.Max(80, owner.GetLayer() + 1);
-            _dialog.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
+            _dialog.BlockCancel();
             _covered = false;
             manager.Add(_dialog, focusTarget: rows[0]);
         }
@@ -393,10 +340,9 @@ namespace InkboundAccess.Screens
         private static void Acknowledge()
         {
             if (_dialog == null || UIManager.Instance?.ActiveRoot != _dialog || !WorldModel.Available) return;
-            if (_lesson.Step == Lesson.Equipment) TutorialExplanations.AcknowledgeScreen("screen.equipment");
-            var position = World.GetWorldBoardDBRo().GetEntityPosition(Player);
-            _lesson.Acknowledge(position.X.ToFloat(), position.Y.ToFloat());
-            if (_lesson.Practising || _lesson.Done) PublishObjective();
+            _lesson.Acknowledge();
+            // A step that only waits can be over already; Tick checks before reading its objective.
+            if (_lesson.Practising && !_lesson.Waiting) PublishObjective();
             _played = false;
             Close(); Save();
         }
@@ -430,15 +376,12 @@ namespace InkboundAccess.Screens
         {
             if (!WorldModel.Available || ev.WorldStateChange.UnitEntityHandle != Player
                 || ev.WorldStateChange.WasPlayedFromActionNode) return;
-            bool context = UpdateContext();
+            UpdateContext();
             _played = true;
-            if (context && (GuardianCombat() || _lesson.Step >= Lesson.GuardianFight)
-                && ev.WorldStateChange.AbilityData.CooldownTurnCount > 0) TutorialExplanations.Queue("cooldowns");
         });
 
-        private static void QueueAimingExplanations(bool aiming)
+        private static void QueueReview(bool aiming)
         {
-            if (aiming && GuardianCombat()) TutorialExplanations.Queue("bindingtargets");
             if (_lesson.ShouldOfferReview(aiming, _combat ? CurrentTurn() : 0))
                 TutorialExplanations.Queue("reviewbuffers");
         }
@@ -446,16 +389,16 @@ namespace InkboundAccess.Screens
         [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventAbilityActivate")]
         private static void AimingStarted() => Guard(() =>
         {
-            if (UpdateContext()) QueueAimingExplanations(true);
+            if (UpdateContext()) QueueReview(true);
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventOnUnitDamaged")]
-        private static void Blight(EventOnUnitDamaged ev) => Guard(() =>
+        private static void GroundHazard(EventOnUnitDamaged ev) => Guard(() =>
         {
             if (WorldModel.Available && ev.WorldStateChange.TargetUnitHandle == Player
                 && World.GetScriptableObjectDBRo().TryGetGuid(ev.WorldStateChange.SourceEntityHandle, out string guid)
-                && WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(guid, out var unit) && unit.IsGroundGunk)
-                TutorialExplanations.Queue(unit.IsCombatZoneBlight ? "creepingblight" : "groundeffects");
+                && WorldModel.Application.AssetLibrary.TryGetData<Data.UnitData>(guid, out var unit) && Combat.ThreatZones.IsGround(unit))
+                TutorialExplanations.Queue("groundhazards");
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventOnUnitRolledCritForAbility")]
@@ -481,12 +424,35 @@ namespace InkboundAccess.Screens
                 TutorialExplanations.Queue("vestiges");
         });
 
-        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventLoadingFadeOutComplete")]
-        private static void Multiplayer(EventLoadingFadeOutComplete ev) => Guard(() =>
+        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventDraftPassiveUpgrade")]
+        private static void StatDrafted(EventDraftPassiveUpgrade ev) => Guard(() =>
+        { if (WorldModel.Available && ev.SourceEntityHandle == Player && VestigesTaught()) TutorialExplanations.Queue("stats"); });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventOnUnitStatModified")]
+        private static void StatModified(EventOnUnitStatModified ev) => Guard(() =>
         {
-            if (WorldModel.Available && WorldGenerationHelper.IsCurrentWorldHub(World.GetWorldGenerationDBRo())
+            var change = ev.WorldStateChange;
+            if (WorldModel.Available && change.UnitEntityHandle == Player
+                && change.StatChangeContext == GameplayChangeContext.EquippedItem && change.NewValue > change.OldValue
+                && TutorialExplanations.Needs("stats")
+                && WorldModel.Application.AssetLibrary.TryGetData<Data.StatData>(change.StatDataGuid, out var stat) && stat.IsPrimaryStat()
+                && !WorldGenerationHelper.IsCurrentWorldHub(World.GetWorldGenerationDBRo()) && VestigesTaught())
+                TutorialExplanations.Queue("stats");
+        });
+
+        // The game explains stats only after vestiges. Its own record is never set while native
+        // tutorials are suppressed, so our acknowledgement counts too.
+        private static bool VestigesTaught() => TutorialExplanations.Seen("vestiges") || StoryRecord("2cGFcrtV");
+
+        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventLoadingFadeOutComplete")]
+        private static void Multiplayer(TutorialSystem __instance, EventLoadingFadeOutComplete ev) => Guard(() =>
+        {
+            if (WorldModel.Available && ev.Tags.HasFlag(LoadingScreen.Tags.GameStateTransition)
+                && TutorialExplanations.Needs("multiplayer")
+                && WorldGenerationHelper.IsCurrentWorldHub(World.GetWorldGenerationDBRo())
                 && PlayerRecordQuerySystem.GetPlayerRecordVariableValue(Player, "19qMMUtK", WorldModel.Application.WorldClient.GetWorldEngineRo(),
-                    World, WorldModel.Application.AssetLibrary).GetInt() > 0) TutorialExplanations.Queue("multiplayer");
+                    World, WorldModel.Application.AssetLibrary).GetInt() > 0
+                && __instance.PartyScreenButtonAnchorAvailable()) TutorialExplanations.Queue("multiplayer");
         });
     }
 }

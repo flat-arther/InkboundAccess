@@ -78,6 +78,9 @@ namespace InkboundAccess.UI
         public Widget LastFocusedChild { get; internal set; }
         public string LastFocusedKey { get; internal set; }
 
+        /// <summary>Roots only: controls underneath keep unfinished edits, open lists and searches while this has focus.</summary>
+        internal bool PreservesPreviousFocus { get; set; }
+
         internal bool Unmounting;
         internal int MountRevision;
         internal int QueueOrder;
@@ -109,6 +112,8 @@ namespace InkboundAccess.UI
         public Dynamic<string> Description { get => _description; set => SetProperty(ref _description, value, nameof(Description)); }
         /// <summary>Optional live description renderer. Returning null uses the ordinary Description.</summary>
         public Func<string> DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
+        /// <summary>Additional text for the focused widget's Interface review buffer.</summary>
+        internal Func<string[]> ReviewDetails { get; set; }
         public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
 
         /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>
@@ -365,7 +370,11 @@ namespace InkboundAccess.UI
         }
 
         /// <summary>Swaps the children, keeping focus on the equivalent widget (by focus key, then position).</summary>
-        public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool announce = false)
+        /// <remarks>
+        /// By default an equivalent (matching key) restore is silent and a move to a different control is announced.
+        /// Pass false for background refreshes the player is not meant to notice; true always announces a move.
+        /// </remarks>
+        public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool? announce = null)
         {
             var list = children.ToList();
             var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
@@ -375,12 +384,20 @@ namespace InkboundAccess.UI
                     occupied[pair.Key] = pair.Value;
             var manager = Manager;
             var capture = manager?.CaptureFocus(this);
+            // Remembered descent is keyed, so it survives the rebuild: an equivalent replacement
+            // re-enters where the player left it, even when focus is elsewhere.
+            var remembered = new Dictionary<string, string>();
+            foreach (var node in oldNodes)
+                if (node.LastFocusedKey != null) remembered[node.EffectiveFocusKey] = node.LastFocusedKey;
             Mutate(() =>
             {
                 ClearChildren(destroy);
                 AddChildren(list);
+                foreach (var node in list.SelectMany(c => c.Walk()))
+                    if (node.LastFocusedKey == null && remembered.TryGetValue(node.EffectiveFocusKey, out var key))
+                        node.LastFocusedKey = key;
                 if (capture != null) manager.RestoreFocus(this, capture, announce);
-            }, announce);
+            }, announce ?? true);
         }
 
         // Events and lifecycle.

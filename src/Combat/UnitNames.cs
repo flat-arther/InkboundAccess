@@ -13,29 +13,23 @@ namespace InkboundAccess.Combat
     // and counters, never native world objects or pooled callback components.
     internal static class UnitNames
     {
-        private static readonly EnemyIdentityNumbers Numbers = new EnemyIdentityNumbers();
-        private static string _stage;
-
         internal static string Get(EntityHandle entity, WorldState.IReadonly world, AssetLibrary library,
             string unknownKey = "log.unknown")
         {
             var units = world.GetUnitCombatDBRo();
             if (!units.GetHasEntity(entity)) return Loc.T(unknownKey);
-            string stage = world.GetWorldGenerationDBRo().GetStageGuid();
-            if (_stage != stage) { Reset(); _stage = stage; }
             Data.UnitData data = null;
             if (world.GetScriptableObjectDBRo().TryGetGuid(entity, out string guid))
                 library.TryGetData<Data.UnitData>(guid, out data, false);
             string name = units.GetDisplayName(entity);
             if (string.IsNullOrWhiteSpace(name)) name = GameText.Key(data?.NameKey);
             if (string.IsNullOrWhiteSpace(name)) name = Loc.T(unknownKey);
-            if (units.GetTeam(entity).HasFlag(Team.Enemy) && data?.IsGroundGunk != true
-                && !world.GetRespawnOrbDBRo().GetHasEntity(entity))
-                return Loc.T("unit.enemy_identity", new { name, id = Numbers.Get(entity.Handle, TextUtil.StripRichText(name)) });
-            return name;
+            // Revival orbs carry their player's name and identity, not a second object.
+            if (world.GetRespawnOrbDBRo().GetHasEntity(entity)) return name;
+            return IdentityNames.Unit(entity, name, world);
         }
 
-        internal static void Reset() => Numbers.Clear();
+        internal static void Reset() => IdentityNames.ResetUnits();
 
         [HarmonyPatch(typeof(EventOrchestrationSystem), "ExecuteWorldStateChange")]
         private static class LifecyclePatch

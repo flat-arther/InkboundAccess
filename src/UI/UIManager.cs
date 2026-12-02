@@ -150,6 +150,8 @@ namespace InkboundAccess.UI
 
         public void UnbindGesture(string id) => _gestures.RemoveAll(b => b.Id == id);
 
+        internal IReadOnlyList<InputBinding> Gestures => _gestures;
+
         internal bool IsGestureChord(InputEvent input) => _gestures.Any(b => b.MatchesChord(input));
 
         // Queue.
@@ -260,7 +262,7 @@ namespace InkboundAccess.UI
                 Flush();
                 _finishingBatch = false;
                 if (_pendingAnnouncement && _batchAnnounce != false && PathValid(_currentPath))
-                    QueueAnnouncement(Divergence(_batchInitialPath, _currentPath));
+                    QueueAnnouncement(SpokenDivergence(_batchInitialPath, _currentPath));
             }
             finally
             {
@@ -276,6 +278,20 @@ namespace InkboundAccess.UI
         {
             int divergence = 0;
             while (divergence < oldPath.Count && divergence < path.Count && oldPath[divergence] == path[divergence])
+                divergence++;
+            if (divergence >= path.Count && path.Count > 0) divergence = path.Count - 1;
+            return divergence;
+        }
+
+        /// <summary>
+        /// Like <see cref="Divergence"/>, but a rebuilt ancestor with the same focus key is the same
+        /// control to the player: only containers actually entered are spoken.
+        /// </summary>
+        private static int SpokenDivergence(IReadOnlyList<Widget> oldPath, IReadOnlyList<Widget> path)
+        {
+            int divergence = 0;
+            while (divergence < oldPath.Count && divergence < path.Count && (oldPath[divergence] == path[divergence]
+                || oldPath[divergence].EffectiveFocusKey == path[divergence].EffectiveFocusKey))
                 divergence++;
             if (divergence >= path.Count && path.Count > 0) divergence = path.Count - 1;
             return divergence;
@@ -524,9 +540,20 @@ namespace InkboundAccess.UI
             });
 
             bool speak = _pendingFocus == null && PathValid(path) && announce;
-            if (speak) PlayFocusSound(path, divergence);
-            if (_batchDepth > 0 || _finishingBatch) _pendingAnnouncement = speak;
-            else if (speak) QueueAnnouncement(divergence);
+            int spoken = SpokenDivergence(oldPath, path);
+            if (speak) PlayFocusSound(path, spoken);
+            // Any announced move in a batch speaks the final path once; a later silent equivalent restore keeps it.
+            if (_batchDepth > 0 || _finishingBatch) _pendingAnnouncement |= speak;
+            else if (speak) QueueAnnouncement(spoken);
+        }
+
+        /// <summary>Default wrap listener: every container wrap, including type-to-find results, clicks.</summary>
+        internal void HandleNavigationWrap() => PlayNavigationWrap();
+
+        internal static void PlayNavigationWrap()
+        {
+            try { Plugin.Audio?.Play("NavigationWrap"); }
+            catch (Exception e) { Plugin.Log.LogError($"[UIManager] wrap sound: {e}"); }
         }
 
         /// <summary>One focus sound per focus change: the deepest newly entered widget that has one wins.</summary>
@@ -819,45 +846,6 @@ namespace InkboundAccess.UI
 
         public bool ReadPath() => SpeakPath(_currentPath, 0);
 
-        /// <summary>Bindings reachable from the focus path, nearest first, then gestures; shadowed chords removed.</summary>
-        public List<InputBinding> GetEffectiveBindings()
-        {
-            var bindings = new List<InputBinding>();
-            var seen = new HashSet<string>();
-            void Add(InputBinding binding)
-            {
-                var key = $"{binding.Key}:{binding.Phase}:{binding.Shift}{binding.Ctrl}{binding.Alt}{binding.Gui}";
-                if (seen.Add(key)) bindings.Add(binding);
-            }
-            var scopes = new List<InputScope> { this };
-            scopes.AddRange(_currentPath);
-            for (int i = scopes.Count - 1; i >= 0; i--)
-            {
-                foreach (var binding in scopes[i].GetBindings()) Add(binding);
-                if (scopes[i].TrapInput) break;
-            }
-            foreach (var binding in _gestures) Add(binding);
-            return bindings;
-        }
-
-        public string BuildBindingHelp()
-        {
-            var parts = new List<string>();
-            foreach (var binding in GetEffectiveBindings())
-            {
-                if (binding.Description == null) continue;
-                var keys = new List<string>();
-                if (binding.Ctrl) keys.Add(Loc.T("key.Ctrl"));
-                if (binding.Shift) keys.Add(Loc.T("key.Shift"));
-                if (binding.Alt) keys.Add(Loc.T("key.Alt"));
-                if (binding.Gui) keys.Add(Loc.T("key.Gui"));
-                keys.Add(KeyName(binding.Key));
-                var description = Loc.Has(binding.Description) ? Loc.T(binding.Description) : binding.Description;
-                parts.Add(Loc.T("binding_help", new { keys = string.Join("+", keys), action = description }));
-            }
-            return parts.Count > 0 ? string.Join(". ", parts) : Loc.T("no_bindings");
-        }
-
         public static string KeyName(Key key)
         {
             var locKey = "key." + key;
@@ -866,8 +854,6 @@ namespace InkboundAccess.UI
             var control = Keyboard.current?[key];
             return string.IsNullOrEmpty(control?.displayName) ? key.ToString() : control.displayName;
         }
-
-        public void ReadBindings() => ScreenReader.Say(BuildBindingHelp());
 
         // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
 

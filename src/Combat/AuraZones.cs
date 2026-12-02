@@ -43,17 +43,28 @@ namespace InkboundAccess.Combat
                     || !totems.TryGetCreatorUnitHandle(owner, out var creator)
                     || !units.GetHasEntity(creator) || units.GetCombatZoneEntityHandle(creator) != combat) continue;
                 var alignment = TeamAlignmentHelper.GetTeamAlignment(units.GetTeam(creator), units.GetTeam(local));
-                var center = board.GetEntityPosition(owner);
-                foreach (var aura in data.Auras)
-                {
-                    if ((aura.TeamAlignment & alignment) == 0
-                        || !totems.TryGetHasAura(owner, aura.Guid, out var active) || !active
-                        || !TotemHelper.IsAuraUnlocked(world.GetStatusEffectDBRo(), creator, aura)) continue;
-                    yield return new Zone { Owner = owner, Creator = creator, Data = data, Aura = aura,
-                        Hostile = alignment == TeamAlignment.Opponent,
-                        Shape = new HazardShape { Center = new Point(center.X.ToFloat(), center.Y.ToFloat()),
-                            Outer = data.AuraRange.ToFloat() } };
-                }
+                // Only auras that can reach the local player are zones for them.
+                foreach (var zone in Active(world, owner, creator, data))
+                    if ((zone.Aura.TeamAlignment & alignment) != 0)
+                    {
+                        zone.Hostile = alignment == TeamAlignment.Opponent;
+                        yield return zone;
+                    }
+            }
+        }
+
+        /// <summary>Every active, unlocked aura of one totem, whoever it applies to.</summary>
+        internal static IEnumerable<Zone> Active(WorldState.IReadonly world, EntityHandle owner, EntityHandle creator, Data.TotemData data)
+        {
+            var totems = world.GetTotemDBRo();
+            var center = world.GetWorldBoardDBRo().GetEntityPosition(owner);
+            foreach (var aura in data.Auras)
+            {
+                if (!totems.TryGetHasAura(owner, aura.Guid, out var active) || !active
+                    || !TotemHelper.IsAuraUnlocked(world.GetStatusEffectDBRo(), creator, aura)) continue;
+                yield return new Zone { Owner = owner, Creator = creator, Data = data, Aura = aura,
+                    Shape = new HazardShape { Center = new Point(center.X.ToFloat(), center.Y.ToFloat()),
+                        Outer = data.AuraRange.ToFloat() } };
             }
         }
 

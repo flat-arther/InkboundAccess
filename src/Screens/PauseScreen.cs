@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
+using ShinyShoe.Ares;
+using UnityEngine.Localization;
 using Button = InkboundAccess.UI.Widgets.Button;
 
 namespace InkboundAccess.Screens
@@ -15,6 +18,7 @@ namespace InkboundAccess.Screens
     {
         private static PauseScreenVisual _visual;
         private static Panel _root;
+        private static Button _abandon;
         private static bool _pending;
 
         private static bool Usable => _visual != null && _visual.IsVisible() && _visual.IsInteractable()
@@ -31,12 +35,60 @@ namespace InkboundAccess.Screens
             if (Usable && !_pending) _pending = GameButtons.Click(button);
         }
 
-        private static Button Item(string id, GameUIButton native) => new Button("pause:" + id, () => Guard(() => Click(native)))
+        private static Button Item(string id, GameUIButton native, Action activate = null) =>
+            new Button("pause:" + id, () => Guard(activate ?? (() => Click(native))))
         {
             Label = new Dynamic<string>(() => GameText.Label(native)),
         }.Mirror(native);
 
-        private static void Build(PauseScreenVisual visual)
+        /// <summary>The native Set rule for Abandon run/Leave party, from current party and world state.</summary>
+        private static bool AbandonAllowed(out LocalizedString label)
+        {
+            label = null;
+            var app = WorldModel.Application;
+            if (app == null || _visual == null) return false;
+            var world = app.WorldClient.GetWorldStateRo().GetWorldGenerationDBRo();
+            var party = app.GetPartyRo();
+            bool hub = app.GetGameFsmRo().GetGameStateCur().gameState != GameState.World
+                || WorldGenerationHelper.IsCurrentWorldHub(world);
+            bool solo = party.IsInSoloParty();
+            if (hub) label = _visual.leavePartyLocString;
+            else if (solo) label = _visual.abandonSoloLocString;
+            else label = party.IsPartyLeader(app.PlayerAccount.PlayerId, app.PlayerAccount.CurrentCharacterId)
+                ? _visual.abandonMultiplayerLocString : _visual.leavePartyLocString;
+            return !solo || (!hub && !WorldGenerationHelper.IsCurrentWorldIntroStage(world,
+                app.AssetLibrary.GetOrLoadGlobalGameData()));
+        }
+
+        private static void ClickAbandon()
+        {
+            // Never run an action other than the one currently named on the button.
+            if (AbandonAllowed(out var label) && (!_visual.abandonRunOrPartyButton.TryGetLabel(out _, out var text)
+                || text.StringReference == label)) Click(_visual.abandonRunOrPartyButton);
+            else RefreshAbandon();
+        }
+
+        // Native Set runs only on opening, and calling it again would reset the menu's focus.
+        private static void RefreshAbandon() => Guard(() =>
+        {
+            if (!Usable || _abandon == null || _abandon.Destroyed) return;
+            var native = _visual.abandonRunOrPartyButton;
+            string previous = GameText.Label(native);
+            bool allowed = AbandonAllowed(out var label);
+            var state = allowed ? GameUIButton.StateType.Enabled : GameUIButton.StateType.Disabled;
+            if (native.State != state) native.SetState(state);
+            if (label != null && native.TryGetLabel(out _, out var text) && text.StringReference != label)
+                text.StringReference = label;
+            _abandon.Refresh();
+            // The focused action now does something else.
+            if (_abandon.HasFocus && UIManager.Instance?.ActiveRoot == _root && GameText.Label(native) != previous)
+                _abandon.Announce();
+        });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(PartySystem), "SetParty")]
+        private static void PartyChanged() => ScreenLifecycle.Schedule(RefreshAbandon);
+
+        internal static void Build(PauseScreenVisual visual)
         {
             Shutdown();
             if (UIManager.Instance == null) return;
@@ -50,7 +102,9 @@ namespace InkboundAccess.Screens
             var resume = list.Add(Item("resume", visual.xButton));
             resume.Label = new Dynamic<string>(() => GameText.UI("UI_MainMenuScreen_ResumeRunUI_Resume"));
             list.Add(Item("settings", visual.settingsButton));
-            list.Add(Item("abandon", visual.abandonRunOrPartyButton));
+            _abandon = list.Add(Item("abandon", visual.abandonRunOrPartyButton, ClickAbandon));
+            _abandon.Enabled = new Dynamic<bool>(() => Usable && visual.abandonRunOrPartyButton.CanBeActivated()
+                && AbandonAllowed(out _));
             list.Add(Item("redeem", visual.redeemCodeButton));
             list.Add(Item("mainmenu", visual.mainMenuButton));
             list.Add(Item("quit", visual.quitGameButton));
@@ -65,7 +119,12 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.Of(visual.buildLocEvent)),
             });
             SettingsControls.BindClose(_root, resume);
-            ScreenLifecycle.Track(visual, _root, () => { if (!Usable) _pending = false; });
+            ScreenLifecycle.Track(visual, _root, () =>
+            {
+                if (!Usable) _pending = false;
+                // The party may have changed while Settings covered the menu.
+                else RefreshAbandon();
+            });
             UIManager.Instance.Add(_root);
         }
 
@@ -74,6 +133,7 @@ namespace InkboundAccess.Screens
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null;
+            _abandon = null;
             _visual = null;
             _pending = false;
 

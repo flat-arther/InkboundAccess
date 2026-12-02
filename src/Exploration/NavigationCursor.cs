@@ -63,6 +63,8 @@ namespace InkboundAccess.Exploration
         private static readonly float[] NextCursorStep = new float[4];
         private static readonly bool[] Walking = new bool[4];
         private static readonly Key[] WalkKeys = new Key[4];
+        private const float WalkTap = .1f;
+        private static readonly float[] WalkTapEnd = new float[4];
         public static FixVec2 Position { get; private set; }
         public static bool FollowCursor => Aiming && _followCursorWhileAiming.Value
             ? _aimFollowOverride ?? true : _followCursor;
@@ -135,7 +137,7 @@ namespace InkboundAccess.Exploration
         {
             _aimRelativeWalking = config.Bind("Navigation", "AimRelativeWalking", false,
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
-            _polar = config.Bind("Navigation", "PolarCursor", true,
+            _polar = config.Bind("Navigation", "PolarCursor", false,
                 "Use polar combat cursor movement: left/right rotate, up/down change distance. Toggle with Shift+P.");
             _bindingRangeLock = config.Bind("Navigation", "BindingRangeLock", false,
                 "Keep arrow adjustments within the active binding's range while aiming.");
@@ -154,14 +156,17 @@ namespace InkboundAccess.Exploration
             });
             var cursorKeys = new[] { Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow };
             var cursorIds = new[] { "CursorNorth", "CursorSouth", "CursorWest", "CursorEast" };
-            for (int i = 0; i < cursorKeys.Length * 2; i++)
+            for (int i = 0; i < cursorKeys.Length * 3; i++)
             {
                 int direction = i % cursorKeys.Length;
-                bool fine = i >= cursorKeys.Length;
+                var step = (CursorStep)(i / cursorKeys.Length);
+                string id = cursorIds[direction] + (step == CursorStep.Normal ? "" : step.ToString());
                 ModInput.RegisterGameAction(new InputBinding
                 {
-                    Id = cursorIds[direction] + (fine ? "Fine" : ""), Key = cursorKeys[direction], Shift = fine, Phase = InputPhase.Change,
-                    Description = "nav.action." + cursorIds[direction] + (fine ? "Fine" : ""), When = e => WorldModel.Available,
+                    Id = id, Key = cursorKeys[direction], Shift = step != CursorStep.Normal,
+                    Ctrl = step == CursorStep.Precise, Phase = InputPhase.Change, Description = "nav.action." + id,
+                    // Grid aiming already has 0.1-meter fine steps.
+                    When = e => WorldModel.Available && (step != CursorStep.Precise || PolarMode),
                     Action = e =>
                     {
                         e.Prevent();
@@ -187,8 +192,8 @@ namespace InkboundAccess.Exploration
                             WorldModel.Application.Input.CurrentInputDeviceMode = InputDeviceType.MouseKeyboard;
                         }
                         bool polar = PolarMode;
-                        if (polar) StepPolar(direction, fine);
-                        else StepGrid(direction, fine);
+                        if (polar) StepPolar(direction, step);
+                        else StepGrid(direction, step == CursorStep.Fine);
                         NextCursorStep[direction] = Time.unscaledTime + (polar ? .2f : .125f);
                     },
                 });
@@ -198,22 +203,23 @@ namespace InkboundAccess.Exploration
                 ClearMotion();
                 _polar.Value = !_polar.Value;
                 _polarReadout = 3;
-                string text = Loc.T(_polar.Value ? "nav.cursor_polar" : "nav.cursor_grid");
+                string origin = null;
                 if (_polar.Value && Aiming)
                 {
                     var info = WorldModel.Application.Targeting.GetTargetInfo();
                     if (info.TryGetCastFromTotemType(out var totem))
-                        text += " " + Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) });
+                        origin = Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) });
                 }
-                Announce(text);
+                Announce(Message.Join("\n", Message.Raw(Loc.T(_polar.Value ? "nav.cursor_polar" : "nav.cursor_grid")),
+                    Message.MaybeRaw(origin)).Resolve());
             }, shift: true, combatOnly: true);
-            Bind("CursorMove", Key.Backspace, () => Travel());
+            Bind("CursorMove", Key.Backspace, () => Travel(), available: () => !Aiming);
             Bind("WorldConfirm", Key.Enter, Confirm);
             ModInput.RegisterGameAction(new InputBinding
             {
                 Id = "WorldCancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "nav.action.WorldCancel",
-                When = e => WorldModel.Available && Aiming,
+                When = e => WorldModel.Available && (Aiming || EquipmentHud.ConsumablePending),
                 Action = e =>
                 {
                     e.Prevent();
@@ -234,13 +240,18 @@ namespace InkboundAccess.Exploration
                 Announce(Loc.T(FollowCursor ? "nav.camera_cursor" : "nav.camera_player"));
             }, shift: true);
             Bind("CursorReadPosition", Key.K, ReadPosition);
-            Bind("CursorReadZones", Key.X, () => Announce(CursorZones.Read(true) ?? Loc.T("cursor.no_zones")));
+            Bind("CursorReadZones", Key.Z, () => Announce(HazardReadout.Read(detailed: false, cursor: true)));
+            Bind("CursorReadZonesDetailed", Key.Z, () => Announce(HazardReadout.Read(detailed: true, cursor: true)), shift: true);
             Bind("BindingReadPreview", Key.Space, () =>
             {
                 if (Aiming) BindingPreview.RequestPreview();
-                else Announce(ZoneDetails.Read());
+                else Announce(HazardReadout.Read(detailed: false, cursor: false));
             });
-            Bind("BindingReadDetailedPreview", Key.Space, () => BindingPreview.RequestPreview(detailed: true), shift: true);
+            Bind("BindingReadDetailedPreview", Key.Space, () =>
+            {
+                if (Aiming) BindingPreview.RequestPreview(detailed: true);
+                else Announce(HazardReadout.Read(detailed: true, cursor: false));
+            }, shift: true);
             var keys = new[] { Key.W, Key.S, Key.A, Key.D };
             var ids = new[] { "MoveNorth", "MoveSouth", "MoveWest", "MoveEast" };
             for (int i = 0; i < keys.Length; i++)
@@ -253,36 +264,45 @@ namespace InkboundAccess.Exploration
                     Action = e =>
                     {
                         e.Prevent();
-                        if (e.IsRepeat) return;
+                        // Tick ends a tap run from the input binding list.
+                        if (e.IsRepeat || (e.IsTap && e.Phase == InputPhase.Release)) return;
+                        WalkTapEnd[direction] = e.IsTap ? Time.unscaledTime + WalkTap : 0;
                         Walking[direction] = e.Phase == InputPhase.Press;
                         WalkKeys[direction] = e.Key;
                         if (Walking[direction]) ScannerMovement.Clear();
                     },
                 });
             }
-            Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false));
-            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true);
+            Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false), available: () => InCombat);
+            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true, available: () => InCombat);
             Bind("ReadTurn", Key.T, TurnStatus.Read);
+            Bind("ReadZoneDescription", Key.X, () =>
+            {
+                Ensure();
+                Announce(WorldDescriptions.At(AudioCenter) ?? Loc.T("world_description.none"));
+            }, shift: true);
             PlayerReadouts.Initialize();
-            Bind("ReadMovementAnchor", Key.R, MovementAnchor.Read, shift: true);
-            Bind("ReturnMovementAnchor", Key.R, MovementAnchor.Return, alt: true);
+            Bind("ReadMovementAnchor", Key.R, MovementAnchor.Read, shift: true, available: () => MovementAnchor.CanRead);
+            Bind("ReturnMovementAnchor", Key.R, MovementAnchor.Return, alt: true, available: () => MovementAnchor.CanReturn);
             Bind("WorldEndTurn", Key.Space, () =>
             {
                 ScannerMovement.Clear();
                 HudMenu.ToggleTurn();
-            }, ctrl: true);
+            }, ctrl: true, available: () => HudMenu.CanToggleTurn);
             ModInput.Reset.Subscribe(e => ClearMotion());
             UIManager.Instance.OnFocusChanged.Subscribe(e => { if (!GameViewScreen.View.HasFocus) ClearMotion(); });
             if (Plugin.Audio != null) Plugin.Audio.Listener = ModListenerPosition;
         }
 
-        private static void Bind(string id, Key key, Action action, bool shift = false, bool ctrl = false, bool repeats = false, bool combatOnly = false, bool alt = false)
+        private static void Bind(string id, Key key, Action action, bool shift = false, bool ctrl = false, bool repeats = false, bool combatOnly = false, bool alt = false,
+            Func<bool> available = null)
         {
             ModInput.RegisterGameAction(new InputBinding
             {
                 Id = id, Key = key, Shift = shift, Ctrl = ctrl, Alt = alt, Phase = InputPhase.Press, AllowRepeat = repeats,
                 Description = "nav.action." + id,
                 When = e => WorldModel.Available,
+                Available = () => (!combatOnly || InCombat) && (available == null || available()),
                 Action = e =>
                 {
                     e.Prevent();
@@ -364,7 +384,7 @@ namespace InkboundAccess.Exploration
             }
             FollowPlayer();
             for (int i = 0; i < Walking.Length; i++)
-                if (Walking[i] && !ModInput.IsPressed(WalkKeys[i])) Walking[i] = false;
+                if (Walking[i] && !ModInput.IsPressed(WalkKeys[i]) && Time.unscaledTime >= WalkTapEnd[i]) Walking[i] = false;
             if (!Active) { ClearMotion(); Plugin.Audio?.ClearQueued("ObjectEnter"); return; }
             for (int i = 0; i < CursorHeld.Length; i++)
                 if (CursorHeld[i] && !ModInput.IsPressed(CursorKeys[i])) CursorHeld[i] = false;
@@ -451,7 +471,7 @@ namespace InkboundAccess.Exploration
             Feedback.MoveTo(Position, positionReadRequired: true);
         }
 
-        private static void StepPolar(int direction, bool fine)
+        private static void StepPolar(int direction, CursorStep step)
         {
             var previousPosition = Position;
             var origin = CastingOrigin;
@@ -459,7 +479,7 @@ namespace InkboundAccess.Exploration
             if (_bindingRangeLock.Value) AimRange(out min, out max);
             int turn = direction == 3 ? 1 : direction == 2 ? -1 : 0;
             int outward = direction == 0 ? 1 : direction == 1 ? -1 : 0;
-            if (!PolarMotion.Step(turn, outward, origin.X.ToFloat(), origin.Y.ToFloat(), fine, min, max)) return;
+            if (!PolarMotion.Step(turn, outward, origin.X.ToFloat(), origin.Y.ToFloat(), step, min, max)) return;
             _polarReadout |= turn != 0 ? 2 : 1;
             Position = new FixVec2(((float)PolarMotion.X).ToFix(), ((float)PolarMotion.Z).ToFix());
             StopAtWall(previousPosition);
@@ -621,10 +641,11 @@ namespace InkboundAccess.Exploration
                 var type = world.GetEntityDBRo().GetEntityType(handle);
                 // Zones and ground hazards are deliberately left for the zone navigation work.
                 if (type == EntityType.CombatZone || item.In("combat.ground") || item.In("combat.blight")) continue;
+                var cursor = position.FixVec2ToVector3();
+                if (!contacts.Contains(handle) && !item.Contains(cursor)) continue;
+                // Overlapping objects resolve to the one whose centre is closest.
                 var point = new Vector2(item.Position.x, item.Position.z);
                 float d = (point - position.ToVector2()).sqrMagnitude;
-                float radius = type == EntityType.Unit ? world.GetUnitCombatDBRo().GetTargetingRadius(handle).ToFloat() : .35f;
-                if (!contacts.Contains(handle) && d > radius * radius) continue;
                 if (d < distance) { best = item; distance = d; }
             }
             return best;
@@ -649,7 +670,7 @@ namespace InkboundAccess.Exploration
 
         internal static void ReadHoveredObject(bool repeat = false) => Announce(HoveredObjectText(repeat));
 
-        internal static string HoveredObjectText(bool repeat = false, bool groupedPreview = false)
+        internal static string HoveredObjectText(bool repeat = false, ICollection<int> named = null)
         {
             var item = Hit();
             if (item == null)
@@ -668,9 +689,10 @@ namespace InkboundAccess.Exploration
             bool intentChanged = newObject || _hoveredIntent != intent;
             _hoveredId = fresh.Id; _hoveredText = fresh.SpokenName; _hoveredHealth = health;
             _hoveredIntent = intent;
-            // The grouped result already identifies every affected object. Still update the hover
-            // baseline so a later idle tick cannot append the same name and current health.
-            if (groupedPreview && BindingPreview.IncludesTarget(fresh.Id)) return null;
+            // Skip only an object the accompanying binding results just named. Those usually read
+            // changes only, so entering an unchanged target still needs its name. The baseline is
+            // already updated, so a later idle tick cannot append the same name and current health.
+            if (named != null && named.Contains(fresh.Id)) return null;
             if (!repeat && !newObject && !healthChanged && !intentChanged) return null;
             if (!repeat && !newObject && !healthChanged && string.IsNullOrEmpty(intent)) return null;
             return Message.Join("\n", Message.Raw(fresh.SpokenName),
@@ -692,6 +714,7 @@ namespace InkboundAccess.Exploration
 
         private static void Confirm()
         {
+            if (EquipmentHud.ConfirmPendingConsumable()) return;
             if (Aiming) { CursorTargeting.Confirm(); return; }
             ScannerMovement.InteractHere();
         }
@@ -707,6 +730,7 @@ namespace InkboundAccess.Exploration
         private static void Cancel()
         {
             CursorTargeting.CancelPending();
+            EquipmentHud.ClearPendingConsumable();
             ClearMotion();
             // A selected-binding click deselects its own button before emitting a voluntary
             // event. Escape has no button click: use native cancellation, whose forced event

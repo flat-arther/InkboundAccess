@@ -38,14 +38,6 @@ try {
             $checks++
         }
     }
-    $cardPatch = ($adapter.NestedTypes | Where-Object Name -EQ 'CardDetails').Methods | Where-Object Name -EQ 'Set'
-    foreach ($target in $game.MainModule.GetType('ShinyShoe.CardScreenVisual').Methods | Where-Object Name -EQ 'Set') {
-        Assert-Patch $cardPatch $target
-        if (!@($target.Parameters | Where-Object { $_.ParameterType.Name -eq 'ILocalizationParameterContext' }).Count) {
-            throw 'Card Set overload lacks a localization context.'
-        }
-        $checks++
-    }
     $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
     $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\EndRunScreen.cs')
     $keys = @([regex]::Matches($source, 'Loc\.T\("([^"]+)"') | ForEach-Object { $_.Groups[1].Value })

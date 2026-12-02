@@ -2,7 +2,7 @@
 
 | Path | What it holds |
 | --- | --- |
-| `src/` | Mod source (net472 BepInEx plugin) |
+| `src/` | Mod source and BepInEx host (net472) |
 | `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
 | `src/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
 | `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
@@ -17,8 +17,12 @@
 
 ## Mod structure
 
-- `src/`: the mod (net472). `src/Core/Plugin.cs` is the entry point (startup order matters); `src/Core/Ticker.cs`
-  drives per-frame work and shutdown.
+- `src/Host/`: the BepInEx entry point, persistent Unity ticker, module loader and diagnostic session.
+- `src/`: the reloadable mod (net472). `src/Core/Plugin.cs` owns mod startup, and
+  `src/Core/Ticker.cs` owns mod updates and shutdown. Each loaded generation has its own Harmony
+  methods and static state. The host keeps the debug session connected across module replacements.
+  During a reload, `Diagnostics/ReloadState` reads the current game screen registry and uses
+  each adapter's normal registration path to rebuild accessible controls around the live run.
   - `Speech/`: Prism bindings and the `ScreenReader` wrapper.
     Native availability callbacks set an atomic flag; the ticker handles output changes on the game
     thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
@@ -26,6 +30,8 @@
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
     `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
     `HazardField.TryClosestClear` finds the default single exit using analytic ray crossings and bearing refinement.
+    `Exploration/HazardReadout` reuses that union and search for Space/Shift+Space outside aiming and Z/Shift+Z at the cursor; `HazardField.Count`
+    gives the overlap depth for the one-fewer-hazard step.
     `HazardExitSearch` keeps copied clear-area identities for the optional sweep and points directly at their entries, without
     obstacle checks; `HazardNavigation` scopes native navmesh
     queries and collision checks to one tick, including current arena and movement limits.
@@ -83,12 +89,11 @@
     controller, with topic-specific dialogs, exit/combat progression and spoken objectives
     in ordinary Events history. `TutorialDialogContent` supplies separately readable
     rows and preserves mounted text widgets and focus during updates.
-    `TutorialExplanations` owns first-screen/concept acknowledgements and pending messages.
-    `Tutorials/FirstUseTutorials` maps contexts to combined concept/control tutorials; draft
-    variants use native mode and item type instead of sharing one generic acknowledgement.
-    `CombatTutorials` observes native encounter state for contextual combat explanations.
-    `RoomTutorials` matches the occupied native room to Sea Breach or Carver
-    interactions for contextual introductions, deferring unfinished lessons elsewhere.
+    `TutorialExplanations` owns the once-only tutorials, their acknowledgements and pending queue.
+    `Tutorials/TutorialCatalog` defines their IDs, priority and migration. `TutorialText` supplies
+    all tutorial text with current bindings. `CombatTutorials` checks for standing in ground hazards and
+    ready critical charges. `HelpScreen` is F11 Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
+    using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
@@ -103,6 +108,8 @@
     `TrackedQuests` supplies the local Party member's quest branch and O readout from native quest
     information. `Exploration/QuestMarkers` adds current quest/dialogue markers and native redirects
     to scanner/cursor collection. See [Objectives](objectives.md).
+    `Exploration/WorldDescriptions` resolves authored descriptions of objects and rooms from current
+    game data. See [World descriptions](world-descriptions.md).
     Draft adapters use `DraftReadContext` to retain read-only services independently of the game's
     pooled callback components; the context is refreshed on local draft/replacement opening events.
     `DraftPresentation` separates data readiness from intro playback and retires pending intro
@@ -161,17 +168,19 @@
   - `Combat/`: binding availability and targeting, outgoing previews, incoming turn forecasts,
     and cursor telegraph/hazard/aura inspection. Navigation and scanner code call this shared combat layer.
     `CharacterZones` samples actual character coverage independently of cursor placement and audio,
-    reusing `CursorZones.Collect` and `RoomZones.At`. `ZoneEntries` tracks identity-only On/Off batches
+    reusing `CursorZones.Collect` and `RoomZones.At`. The native damage segment determines which
+    nested band layers are active for speech and stacked hazard sounds. The one-fewer-hazard
+    search clips each layer to the attack's footprint. `ZoneEntries` tracks On/Off batches
     independently of the single `ZoneLocation` environment. `ZoneDetails` supplies explicit
-    character coverage, geometry and affected-unit readouts on Space outside targeting;
+    character coverage, geometry and affected-unit readouts on Shift+Space outside targeting;
     cursor inspection retains its separate content-sensitive `ZoneTransitions` state.
     `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
     `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.
     The incoming forecast waits for the matching real turn entry. See [turns](turns.md).
     PreviewOutcome holds copied native damage/healing/shield/status facts; PreviewReadout groups
     completed results and compares stable entity IDs for concise in/out and outcome updates.
-    `UnitNames` supplies shared enemy identities across scanner, cursor, forecasts, buffers and Events;
-    entity mappings and per-name counters reset at combat end. See [enemy names](enemy-names.md).
+    `UnitNames` and `IdentityNames` supply shared object identities across scanner, cursor, forecasts,
+    buffers and Events; unit numbers reset at combat end, other objects free theirs once gone. See [object names](object-names.md).
     `ThreatZones` supplies shared ground-hazard/enemy-area eligibility and geometry to audio,
     cursor inspection, scanner boundary entries and review buffers. Cast confirmation separates
     native external damage consequences from the binding's outgoing hits.
@@ -182,12 +191,11 @@
     and turn simulation, keeping them with consequences rather than outgoing binding recipients.
     `IncomingSpawns` shares current reinforcement-marker eligibility, stable generic identities
     and informational footprints across scanner/cursor/buffers and the final incoming-readout total.
-    Real unit-added presentation events feed grouped spawn announcements into `EventJournal`.
     `ZoneShapeText` owns shared shape names and concise dimensions across targeting, scanner,
     enemy attacks and hazard buffers; dynamic geometry resolves through the native arena model.
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
   - `Diagnostics/`: the opt-in file bridge and loopback HTTP development server. Socket requests
-    dispatch through the ticker on Unity's thread; live C# queries expose native state through
+    dispatch through the host ticker on Unity's thread; live C# queries expose native state through
     `DevContext`. See [development server](dev-server.md).
   - `Localization/GameIcons.cs`: reusable localized TMP icon formatting, run by `TextUtil` before rich-text
     stripping; `assets/text-icons.json` references audited native label keys and preserves token/stat context.

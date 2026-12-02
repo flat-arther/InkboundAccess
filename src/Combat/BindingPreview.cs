@@ -60,8 +60,8 @@ namespace InkboundAccess.Combat
                 if (_delta == before._delta && _zeroHeading == before._zeroHeading) return null;
                 if (!Polar)
                 {
-                    _lastPosition = PositionReadout.Describe(_delta, gridAiming: true);
-                    return _lastPosition == PositionReadout.Describe(before._delta, gridAiming: true) ? null : _lastPosition;
+                    _lastPosition = PositionReadout.Describe(_delta);
+                    return _lastPosition == PositionReadout.Describe(before._delta) ? null : _lastPosition;
                 }
                 before.ReadPolar(out var distance, out var angle);
                 ReadPolar(out _lastDistance, out _lastAngle);
@@ -276,6 +276,8 @@ namespace InkboundAccess.Combat
                 foreach (var handle in current.GetUnits())
                 {
                     if (!predicted.GetHasEntity(handle) || current.GetIsDead(handle)) continue;
+                    // Blight pools and Creeping Blight are native units the simulation hits, not targets.
+                    if (BlightHelper.IsGroundGunk(handle, comps.predictedWorldStateRo, WorldModel.Application.AssetLibrary)) continue;
                     var before = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current);
                     var after = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted);
                     bool despawns = predicted.GetIsDespawned(handle);
@@ -360,9 +362,12 @@ namespace InkboundAccess.Combat
             Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units, int chance = 100)
         {
             var target = new EntityHandle(targetId);
-            if (data == null || data.HideNotification || amount <= 0 || !units.GetHasEntity(target)
-                || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(), units.GetTeam(target) == Team.Friendly,
-                    casterId == NavigationCursor.Player.Handle)) return;
+            if (data == null || amount <= 0 || !units.GetHasEntity(target)) return;
+            // The local aspect counter (Psionic Charge, Heat) is hidden natively but shown on the aspect icon.
+            bool counter = target == NavigationCursor.Player
+                && GameBufferSources.AspectCounter(target, data, NavigationCursor.World, WorldModel.Application.AssetLibrary);
+            if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
+                units.GetTeam(target) == Team.Friendly, casterId == NavigationCursor.Player.Handle))) return;
             var result = Result(results, targetId);
             string key = chance < 100 ? data.Guid + ":chance:" + removed + ":" + chance : data.Guid + (removed ? ":loss" : ":gain");
             if (!result.Effects.TryGetValue(key, out var effect))
@@ -382,7 +387,8 @@ namespace InkboundAccess.Combat
             if (Ready && Outcomes.TryGetValue(id, out var result)) return result;
             var units = NavigationCursor.World.GetUnitCombatDBRo();
             var handle = new EntityHandle(id);
-            if (!units.GetHasEntity(handle)) return null;
+            if (!units.GetHasEntity(handle)
+                || BlightHelper.IsGroundGunk(handle, NavigationCursor.World, WorldModel.Application.AssetLibrary)) return null;
             var health = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, units);
             return new Outcome { Hp = health.hp, MaxHp = health.maxHp, Shield = health.energyShield,
                 PercentHealth = GameBufferSources.UsePercentHealth(handle, NavigationCursor.Player, NavigationCursor.World),
@@ -443,14 +449,6 @@ namespace InkboundAccess.Combat
             _scannerTargetId = scannerTargetId;
         }
 
-        internal static bool IncludesTarget(int id)
-        {
-            var targeting = WorldModel.Application.Targeting;
-            return (Ready && Outcomes.ContainsKey(id))
-                || (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World) && ImmuneTargets.Contains(id))
-                || targeting.GetTargetUnitHandles().Any(handle => handle.Handle == id)
-                || targeting.GetTargetUnitsAffectedByAurasHandles().Any(handle => handle.Handle == id);
-        }
         internal static void SilenceCursorRelocation(bool reset = false)
         {
             if (reset) { Readout.Reset(); ResetPosition(); _announcedAbility = null; }
@@ -572,6 +570,8 @@ namespace InkboundAccess.Combat
                 validityReadout = validity;
             _lastValidity = validity;
             string targets = null;
+            // The readout behind the spoken targets text; its names need no separate hover readout.
+            PreviewReadout spoken = null;
             // Preserve explicit inspection of zones as well as targets while the native preview runs.
             bool fullInspection = repeat || _pendingHoverDetailed;
             bool contentRepeat = repeat || previewRepeat || _pendingOutcomeDetailed;
@@ -580,8 +580,14 @@ namespace InkboundAccess.Combat
             {
                 if (Ready)
                 {
+                    spoken = Readout;
                     targets = Targets(contentRepeat);
-                    if (_pendingPreviewDetailed) targets = FullTargets();
+                    if (_pendingPreviewDetailed)
+                    {
+                        // Detailed inspection must not replace the automatic short-outcome baseline.
+                        spoken = new PreviewReadout();
+                        targets = spoken.Read(TargetResults(true, detailed: true), true);
+                    }
                     _pendingPreviewDetailed = false;
                     _pendingOutcomeRevision = -1;
                     _pendingOutcomeDetailed = false;
@@ -594,6 +600,7 @@ namespace InkboundAccess.Combat
                     if (!app.CombatPreviewState.SimulationIsEnabled
                         || NavigationCursor.World.GetWorldGenerationDBRo().GetStageMutatorsGuids().Any(id => id == "3h18v2kY"))
                     {
+                        spoken = Readout;
                         targets = UnavailableTargets(contentRepeat);
                         _pendingPreviewDetailed = false;
                         _pendingOutcomeRevision = -1;
@@ -622,9 +629,9 @@ namespace InkboundAccess.Combat
             string zones = (NavigationCursor.Inspecting && NavigationCursor.Position != NavigationCursor.PlayerPosition) || fullInspection
                 ? CursorZones.Read(false, force: moved || fullInspection) : null;
             string hover = moved || fullInspection || NavigationCursor.Inspecting
-                ? NavigationCursor.HoveredObjectText(detailedHover, groupedPreview: aiming && targeting.TargetIsValid) : null;
+                ? NavigationCursor.HoveredObjectText(detailedHover, named: spoken?.Named) : null;
             bool scannerFallback = scannerBrowsing && aiming
-                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || !IncludesTarget(_scannerTargetId.Value));
+                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || spoken?.Named.Contains(_scannerTargetId.Value) != true);
             if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == _scannerTargetId) hover = null;
             _pendingHoverDetailed = false;
             NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
@@ -652,14 +659,14 @@ namespace InkboundAccess.Combat
 
         private static string CursorPositionLine(bool detailed)
         {
-            bool gridAiming = NavigationCursor.Aiming;
+            bool aiming = NavigationCursor.Aiming;
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
             var position = NavigationCursor.PolarMode
                 ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
-                : PositionReadout.Describe(delta, gridAiming);
+                : PositionReadout.Describe(delta);
             return Message.Join("\n", Message.Raw(position),
-                gridAiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
-                !gridAiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
+                aiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
+                !aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
         }
 
@@ -687,9 +694,8 @@ namespace InkboundAccess.Combat
             var info = targeting.GetTargetInfo();
             bool critical = NavigationCursor.World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(NavigationCursor.Player,
                 targeting.AbilityHandle, out var charged) && charged;
+            // A casting totem is named in the shape line itself.
             var parts = new List<string> { GameText.BindingName(GameText.Key(data.NameKey), critical), Shape(info) };
-            if (info.TryGetCastFromTotemType(out var totem))
-                parts.Add(Loc.T("binding.from", new { name = WorldObjectNames.Totem(totem) }));
             if (info.TryGetRequiredStatusEffect(out var status))
                 parts.Add(Loc.T("binding.requires", new { name = GameText.Key(status.NameKey) }));
             if (info.SecondaryTargetAbility != null)
@@ -699,70 +705,83 @@ namespace InkboundAccess.Combat
 
         private static string AdditionalShape(Data.TargetInfo.IReadonly info)
         {
-            // Match TargetingSystem.FindAndAddTargets and TargetSelector.FindTargetPosition.
-            string key;
+            // Match TargetingSystem.FindAndAddTargets and TargetSelector.FindTargetPosition: the follow-up
+            // is positioned at the first unit a projectile or selection hits, otherwise at the first
+            // shape's end point. Follow-on lines and projectiles continue past that point.
+            var extra = info.SecondaryTargetAbility.GetTargetInfo();
+            var extraMode = extra.GetRangeMode();
+            bool past = extraMode == RangeMode.SecondarySkillshot || extraMode == RangeMode.SecondaryStraightLine;
+            string anchor;
             switch (info.GetRangeMode())
             {
-                case RangeMode.SkillShot:
-                case RangeMode.SelectUnit: key = "binding.around_target"; break;
+                case RangeMode.SkillShot: anchor = "impact"; break;
+                case RangeMode.SelectUnit: anchor = "target"; break;
                 case RangeMode.StraightLine:
-                case RangeMode.StraightLineVariableRange: key = "binding.at_endpoint"; break;
-                case RangeMode.RadialDistance: key = "binding.at_aim"; break;
+                case RangeMode.StraightLineVariableRange: anchor = "line_end"; break;
+                case RangeMode.RadialDistance: anchor = "cursor"; break;
                 case RangeMode.SelfImmediate:
-                case RangeMode.TeamImmediate: key = "binding.at_caster"; break;
-                case RangeMode.TotemRadialDistance: key = "binding.at_totem"; break;
-                default: key = "binding.additional"; break;
+                case RangeMode.TeamImmediate: anchor = past ? null : "caster"; break;
+                case RangeMode.TotemRadialDistance: anchor = past ? null : "totem"; break;
+                default: anchor = null; break;
             }
-            var extra = info.SecondaryTargetAbility.GetTargetInfo();
-            // These modes already describe their position relative to impact.
-            if (extra.GetRangeMode() == RangeMode.SecondarySkillshot
-                || extra.GetRangeMode() == RangeMode.SecondaryStraightLine) return Shape(extra);
-            // An anchored extra circle has no separately chosen casting distance.
-            string shape = extra.GetRangeMode() == RangeMode.RadialDistance
-                ? ZoneShapeText.Targeting(extra, 0, includePlacement: false, own: true)
-                : Shape(extra);
+            string shape = Shape(extra, followUp: true);
+            // A totem-aura secondary only previews where the moved totem's aura will sit; the cast
+            // applies nothing there (TargetingSystem.FindAndAddTargets fills the aura highlight set).
+            if (extra.IsTotemAura && (extra.TryGetCastFromTotemType(out var totem) || info.TryGetCastFromTotemType(out totem)))
+                return Loc.T(anchor == "line_end" ? "binding.totem_aura_line_end" : "binding.totem_aura",
+                    new { totem = WorldObjectNames.Totem(totem), shape });
+            string key = anchor == null ? "binding.additional" : "binding." + (past ? "past_" : "at_") + anchor;
             return Loc.T(key, new { shape });
         }
 
-        private static string Shape(Data.TargetInfo.IReadonly info) => ShapeFor(info,
-            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player), own: true);
+        private static string Shape(Data.TargetInfo.IReadonly info, bool followUp = false) => ShapeFor(info,
+            NavigationCursor.World.GetUnitCombatDBRo().GetDynamicTargetingIndex(NavigationCursor.Player), own: true, followUp: followUp);
 
-        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex, bool own = false)
+        internal static string ShapeFor(Data.TargetInfo.IReadonly info, int dynamicIndex, bool own = false, bool followUp = false)
         {
             return WorldModel.Available
-                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos(), own)
-                : ShapeForOwner(info, dynamicIndex, null, default, default, own);
+                ? ShapeForOwner(info, dynamicIndex, NavigationCursor.World, NavigationCursor.Player, WorldModel.Application.Targeting.GetPointerPos(), own, followUp)
+                : ShapeForOwner(info, dynamicIndex, null, default, default, own, followUp);
         }
 
         internal static string ShapeForOwner(Data.TargetInfo.IReadonly info, int dynamicIndex, WorldState.IReadonly world,
-            EntityHandle owner, FixVec2 target, bool own = false)
+            EntityHandle owner, FixVec2 target, bool own = false, bool followUp = false)
         {
-            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own);
+            var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own, followUp: followUp);
             if (zone != null) return zone;
+            string origin = own && !followUp ? ZoneShapeText.Origin(info) : null;
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             double min = info.GetRangeRo().GetMinRange().ToFloat();
             string range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", culture);
             string minimum = min.ToString("0.#", culture);
+            string length = (info.GetRangeRo().GetMaxRange().ToFloat() - min).ToString("0.#", culture);
             // Alignment is relative to the caster, so it only names allies/enemies for the player's own bindings.
             var alignment = info.GetTeamAlignment();
             string kind = Loc.T("binding.kind." + (!own ? "unit" : alignment == TeamAlignment.Friendly ? "ally"
                 : alignment == TeamAlignment.Opponent ? "enemy" : "unit"));
             var args = new
             {
-                range, min = minimum, kind, bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
+                range, length, min = minimum, kind, origin, bounces = info.NumBounces, bounceRange = Spatial.Meters(info.BounceDistance.ToFloat()),
             };
             var parts = new List<Message>();
             bool span = min > 0;
             switch (info.GetRangeMode())
             {
                 case RangeMode.SelectUnit:
+                    // Selection range is measured from the caster.
                     parts.Add(Text(info.GetDoesIgnoreRange() ? "binding.shape.unit_unlimited"
-                        : span ? "binding.shape.unit_span" : "binding.shape.unit", args));
+                        : (span ? "binding.shape.unit_span" : "binding.shape.unit") + (own ? "_you" : ""), args));
                     span = false; break;
                 case RangeMode.Bounce_PlayerOnly:
-                    parts.Add(Text("binding.shape.bounce", args)); parts.Add(Text("binding.shape.bounces", args)); break;
                 case RangeMode.Spread_PlayerOnly:
-                    parts.Add(Text("binding.shape.spread", args)); parts.Add(Text("binding.shape.spreads", args)); break;
+                {
+                    // The first projectile is fixed length; a minimum range leaves a gap before it.
+                    string kindKey = info.GetRangeMode() == RangeMode.Bounce_PlayerOnly ? "bounce" : "spread";
+                    parts.Add(Text("binding.shape." + kindKey + (origin != null ? "_from" : ""), args));
+                    ZoneShapeText.AddGap(parts, min);
+                    parts.Add(Text("binding.shape." + kindKey + "s", args));
+                    span = false; break;
+                }
                 case RangeMode.SelfImmediate: parts.Add(Text("binding.shape.self", args)); break;
                 case RangeMode.TeamImmediate: parts.Add(Text("binding.shape.team", args)); break;
                 case RangeMode.DirectUnit:
@@ -822,6 +841,13 @@ namespace InkboundAccess.Combat
             var ids = new HashSet<int>(targeting.GetTargetUnitHandles().Select(h => h.Handle));
             foreach (var handle in targeting.GetTargetUnitsAffectedByAurasHandles()) ids.Add(handle.Handle);
             var nativeIds = new HashSet<int>(ids);
+            // Units only inside a moved totem's aura are highlighted natively but receive nothing
+            // from the cast itself (the engine never applies a totem-aura secondary).
+            var auraOnly = new HashSet<int>(targeting.GetTargetUnitsAffectedByAurasHandles().Select(h => h.Handle));
+            auraOnly.ExceptWith(targeting.GetTargetUnitHandles().Select(h => h.Handle));
+            // Native selection covers the binding's whole alignment; drop units no unlocked action applies to.
+            ids.RemoveWhere(id => !auraOnly.Contains(id) && !BindingTargets.ActionReaches(new EntityHandle(id)));
+            nativeIds.IntersectWith(ids);
             if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
             if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
             var result = new List<PreviewReadout.Target>();
@@ -829,16 +855,16 @@ namespace InkboundAccess.Combat
             {
                 if (item.IsZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 if (!ids.Contains(item.Id)) continue;
-                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id));
+                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id), auraOnly.Contains(item.Id));
             }
             int local = NavigationCursor.Player.Handle;
             if (ids.Contains(local) && !result.Any(t => t.Id == local))
-                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local));
+                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local), auraOnly.Contains(local));
             return result;
         }
 
         private static void AddTargetResult(List<PreviewReadout.Target> targets, int id, string name,
-            bool available, bool detailed, bool nativeTarget)
+            bool available, bool detailed, bool nativeTarget, bool auraOnly)
         {
             var outcome = CurrentOutcome(id) ?? new Outcome();
             if (available && outcome.Consequences.Count > 0)
@@ -849,15 +875,11 @@ namespace InkboundAccess.Combat
             }
             targets.Add(new PreviewReadout.Target { Id = id, Name = name, Priority = outcome.Immune ? 1 : 0,
                 Result = available || (outcome.Immune && ImmuneTargets.Contains(id))
-                    ? outcome.Describe(detailed, includeConsequences: false) : Loc.T("preview.unavailable") });
+                    ? outcome.Describe(detailed, includeConsequences: false, empty: auraOnly ? "preview.in_aura" : "preview.affects")
+                    : Loc.T(auraOnly ? "preview.in_aura" : "preview.unavailable") });
         }
 
         private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);
-        private static string FullTargets()
-        {
-            // Detailed inspection must not replace the automatic short-outcome baseline.
-            return new PreviewReadout().Read(TargetResults(true, detailed: true), true);
-        }
         private static string UnavailableTargets(bool detailed) => Readout.Read(TargetResults(false), detailed);
 
         private static string Join(string first, string second) => Message.Join("\n", Message.Raw(first), Message.Raw(second)).Resolve();

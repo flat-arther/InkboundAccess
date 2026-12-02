@@ -77,20 +77,53 @@ namespace InkboundAccess.Screens
                 area.seasonXpLocEvent.gameObject.activeSelf ? Loc.T("logbook.season_xp", new { progress = GameText.Of(area.seasonXpLocEvent) }) : "",
                 area.xpGainAfterRunContainer.activeSelf ? GameText.Of(area.xpGainAfterRunLocEvent) : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve()) });
             AddSeasonReward(list, "progression", T("progression_reward"), () => area.progressionReward, () => area.progressionRewardData,
-                () => LevelsRemaining(area.levelsUntilNextProgressReward));
+                () => LevelStatus(area.levelsUntilNextProgressReward));
             AddSeasonReward(list, "cosmetic", T("cosmetic_reward"), () => area.cosmeticReward, () => area.cosmeticRewardData,
-                () => LevelsRemaining(area.levelsUntilNextCosmeticReward));
-            AddRank(list, "solo", area.soloTierRankUi, () => area.rankForNextSoloReward);
-            AddRank(list, "group", area.groupTierRankUi, () => area.rankForNextGroupReward);
+                () => LevelStatus(area.levelsUntilNextCosmeticReward));
+            AddRank(list, "solo", area.soloTierRankUi, () => RankStatus(area.rankForNextSoloReward,
+                area.soloTierRewardLocString, area.soloTierRewardPendingLocString));
+            AddRank(list, "group", area.groupTierRankUi, () => RankStatus(area.rankForNextGroupReward,
+                area.groupTierRewardLocString, area.groupTierRewardPendingLocString));
             list.Add(new Button("logbook:season:home", () => Guard(Close))
             {
                 Label = new Dynamic<string>(() => GameText.Label(area.returnHomeButton)),
                 Hidden = new Dynamic<bool>(() => !area.returnHomeContainer.activeSelf),
             });
             Replace(page, new[] { list });
+            RefocusClaimed();
         }
 
-        private static string LevelsRemaining(int amount) => amount <= 0 ? "" : Loc.T("logbook.levels_remaining", new { amount });
+        // The native reward tooltip's helper line, chosen exactly as SeasonInnerAreaUI.InnerOnRewardHovered does.
+        // Set by a claim; the first season rebuild after the claim settles rereads the claimed row.
+        private static string _claimRefocus;
+        private static void RefocusClaimed()
+        {
+            if (_claimRefocus == null || _pending) return;
+            string id = _claimRefocus;
+            _claimRefocus = null;
+            // A claimed row that disappeared lets the manager move and announce focus itself.
+            if (UIManager.Instance.FocusedWidget?.Id == id) UIManager.Instance.Refocus();
+        }
+
+        private static string LevelStatus(int levels)
+        {
+            var area = _visual.seasonInnerAreaUI;
+            return levels > 1 ? NativeAmount(area.progressionRewardPluralLocString, levels)
+                : levels == 1 ? NativeAmount(area.progressionRewardSingularLocString, levels)
+                : NativeAmount(area.progressionRewardPendingLocString, null);
+        }
+        private static string RankStatus(int rank, UnityEngine.Localization.LocalizedString required,
+            UnityEngine.Localization.LocalizedString pending) => rank <= 0 ? NativeAmount(pending, null) : NativeAmount(required, rank);
+
+        // Copy the serialized string so reading it never mutates the native tooltip's variables.
+        private static string NativeAmount(UnityEngine.Localization.LocalizedString source, int? amount)
+        {
+            if (source == null || source.IsEmpty) return "";
+            var text = new UnityEngine.Localization.LocalizedString {
+                TableReference = source.TableReference, TableEntryReference = source.TableEntryReference };
+            text.SetIntVariable("amount", amount ?? 0);
+            return TextUtil.StripRichText(text.GetLocalizedString());
+        }
 
         private static string CurrentSeasonLevel()
         {
@@ -103,7 +136,7 @@ namespace InkboundAccess.Screens
             text.SetIntVariable("count", current.Rank);
             return TextUtil.StripRichText(text.GetLocalizedString());
         }
-        private static void AddRank(ListWidget list, string id, SeasonRankUI rank, Func<int> required)
+        private static void AddRank(ListWidget list, string id, SeasonRankUI rank, Func<string> status)
         {
             Func<string> summary = () => Loc.T("logbook.rank_summary", new { name = GameText.Of(rank.headerLabel),
                 rank = rank.levelLocEvent.gameObject.activeSelf ? GameText.Of(rank.levelLocEvent) : T("unranked") });
@@ -114,8 +147,7 @@ namespace InkboundAccess.Screens
                 list.Add(new StaticText("logbook:season:reward:" + id) { Label = new Dynamic<string>(summary) });
                 return;
             }
-            var entry = AddSeasonReward(list, id, GameText.Of(rank.headerLabel), () => rank.GetInventoryItemUI(), () => rank.seasonRewardData,
-                () => required() <= 0 ? "" : Loc.T("logbook.rank_required", new { amount = required() }));
+            var entry = AddSeasonReward(list, id, GameText.Of(rank.headerLabel), () => rank.GetInventoryItemUI(), () => rank.seasonRewardData, status);
             entry.Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(summary()),
                 Message.Raw(Loc.T("logbook.named_reward", new { name = SeasonRewardName(rank.seasonRewardData, rank.GetInventoryItemUI()) })),
                 Message.Raw(RewardState(rank.seasonRewardData))).Resolve());
@@ -141,22 +173,50 @@ namespace InkboundAccess.Screens
                 amount, name = GameText.CurrencyName(currency, amount) });
         }
 
+        // Static cosmetic artwork, matching cosmetic quest rewards and the Cosmetics screen.
+        private static string[] CosmeticLines(Data.SeasonRewardData reward)
+        {
+            if (reward?.CosmeticData != null)
+            {
+                var cosmetic = reward.CosmeticData;
+                return new[] { CosmeticArtwork.Describe(cosmetic.Guid, "normal"), string.IsNullOrEmpty(cosmetic.AssetAddressNameplate) ? ""
+                    : Loc.T("cosmetics.nameplate_art", new { text = CosmeticArtwork.Describe(cosmetic.Guid, "nameplate") }) }
+                    .Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+            }
+            if (reward?.CosmeticBundleData != null)
+                return new[] { GameText.Format(reward.CosmeticBundleData.DescriptionKey, null),
+                    CosmeticArtwork.Describe(reward.CosmeticBundleData.Guid, "normal") }.Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+            return Array.Empty<string>();
+        }
+
         private static Button AddSeasonReward(ListWidget list, string id, string label, Func<InventoryItemUI> ui,
-            Func<Data.SeasonRewardData> reward, Func<string> requirements)
+            Func<Data.SeasonRewardData> reward, Func<string> status)
         {
             var entry = list.Add(new Button("logbook:season:reward:" + id, () => Guard(() =>
             {
                 if (Ready && !_pending && Claimable(reward()))
-                { _pending = true; _visual.OnSeasonRewardSelected?.Invoke(reward()); }
+                { _pending = true; _claimRefocus = "logbook:season:reward:" + id; _visual.OnSeasonRewardSelected?.Invoke(reward()); }
             }))
             {
                 Label = new Dynamic<string>(() => Message.Join("\n", new[] { label, SeasonRewardName(reward(), ui()), RewardState(reward()) }.Select(part => Message.Raw(part)).ToArray()).Resolve()),
-                Description = new Dynamic<string>(() => Message.Join("\n", new[] { requirements(), reward() == null ? "" : ItemDescription(ui()) }.Select(part => Message.Raw(part)).ToArray()).Resolve()),
                 Hidden = new Dynamic<bool>(() => reward() == null),
                 Enabled = new Dynamic<bool>(() => Ready && !_pending && Claimable(reward())),
             });
             Focus(entry, () => Highlight(ui().GetGameUIButton()));
-            ItemBufferSources.Inventory(entry, ui, () => _context.Player);
+            // The page rebuilds when native season data changes, so the reward kind is fixed per row.
+            // The native icon stores the player as its item handle; describe the reward data instead.
+            var current = reward();
+            Func<string> details = () => Message.Join("\n", CosmeticLines(reward()).Select(line => Message.Raw(line)).ToArray()).Resolve();
+            if (current?.EquipmentData != null)
+            {
+                ItemBufferSources.Equipment(entry, () => reward()?.EquipmentData, () => _context.Player);
+                details = entry.DescriptionOverride ?? details;
+            }
+            else if (current?.CosmeticData != null || current?.CosmeticBundleData != null)
+                ItemBufferSources.AttachSnapshot(entry, new[] { new ReviewBuffer("item", SeasonRewardName(current, ui()),
+                    () => new[] { SeasonRewardName(reward(), ui()) }.Concat(CosmeticLines(reward())).ToArray()) });
+            // The native status repeats general instructions, so it follows the reward details.
+            entry.DescriptionOverride = () => Message.Join("\n", Message.Raw(details() ?? ""), Message.Raw(reward() == null ? "" : status())).Resolve();
             return entry;
         }
 
@@ -165,7 +225,7 @@ namespace InkboundAccess.Screens
         private static string VictoryProgress()
         {
             var quests = VictoryQuests().ToArray();
-            return Loc.T("logbook.victory_progress", new { complete = quests.Count(q => q.IsComplete), total = quests.Length });
+            return Loc.T("logbook.victory_objectives", new { complete = quests.Count(q => q.IsComplete), total = quests.Length });
         }
 
         private sealed class VictoryReward
@@ -178,13 +238,22 @@ namespace InkboundAccess.Screens
             .FirstOrDefault(r => r != null && r.gameObject.activeSelf && r.seasonRewardData?.Guid == guid);
         private static bool VictoryClaimable(VictoryReward row) => _context.World.GetSeasonDBRo().IsSeasonRewardClaimed(_context.Player, row.Guid)
             && _context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid) && VictoryQuests().Count(q => q.IsComplete) >= row.Threshold;
+        // The native board highlights the next reward to earn only with colour and frame art.
         private static string VictoryRewardState(VictoryReward row) => T(VictoryClaimable(row) ? "claimable"
             : _context.World.GetSeasonDBRo().IsSeasonRewardClaimed(_context.Player, row.Guid)
-                && !_context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid) ? "claimed" : "locked");
+                && !_context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid) ? "claimed"
+            : ResolveReward(row.Guid)?.completionState == VictoryGridRewardUI.CompletionState.NextToComplete ? "next_to_unlock" : "locked");
+        // The native progress label, hidden once the reward is earned.
+        private static string VictoryRewardProgress(VictoryReward row)
+        {
+            var label = ResolveReward(row.Guid)?.progressLocEvent;
+            return label != null && label.gameObject.activeSelf ? GameText.Of(label) : "";
+        }
+        private static string VictoryRewardName(VictoryReward row) => GameText.Key(RewardData(row.Guid)?.CosmeticData?.NameKey);
 
         private static void BuildVictory(TabPage page)
         {
-            var objectives = new Tree("logbook:victory:objectives") { Label = T("objectives") };
+            var objectives = new Tree("logbook:victory:objectives") { Label = new Dynamic<string>(VictoryProgress) };
             var complete = Node(objectives, "complete", T("complete"));
             var incomplete = Node(objectives, "incomplete", T("incomplete"));
             foreach (var info in VictoryQuests())
@@ -200,12 +269,13 @@ namespace InkboundAccess.Screens
             var thresholds = _context.Assets.GetOrLoadGlobalGameData().GetCurrentSeasonData().SeasonAchievementRewardListData.SeasonRewardsForAchievementLevel;
             var rows = thresholds.Where(t => t.GetReward()?.CosmeticData != null).Select(t => new VictoryReward { Guid = t.GetReward().Guid, Threshold = t.Level }).ToArray();
             var rewards = Table("logbook:victory:rewards", T("rewards"), rows,
-                r => ((VictoryReward)r).Guid, r => GameText.Key(RewardData(((VictoryReward)r).Guid)?.CosmeticData?.NameKey),
-                Column("name", "reward", r => GameText.Key(RewardData(((VictoryReward)r).Guid)?.CosmeticData?.NameKey),
-                    r => GameText.Key(RewardData(((VictoryReward)r).Guid)?.CosmeticData?.DescriptionKey),
-                    sort: r => GameText.Key(RewardData(((VictoryReward)r).Guid)?.CosmeticData?.NameKey)),
+                r => ((VictoryReward)r).Guid, r => VictoryRewardName((VictoryReward)r),
+                Column("name", "reward", r => VictoryRewardName((VictoryReward)r),
+                    r => Message.Join("\n", CosmeticLines(RewardData(((VictoryReward)r).Guid)).Select(line => Message.Raw(line)).ToArray()).Resolve(),
+                    sort: r => VictoryRewardName((VictoryReward)r)),
                 Column("state", "state", r => VictoryRewardState((VictoryReward)r), sort: r => VictoryRewardState((VictoryReward)r)),
-                Column("threshold", "required_completions", r => ((VictoryReward)r).Threshold.ToString(), sort: r => ((VictoryReward)r).Threshold));
+                Column("threshold", "required_completions", r => ((VictoryReward)r).Threshold.ToString(), sort: r => ((VictoryReward)r).Threshold),
+                Column("progress", "progress", r => VictoryRewardProgress((VictoryReward)r), sort: r => ((VictoryReward)r).Threshold));
             rewards.OnRowFocus.Subscribe(e =>
             { if (e.Row is VictoryReward row && Ready) Guard(() => Highlight(ResolveReward(row.Guid)?.Item.GetGameUIButton())); });
             rewards.OnRowActivation.Subscribe(e =>
@@ -223,7 +293,12 @@ namespace InkboundAccess.Screens
             void SetAvailability()
             {
                 foreach (var row in rewards.Children.OfType<DataTableRow>().Where(r => r.Row is VictoryReward))
+                {
                     row.Enabled = new Dynamic<bool>(() => Ready && !_pending && VictoryClaimable((VictoryReward)row.Row));
+                    var reward = (VictoryReward)row.Row;
+                    ItemBufferSources.AttachSnapshot(row, new[] { new ReviewBuffer("item", VictoryRewardName(reward),
+                        () => new[] { VictoryRewardName(reward) }.Concat(CosmeticLines(RewardData(reward.Guid))).ToArray()) });
+                }
             }
             rewards.OnRebuilt.Subscribe(e => SetAvailability());
             SetAvailability();

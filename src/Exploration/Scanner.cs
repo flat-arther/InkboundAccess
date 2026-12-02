@@ -31,6 +31,7 @@ namespace InkboundAccess.Exploration
         private static string _announcement;
         private static Vector3 _origin;
         private static readonly HashSet<int> ValidTargets = new HashSet<int>();
+        private static readonly HashSet<int> AuraTargets = new HashSet<int>();
         private static int ValidTargetsCategory => ScanTaxonomy.ValidTargetsCategory;
         internal static int? SelectedId => WorldModel.Available && _player == NavigationCursor.Player.Handle
             && _stage == NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() ? Selection.Selected : null;
@@ -54,7 +55,9 @@ namespace InkboundAccess.Exploration
             Register("ScannerMoveToTarget", Key.Home, MoveToTarget, alternate: Key.Slash);
             Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
             Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
-            RegisterReview("Players", Key.Comma, "units.players");
+            Register("ScannerDescribeTarget", Key.X, DescribeTarget);
+            // The action keeps its Players id so saved bindings still apply.
+            RegisterReview("Players", Key.Comma, "units.allies");
             RegisterReview("Enemies", Key.Period, "units.enemies");
             RegisterReview("Characters", Key.N, "units.characters");
             RegisterReview("Items", Key.M, "items");
@@ -81,6 +84,7 @@ namespace InkboundAccess.Exploration
             }
             Filter();
             int index = Selection.Review(Ids, direction);
+            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -129,6 +133,7 @@ namespace InkboundAccess.Exploration
             Current.Clear();
             Ids.Clear();
             ValidTargets.Clear();
+            AuraTargets.Clear();
             WorldModel.Clear();
         }
 
@@ -140,15 +145,20 @@ namespace InkboundAccess.Exploration
             if (_stage != stage || _player != player) { Reset(); _stage = stage; _player = player; }
             bool aiming = NavigationCursor.Aiming;
             NormalizeCategory();
-            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: aiming,
+            _items = WorldModel.Collect(out _origin, includeTelegraphs: true, includeLocal: true,
                 comparisonOrigin: NavigationCursor.ScannerOrigin(alternateOrigin), includeZoneDetails: includeZoneDetails);
             ValidTargets.Clear();
+            AuraTargets.Clear();
             if (aiming)
                 foreach (var item in _items)
-                    if (item.Id >= 0 && BindingTargets.CanAimAt(new EntityHandle(item.Id))) ValidTargets.Add(item.Id);
-            // Self is present for bindings which can affect the player, without adding a new
-            // self entry to the ordinary scanner groups or changing their existing controls.
-            _items.RemoveAll(item => item.Id == player && !ValidTargets.Contains(player));
+                {
+                    if (item.Id < 0) continue;
+                    var reach = BindingTargets.CanAimAt(new EntityHandle(item.Id));
+                    if (reach == BindingTargets.Reach.None) continue;
+                    ValidTargets.Add(item.Id);
+                    if (reach == BindingTargets.Reach.AuraOnly) AuraTargets.Add(item.Id);
+                }
+            // You are listed under Allies by your display name, and under Valid targets when a binding can affect you.
             _items.Sort((a, b) =>
             {
                 int distance = a.DistanceTo(_origin).CompareTo(b.DistanceTo(_origin));
@@ -167,7 +177,8 @@ namespace InkboundAccess.Exploration
             Current.Clear();
             Ids.Clear();
             foreach (var item in _items)
-                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id) : item.Id != _player && item.In(NodeKey))
+                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id)
+                    : (item.Id != _player || NodeKey == "units.allies") && item.In(NodeKey))
                 { Current.Add(item); Ids.Add(item.Id); }
         }
 
@@ -176,6 +187,7 @@ namespace InkboundAccess.Exploration
             Rebuild(includeZoneDetails: true);
             Filter();
             int index = Selection.Browse(Ids, direction);
+            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -183,8 +195,10 @@ namespace InkboundAccess.Exploration
         {
             Rebuild(includeZoneDetails: true);
             int count = ScanTaxonomy.CategoryCount(NavigationCursor.Aiming);
-            do { _category = (_category + direction + count) % count; }
+            bool wrapped = false;
+            do { _category = Step(_category, direction, count, ref wrapped); }
             while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
+            if (wrapped) UIManager.PlayNavigationWrap();
             _subcategory = 0;
             Selection.Reset();
             AnnounceList();
@@ -197,10 +211,19 @@ namespace InkboundAccess.Exploration
             { Announce(Loc.T("scanner.no_subcategories")); return; }
             var children = ScanTaxonomy.Categories[_category - 1].Children;
             int count = children.Count + 1;
-            do { _subcategory = (_subcategory + direction + count) % count; }
+            bool wrapped = false;
+            do { _subcategory = Step(_subcategory, direction, count, ref wrapped); }
             while (_subcategory != 0 && !HasItems(children[_subcategory - 1].Key));
+            if (wrapped) UIManager.PlayNavigationWrap();
             Selection.Reset();
             AnnounceList();
+        }
+
+        private static int Step(int index, int direction, int count, ref bool wrapped)
+        {
+            int next = index + direction;
+            wrapped |= next < 0 || next >= count;
+            return (next + count) % count;
         }
 
         private static void AnnounceList()
@@ -215,7 +238,9 @@ namespace InkboundAccess.Exploration
         private static string ItemLine(ScanItem item, int index)
         {
             string position = Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count });
-            string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.Raw(TargetPosition(item)),
+            // Units only reached by a moved totem's aura are tagged: the cast does nothing to them.
+            string aura = NodeKey == "validTargets" && AuraTargets.Contains(item.Id) ? Loc.T("scanner.in_aura") : null;
+            string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.MaybeRaw(aura), Message.Raw(TargetPosition(item)),
                 Message.Raw(Describe(item)), Message.Raw(position)).Resolve();
             SonarSystem.Review(item);
             if (NavigationCursor.FollowScanner)
@@ -283,9 +308,20 @@ namespace InkboundAccess.Exploration
             Announce(target == null ? Loc.T("scanner.no_target") : TargetPosition(target));
         }
 
-        private static string TargetPosition(ScanItem target) =>
-            target.IsHere ? Loc.T("scanner.here") :
-                PositionReadout.Describe(target.Position.x - _origin.x, target.Position.z - _origin.z);
+        private static void DescribeTarget()
+        {
+            var target = FocusedTarget();
+            Announce(target == null ? Loc.T("scanner.no_target")
+                : WorldDescriptions.For(target) ?? Loc.T("world_description.none"));
+        }
+
+        // Measured to the nearest edge of the object, matching the scanner's distance order.
+        private static string TargetPosition(ScanItem target)
+        {
+            if (target.IsHere) return Loc.T("scanner.here");
+            var nearest = target.NearestPoint(_origin);
+            return PositionReadout.Describe(nearest.x - _origin.x, nearest.z - _origin.z);
+        }
 
         private static void Announce(string text)
         {

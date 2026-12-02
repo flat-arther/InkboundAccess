@@ -102,7 +102,7 @@ namespace InkboundAccess.Screens
             // the first focus announcement names the requested recipient.
         }
 
-        private static string ChannelName(WebSocketMessage.ChatMode mode) => GameText.Key(
+        internal static string ChannelName(WebSocketMessage.ChatMode mode) => GameText.Key(
             mode == WebSocketMessage.ChatMode.Party ? "UI_Chat_Mode_Party" : "UI_Chat_Mode_Local");
 
         private static void Build()
@@ -360,7 +360,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.ChatScreen), "OnRegisterVisual")]
-        private static void Register(ShinyShoe.ChatScreen __instance, ChatScreenVisual visual, ShinyShoe.ChatScreen.Components comps) => Guard(() =>
+        internal static void Register(ShinyShoe.ChatScreen __instance, ChatScreenVisual visual, ShinyShoe.ChatScreen.Components comps) => Guard(() =>
         {
             if (_visual != visual) RemovePanel();
             _screen = __instance; _visual = visual; _messaging = comps.messaging;

@@ -32,7 +32,7 @@ namespace InkboundAccess.Screens
         {
             if (!types.Contains(Type(entry))) return false;
             var compatible = entry.cosmeticData?.CharacterClassFilter ?? entry.cosmeticBundleData?.CharacterClassFilter;
-            return aspects.Count == 0 || compatible == null || compatible.Count == 0 || compatible.Any(aspects.Contains);
+            return compatible == null || compatible.Count == 0 || compatible.Any(aspects.Contains);
         }
         internal static bool Purchasable(int cost, bool owned, bool initialized, int balance, bool offline)
             => !owned && initialized && !offline && cost >= 0 && balance >= cost;

@@ -26,6 +26,11 @@ namespace InkboundAccess.Screens
         private static EditBox _nameBox;
         private static ResumeRunInfo.RunDescription _run;
 
+        internal static bool CanReload => UIManager.Instance?.ActiveRoot == _root && _root != null && Usable(_visual)
+            && !_visual.resumeRunUI.gameObject.activeSelf;
+
+        internal static void RestoreAfterReload(MainMenuScreenVisual visual) => Build(visual);
+
         private static void Build(MainMenuScreenVisual visual)
         {
             var manager = UIManager.Instance;
@@ -58,6 +63,7 @@ namespace InkboundAccess.Screens
             }.Mirror(visual.dlcUpsellButton));
             _root.Add(new StaticText("mainmenu:version") { Label = new Dynamic<string>(() => GameText.Of(visual.versionLocEvent)) });
             ScreenLifecycle.Track(_visual, _root);
+            WelcomeScreen.Track(visual, _root);
             manager.Add(_root);
             Sync();
         }

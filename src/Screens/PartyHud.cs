@@ -47,7 +47,6 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Loc.T("party.title")),
                 Hidden = new Dynamic<bool>(() => !Available),
-                Enabled = new Dynamic<bool>(() => CanAct),
             });
             _tree.Bind(new InputBinding
             {
@@ -79,9 +78,11 @@ namespace InkboundAccess.Screens
             return Message.Join("\n", parts.ToArray()).Resolve();
         });
 
-        private static string Description(string key) => LivePartyBuild.Read(() =>
+        private static string Description(string key) => MemberDescription(Resolve(key));
+
+        /// <summary>The party member tooltip, also used by run results.</summary>
+        internal static string MemberDescription(EntityHandle owner) => LivePartyBuild.Read(() =>
         {
-            var owner = Resolve(key);
             if (!LivePartyBuild.Valid(owner)) return Loc.T("party.unavailable");
             var units = World.GetUnitCombatDBRo();
             var lines = new List<string>();
@@ -107,6 +108,17 @@ namespace InkboundAccess.Screens
 
         private static GameUIButton MemberButton(string playerId) => _visual == null ? null : _visual.characterDisplayUIs
             .FirstOrDefault(ui => ui != null && ui.gameObject.activeInHierarchy && ui.playerId == playerId && !ui.isPlayer)?.playerInteractButton;
+
+        internal static string InviteLabel => UtilityLabel(false);
+
+        private static string UtilityLabel(bool cancel)
+        {
+            string label = GameText.Label(Utility(cancel));
+            if (label.Length == 0)
+                label = GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty");
+            // Native action captions can stack words for layout.
+            return label.Replace('\n', ' ');
+        }
 
         private static GameUIButton Utility(bool cancel) => _visual == null ? null : _visual.characterDisplayUIs
             .Where(ui => ui != null && ui.gameObject.activeInHierarchy)
@@ -157,17 +169,10 @@ namespace InkboundAccess.Screens
                     if (_tree.GetChildIndex(runDetails) != index) _tree.ReorderChild(runDetails, index);
                     foreach (bool cancel in new[] { false, true })
                     {
-                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () =>
-                        {
-                            string label = GameText.Label(Utility(cancel));
-                            if (label.Length == 0)
-                                label = GameText.UI(cancel ? "UI_PartyScreen_CancelSearch" : "UI_PartyScreen_FindParty");
-                            // Native action captions can stack words for layout.
-                            return label.Replace('\n', ' ');
-                        });
+                        var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () => UtilityLabel(cancel));
                         keep.Add(row.Id);
                         row.Hidden = new Dynamic<bool>(() => Utility(cancel) == null);
-                        row.Enabled = new Dynamic<bool>(() => Utility(cancel)?.CanBeActivated() == true);
+                        row.Enabled = new Dynamic<bool>(() => CanAct && Utility(cancel)?.CanBeActivated() == true);
                         if (row.GetBinding("Utility") == null)
                         {
                             row.Unbind("Activate");
@@ -207,7 +212,7 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ShinyShoe.PartyScreen), "OnRegisterVisual")]
-        private static void Register(PartyScreenVisual visual) { _visual = visual; ScreenLifecycle.Schedule(Refresh); }
+        internal static void Register(PartyScreenVisual visual) { _visual = visual; ScreenLifecycle.Schedule(Refresh); }
 
         internal static void Reset() { _tree?.ClearChildren();  }
     }

@@ -21,6 +21,20 @@ namespace InkboundAccess.Screens
             internal UnlockNotificationScreenVisual Reward;
             internal bool Top, Intro, Finished;
             internal NotificationType Type;
+            internal string Equipment;
+        }
+
+        // A season-reward vestige is shown by both the unlock reveal and the unlock banner; other
+        // vestige sources only by the banner. Announce whichever arrives first, once per vestige.
+        private const float DuplicateWindow = 10f;
+        private static readonly Dictionary<string, float> AnnouncedEquipment = new Dictionary<string, float>();
+        private static bool FirstAnnouncement(string equipment)
+        {
+            if (string.IsNullOrEmpty(equipment)) return true;
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (AnnouncedEquipment.TryGetValue(equipment, out var at) && now - at < DuplicateWindow) return false;
+            AnnouncedEquipment[equipment] = now;
+            return true;
         }
 
         private sealed class RewardState
@@ -61,6 +75,11 @@ namespace InkboundAccess.Screens
                         ? presentation.Banner.notifInfosTop : presentation.Banner.notifInfosBottom;
                     int count = queue?.Count ?? 0;
                     var nextType = count > 0 ? queue[0].NotificationType : NotificationType.NONE;
+                    string nextEquipment = count > 0 ? queue[0].EquipmentData?.Guid : null;
+                    var rewardQueue = presentation.Reward?.notifQueue;
+                    int rewardCount = rewardQueue?.Count ?? 0;
+                    string nextRewardEquipment = rewardCount > 0 && rewardQueue[0].NotificationType == UnlockNotificationType.EquipmentData
+                        ? rewardQueue[0].EquipmentData?.Guid : null;
                     presentation.Intro = presentation.Finished = false;
                     var previous = _advancing;
                     bool more;
@@ -70,7 +89,8 @@ namespace InkboundAccess.Screens
                         more = native.MoveNext();
                     }
                     finally { _advancing = previous; }
-                    if (queue != null && queue.Count < count) presentation.Type = nextType;
+                    if (queue != null && queue.Count < count) { presentation.Type = nextType; presentation.Equipment = nextEquipment; }
+                    if (rewardQueue != null && rewardQueue.Count < rewardCount) presentation.Equipment = nextRewardEquipment;
                     Guard(() =>
                     {
                         if (presentation.Banner != null && presentation.Intro) Record(presentation);
@@ -81,9 +101,11 @@ namespace InkboundAccess.Screens
                                 var visual = presentation.Reward;
                                 // Native text and skip policy are populated before this step yields.
                                 if (visual.canSkipCurrentNotification)
-                                    GameEventLog.Notification(Message.Join("\n",
+                                {
+                                    if (FirstAnnouncement(presentation.Equipment)) GameEventLog.Notification(Message.Join("\n",
                                         Message.Raw(GameText.Of(visual.titleLocEvent)),
                                         Message.Raw(GameText.Of(visual.descriptionLocEvent))).Resolve(), LogCategory.Progression);
+                                }
                                 else
                                 {
                                     if (!Rewards.TryGetValue(visual, out var state))
@@ -160,6 +182,8 @@ namespace InkboundAccess.Screens
                 case NotificationType.CharacterClassUnlocked:
                 case NotificationType.VestigeUnlocked:
                 case NotificationType.EquipmentUnlocked:
+                    // Only equipment unlocks carry an item; bindings and aspects always pass.
+                    if (!FirstAnnouncement(presentation.Equipment)) return;
                     category = LogCategory.Progression; title = GameText.Of(visual.unlockTypeLabel);
                     primary = GameText.Of(visual.unlockItemNameLabel); break;
                 default: return;
@@ -192,11 +216,7 @@ namespace InkboundAccess.Screens
                 new[] { confirm }, 0);
             state.Root.Layer = SimpleDialogScreen.Layer;
             state.Root.Hidden = new Dynamic<bool>(() => !Usable(visual, state));
-            state.Root.OnCancel.Subscribe(e =>
-            {
-                if (e.When != EventWhen.Before) return;
-                e.Prevent();
-            });
+            state.Root.BlockCancel();
             ScreenLifecycle.Track(visual, state.Root);
             UIManager.Instance.Add(state.Root);
         }
@@ -221,6 +241,32 @@ namespace InkboundAccess.Screens
             if (!Rewards.TryGetValue(visual, out var state)) return;
             Rewards.Remove(visual);
             if (state.Root != null && !state.Root.Destroyed) state.Root.RemoveFromParent(destroy: true);
+        }
+
+        // A timed reveal (skippable, no confirm) stays visual only: it neither blocks the screens
+        // beneath it nor consumes click/confirm/back to skip itself. It still plays out on its own
+        // timer and is announced above. The confirm-gated reveal keeps native blocking.
+        private static bool Timed(UnlockNotificationScreenVisual visual) =>
+            visual != null && visual.canSkipCurrentNotification && visual.IsBlockingImageActive();
+
+        [HarmonyPostfix, HarmonyPatch(typeof(UnlockNotificationScreen), nameof(UnlockNotificationScreen.DoesBlockInteractions))]
+        private static void TimedRevealDoesNotBlock(UnlockNotificationScreen __instance, ref bool __result)
+        {
+            if (!__result) return;
+            try { if (Timed(__instance.GetVisualSpecific())) __result = false; }
+            catch (Exception e) { Plugin.Log.LogError("[notifications] " + e); }
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(UnlockNotificationScreenVisual), nameof(UnlockNotificationScreenVisual.ApplyScreenInput))]
+        private static bool TimedRevealIgnoresInput(UnlockNotificationScreenVisual __instance, ref bool __result)
+        {
+            try
+            {
+                if (!Timed(__instance)) return true;
+                __result = false;
+                return false;
+            }
+            catch (Exception e) { Plugin.Log.LogError("[notifications] " + e); return true; }
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(UnlockNotificationScreenVisual), nameof(UnlockNotificationScreenVisual.StopNotificationCoroutines))]

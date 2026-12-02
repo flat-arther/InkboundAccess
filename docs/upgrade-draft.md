@@ -73,6 +73,8 @@ tree container and returns to collapsed choice rows after refresh.
 
 Moving focus only reads a choice. There is no added confirmation step. Disabled choices and buttons
 remain readable. Their `Enabled` predicates prevent activation through the shared input/UI machinery.
+A disabled vestige (for example one you cannot afford) still expands to show its sets, which read
+as disabled with it.
 Prices and effects use game text and localization contexts; text icons use the shared
 [icon formatter](text-formatting.md). New mod text follows the game's vocabulary.
 
@@ -103,12 +105,25 @@ label, such as its purchased banner. Identity includes item handles, or data/bin
 card occurrence for duplicate choices. A new draft/reroll invalidates the old generation and removes
 old callbacks. Close/destruction removes the root and clears references.
 
+The native screen sets the reroll button and all prices only when a draft opens, and purchases
+refresh the cards but not Reroll. The adapter therefore also checks the game's current rules
+(`CanReroll` for each mode, `CanDraftItem` for items) in `Enabled`, on activation and again before a
+deferred submit. These checks can only disable a control, so the native state is kept current too.
+After a purchase, or when the native inventory area resets (its hash covers currency, inventory and
+status effects), the adapter recalculates item and reroll prices, refreshes the cards through
+`UpdatePurchasedState` if a price or affordability changed, and updates the reroll button's state and
+color. This also re-enables Reroll when it becomes affordable and corrects the visible screen.
+Free drafts keep their native -1 price.
+
 Reroll closes the old native draft and requests new choices through the game's mode-specific reroll
 handler. The accessible panel, list and action widgets stay mounted. An accepted reroll invalidates
-old choice callbacks, clears the list and focuses a localized `Rerolling` static text entry. The
-shared `Enabled` predicates disable buttons and Escape while waiting. The native refresh supplies
-the replacement choices; once data and interaction gates are ready, the same list replaces the
-waiting entry with those choices, restores action availability and focuses the first enabled choice.
+old choice callbacks, clears the list and focuses (and announces) a localized `Rerolling` entry in
+the choices. The Reroll button reads `Rerolling` while waiting. The panel and choices stay enabled
+and navigable; the individual buttons' `Enabled` predicates and Escape are locked while waiting.
+The native refresh supplies the replacement choices; once data and interaction gates are ready, the
+same list replaces the waiting entry with those choices, restores action availability and, if focus
+is still in the choices, focuses and announces the first enabled choice. Focus moved elsewhere
+while waiting stays there.
 Pass and heal consumes a passive/stat draft through the game's handler. Leave queues the native close
 route; it does not perform Pass and heal. Reopening a reward depends on the interactable's game state.
 

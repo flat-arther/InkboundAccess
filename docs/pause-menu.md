@@ -23,13 +23,18 @@ texts. Each new opening starts on Resume. Resume activates the native X button; 
 Pause from any of its controls. Labels, enabled states and hover/select sounds follow the native
 buttons. Settings covers Pause and returning uses the UI manager's existing focus history.
 
+The game sets Abandon run/Leave party only when Pause opens. Party changes now update that button's
+label and availability in place, without resetting focus, and the update repeats when Pause becomes
+usable again. The label is announced if it changes while focused. Activation checks the current rule
+and that the label still matches; otherwise it updates the button instead of pressing it.
+
 Abandoning during a run closes Pause before opening the game's shared confirmation. The existing
 simple-dialog adapter reads that confirmation, defaults to Cancel and maps Escape to Cancel.
 Cancel returns to gameplay. Leaving a party in the hub, Main Menu and Quit Game follow their
 native direct actions. No extra confirmation or explicit focus restoration is added.
 
 Redeem Code is available online in the hub. It hides the pause body and opens a separate shared
-dialog with an always-editing Code field and Redeem. Type or paste into Code; Enter submits
+dialog with an always-editing Code field, then Redeem and Close. Type or paste into Code; Enter submits
 from the field. Tab/Shift+Tab move between the field and action row; arrows navigate the row and
 Enter/Space activate its buttons. Escape closes the screen even while editing. Submission sends
 the current buffer through the native field normalization (uppercase, permitted characters and
