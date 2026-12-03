@@ -91,6 +91,7 @@ public static class RefreshChecks
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
         WithTestLog(CheckEditNavigationAndHistory);
+        WithTestLog(CheckEditPunctuation);
         WithTestLog(CheckReadOnlyWrap);
         WithTestLog(CheckConversationEnter);
         WithTestLog(CheckContainerAvailability);
@@ -543,6 +544,32 @@ public static class RefreshChecks
         Check(reader.GetValue() == firstCjk, "Full-width punctuation must end a sentence without a space");
         Send(manager, Key.DownArrow);
         Check(reader.GetValue() == secondCjk, "Down must advance to the next sentence after full-width punctuation");
+        manager.Destroy();
+    }
+
+    private static void CheckEditPunctuation()
+    {
+        const string text = "a.b a,b a-b a/b a_b a+b a!b";
+        var manager = new UIManager();
+        var edit = new EditBox("edit:punctuation") { AlwaysEdit = true };
+        edit.SetText(text);
+        manager.Add(edit, announce: false);
+        Send(manager, Key.Home, ctrl: true);
+        foreach (int stop in new[] { 4, 8, 10, 12, 16, 20, 21, 24, 26, 27 })
+        {
+            Send(manager, Key.RightArrow, ctrl: true);
+            Check(edit.Cursor == stop, "Ctrl+Right must match the Windows EDIT punctuation stop at " + stop);
+        }
+        foreach (int stop in new[] { 26, 24, 21, 20, 16, 12, 10, 8, 4, 0 })
+        {
+            Send(manager, Key.LeftArrow, ctrl: true);
+            Check(edit.Cursor == stop, "Ctrl+Left must match the Windows EDIT punctuation stop at " + stop);
+        }
+        Send(manager, Key.RightArrow, shift: true, ctrl: true);
+        Check(edit.GetSelectedText() == "a.b ", "Word selection must keep embedded periods with the word");
+        Send(manager, Key.Home, ctrl: true);
+        Send(manager, Key.Delete, ctrl: true);
+        Check(edit.Buffer == text.Substring(4), "Word deletion must keep embedded periods with the word");
         manager.Destroy();
     }
 

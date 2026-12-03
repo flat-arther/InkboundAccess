@@ -10,6 +10,8 @@ or timeout: the query stays active until cleared or until an interaction ends it
   start a query; they can be added after it starts.
 - Continue typing to narrow the query. Spaces can separate abbreviated word prefixes: `obj son`
   finds Object sonar.
+- With a Windows input method, compose and choose a candidate as usual. Enter adds the
+  committed text to the query. Escape cancels composition and keeps any existing query.
 - Up/Down browse matches and wrap at either end. Grid/table vertical navigation also browses
   matches. Moving into a matched control's children retains its place in the result sequence.
 - Repeating a single ASCII letter cycles its matches rather than extending the query. Repeated

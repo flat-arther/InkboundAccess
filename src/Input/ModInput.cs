@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
 using UnityEngine;
@@ -38,12 +39,18 @@ namespace InkboundAccess.Input
 
         // Key -> time of the next repeat.
         private static readonly Dictionary<Key, double> _held = new Dictionary<Key, double>();
+        private static readonly HashSet<Key> _imeKeys = new HashSet<Key>();
         private static readonly List<GameAction> _gameActions = new List<GameAction>();
         // Id -> chord, or null for an action the user unbound.
         private static readonly Dictionary<string, Chord?> _overrides = new Dictionary<string, Chord?>();
         private static readonly Dictionary<string, Chord?> _secondaryOverrides = new Dictionary<string, Chord?>();
         private static char _highSurrogate;
         private static bool _running;
+        private static Func<string, bool> _imeTarget;
+        private static Keyboard _imeKeyboard;
+        private static IMECompositionMode _previousImeMode;
+        private static bool _imeComposing, _imeEnded;
+        private static readonly StringBuilder _imeCommit = new StringBuilder();
 
         public static readonly EventSource<InputEvent> Input = new EventSource<InputEvent>("Input");
         public static readonly EventSource<EventPayload> Reset = new EventSource<EventPayload>("Input.Reset");
@@ -58,6 +65,7 @@ namespace InkboundAccess.Input
             GameBindingsFile = bindingsFile;
             LoadGameBindings();
             InputSystem.onEvent += OnEvent;
+            InputSystem.onAfterUpdate += EndInputUpdate;
             Application.focusChanged += OnFocusChanged;
         }
 
@@ -66,7 +74,9 @@ namespace InkboundAccess.Input
             if (!_running) return;
             _running = false;
             InputSystem.onEvent -= OnEvent;
+            InputSystem.onAfterUpdate -= EndInputUpdate;
             Application.focusChanged -= OnFocusChanged;
+            SetImeTarget(null);
             ResetState();
         }
 
@@ -91,8 +101,70 @@ namespace InkboundAccess.Input
         public static void ResetState()
         {
             _held.Clear();
+            _imeKeys.Clear();
             _highSurrogate = '\0';
+            ClearComposition();
             Reset.Throw(new EventPayload());
+        }
+
+        internal static void SetImeTarget(Func<string, bool> target)
+        {
+            if (!_running) target = null;
+            if (_imeTarget == target) return;
+            ClearComposition();
+            SetImeKeyboard(null);
+            _imeTarget = target;
+            if (target != null) EnableImeForFocusedWindow();
+        }
+
+        private static void EnableImeForFocusedWindow()
+        {
+            if (Application.isFocused) SetImeKeyboard(Keyboard.current);
+        }
+
+        private static void ClearComposition()
+        {
+            if (_imeComposing) _imeTarget?.Invoke("");
+            _imeComposing = _imeEnded = false;
+            _imeCommit.Clear();
+        }
+
+        private static void SetImeKeyboard(Keyboard keyboard)
+        {
+            if (_imeKeyboard == keyboard) return;
+            if (_imeKeyboard != null)
+            {
+                _imeKeyboard.SetIMEEnabled(false);
+                SetLegacyIme(false);
+            }
+            _imeKeyboard = keyboard;
+            if (_imeKeyboard != null)
+            {
+                _imeKeyboard.SetIMEEnabled(true);
+                SetLegacyIme(true);
+            }
+        }
+
+        private static void SetLegacyIme(bool enabled)
+        {
+            // Inkbound also uses Unity's legacy input path. On Windows its Auto mode
+            // leaves a mod-owned field without native composition, even with Keyboard enabled.
+            if (enabled)
+            {
+                _previousImeMode = UnityEngine.Input.imeCompositionMode;
+                UnityEngine.Input.imeCompositionMode = IMECompositionMode.On;
+            }
+            else if (UnityEngine.Input.imeCompositionMode == IMECompositionMode.On)
+                UnityEngine.Input.imeCompositionMode = _previousImeMode;
+        }
+
+        private static void EndInputUpdate()
+        {
+            _imeEnded = false;
+            if (_imeCommit.Length == 0) return;
+            string text = _imeCommit.ToString();
+            _imeCommit.Clear();
+            DispatchText(text);
         }
 
         // Game actions: bindings that trigger game functions from Game view, remappable in GameBindingsFile.
@@ -293,6 +365,20 @@ namespace InkboundAccess.Input
             if (eventPtr.IsA<IMECompositionEvent>())
             {
                 eventPtr.handled = true;
+                if (keyboard == _imeKeyboard)
+                {
+                    try
+                    {
+                        string text = ((IMECompositionEvent*)eventPtr.data)->compositionString.ToString();
+                        _imeEnded |= _imeComposing && text.Length == 0;
+                        _imeComposing = text.Length > 0;
+                        if (_imeTarget?.Invoke(text) != true) _imeComposing = false;
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Log.LogError(Loc.T("input.handler_error", new { handler = "IME", error = ex.ToString() }));
+                    }
+                }
                 return;
             }
             if (!eventPtr.IsA<StateEvent>() && !eventPtr.IsA<DeltaStateEvent>()) return;
@@ -343,6 +429,14 @@ namespace InkboundAccess.Input
                 text = c.ToString();
             }
             _highSurrogate = '\0';
+            // Unity emits one TextEvent per character in a commit. Deliver them together
+            // so selection replacement and typeahead each operate on the final text once.
+            if (_imeComposing || _imeEnded) _imeCommit.Append(text);
+            else DispatchText(text);
+        }
+
+        private static void DispatchText(string text)
+        {
             try
             {
                 CharInput.Throw(new CharInputEvent { Text = text });
@@ -367,7 +461,20 @@ namespace InkboundAccess.Input
         private static void OnFocusChanged(bool focused)
         {
             Speech.ScreenReader.SetGameFocused(focused);
-            if (!focused) ResetState();
+            if (!focused)
+            {
+                SetImeKeyboard(null);
+                ResetState();
+            }
+            else if (_imeTarget != null) SetImeKeyboard(Keyboard.current);
+        }
+
+        private static bool ImeOwnsKey(Key key, InputPhase phase)
+        {
+            // Keep release and repeats with the owner of the initial press.
+            if (phase == InputPhase.Release) return _imeKeys.Remove(key);
+            if (_imeComposing || _imeEnded) _imeKeys.Add(key);
+            return _imeKeys.Contains(key);
         }
 
         private static InputEvent Deliver(Key key, InputPhase phase, bool isRepeat)
@@ -384,6 +491,11 @@ namespace InkboundAccess.Input
             };
             try
             {
+                if (ImeOwnsKey(key, phase))
+                {
+                    e.Prevent();
+                    return e;
+                }
                 Input.Throw(e);
             }
             catch (Exception ex)

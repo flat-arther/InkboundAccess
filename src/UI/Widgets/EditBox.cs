@@ -34,6 +34,7 @@ namespace InkboundAccess.UI.Widgets
     public class EditBox : Widget, ICharInputHandler
     {
         private string _value = "", _buffer = "", _original = "";
+        private string _composition = "";
         private int _cursor;
         private int? _selStart;
         private int? _lineHint, _preferredColumn;
@@ -72,6 +73,7 @@ namespace InkboundAccess.UI.Widgets
         public string Buffer => _buffer;
         public bool IsEditing => _active;
         public int Cursor => _cursor;
+        internal bool CanCompose => _active && !_readOnly && HasFocus && IsEnabled() && !IsHidden();
 
         public bool ReadOnly
         {
@@ -81,6 +83,7 @@ namespace InkboundAccess.UI.Widgets
                 _readOnly = value;
                 ResetMovement();
                 Role = value ? "edit_readonly" : "edit";
+                if (HasFocus) Manager?.UpdateImeTarget();
                 // Select-all on edit would dump a viewer's whole text to speech.
                 if (!value) return;
                 HighlightOnEdit = false;
@@ -217,6 +220,7 @@ namespace InkboundAccess.UI.Widgets
                 _cursor = _readOnly ? 0 : _buffer.Length;
                 _selStart = null;
             }
+            if (HasFocus) Manager?.UpdateImeTarget();
             if (silent) return;
 
             var label = GetLabel();
@@ -253,6 +257,7 @@ namespace InkboundAccess.UI.Widgets
             ResetMovement();
             if (_alwaysEdit) EndGrouping();
             else ClearHistory();
+            if (HasFocus) Manager?.UpdateImeTarget();
             _value = text;
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
@@ -269,6 +274,7 @@ namespace InkboundAccess.UI.Widgets
             _cursor = _buffer.Length;
             ResetMovement();
             ClearHistory();
+            if (HasFocus) Manager?.UpdateImeTarget();
             ScreenReader.Say(Loc.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
@@ -302,6 +308,16 @@ namespace InkboundAccess.UI.Widgets
         }
 
         // Character input.
+
+        internal bool UpdateComposition(string text)
+        {
+            bool accepts = CanCompose;
+            if (!accepts) text = "";
+            if (_composition == text) return accepts;
+            _composition = text;
+            if (text.Length > 0) Say(Mask(text));
+            return accepts;
+        }
 
         public bool OnCharInput(string text)
         {

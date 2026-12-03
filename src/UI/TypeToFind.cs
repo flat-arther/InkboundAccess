@@ -14,6 +14,7 @@ namespace InkboundAccess.UI
         private Container _scope;
         private Widget _owner;
         private string _anchorKey, _query = "";
+        private string _composition = "";
         // The search underneath help, restored on return. Help can have its own search meanwhile.
         private (Container Scope, Widget Owner, string Anchor, string Query)? _suspended;
         internal TypeToFind(UIManager manager) { _manager = manager; }
@@ -31,10 +32,22 @@ namespace InkboundAccess.UI
         private void Reset() { _scope = null; _owner = null; _anchorKey = null; _query = ""; }
         internal void ClearForAction() => Reset();
 
+        internal bool CanSearch(Container scope) => scope.TypeToFindEnabled
+            && !_manager.CurrentPath.Any(w => w is GameView || w is IKeyCapture);
+
+        internal bool UpdateComposition(Container scope, string text)
+        {
+            bool accepts = CanSearch(scope) && _manager.CurrentPath.Contains(scope);
+            if (!accepts) text = "";
+            if (_composition == text) return accepts;
+            _composition = text;
+            if (text.Length > 0) ScreenReader.Say(text);
+            return accepts;
+        }
+
         internal bool Append(Container scope, string text)
         {
-            if (!scope.TypeToFindEnabled || string.IsNullOrEmpty(text)
-                || _manager.CurrentPath.Any(w => w is GameView || w is IKeyCapture)) return false;
+            if (string.IsNullOrEmpty(text) || !CanSearch(scope)) return false;
             bool active = Active(scope);
             if (!active && !TypeaheadSearch.IsValidSearchStartCharacter(text)) return false;
             if (!active)

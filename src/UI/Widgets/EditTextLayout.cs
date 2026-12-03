@@ -65,34 +65,47 @@ namespace InkboundAccess.UI.Widgets
         public int Floor(int pos) => _characters[CharacterIndex(pos)];
         public string CharacterAt(int pos) => Text.Substring(pos, Next(pos) - pos);
 
-        private enum WordPart { Space, LineBreak, Word, Punctuation }
+        private enum WordPart { Space, LineBreak, Word }
 
         private WordPart PartAt(int pos)
         {
-            if (Text[pos] == '\n') return WordPart.LineBreak;
-            if (char.IsWhiteSpace(Text[pos])) return WordPart.Space;
-            var category = CharUnicodeInfo.GetUnicodeCategory(Text, pos);
-            return char.IsPunctuation(Text, pos) && category != UnicodeCategory.ConnectorPunctuation
-                ? WordPart.Punctuation : WordPart.Word;
+            char c = Text[pos];
+            if (c == '\n') return WordPart.LineBreak;
+            return char.IsWhiteSpace(c) && c != '\u00A0' && c != '\u202F' ? WordPart.Space : WordPart.Word;
+        }
+
+        private bool BreakBetween(int left, int right)
+        {
+            var part = PartAt(left);
+            if (part != PartAt(right)) return true;
+            if (part != WordPart.Word) return false;
+
+            // Plain Windows EDIT stops before prefixes and after suffixes, e.g. a+b and a-b.
+            char before = Text[left], after = Text[right];
+            return "!-?|}\u2014".IndexOf(before) >= 0 || "$%(+[\\{\u2014".IndexOf(after) >= 0;
         }
 
         public int WordLeft(int pos)
         {
             while (pos > 0 && PartAt(Previous(pos)) == WordPart.Space) pos = Previous(pos);
             if (pos == 0) return 0;
-            var part = PartAt(Previous(pos));
-            if (part == WordPart.LineBreak) return Previous(pos);
-            while (pos > 0 && PartAt(Previous(pos)) == part) pos = Previous(pos);
-            return pos;
+            int start = Previous(pos);
+            if (PartAt(start) == WordPart.LineBreak) return start;
+            while (start > 0 && !BreakBetween(Previous(start), start)) start = Previous(start);
+            return start;
         }
 
         private int WordEnd(int pos)
         {
             if (pos == Text.Length) return pos;
-            var part = PartAt(pos);
-            if (part == WordPart.LineBreak) return Next(pos);
-            while (pos < Text.Length && PartAt(pos) == part) pos = Next(pos);
-            return pos;
+            int end = Next(pos);
+            if (PartAt(pos) == WordPart.LineBreak) return end;
+            while (end < Text.Length && !BreakBetween(pos, end))
+            {
+                pos = end;
+                end = Next(pos);
+            }
+            return end;
         }
 
         public int WordRight(int pos)

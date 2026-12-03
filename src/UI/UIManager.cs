@@ -432,7 +432,28 @@ namespace InkboundAccess.UI
             _inputSubscription = ModInput.Input.Subscribe(Dispatch);
             _resetSubscription = ModInput.Reset.Subscribe(_ => CancelEnterKeyOwnership());
             _charSubscription = ModInput.CharInput.Subscribe(DispatchChar);
+            UpdateImeTarget();
             Emit(_started, new WidgetEvent());
+        }
+
+        internal void UpdateImeTarget()
+        {
+            ModInput.SetImeTarget(Running ? ImeTargetForFocus() : null);
+        }
+
+        internal Func<string, bool> ImeTargetForFocus()
+        {
+            for (int i = _currentPath.Count - 1; i >= 0; i--)
+            {
+                var widget = _currentPath[i];
+                if (widget is IKeyCapture) return null;
+                if (widget is Widgets.EditBox editor && editor.IsEditing)
+                    return editor.CanCompose ? editor.UpdateComposition : (Func<string, bool>)null;
+                if (widget is Widgets.Container scope && TypeToFind.CanSearch(scope))
+                    return scope.UpdateSearchComposition;
+                if (widget.TrapInput && widget is ICharInputHandler) break;
+            }
+            return null;
         }
 
         public void Stop()
@@ -443,6 +464,7 @@ namespace InkboundAccess.UI
             _resetSubscription?.Dispose();
             _charSubscription?.Dispose();
             _inputSubscription = _resetSubscription = _charSubscription = null;
+            ModInput.SetImeTarget(null);
             Clear();
             ClearBindings();
             _gestures.Clear();
@@ -510,6 +532,7 @@ namespace InkboundAccess.UI
                     path[i].EmitEvent(path[i].OnFocusSource, new FocusEvent
                     { When = EventWhen.Before, Direction = FocusDirection.Enter, OldPath = oldPath, Path = path });
                 }
+                if (Running) UpdateImeTarget();
                 Emit(_focusChanged, new FocusChangedEvent
                 { When = EventWhen.Before, OldPath = oldPath, Path = path, FocusedWidget = path.LastOrDefault() });
             }

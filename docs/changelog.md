@@ -11,6 +11,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
 - Added player reference articles to F11 Help, including an Audio category with playable wall tone, sonar, and hazard examples.
 - Added undo, redo, cut, and Windows clipboard shortcuts to editable text fields. Ctrl+Up and Ctrl+Down move by paragraph in multiline fields.
+- Added Windows IME composition in editable fields and typeahead search. Committing a candidate applies the full text, and cancelling composition keeps any existing search.
 
 ### Changed
 
@@ -18,7 +19,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
-- Fixed word movement, selection, and deletion across line breaks and tabs. End speaks the character at the wrap boundary in Help, and copying preserves the original line breaks.
+- Fixed word movement, selection, and deletion across line breaks and tabs, and aligned common punctuation stops with Windows. End speaks the character at the wrap boundary in Help, and copying preserves the original line breaks.
 - Fixed copying with no selection so it leaves the clipboard alone. Paste announces the text that fits, and newlines in Feedback synchronize with the form immediately.
 
 ## [0.4.0] - 2026-12-02
