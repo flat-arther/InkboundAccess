@@ -114,6 +114,8 @@ namespace InkboundAccess.UI
         internal void WidgetEvent(string name, WidgetEvent payload)
         {
             if (_query.Length == 0) return;
+            // Selecting a search result can refresh a read-only viewer beside the search tree.
+            if (name == "TextChange" && payload.Widget is EditBox editor && editor.ReadOnly) return;
             if (payload is ActionEvent action && action.When == EventWhen.After) return;
             if (payload is ValueChangeEvent value && value.When == EventWhen.After && name != "TextChange") return;
             switch (name)

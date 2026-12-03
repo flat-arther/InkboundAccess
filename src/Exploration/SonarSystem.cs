@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using FixedPointy;
 using InkboundAccess.Audio;
@@ -91,6 +92,16 @@ namespace InkboundAccess.Exploration
             if (Array.Exists(AudioSounds.All, sound => sound.Id == configured)) return configured;
             int index = Array.IndexOf(SonarSettings.Names, category);
             return index < 0 ? "Unknown" : SonarSettings.Cues[index];
+        }
+
+        internal static IEnumerable<SoundDefinition> ReferenceSounds()
+        {
+            // Travel can use the passage variant and looping targets get a separate tracking overlay.
+            var cues = new HashSet<string>(SonarSettings.Cues) { "Passage", "ObjectTracking" };
+            foreach (var category in SonarSettings.Profiles.SelectMany(profile => profile.Categories))
+                if (category.Sound != null)
+                    cues.Add(ResolveCue(category.Name, category.EffectiveSound));
+            return AudioSounds.All.Where(sound => cues.Contains(sound.Id));
         }
 
         /// <summary>A tutorial's sonar sounds, as that part of the prologue plays them. Leaves out sounds that are off.</summary>

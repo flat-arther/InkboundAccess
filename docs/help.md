@@ -7,9 +7,7 @@
 | Shift+F1 | Read the focused control's input bindings |
 
 These keys work everywhere, including dialogs and text fields, except while F12 is capturing a new
-key. They are fixed, like F12, and can't be assigned to actions. If an older setting already uses
-one, the mod says so once per launch. It names the key, what the key does now and the action that
-lost it, until the player chooses another key in Mod Settings under Controls.
+key. They are fixed, like F12, and can't be assigned to actions.
 
 Opening and browsing Help or the input binding list doesn't move the character or cancel aiming. Unfinished text, open
 dropdowns and searches are kept. Opening either one stops held walking and cursor keys and automatic
@@ -17,14 +15,37 @@ travel. It also clears a harm warning, so the player must confirm again.
 
 ## Help
 
-Help is also available from the Help button in [Mod Settings](mod-settings.md). Under **Tutorials**,
-**Welcome to Inkbound Access** comes first, followed by Prologue, Combat, Screens and items, and
-Multiplayer. Every tutorial is listed from the start. Reading one here doesn't mark it as read.
-Find the current objective in Events or repeat it with O.
+Help is also available from the Help button in [Mod Settings](mod-settings.md). Its categories are
+**Interface and settings**, **World navigation**, **Combat**, **Audio**, **Runs and equipment**,
+**Multiplayer**, and **Tutorials**. The categories start collapsed the first time you open Help.
+Reopening Help during the same game session focuses the last topic you visited and opens its branch.
+The text field appears after you focus a topic.
+Reference articles use paragraphs. **Audio** has separate Wall tones, Object sonar and Hazard audio
+articles. Object sonar previews include the default sounds, the tracking cue and sounds assigned
+in any sonar profile.
+Tutorials lists **Welcome to Inkbound Access**, Prologue, Combat, Screens and items, and Multiplayer.
+Reading a tutorial here leaves it available to appear during play. Find the current objective in
+Events or repeat it with the tracked-quests binding (O by default).
 
-Use Up/Down to browse, Right/Left to expand and collapse, and Escape or F11 to close. Help also
-works from the main menu. If the game's text isn't available yet, native titles and names use
-fallbacks and native paragraphs are left out. See [Tutorials](tutorials.md).
+| Where | Control | Action |
+| --- | --- | --- |
+| Topic tree | Up/Down | Browse categories and topics |
+| Category | Right/Left | Expand, enter, collapse or return to the parent |
+| Topic | Enter or Tab | Focus the read-only text field for the topic |
+| Text field | Up/Down, Left/Right | Read by line or character |
+| Text field | Ctrl+Left/Right, Home/End, Ctrl+Home/End | Move by word or to the ends of the line or topic |
+| Text field | Shift with text navigation, Ctrl+A, Ctrl+C | Select text or copy the selection |
+| Text field | Shift+Tab | Return to the topic tree |
+| Text field | Tab | Go to the sound previews when available, otherwise return to the topics |
+| Sound previews | Up/Down, then Enter or Space | Choose and play a sound |
+| Sound previews | Shift+Tab | Return to the text at the same reading position |
+| Help | Escape or F11 | Close Help (Escape first clears a topic search) |
+
+Typing in the topic tree searches category and topic titles. The text field and any sound previews follow the
+last topic you focused. A different topic starts the text at the top and supplies its own sounds.
+Moving focus to a preview leaves it silent until you activate it. Help also works from the main
+menu. If the game's text isn't available yet, tutorial titles and names use fallbacks and native
+paragraphs are left out. See [Tutorials](tutorials.md).
 
 ## Input binding list
 
@@ -63,6 +84,9 @@ when none of these has any.
 - `UI/InputHelp.cs` collects input bindings in `UIManager.Dispatch` order without running them.
 - `Screens/InputHelpScreen.cs` handles Ctrl+H and Shift+F1. `Screens/HelpScreen.cs` is F11 Help and
   checks for key conflicts. `Screens/HelpOverlay.cs` has their shared layer and owner rules.
+- `Screens/HelpGuide.cs` supplies the reference categories and topics. Help uses one read-only `EditBox`, with a
+  separate list for topic sound previews. Changing topics updates the field and
+  replaces the preview buttons in the existing Help panel.
 - `PreservesPreviousFocus` marks a root that keeps unfinished text, dropdowns and searches underneath.
 - If the screen help was opened from is removed, help closes on the next `ScreenLifecycle` update.
 

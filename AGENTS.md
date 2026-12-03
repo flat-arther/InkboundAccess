@@ -49,10 +49,16 @@
 - Protect the user's desktop and screen reader: do not steal focus or send synthetic input to the real desktop
   during background testing. If the user is playing, wait for them to hand control over before launching,
   stopping or driving the game.
-- Build and install directly with `.\scripts\deploy.ps1`; it checks that the game is closed and BepInEx is present.
-  It honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
-- Run `dotnet build` from the repo root when using the build command directly. It builds and copies the DLL, PDB and `prism.dll` to
-  `<game>\BepInEx\plugins\InkboundAccess\`. Close the game first, or the copy fails on the locked DLL.
+- Keep a running game open when the change can be hotloaded. For managed mod code and assets, check
+  `.\scripts\dev-game.ps1 -Command health` for an active dev session. Build and install with
+  `.\scripts\deploy.ps1 -ModuleOnly`, reload at a safe point with `.\scripts\dev-game.ps1 -Command reload`,
+  and verify the loaded generation with `.\scripts\dev-game.ps1 -Command module`. See [the hotload workflow](docs/dev-server.md).
+  If the dev server is unavailable, a module-only deployment can prepare the update for the next launch.
+  Ask for a restart only when the change requires one or when immediate live activation is needed and hotloading is unavailable.
+- For host, native library or other changes that require a restart, use `.\scripts\deploy.ps1` with the game closed.
+  It checks for BepInEx and honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
+  A plain `dotnet build` from the repo root also performs a full deployment to `<game>\BepInEx\plugins\InkboundAccess\`
+  and requires the game to be closed.
 - Every build must install directly into the game. Do not override `PluginDir` to stage locally. If deployment
   is blocked, report the blocker; a staged build does not fulfill the build/install request.
 - Override the game directory in `GamePath.user.props` when needed; it defaults to `C:\Program Files (x86)\Steam\steamapps\common\Inkbound`.
@@ -71,7 +77,8 @@
 - Check results in `<game>\BepInEx\LogOutput.log` (mod/BepInEx) and
   `%USERPROFILE%\AppData\LocalLow\Shiny Shoe\Inkbound\Player.log` (Unity, exceptions).
   A `<game>\preloader_*.log` file means BepInEx crashed before loading plugins.
-- Stop the game with `Stop-Process -Name Inkbound` when done.
+- Stop Inkbound with `Stop-Process -Name Inkbound` when you finish a development session you launched for testing.
+  Leave the user's existing session running unless they authorize stopping it.
 
 ## Writing mod code
 

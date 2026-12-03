@@ -126,8 +126,9 @@ Wall tones, sizzles and both kinds of inside pulse have one button each. It play
 then west. Each direction gets 0.8 seconds for wall tones and sizzles, or 0.5 seconds for pulses. Other
 previews stop after 1.5 seconds.
 
-Up and Down reach these buttons like any other row. Enter or Space plays the sound without pressing
-Continue. The buttons are also in F11 Help, where Enter plays them. Directional previews match the
+In tutorial dialogs, Up and Down reach these buttons like any other row. Enter or Space plays the
+sound without pressing Continue. In F11 Help, Tab from the topic text to Sound previews, use Up and
+Down to choose a sound, and press Enter or Space to play it. Directional previews match the
 direction and pitch used in play. Sonar previews play in the center at normal pitch. Previews follow their volume settings but are never
 quieter than 20%, before the master volume. They play even if wall tones are off. A preview also stops
 when another starts, when the popup or Help closes or is covered, or when the game loses focus. Nothing
@@ -149,8 +150,9 @@ itself. For example, see the immediate activation warning in [Item swaps](item-s
 
 ## Reading tutorials again
 
-F11 opens [Help](help.md), which lists every tutorial from the start. The welcome and any contextual
-tutorial still appear automatically at their usual times if you read them in Help.
+F11 opens [Help](help.md). The Tutorials branch lists every tutorial from the start. Focus one and
+press Enter or Tab to read its text. The welcome and any contextual tutorial still appear
+automatically at their usual times if you read them in Help.
 
 ## Implementation
 

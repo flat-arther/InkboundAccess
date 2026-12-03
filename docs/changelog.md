@@ -9,6 +9,11 @@ Player-facing changes to Inkbound Access are recorded here, following
 ### Added
 
 - Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
+- Added player reference articles to F11 Help, including an Audio category with playable wall tone, sonar, and hazard examples.
+
+### Changed
+
+- Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ## [0.4.0] - 2026-12-02
 

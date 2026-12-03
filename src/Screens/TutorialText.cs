@@ -105,7 +105,7 @@ namespace InkboundAccess.Screens
             return GameText.Key(Prefix + kind + "-" + id);
         }
 
-        private static object Arguments() => new
+        internal static object Arguments() => new
         {
             npc = ModTutorialScreen.NpcName ?? Loc.T("tutorial.opening_npc"),
             beginCombat = Or(GameText.Key("InteractableData_interactableName-DgcyuPnQ-571141a4b11559245b9556096b6ef6bf"), "tutorial.fallback.beginCombat"),
@@ -122,16 +122,22 @@ namespace InkboundAccess.Screens
             categoryNext = Binding("ScannerNextCategory"), categoryPrevious = Binding("ScannerPreviousCategory"),
             subsetNext = Binding("ScannerNextSubcategory"), subsetPrevious = Binding("ScannerPreviousSubcategory"),
             enemiesNext = Binding("ScannerReviewNextEnemies"),
+            playersNext = Binding("ScannerReviewNextPlayers"), combatNext = Binding("ScannerReviewNextCombat"),
             charactersNext = Binding("ScannerReviewNextCharacters"), itemsNext = Binding("ScannerReviewNextItems"),
             travelNext = Binding("ScannerReviewNextTravel"),
+            playersPrevious = Binding("ScannerReviewPreviousPlayers"), enemiesPrevious = Binding("ScannerReviewPreviousEnemies"),
+            charactersPrevious = Binding("ScannerReviewPreviousCharacters"), itemsPrevious = Binding("ScannerReviewPreviousItems"),
+            travelPrevious = Binding("ScannerReviewPreviousTravel"), combatPrevious = Binding("ScannerReviewPreviousCombat"),
             home = Binding("ScannerMoveToTarget"), targetPosition = Binding("ScannerTargetPosition"),
             travel = Binding("CursorMove"), reset = Binding("CursorReset"),
+            cursorPosition = Binding("CursorReadPosition"), listener = Binding("ListenerToggle"),
             confirm = Binding("WorldConfirm"), cancel = Binding("WorldCancel"), end = Binding("WorldEndTurn"),
             modeToggle = Binding("CursorModeToggle"),
             binding = Binding("AimAbility1"), lastBinding = Binding("AimAbility5"),
             consumable = Binding("UseConsumable1"), secondConsumable = Binding("UseConsumable2"),
             preview = Binding("BindingReadPreview"), previewDetails = Binding("BindingReadDetailedPreview"),
             zones = Binding("CursorReadZones"),
+            zonesDetailed = Binding("CursorReadZonesDetailed"),
             incoming = Binding("IncomingSummary"), details = Binding("IncomingDetails"),
             movement = Binding("ReadMovement"), anchor = Binding("ReadMovementAnchor"), back = Binding("ReturnMovementAnchor"),
             will = Binding("ReadWill"), health = Binding("ReadHealth"), effects = Binding("ReadEffects"),

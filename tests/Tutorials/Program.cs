@@ -28,9 +28,13 @@ internal static class Program
 
     private static void CheckLocale()
     {
-        using var document = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        var locale = document.RootElement.EnumerateObject().Where(x => x.Name.StartsWith("tutorial."))
-            .ToDictionary(x => x.Name, x => x.Value.GetString());
+        var all = new Dictionary<string, string>();
+        foreach (string path in Directory.GetFiles("assets/locale/en-US", "*.json"))
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var entry in document.RootElement.EnumerateObject()) all.Add(entry.Name, entry.Value.GetString());
+        }
+        var locale = all.Where(x => x.Key.StartsWith("tutorial.")).ToDictionary(x => x.Key, x => x.Value);
         string source = File.ReadAllText("src/Screens/TutorialText.cs").Replace("\r\n", "\n");
         // Game titles and descriptions replace mod text where they exist.
         var native = Regex.Matches(source, @"\[""(\w+)""\] = new Native \{([^}]*)\}")
@@ -55,7 +59,7 @@ internal static class Program
         Check(listed.Length == ids.Length && !ids.Except(listed).Any(), "Help lists every tutorial exactly once");
         Check(TutorialCatalog.HelpGroups[0].Value.SequenceEqual(lessons), "Help lists the prologue in lesson order");
         foreach (var group in TutorialCatalog.HelpGroups)
-            Check(document.RootElement.TryGetProperty("help.group." + group.Key, out _), "Help group has a name: " + group.Key);
+            Check(all.ContainsKey("help.group." + group.Key), "Help group has a name: " + group.Key);
         foreach (Lesson step in Enum.GetValues(typeof(Lesson)))
             Check(locale.TryGetValue("tutorial.objective." + step, out var objective) && objective.Length > 0, "Objective exists: " + step);
         foreach (string key in locale.Keys)
@@ -66,11 +70,14 @@ internal static class Program
             Check(parts[1] != "explanation" && parts[1] != "concept_heading" && parts[1] != "lesson" && parts[1] != "heading",
                 "No text from the previous tutorials: " + key);
         }
-        int start = source.IndexOf("private static object Arguments()", StringComparison.Ordinal);
+        int start = source.IndexOf("static object Arguments()", StringComparison.Ordinal);
         var arguments = Regex.Matches(source.Substring(start), @"\b(\w+) = ").Select(m => m.Groups[1].Value).ToHashSet();
         foreach (var pair in locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.(text|objective|end_turn_binding|walltones)")))
             foreach (Match argument in Regex.Matches(pair.Value, @"\{(\w+)\}"))
                 Check(arguments.Contains(argument.Groups[1].Value), "Placeholder is supplied: " + pair.Key + " " + argument.Value);
+        foreach (var pair in all.Where(x => x.Key.StartsWith("help.guide.text.")))
+            foreach (Match argument in Regex.Matches(pair.Value, @"\{(\w+)\}"))
+                Check(arguments.Contains(argument.Groups[1].Value), "Guide placeholder is supplied: " + pair.Key + " " + argument.Value);
         // Every binding ID named in the source is a registered action, apart from the numbered equipment slots.
         string code = string.Join("\n", Directory.GetFiles("src", "*.cs", SearchOption.AllDirectories)
             .Where(x => !Path.GetFileName(x).StartsWith("Tutorial") && !x.Contains("obj") && !x.Contains("bin")).Select(File.ReadAllText));
@@ -102,7 +109,6 @@ internal static class Program
                 "No hard-coded remappable key: " + pair.Key);
         foreach (var pair in locale)
             Check(!Regex.IsMatch(pair.Value, "telegraph", RegexOptions.IgnoreCase), "Current terminology: " + pair.Key);
-        var all = document.RootElement.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString());
         foreach (var pair in all.Where(x => x.Key.StartsWith("tutorial.text.") || x.Key.StartsWith("tutorial.hazard.")
             || x.Key.StartsWith("hazard_audio.") || x.Key.StartsWith("modsettings.option.InsideMode.")))
             Check(!Regex.IsMatch(pair.Value, @"obstacle|\bring\b|glowing|flame|goop", RegexOptions.IgnoreCase),

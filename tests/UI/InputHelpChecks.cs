@@ -72,7 +72,8 @@ public static class InputHelpChecks
     {
         typeof(Plugin).GetField("Log", Any).SetValue(null, new ManualLogSource("InputHelpChecks"));
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Any).GetValue(null);
-        tables["ui"] = ((Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json"))))
+        tables["ui"] = Directory.GetFiles(Path.Combine(repository, "assets/locale/en-US"), "*.json")
+            .SelectMany(path => (Dictionary<string, object>)Json.Parse(File.ReadAllText(path)))
             .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
         Collection();
@@ -82,8 +83,9 @@ public static class InputHelpChecks
         Running(manager);
         Returning(manager);
         Owners(manager);
+        TopicReader();
         Text(repository);
-        return "PASS: " + checks + " input binding collection, focus help, activation and focus return checks; no Unity or speech.";
+        return "PASS: " + checks + " input help, topic reader, activation and focus return checks; no Unity or speech.";
     }
 
     static void Collection()
@@ -403,6 +405,109 @@ public static class InputHelpChecks
         Frames(manager);
         Check(ListRoot(manager) == null && manager.ActiveRoot == root, "The list closes with its owner");
         manager.Remove(root.Id, destroy: true, announce: false);
+    }
+
+    static void TopicReader()
+    {
+        var manager = new UIManager();
+        var screen = Mod.GetType("InkboundAccess.Screens.HelpScreen");
+        Call(screen, "Initialize");
+        var owner = new Panel("reader-owner");
+        var underlying = owner.Add(new Button("reader-owner:button"));
+        manager.Add(owner, announce: false);
+        Press(manager, Key.F11);
+        var welcome = manager.Get("help:tutorial:welcome");
+        var topics = (Tree)manager.Get("help:tree");
+        var body = (EditBox)manager.Get("help:body");
+        var sounds = manager.Get("help:previews");
+        Check(manager.FocusedWidget == topics.Children[0] && topics.Children.Cast<TreeItem>().All(branch => !branch.Expanded),
+            "Help enters the first category through normal focus and starts with every category collapsed");
+        Check(topics.Children.Count == 7 && topics.Children.Contains(manager.Get("help:tutorials")) && body.IsHidden(),
+            "Reference categories and Tutorials share the top level, with no text stop before selecting a topic");
+        Type(manager, "typeahead");
+        Check(manager.FocusedWidget == manager.Get("help:guide:typeahead") && Query(manager) == "typeahead",
+            "Typing finds an article in a collapsed category and loading it preserves the query (focus: "
+            + manager.FocusedWidget?.Id + ", query: " + Query(manager) + ")");
+        Press(manager, Key.Escape);
+        Check(Query(manager) == "" && manager.ActiveRoot == topics.Root, "Escape clears the topic query before closing Help");
+        Focus(manager, welcome);
+        Check(welcome.Children.Count == 0 && welcome.GetDescription() == "", "Topics have no child rows or repeated reading hint");
+        Check(sounds.IsHidden(), "A topic without sounds has no preview stop");
+        Press(manager, Key.Enter);
+        Check(manager.FocusedWidget == body && body.ReadOnly && body.IsEditing && body.Text.Contains("\n"),
+            "Enter goes straight to the multiline read-only text");
+        var content = body.Text;
+        Press(manager, Key.DownArrow);
+        int cursor = body.Cursor;
+        Type(manager, "test");
+        Check(cursor > 0 && body.Cursor == cursor && body.Text == content && body.Buffer == content,
+            "The reader moves by line and rejects typed text");
+        Press(manager, Key.Tab, shift: true);
+        Check(manager.FocusedWidget == welcome, "Shift+Tab restores the same topic");
+        Press(manager, Key.Tab);
+        Check(manager.FocusedWidget == body && body.Cursor == cursor, "Tab opens the same text at the retained position");
+
+        var moving = manager.Get("help:tutorial:Walk");
+        Focus(manager, moving);
+        Check(moving.Children.Count == 0 && !sounds.IsHidden() && body.Cursor == 0 && body.Text != content,
+            "A different topic updates the viewer in place and enables its previews");
+        var wall = manager.Get(moving.Id + ":sound:WallTones");
+        Check(wall is Button && wall.Parent == sounds && !body.Text.Contains(wall.GetLabel()),
+            "Sound buttons are separate from the text");
+        int activated = 0;
+        wall.OnActivation.Subscribe(e => { if (e.When == EventWhen.Before) { activated++; e.Prevent(); } });
+        Press(manager, Key.Tab);
+        Press(manager, Key.Tab);
+        Check(manager.FocusedWidget == wall && activated == 0, "Tab reaches a preview without playing it");
+        Press(manager, Key.Space);
+        Check(activated == 1, "Space activates the preview button");
+        Press(manager, Key.Tab, shift: true);
+        Check(manager.FocusedWidget == body, "Shift+Tab returns from previews to the text");
+
+        ModInput.RegisterGameAction(new InputBinding { Id = "ScannerReviewNextTravel", Key = Key.F9, Description = "test", Action = e => { } });
+        ModInput.RegisterGameAction(new InputBinding { Id = "ScannerReviewPreviousTravel", Key = Key.F10, Description = "test", Action = e => { } });
+        Focus(manager, manager.Get("help:guide:scanner"));
+        ModInput.UnregisterGameAction("ScannerReviewNextTravel");
+        ModInput.UnregisterGameAction("ScannerReviewPreviousTravel");
+        Check(body.Text.Contains("F9 and F10") && !body.Text.Contains("{travelNext}"), "Scanner guide uses both current review bindings");
+        Focus(manager, manager.Get("help:guide:review"));
+        Check(sounds.IsHidden() && wall.Destroyed && manager.Get("help:body") == body,
+            "Changing to a text-only topic retires old previews and retains the reader");
+        var audio = manager.Get("help:category:audio");
+        Check(audio.Children.Select(item => item.Id).SequenceEqual(new[] { "help:guide:walltones", "help:guide:sonar", "help:guide:hazard" }),
+            "Audio has separate articles for wall tones, sonar and hazard audio");
+        Focus(manager, audio.Children[0]);
+        Check(!sounds.IsHidden() && body.Text.Contains("\n\n") && manager.Get("help:guide:walltones:sound:WallTones") is Button,
+            "The wall tones article retains its paragraphs and its own preview button");
+        Focus(manager, audio.Children[1]);
+        var expectedSonar = new[] { "Mechanism", "Transition", "Passage", "LootChest", "LootEnvironment", "LootGeneric",
+            "LootSingle", "UnitsAlly", "UnitsEnemy", "UnitsNeutral", "Unknown", "ObjectTracking" };
+        Check(sounds.Children.Count == expectedSonar.Length && expectedSonar.All(cue =>
+            manager.Get("help:guide:sonar:sound:" + cue) is Button preview && preview.GetDescription().Length > 0),
+            "The sonar article has a labelled preview for every default sound and the tracking cue");
+        foreach (var article in topics.Children.Where(branch => branch.Id != "help:tutorials").SelectMany(branch => branch.Children))
+        {
+            Focus(manager, article);
+            Check(body.Text.Contains("\n\n") && !body.Text.Contains("help.guide.text.") && !body.Text.Contains("{"),
+                "Article has paragraphs and resolved text: " + article.Id);
+        }
+        var lastArticleId = manager.FocusedWidget.Id;
+        Press(manager, Key.Tab);
+        Press(manager, Key.Escape);
+        Check(manager.Get("help") == null && manager.FocusedWidget == underlying, "Escape closes Help from the reader and restores focus");
+        Press(manager, Key.F11);
+        Check(manager.FocusedWidget.Id == lastArticleId && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
+            "Reopening Help goes directly to the last article after closing it from the reader");
+        Focus(manager, manager.Get("help:tutorial:Walk"));
+        Focus(manager, manager.Get("help:tutorials"));
+        Press(manager, Key.F11);
+        Press(manager, Key.F11);
+        Check(manager.FocusedWidget.Id == "help:tutorial:Walk" && ((TreeItem)manager.Get("help:tutorials")).Expanded
+            && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
+            "The last topic survives visiting a category and reopening expands both tutorial ancestors");
+        Press(manager, Key.F11);
+        Check(manager.Get("help") == null && manager.FocusedWidget == underlying, "F11 also closes Help and restores focus");
+        manager.Remove(owner.Id, destroy: true, announce: false);
     }
 
     static void Text(string repository)
