@@ -22,6 +22,7 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 
 Both opening actions are remappable through `InputBindings.json`. Openings land directly in
 the Message field, whose label names the authoritative send channel, for example Message Party.
+The field supports the shared [text editing shortcuts](input.md#text-fields).
 The send channel and history filters are independent. Local targets the current server instance;
 Party targets the native party channel. Native localized channel slash shortcuts remain supported.
 Local remains available during runs: native `MessagingSystem.TryGetChannelFromChatMode`

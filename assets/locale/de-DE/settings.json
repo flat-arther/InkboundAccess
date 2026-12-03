@@ -69,7 +69,7 @@
   "modsettings.help.SimplifyTreeNavigation": "Rechts erweitert und betritt einen Zweig. Links kehrt zum übergeordneten Element zurück und klappt es ein.",
   "modsettings.key.SpeakTreeItemCount": "Anzahl untergeordneter Elemente bei erweitertem Baum ansagen",
   "modsettings.key.TokenSplitLength": "Länge der Prüfabschnitte",
-  "modsettings.help.TokenSplitLength": "Zielzeichenzahl pro Prüfabschnitt der Oberfläche. Sätze bleiben zusammen.",
+  "modsettings.help.TokenSplitLength": "Zielzeichenzahl pro Prüfabschnitt der Oberfläche und pro Zeile in schreibgeschütztem Text. Sätze bleiben zusammen.",
   "modsettings.characters": "{value} Zeichen",
   "modsettings.search_backspace": "Letztes Suchzeichen löschen",
   "modsettings.search_cleared": "Suche gelöscht",

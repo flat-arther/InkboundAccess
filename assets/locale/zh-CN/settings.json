@@ -69,7 +69,7 @@
   "modsettings.help.SimplifyTreeNavigation": "右方向键展开并进入分支。左方向键返回父级并将其折叠。",
   "modsettings.key.SpeakTreeItemCount": "播报展开的树形子项数量",
   "modsettings.key.TokenSplitLength": "浏览分段长度",
-  "modsettings.help.TokenSplitLength": "界面浏览每个分段的目标字符数。句子不会被拆开。",
+  "modsettings.help.TokenSplitLength": "界面浏览分段和只读文本每行的目标字符数。两者都保留完整句子。",
   "modsettings.characters": "{value}个字符",
   "modsettings.search_backspace": "删除最后一个搜索字符",
   "modsettings.search_cleared": "搜索已清除",

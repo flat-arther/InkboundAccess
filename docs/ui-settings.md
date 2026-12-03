@@ -36,9 +36,9 @@ first/last button and keep their shared announcement defaults.
 - Simplify tree navigation: off by default. When enabled, Right expands and enters in one step;
   Left returns to a parent and collapses it. Enter follows the same expansion behavior.
 - Announce expanded tree child counts: on by default.
-- Review section length: 75 characters by default, adjustable from 20 to 1000. Interface-buffer
-  text is grouped into complete sentences up to that target, preserving authored paragraphs.
-  A single longer sentence remains whole. Other review sources retain their existing structure.
+- Review section length: 75 characters by default, adjustable from 20 to 1000. The Interface
+  review buffer and read-only text fields such as Help group complete sentences up to that target,
+  preserving authored paragraphs. A single longer sentence remains whole.
 
 [Typeahead search](typeahead.md) ports the template's complete widget search pipeline for lists,
 trees, grids and data tables. It has fixed behavior with no settings or timeout. Arrows browse

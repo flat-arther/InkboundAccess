@@ -40,7 +40,11 @@ try {
             $checks++
         }
     }
-    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $localeKeys = Get-ChildItem -LiteralPath (Join-Path $root 'assets\locale\en-US') -Filter '*.json' |
+        ForEach-Object {
+            $table = Get-Content -Encoding UTF8 -Raw -LiteralPath $_.FullName | ConvertFrom-Json
+            $table.PSObject.Properties.Name
+        }
     $source = (Get-ChildItem -LiteralPath (Join-Path $root 'src\Screens') -Filter 'Chat*.cs' |
         ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName }) -join "`n"
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
@@ -49,7 +53,7 @@ try {
     $keys += @('chat.output_settings', 'modsettings.category.chat', 'modsettings.category.events', 'modsettings.chat', 'modsettings.events')
     $keys += @('ping.ground', 'ping.equipment', 'ping.no_equipment', 'ping.action.PingCharacter', 'ping.action.PingCursor', 'ping.action.PingScanner')
     foreach ($key in $keys | Select-Object -Unique) {
-        if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization: $key" }
+        if ($localeKeys -cnotcontains $key) { throw "Missing localization: $key" }
         $checks++
     }
     $installed = Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll'

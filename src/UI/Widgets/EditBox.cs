@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
@@ -24,17 +25,24 @@ namespace InkboundAccess.UI.Widgets
     /// Editable text. <see cref="Text"/> is the committed value, <see cref="Buffer"/> the edit in progress:
     /// BeginEdit copies the value into the buffer, Commit promotes the buffer (ValueChange Before, preventable,
     /// then a deferred After), Cancel discards it. Characters arrive through <see cref="OnCharInput"/>, so the
-    /// keyboard layout, dead keys and IME apply; keys that type characters are claimed while editing.
+    /// keyboard layout and dead keys apply; keys that type characters are claimed while editing.
     ///
     /// Set <see cref="AlwaysEdit"/> to edit on focus and never leave edit mode; pair it with
     /// <see cref="ReadOnly"/> for navigable text viewers. Cursor positions are UTF-16 offsets ("before this
-    /// index") that never split a surrogate pair.
+    /// index"). Read-only fields wrap at the configured review length.
     /// </summary>
     public class EditBox : Widget, ICharInputHandler
     {
         private string _value = "", _buffer = "", _original = "";
         private int _cursor;
         private int? _selStart;
+        private int? _lineHint, _preferredColumn;
+        private EditTextLayout _layout;
+        private const int HistoryLimit = 100, SpeakLimit = 500;
+        private enum ChangeKind { Separate, Typing, Backspace, Delete }
+        private ChangeKind _lastChange;
+        private readonly List<(string Text, int Cursor, int? Anchor)> _undo = new List<(string, int, int?)>();
+        private readonly List<(string Text, int Cursor, int? Anchor)> _redo = new List<(string, int, int?)>();
         private bool _active, _suspended, _readOnly, _alwaysEdit, _enterToCommit = true, _multiline = true;
         private EventSource<ValueChangeEvent> _textChange;
 
@@ -71,6 +79,7 @@ namespace InkboundAccess.UI.Widgets
             set
             {
                 _readOnly = value;
+                ResetMovement();
                 Role = value ? "edit_readonly" : "edit";
                 // Select-all on edit would dump a viewer's whole text to speech.
                 if (!value) return;
@@ -129,11 +138,13 @@ namespace InkboundAccess.UI.Widgets
         public void SetText(string text, bool announce = false)
         {
             CheckAlive();
-            text = (text ?? "").Replace("\r\n", "\n");
+            text = Normalize(text);
             _buffer = text;
             // Read-only viewers anchor at the top so refreshed content doesn't drop the cursor on the last line.
             _cursor = _readOnly ? 0 : text.Length;
             _selStart = null;
+            ResetMovement();
+            ClearHistory();
             if (_active) _original = text;
             _value = text;
             FireTextChanged();
@@ -150,14 +161,13 @@ namespace InkboundAccess.UI.Widgets
             var buffer = _active ? _buffer : _value;
             if (buffer == "") return "";
             string text;
-            if (_selStart is int start)
-            {
-                int a = Math.Min(start, _cursor), b = Math.Max(start, _cursor);
+            if (_active && SelectionRange() is (int a, int b))
                 text = buffer.Substring(a, b - a);
-            }
             else
             {
-                text = EditText.GetCurrentLine(buffer, Math.Min(_cursor, buffer.Length));
+                var layout = LayoutFor(buffer);
+                var (start, end) = layout.Line(layout.LineAt(Math.Min(_cursor, buffer.Length), _lineHint));
+                text = buffer.Substring(start, end - start);
             }
             return Mask(text);
         }
@@ -195,6 +205,8 @@ namespace InkboundAccess.UI.Widgets
             _buffer = _value;
             _active = true;
             _original = _value;
+            ResetMovement();
+            ClearHistory();
             if (!silent && HighlightOnEdit && !_readOnly && _buffer.Length > 0)
             {
                 _selStart = 0;
@@ -210,7 +222,7 @@ namespace InkboundAccess.UI.Widgets
             var label = GetLabel();
             if (_selStart != null)
             {
-                if (_buffer.Length > EditText.SpeakLimit)
+                if (_buffer.Length > SpeakLimit)
                 {
                     Say(Loc.T("edit.activate_selected_count", new { label, count = _buffer.Length }));
                     return;
@@ -220,8 +232,7 @@ namespace InkboundAccess.UI.Widgets
             }
             else
             {
-                var spoken = Mask(EditText.GetCurrentLine(_buffer, _cursor));
-                Say(Loc.T("edit.activate", new { label, text = spoken == "" ? Loc.T("edit.blank") : spoken }));
+                Say(Loc.T("edit.activate", new { label, text = LineText(CurrentLine) }));
             }
         }
 
@@ -239,6 +250,9 @@ namespace InkboundAccess.UI.Widgets
             if (e.Prevented || Destroyed) return false;
             if (!_alwaysEdit) _active = false;
             _selStart = null;
+            ResetMovement();
+            if (_alwaysEdit) EndGrouping();
+            else ClearHistory();
             _value = text;
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
@@ -253,6 +267,8 @@ namespace InkboundAccess.UI.Widgets
             _selStart = null;
             _buffer = _original;
             _cursor = _buffer.Length;
+            ResetMovement();
+            ClearHistory();
             ScreenReader.Say(Loc.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
@@ -264,6 +280,7 @@ namespace InkboundAccess.UI.Widgets
             if (_alwaysEdit && !_active) BeginEdit(silent: true);
             if (_alwaysEdit && HighlightOnEdit && !_readOnly && _buffer.Length > 0)
             {
+                EndGrouping();
                 _selStart = 0;
                 _cursor = _buffer.Length;
             }
@@ -273,6 +290,7 @@ namespace InkboundAccess.UI.Widgets
         private void OnFocusLeave(bool opensHelp)
         {
             if (opensHelp && _active) { _suspended = true; return; }
+            EndGrouping();
             if (_active && !_alwaysEdit) Cancel();
             else if (_alwaysEdit && !_readOnly && CommitOnFocusLeave) Commit();
         }
@@ -289,21 +307,19 @@ namespace InkboundAccess.UI.Widgets
         {
             if (!_active) return false;
             if (_readOnly || !IsEnabled()) return true;
-            if (string.IsNullOrEmpty(text) || !CharAllowed(Mode, text)) return true;
-            if (!InsertText(text)) return true;
-            Say(PasswordMask ? "*" : SpeakableChar(text));
-            FireTextChanged();
+            ReplaceSelection(text, ChangeKind.Typing,
+                accepted => Say(PasswordMask ? "*" : SpeakableChar(accepted)));
             return true;
         }
 
-        private static bool CharAllowed(EditMode mode, string text)
+        private static bool CharAllowed(EditMode mode, string text, int index)
         {
-            char c = text[0];
+            char c = text[index];
             switch (mode)
             {
                 case EditMode.NumbersOnly: return c >= '0' && c <= '9';
-                case EditMode.LettersOnly: return char.IsLetter(text, 0);
-                case EditMode.AlphanumericOnly: return char.IsLetterOrDigit(text, 0);
+                case EditMode.LettersOnly: return char.IsLetter(text, index);
+                case EditMode.AlphanumericOnly: return char.IsLetterOrDigit(text, index);
                 case EditMode.NumericSymbols: return (c >= '0' && c <= '9') || c == '+' || c == '-' || c == ' ';
                 default: return true;
             }
@@ -313,6 +329,7 @@ namespace InkboundAccess.UI.Widgets
         {
             if (ch == "" || ch == "\n") return Loc.T("edit.blank");
             if (ch == " ") return Loc.T("key.Space");
+            if (ch == "\t") return Loc.T("key.Tab");
             return ch;
         }
 
@@ -336,49 +353,51 @@ namespace InkboundAccess.UI.Widgets
 
         // Mutation.
 
-        /// <summary>Inserts at the cursor, replacing any selection, within MaxCharacters and the Validator.</summary>
+        private static string Normalize(string text) => (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
+
+        /// <summary>Inserts text as a single edit and notifies listeners.</summary>
         public bool InsertText(string text)
         {
-            text = (text ?? "").Replace("\r\n", "\n").Replace("\r", "\n");
+            return ReplaceSelection(text, ChangeKind.Separate, accepted => Say(Mask(SpeakableChar(accepted))));
+        }
+
+        private bool ReplaceSelection(string text, ChangeKind kind, Action<string> announce)
+        {
+            if (_readOnly || !IsEnabled()) return false;
+            text = Normalize(text);
             if (!_multiline) text = text.Replace("\n", "");
-            // A rejected newline must not delete the current selection.
+            if (Mode != EditMode.Normal)
+            {
+                for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1)
+                    if (!CharAllowed(Mode, text, i)) return false;
+            }
             if (text.Length == 0) return false;
-            // Snapshot so a rejection rolls back the selection delete too.
-            var origBuffer = _buffer;
-            var origCursor = _cursor;
-            var origSel = _selStart;
-            if (_selStart != null) DeleteSelection();
-            if (MaxCharacters is int max && _buffer.Length + text.Length > max)
+
+            var (start, end) = SelectionRange() ?? (_cursor, _cursor);
+            if (MaxCharacters is int max)
             {
-                int room = max - _buffer.Length;
+                int room = max - (_buffer.Length - (end - start));
                 if (room <= 0)
-                {
-                    (_buffer, _cursor, _selStart) = (origBuffer, origCursor, origSel);
                     return false;
-                }
-                if (room < text.Length && char.IsHighSurrogate(text[room - 1])) room--;
-                if (room <= 0)
+                if (room < text.Length)
                 {
-                    (_buffer, _cursor, _selStart) = (origBuffer, origCursor, origSel);
-                    return false;
+                    int accepted = new EditTextLayout(text, 0).Floor(room);
+                    if (accepted == 0) return false;
+                    text = text.Substring(0, accepted);
                 }
-                text = text.Substring(0, room);
             }
-            var proposed = _buffer.Substring(0, _cursor) + text + _buffer.Substring(_cursor);
-            if (Validator != null && !Validator(proposed))
-            {
-                (_buffer, _cursor, _selStart) = (origBuffer, origCursor, origSel);
-                return false;
-            }
-            _buffer = proposed;
-            _cursor += text.Length;
+            var proposed = _buffer.Substring(0, start) + text + _buffer.Substring(end);
+            if (Validator != null && !Validator(proposed)) return false;
+            ApplyEdit(proposed, start + text.Length, kind, text, announce);
             return true;
         }
 
-        private (int Start, int End)? SelectionRange()
+        private (int Start, int End)? SelectionRange() => Range(_selStart, _cursor);
+
+        private static (int Start, int End)? Range(int? anchor, int cursor)
         {
-            if (!(_selStart is int start)) return null;
-            return (Math.Min(start, _cursor), Math.Max(start, _cursor));
+            if (!(anchor is int start) || start == cursor) return null;
+            return (Math.Min(start, cursor), Math.Max(start, cursor));
         }
 
         public string GetSelectedText()
@@ -387,35 +406,69 @@ namespace InkboundAccess.UI.Widgets
             return range is (int a, int b) ? _buffer.Substring(a, b - a) : "";
         }
 
-        private string DeleteSelection()
+        private void Delete(int start, int end, ChangeKind kind)
         {
-            if (!(SelectionRange() is (int a, int b))) return "";
-            var deleted = _buffer.Substring(a, b - a);
-            _buffer = _buffer.Remove(a, b - a);
-            _cursor = a;
+            if (SelectionRange() is (int a, int b))
+            {
+                (start, end) = (a, b);
+                kind = ChangeKind.Separate;
+            }
+            if (end <= start) return;
+            ApplyEdit(_buffer.Remove(start, end - start), start, kind,
+                _buffer.Substring(start, end - start), deleted => Say(Mask(SpeakableChar(deleted))));
+        }
+
+        private void ApplyEdit(string text, int cursor, ChangeKind kind, string affected, Action<string> announce)
+        {
+            bool changed = _buffer != text;
+            if (changed)
+            {
+                if (kind == ChangeKind.Separate || _lastChange != kind || SelectionRange() != null)
+                    Push(_undo);
+                _redo.Clear();
+                _buffer = text;
+            }
+            _lastChange = changed ? kind : ChangeKind.Separate;
             _selStart = null;
-            return deleted;
+            ResetMovement();
+            int floor = Layout.Floor(cursor);
+            _cursor = floor == cursor ? cursor : Layout.Next(floor);
+            announce(affected);
+            if (changed) FireTextChanged();
         }
 
-        private string DeleteRange(int start, int end)
+        private void Push(List<(string Text, int Cursor, int? Anchor)> history)
         {
-            if (end <= start) return "";
-            var deleted = _buffer.Substring(start, end - start);
-            _buffer = _buffer.Remove(start, end - start);
-            _cursor = start;
-            return deleted;
+            if (history.Count == HistoryLimit) history.RemoveAt(0);
+            history.Add((_buffer, _cursor, _selStart));
         }
 
-        private void DeleteAndSpeak(Func<string> delete)
+        private void RestoreEdit(bool redo)
         {
-            var deleted = _selStart != null ? DeleteSelection() : delete();
-            if (deleted == "") return;
-            Say(Mask(deleted.Length == 1 ? SpeakableChar(deleted) : deleted));
+            var source = redo ? _redo : _undo;
+            if (source.Count == 0) return;
+            Push(redo ? _undo : _redo);
+            (_buffer, _cursor, _selStart) = source[source.Count - 1];
+            source.RemoveAt(source.Count - 1);
+            EndGrouping();
+            ResetMovement();
+            Say(Loc.T(redo ? "edit.redone" : "edit.undone"));
             FireTextChanged();
+        }
+
+        private void EndGrouping() => _lastChange = ChangeKind.Separate;
+
+        private void ClearHistory()
+        {
+            EndGrouping();
+            _undo.Clear();
+            _redo.Clear();
         }
 
         public void SelectAll()
         {
+            EndGrouping();
+            ResetMovement();
             if (_buffer.Length == 0)
             {
                 Say(Loc.T("edit.blank"));
@@ -428,26 +481,40 @@ namespace InkboundAccess.UI.Widgets
 
         // Selection announcements; long spans collapse to a character count.
 
-        private string FormatSpan(string key, string text) => text.Length > EditText.SpeakLimit
+        private string FormatSpan(string key, string text) => text.Length > SpeakLimit
+            || (text.Length > 1 && string.IsNullOrWhiteSpace(text))
             ? Loc.T(key + "_count", new { count = text.Length })
-            : Loc.T(key, new { text = Mask(text) });
+            : Loc.T(key, new { text = Mask(SpeakableChar(text)) });
 
         private string FormatSelected(string text) => FormatSpan("edit.selected", text);
         private string FormatUnselected(string text) => FormatSpan("edit.unselected", text);
 
-        private string LineText(int pos)
+        private EditTextLayout Layout => LayoutFor(_buffer);
+
+        private EditTextLayout LayoutFor(string text)
         {
-            var line = Mask(EditText.GetCurrentLine(_buffer, pos));
-            return line.Length > 0 ? line : Loc.T("edit.blank");
+            int width = _readOnly ? UIPreferences.ReviewLength?.Value ?? 75 : 0;
+            if (_layout?.Text != text || _layout.Width != width)
+            {
+                _layout = new EditTextLayout(text, width);
+                ResetMovement();
+            }
+            return _layout;
         }
 
-        private string CharText(int pos) => Mask(SpeakableChar(EditText.CharAt(_buffer, pos)));
+        private void ResetMovement() => (_lineHint, _preferredColumn) = (null, null);
 
-        private string WordText(int pos)
+        private int CurrentLine => Layout.LineAt(_cursor, _lineHint);
+
+        private string LineText(int line)
         {
-            var word = EditText.GetWordAt(_buffer, pos);
-            return word == "" ? Loc.T("edit.blank") : Mask(word);
+            var (start, end) = Layout.Line(line);
+            var text = _buffer.Substring(start, end - start);
+            return string.IsNullOrWhiteSpace(text) ? Loc.T("edit.blank") : Mask(text);
         }
+
+        private string CharText(int pos) => Mask(SpeakableChar(Layout.CharacterAt(pos)));
+        private string WordText(int pos) => Mask(SpeakableChar(Layout.WordAt(pos)));
 
         /// <summary>Speaks the landing text, then queues an "unselected" notice if a selection was dropped.</summary>
         private void SpeakWithDeselect(string primary, int? prevSelStart, int prevCursor)
@@ -466,103 +533,96 @@ namespace InkboundAccess.UI.Widgets
             SayLines(primary, FormatUnselected(_buffer.Substring(a, b - a)));
         }
 
-        private void SpeakSelectionChange(int? oldSelStart, int oldCursor)
+        private void SpeakSelectionChange(int anchor, int oldCursor)
         {
-            var newRange = SelectionRange();
-            if (oldSelStart != null && newRange == null)
-            {
-                SpeakWithDeselect(CharText(_cursor), oldSelStart, oldCursor);
-                return;
-            }
-            if (newRange == null)
-            {
-                Say(CharText(_cursor));
-                return;
-            }
-            if (oldSelStart == null)
-            {
-                var (a, b) = newRange.Value;
-                if (b > a) Say(FormatSelected(_buffer.Substring(a, b - a)));
-                return;
-            }
             if (oldCursor == _cursor) return;
-            int anchor = _selStart.Value;
-            int lo = Math.Min(oldCursor, _cursor), hi = Math.Max(oldCursor, _cursor);
-            var span = _buffer.Substring(lo, hi - lo);
-            if (span == "") return;
+            if (_cursor == anchor || (oldCursor < anchor && _cursor > anchor) || (oldCursor > anchor && _cursor < anchor))
+            {
+                Say(FormatUnselected(SpanBetween(anchor, oldCursor)));
+                if (_cursor != anchor) Say(FormatSelected(SpanBetween(anchor, _cursor)));
+                return;
+            }
+            var span = SpanBetween(oldCursor, _cursor);
             Say(Math.Abs(_cursor - anchor) > Math.Abs(oldCursor - anchor) ? FormatSelected(span) : FormatUnselected(span));
+        }
+
+        private string SpanBetween(int a, int b) => _buffer.Substring(Math.Min(a, b), Math.Abs(a - b));
+
+        private void MoveTo(int target, bool shift, Func<string> landing)
+        {
+            EndGrouping();
+            int oldCursor = _cursor;
+            var oldAnchor = _selStart;
+            _cursor = target;
+            int anchor = oldAnchor ?? oldCursor;
+            _selStart = shift && anchor != target ? anchor : (int?)null;
+            if (shift) SpeakSelectionChange(anchor, oldCursor);
+            else SpeakWithDeselect(landing(), oldAnchor, oldCursor);
         }
 
         private void MoveCursor(int direction, bool shift, bool word)
         {
-            int pos = _cursor;
-            var oldSelStart = _selStart;
-
-            // An unshifted move collapses the selection to the edge in the move's direction.
-            if (_selStart != null && !shift)
-            {
-                var (a, b) = SelectionRange().Value;
-                _cursor = direction < 0 ? a : b;
-                _selStart = null;
-                SpeakWithDeselect(word ? WordText(_cursor) : CharText(_cursor), oldSelStart, pos);
-                return;
-            }
-
-            if (shift && _selStart == null) _selStart = pos;
-            int target = word
-                ? direction < 0 ? EditText.FindWordLeft(_buffer, pos) : EditText.FindWordRight(_buffer, pos)
-                : direction < 0 ? EditText.PrevCharPos(_buffer, pos) : EditText.NextCharPos(_buffer, pos);
-            _cursor = Math.Max(0, Math.Min(_buffer.Length, target));
-            if (!shift) _selStart = null;
-
-            if (shift) SpeakSelectionChange(oldSelStart, pos);
-            else Say(word ? WordText(_cursor) : CharText(_cursor));
+            ResetMovement();
+            int target;
+            if (!word && !shift && SelectionRange() is (int start, int end))
+                target = direction < 0 ? start : end;
+            else if (word)
+                target = direction < 0 ? Layout.WordLeft(_cursor) : Layout.WordRight(_cursor);
+            else
+                target = direction < 0 ? Layout.Previous(_cursor) : Layout.Next(_cursor);
+            MoveTo(target, shift, () => word ? WordText(target) : CharText(target));
         }
 
-        private void MoveToEdge(int target, bool shift)
+        private void MoveToEdge(bool end, bool shift, bool document = false)
         {
-            int pos = _cursor;
-            var oldSelStart = _selStart;
-            if (shift && _selStart == null) _selStart = pos;
-            _cursor = target;
-            if (!shift) _selStart = null;
-            SpeakSelectionChange(oldSelStart, pos);
+            int line = document ? end ? Layout.LineCount - 1 : 0 : CurrentLine;
+            int target = end ? Layout.EndOfLine(line) : Layout.Line(line).Start;
+            _preferredColumn = null;
+            _lineHint = line;
+            MoveTo(target, shift, () => document ? LineText(line) : CharText(target));
         }
 
         private void MoveLine(int direction, bool shift)
         {
-            int pos = _cursor;
-            var oldSelStart = _selStart;
-            int? target = direction < 0 ? EditText.PrevLinePos(_buffer, pos) : EditText.NextLinePos(_buffer, pos);
-            if (shift)
+            int line = CurrentLine;
+            int next = line + direction;
+            if (next < 0 || next >= Layout.LineCount)
             {
-                if (target == null) return;
-                if (_selStart == null) _selStart = pos;
-                _cursor = target.Value;
-                SpeakSelectionChange(oldSelStart, pos);
+                if (!shift) MoveTo(_cursor, false, () => LineText(line));
                 return;
             }
-            if (target != null) _cursor = target.Value;
-            _selStart = null;
-            SpeakWithDeselect(LineText(_cursor), oldSelStart, pos);
+            int column = _preferredColumn ?? Layout.Column(line, _cursor);
+            _preferredColumn = column;
+            _lineHint = next;
+            MoveTo(Layout.AtColumn(next, column), shift, () => LineText(next));
         }
 
-        private void Copy()
+        private void MoveParagraph(bool forward, bool shift)
         {
-            var text = GetSelectedText();
-            if (text == "") text = EditText.CharAt(_buffer, _cursor);
-            if (text == "") return;
-            GUIUtility.systemCopyBuffer = text;
-            Say(FormatSpan("edit.copied", text));
+            ResetMovement();
+            int boundary = forward
+                ? _buffer.IndexOf('\n', _cursor)
+                : _cursor == 0 ? -1 : _buffer.LastIndexOf('\n', _cursor - 1);
+            if (!forward && boundary == _cursor - 1 && boundary >= 0)
+                boundary = boundary == 0 ? -1 : _buffer.LastIndexOf('\n', boundary - 1);
+            int target = forward && boundary < 0 ? _buffer.Length : boundary + 1;
+            MoveTo(target, shift, () => LineText(CurrentLine));
         }
 
-        private void Paste()
+        private void Copy(bool cut = false)
         {
-            var text = GUIUtility.systemCopyBuffer;
-            if (string.IsNullOrEmpty(text) || !InsertText(text)) return;
-            Say(FormatSpan("edit.pasted", text));
-            FireTextChanged();
+            EndGrouping();
+            if (PasswordMask || !(SelectionRange() is (int start, int end))) return;
+            var text = _buffer.Substring(start, end - start);
+            GUIUtility.systemCopyBuffer = text.Replace("\n", "\r\n");
+            if (cut)
+                ApplyEdit(_buffer.Remove(start, end - start), start, ChangeKind.Separate, text,
+                    affected => Say(FormatSpan("edit.cut", affected)));
+            else Say(FormatSpan("edit.copied", text));
         }
+
+        private void Paste() => ReplaceSelection(GUIUtility.systemCopyBuffer, ChangeKind.Separate,
+            accepted => Say(FormatSpan("edit.pasted", accepted)));
 
         // Bindings. Most apply only while editing and otherwise bubble.
 
@@ -597,25 +657,13 @@ namespace InkboundAccess.UI.Widgets
             });
 
             BindEdit("DeleteBack", Key.Backspace, false, false, "action.delete_back",
-                () => DeleteAndSpeak(() => DeleteRange(EditText.PrevCharPos(_buffer, _cursor), _cursor)), write: true);
+                () => Delete(Layout.Previous(_cursor), _cursor, ChangeKind.Backspace), write: true);
             BindEdit("DeleteWordBack", Key.Backspace, false, true, "action.delete_word_back",
-                () => DeleteAndSpeak(() => DeleteRange(EditText.FindDeleteLeft(_buffer, _cursor), _cursor)), write: true);
+                () => Delete(Layout.WordLeft(_cursor), _cursor, ChangeKind.Separate), write: true);
             BindEdit("DeleteForward", Key.Delete, false, false, "action.delete_forward",
-                () => DeleteAndSpeak(() =>
-                {
-                    int pos = _cursor;
-                    var deleted = DeleteRange(pos, EditText.NextCharPos(_buffer, pos));
-                    _cursor = pos;
-                    return deleted;
-                }), write: true);
+                () => Delete(_cursor, Layout.Next(_cursor), ChangeKind.Delete), write: true);
             BindEdit("DeleteWordForward", Key.Delete, false, true, "action.delete_word_forward",
-                () => DeleteAndSpeak(() =>
-                {
-                    int pos = _cursor;
-                    var deleted = DeleteRange(pos, EditText.FindWordRight(_buffer, pos));
-                    _cursor = pos;
-                    return deleted;
-                }), write: true);
+                () => Delete(_cursor, Layout.WordRight(_cursor), ChangeKind.Separate), write: true);
 
             BindEdit("CursorLeft", Key.LeftArrow, false, false, "action.cursor_left", () => MoveCursor(-1, false, false));
             BindEdit("SelectLeft", Key.LeftArrow, true, false, "action.select_left", () => MoveCursor(-1, true, false));
@@ -627,185 +675,58 @@ namespace InkboundAccess.UI.Widgets
             BindEdit("SelectWordRight", Key.RightArrow, true, true, "action.select_word_right", () => MoveCursor(1, true, true));
 
             BindEdit("LineStart", Key.Home, false, false, "action.line_start",
-                () => MoveToEdge(EditText.LineStart(_buffer, _cursor), false));
+                () => MoveToEdge(false, false));
             BindEdit("SelectToLineStart", Key.Home, true, false, "action.select_to_line_start",
-                () => MoveToEdge(EditText.LineStart(_buffer, _cursor), true));
+                () => MoveToEdge(false, true));
             BindEdit("LineEnd", Key.End, false, false, "action.line_end",
-                () => MoveToEdge(EditText.LineEnd(_buffer, _cursor), false));
+                () => MoveToEdge(true, false));
             BindEdit("SelectToLineEnd", Key.End, true, false, "action.select_to_line_end",
-                () => MoveToEdge(EditText.LineEnd(_buffer, _cursor), true));
-            BindEdit("DocumentStart", Key.Home, false, true, "action.document_start", () =>
-            {
-                int prevCursor = _cursor;
-                var prevSel = _selStart;
-                _cursor = 0;
-                _selStart = null;
-                SpeakWithDeselect(LineText(0), prevSel, prevCursor);
-            });
-            BindEdit("DocumentEnd", Key.End, false, true, "action.document_end", () =>
-            {
-                int prevCursor = _cursor;
-                var prevSel = _selStart;
-                _cursor = _buffer.Length;
-                _selStart = null;
-                SpeakWithDeselect(LineText(_cursor), prevSel, prevCursor);
-            });
+                () => MoveToEdge(true, true));
+            BindEdit("DocumentStart", Key.Home, false, true, "action.document_start",
+                () => MoveToEdge(false, false, document: true));
+            BindEdit("DocumentEnd", Key.End, false, true, "action.document_end",
+                () => MoveToEdge(true, false, document: true));
             BindEdit("SelectToDocumentStart", Key.Home, true, true, "action.select_to_document_start",
-                () => MoveToEdge(0, true));
+                () => MoveToEdge(false, true, document: true));
             BindEdit("SelectToDocumentEnd", Key.End, true, true, "action.select_to_document_end",
-                () => MoveToEdge(_buffer.Length, true));
+                () => MoveToEdge(true, true, document: true));
 
             BindEdit("LineUp", Key.UpArrow, false, false, "action.line_up", () => MoveLine(-1, false));
             BindEdit("LineDown", Key.DownArrow, false, false, "action.line_down", () => MoveLine(1, false));
             BindEdit("SelectLineUp", Key.UpArrow, true, false, "action.select_line_up", () => MoveLine(-1, true));
             BindEdit("SelectLineDown", Key.DownArrow, true, false, "action.select_line_down", () => MoveLine(1, true));
 
-            BindEdit("Copy", Key.C, false, true, "action.copy", Copy);
-            BindEdit("Paste", Key.V, false, true, "action.paste", Paste, write: true);
-            BindEdit("SelectAll", Key.A, false, true, "action.select_all", SelectAll);
+            BindEdit("ParagraphUp", Key.UpArrow, false, true, "action.paragraph_up", () => MoveParagraph(false, false), multiline: true);
+            BindEdit("ParagraphDown", Key.DownArrow, false, true, "action.paragraph_down", () => MoveParagraph(true, false), multiline: true);
+            BindEdit("SelectParagraphUp", Key.UpArrow, true, true, "action.select_paragraph_up", () => MoveParagraph(false, true), multiline: true);
+            BindEdit("SelectParagraphDown", Key.DownArrow, true, true, "action.select_paragraph_down", () => MoveParagraph(true, true), multiline: true);
+
+            BindEdit("Copy", Key.C, false, true, "action.copy", () => Copy(), repeat: false);
+            BindEdit("CopyInsert", Key.Insert, false, true, "action.copy", () => Copy(), repeat: false);
+            BindEdit("Cut", Key.X, false, true, "action.cut", () => Copy(cut: true), write: true, repeat: false);
+            BindEdit("CutDelete", Key.Delete, true, false, "action.cut", () => Copy(cut: true), write: true, repeat: false);
+            BindEdit("Paste", Key.V, false, true, "action.paste", Paste, write: true, repeat: false);
+            BindEdit("PasteInsert", Key.Insert, true, false, "action.paste", Paste, write: true, repeat: false);
+            BindEdit("Undo", Key.Z, false, true, "action.undo_edit", () => RestoreEdit(false), write: true, repeat: false);
+            BindEdit("Redo", Key.Y, false, true, "action.redo_edit", () => RestoreEdit(true), write: true, repeat: false);
+            BindEdit("SelectAll", Key.A, false, true, "action.select_all", SelectAll, repeat: false);
         }
 
         /// <summary>A press binding (so held keys repeat) that only acts, and only claims the key, while editing.</summary>
         private void BindEdit(string id, Key key, bool shift, bool ctrl, string description, Action action,
-            bool write = false)
+            bool write = false, bool repeat = true, bool multiline = false)
         {
             Bind(new InputBinding
             {
                 Id = id, Key = key, Shift = shift, Ctrl = ctrl, Description = description, Group = InputBindingGroups.Editing,
-                When = _ => _active && (!write || !_readOnly),
+                When = _ => _active && (!write || !_readOnly) && (!multiline || _multiline),
+                AllowRepeat = repeat,
                 Action = e =>
                 {
                     e.Prevent();
                     action();
                 },
             });
-        }
-    }
-
-    /// <summary>
-    /// Stateless text navigation for <see cref="EditBox"/>. Positions are UTF-16 offsets meaning "before this
-    /// index"; character steps never split a surrogate pair.
-    /// </summary>
-    public static class EditText
-    {
-        /// <summary>Above this length, selection speech collapses to a count so the screen reader doesn't lag.</summary>
-        public const int SpeakLimit = 500;
-
-        private static bool IsWordBoundary(char c) => c == ' ' || c == '\n' || c == '\t';
-
-        public static int NextCharPos(string buf, int pos)
-        {
-            if (pos >= buf.Length) return buf.Length;
-            if (char.IsHighSurrogate(buf[pos]) && pos + 1 < buf.Length && char.IsLowSurrogate(buf[pos + 1])) return pos + 2;
-            return pos + 1;
-        }
-
-        public static int PrevCharPos(string buf, int pos)
-        {
-            if (pos <= 0) return 0;
-            if (pos >= 2 && char.IsLowSurrogate(buf[pos - 1]) && char.IsHighSurrogate(buf[pos - 2])) return pos - 2;
-            return pos - 1;
-        }
-
-        public static string CharAt(string buf, int pos) =>
-            pos >= buf.Length ? "" : buf.Substring(pos, NextCharPos(buf, pos) - pos);
-
-        /// <summary>Snaps to the start of the character containing <paramref name="pos"/>.</summary>
-        public static int SnapToCharStart(string buf, int pos)
-        {
-            if (pos <= 0) return 0;
-            if (pos >= buf.Length) return buf.Length;
-            return char.IsLowSurrogate(buf[pos]) && char.IsHighSurrogate(buf[pos - 1]) ? pos - 1 : pos;
-        }
-
-        public static int FindWordLeft(string buf, int pos)
-        {
-            if (pos <= 0) return 0;
-            int i = pos;
-            while (i > 0 && buf[i - 1] == ' ') i--;
-            if (i > 0 && buf[i - 1] == '\n') return i;
-            while (i > 0 && !IsWordBoundary(buf[i - 1])) i--;
-            return i;
-        }
-
-        /// <summary>Ctrl+Backspace start: the word and the spaces before it, or one newline.</summary>
-        public static int FindDeleteLeft(string buf, int pos)
-        {
-            if (pos <= 0) return 0;
-            int i = pos;
-            bool skippedSpace = false;
-            while (i > 0 && buf[i - 1] == ' ')
-            {
-                i--;
-                skippedSpace = true;
-            }
-            if (i > 0 && buf[i - 1] == '\n') return i - 1;
-            while (i > 0 && !IsWordBoundary(buf[i - 1])) i--;
-            if (!skippedSpace)
-                while (i > 0 && buf[i - 1] == ' ') i--;
-            return i;
-        }
-
-        public static int FindWordRight(string buf, int pos)
-        {
-            if (pos >= buf.Length) return buf.Length;
-            if (buf[pos] == '\n') return pos + 1;
-            int i = pos;
-            while (i < buf.Length && !IsWordBoundary(buf[i])) i++;
-            while (i < buf.Length && buf[i] == ' ') i++;
-            return i;
-        }
-
-        public static string GetWordAt(string buf, int pos)
-        {
-            if (pos >= buf.Length) return "";
-            int i = pos;
-            while (i < buf.Length && IsWordBoundary(buf[i])) i++;
-            int start = i;
-            while (i < buf.Length && !IsWordBoundary(buf[i])) i++;
-            return buf.Substring(start, i - start);
-        }
-
-        public static int LineStart(string buf, int pos)
-        {
-            int i = Math.Min(pos, buf.Length);
-            while (i > 0 && buf[i - 1] != '\n') i--;
-            return i;
-        }
-
-        public static int LineEnd(string buf, int pos)
-        {
-            int i = Math.Max(0, pos);
-            while (i < buf.Length && buf[i] != '\n') i++;
-            return i;
-        }
-
-        public static string GetCurrentLine(string buf, int pos)
-        {
-            int start = LineStart(buf, pos), end = LineEnd(buf, pos);
-            return buf.Substring(start, end - start);
-        }
-
-        /// <summary>Same column on the previous line, or null on the first line.</summary>
-        public static int? PrevLinePos(string buf, int pos)
-        {
-            int start = LineStart(buf, pos);
-            if (start <= 0) return null;
-            int column = pos - start;
-            int prevEnd = start - 1;
-            int prevStart = LineStart(buf, prevEnd);
-            return SnapToCharStart(buf, prevStart + Math.Min(column, prevEnd - prevStart));
-        }
-
-        /// <summary>Same column on the next line, or null on the last line.</summary>
-        public static int? NextLinePos(string buf, int pos)
-        {
-            int end = LineEnd(buf, pos);
-            if (end >= buf.Length) return null;
-            int nextStart = end + 1;
-            int nextEnd = LineEnd(buf, nextStart);
-            int column = pos - LineStart(buf, pos);
-            return SnapToCharStart(buf, nextStart + Math.Min(column, nextEnd - nextStart));
         }
     }
 }

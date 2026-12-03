@@ -69,7 +69,7 @@
   "modsettings.help.SimplifyTreeNavigation": "Right expands and enters a branch. Left returns to its parent and collapses it.",
   "modsettings.key.SpeakTreeItemCount": "Announce expanded tree child counts",
   "modsettings.key.TokenSplitLength": "Review section length",
-  "modsettings.help.TokenSplitLength": "Target characters per Interface review section. Sentences stay together.",
+  "modsettings.help.TokenSplitLength": "Target characters per Interface review section and read-only text line. Both keep sentences together.",
   "modsettings.characters": "{value} characters",
   "modsettings.search_backspace": "Delete last search character",
   "modsettings.search_cleared": "Search cleared",

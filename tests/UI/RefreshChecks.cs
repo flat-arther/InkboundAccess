@@ -90,6 +90,8 @@ public static class RefreshChecks
         CheckTutorialRows();
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
+        WithTestLog(CheckEditNavigationAndHistory);
+        WithTestLog(CheckReadOnlyWrap);
         WithTestLog(CheckConversationEnter);
         WithTestLog(CheckContainerAvailability);
         WithTestLog(CheckOvertRefreshSpeech);
@@ -445,6 +447,102 @@ public static class RefreshChecks
         Check(edit.InsertText("longer") && edit.Buffer == "1234zlonger", "Native zero/unlimited must not impose a mod cap");
         edit.Multiline = true;
         Check(edit.InsertText("\r\nx") && edit.Buffer.EndsWith("\nx"), "Multiline input must retain normalized newlines");
+        manager.Destroy();
+    }
+
+    private static void CheckEditNavigationAndHistory()
+    {
+        var manager = new UIManager();
+        var edit = new EditBox("edit:multi") { AlwaysEdit = true };
+        manager.Add(edit, announce: false);
+        edit.SetText("alpha\r\n  beta\tgamma.delta");
+        Send(manager, Key.Home, ctrl: true);
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 5, "Ctrl+Right must reach the hard line break");
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 8, "Ctrl+Right must pass the newline and indentation");
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 13, "Ctrl+Right must pass a tab");
+        Send(manager, Key.LeftArrow, shift: true, ctrl: true);
+        Check(edit.Cursor == 8 && edit.GetSelectedText() == "beta\t", "Ctrl+Shift+Left must select across a tab");
+        Send(manager, Key.LeftArrow, shift: true, ctrl: true);
+        Check(edit.Cursor == 5 && edit.GetSelectedText() == "\n  beta\t", "Ctrl+Shift+Left must extend across a newline");
+        Send(manager, Key.LeftArrow, ctrl: true);
+        Check(edit.Cursor == 0 && edit.GetSelectedText() == "", "Ctrl+Left must move from the active end of the selection");
+        Send(manager, Key.DownArrow, ctrl: true);
+        Check(edit.Cursor == 6, "Ctrl+Down must reach the next paragraph");
+        Send(manager, Key.Delete, ctrl: true);
+        Check(edit.Buffer == "alpha\ngamma.delta", "Ctrl+Delete must delete through tab and spaces");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "alpha\n  beta\tgamma.delta" && edit.Cursor == 6, "Undo must restore text and caret");
+        Send(manager, Key.Y, ctrl: true);
+        Check(edit.Buffer == "alpha\ngamma.delta", "Redo must restore the deletion");
+
+        edit.SetText("12345678\nx\n12345678");
+        Send(manager, Key.Home, ctrl: true);
+        for (int i = 0; i < 5; i++) Send(manager, Key.RightArrow);
+        Send(manager, Key.DownArrow);
+        Send(manager, Key.DownArrow);
+        Check(edit.Cursor == 16, "Vertical movement must recover its column after a short line");
+
+        edit.SetText("");
+        edit.OnCharInput("e");
+        edit.OnCharInput("\u0301");
+        edit.OnCharInput("\U0001F469\u200D\U0001F680");
+        Send(manager, Key.LeftArrow);
+        Check(edit.Cursor == 2, "Left must keep a joined emoji together");
+        Send(manager, Key.Backspace);
+        Check(edit.Buffer == "\U0001F469\u200D\U0001F680", "Backspace must delete the accent with its letter");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "e\u0301\U0001F469\u200D\U0001F680" && edit.Cursor == 2, "Undo must restore the whole grapheme and caret");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "", "Adjacent typed text must undo as a run");
+        Send(manager, Key.Y, ctrl: true);
+        Send(manager, Key.A, ctrl: true);
+        edit.InsertText("replacement");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.GetSelectedText() == "e\u0301\U0001F469\u200D\U0001F680", "Undo must restore a replaced selection");
+
+        manager.Destroy();
+    }
+
+    private static void CheckReadOnlyWrap()
+    {
+        var manager = new UIManager();
+        var reader = new EditBox("edit:reader") { ReadOnly = true, AlwaysEdit = true };
+        manager.Add(reader, announce: false);
+        const string first = "This sentence is longer than the review section target, so it should stay whole when the reader reaches the end of the line.";
+        const string second = "Second sentence. Third sentence.";
+        string original = first + " " + second + "\n\nFinal";
+        reader.SetText(original);
+        Check(reader.GetValue() == first, "A sentence longer than the review target must stay whole");
+        Send(manager, Key.End);
+        Check(reader.Cursor == first.Length + 1 && reader.GetValue() == first,
+            "End must include the wrap separator and keep the caret on the current line");
+        Send(manager, Key.Home);
+        Send(manager, Key.End, shift: true);
+        Check(reader.GetSelectedText() == first + " ", "Shift+End must select through the original wrap separator");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == second, "Down must group short sentences like the Interface review buffer");
+        Send(manager, Key.Home);
+        Check(reader.Cursor == first.Length + 1, "Home must reach the start of the wrapped line");
+        Send(manager, Key.Home, ctrl: true, shift: true);
+        Check(reader.GetSelectedText() == first + " ", "A selection across a wrap must retain the original separator");
+        Send(manager, Key.DownArrow, ctrl: true);
+        Check(reader.GetValue() == "", "Paragraph movement must skip soft breaks and preserve blank lines");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == "Final", "Down must reach the next authored paragraph");
+        Send(manager, Key.A, ctrl: true);
+        Check(reader.GetSelectedText() == original, "Wrap must leave the full selection identical to the original");
+        Send(manager, Key.X, ctrl: true);
+        Check(reader.Buffer == original, "Read-only text must reject cut");
+
+        string firstCjk = new string('\u6587', 76) + "\u3002";
+        string secondCjk = "\u6B21\u306E\u6587\u3002";
+        reader.SetText(firstCjk + secondCjk);
+        Check(reader.GetValue() == firstCjk, "Full-width punctuation must end a sentence without a space");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == secondCjk, "Down must advance to the next sentence after full-width punctuation");
         manager.Destroy();
     }
 

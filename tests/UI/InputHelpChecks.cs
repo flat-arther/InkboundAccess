@@ -430,6 +430,25 @@ public static class InputHelpChecks
             + manager.FocusedWidget?.Id + ", query: " + Query(manager) + ")");
         Press(manager, Key.Escape);
         Check(Query(manager) == "" && manager.ActiveRoot == topics.Root, "Escape clears the topic query before closing Help");
+        Focus(manager, manager.Get("help:guide:interface"));
+        Press(manager, Key.Enter);
+        string firstLine = body.GetValue();
+        Check(manager.FocusedWidget == body && firstLine == "Tab and Shift+Tab move between stops on a screen.",
+            "The actual Help article must wrap at the first complete sentence");
+        var speech = new List<string>();
+        var log = (ManualLogSource)typeof(Plugin).GetField("Log", Any).GetValue(null);
+        void RecordSpeech(object sender, LogEventArgs e)
+        {
+            string message = e.Data.ToString();
+            if (message.StartsWith("Say: ")) speech.Add(message.Substring(5));
+        }
+        log.LogEvent += RecordSpeech;
+        try { Press(manager, Key.End); }
+        finally { log.LogEvent -= RecordSpeech; }
+        Check(body.Cursor == firstLine.Length + 1 && body.Buffer[body.Cursor] == 'D',
+            "End must place the caret at the first character past the soft wrap");
+        Check(speech.SequenceEqual(new[] { "D" }), "End must speak only the character after the soft wrap");
+
         Focus(manager, welcome);
         Check(welcome.Children.Count == 0 && welcome.GetDescription() == "", "Topics have no child rows or repeated reading hint");
         Check(sounds.IsHidden(), "A topic without sounds has no preview stop");

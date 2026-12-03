@@ -69,7 +69,7 @@
   "modsettings.help.SimplifyTreeNavigation": "右キーで展開して子要素へ移動し、左キーで親へ戻って折りたたみます。",
   "modsettings.key.SpeakTreeItemCount": "展開したツリーの子要素数を読み上げ",
   "modsettings.key.TokenSplitLength": "確認セクションの長さ",
-  "modsettings.help.TokenSplitLength": "インターフェース確認セクション1つあたりの目標文字数です。文の途中で区切られることはありません。",
+  "modsettings.help.TokenSplitLength": "インターフェース確認セクションと読み取り専用テキストの1行あたりの目標文字数です。どちらも文の途中で区切りません。",
   "modsettings.characters": "{value}文字",
   "modsettings.search_backspace": "検索の最後の1文字を削除",
   "modsettings.search_cleared": "検索をクリアしました",

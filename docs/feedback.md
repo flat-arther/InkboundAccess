@@ -12,6 +12,7 @@ includes a screenshot and diagnostic data. The game also attaches available play
 state, save and log data; the checkbox controls the additional replay upload.
 
 - Tab/Shift+Tab move between controls. Up/Down navigate lines inside the editor.
+- The editor supports the shared [text editing shortcuts](input.md#text-fields).
 - Enter in the editor inserts a newline; it never submits. Held Enter does not repeat.
 - Enter/Space on the checkbox toggle it through the native handler.
 - Enter/Space on Submit submit through the native button after synchronizing text.

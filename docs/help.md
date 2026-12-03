@@ -32,9 +32,10 @@ Events or repeat it with the tracked-quests binding (O by default).
 | Topic tree | Up/Down | Browse categories and topics |
 | Category | Right/Left | Expand, enter, collapse or return to the parent |
 | Topic | Enter or Tab | Focus the read-only text field for the topic |
-| Text field | Up/Down, Left/Right | Read by line or character |
-| Text field | Ctrl+Left/Right, Home/End, Ctrl+Home/End | Move by word or to the ends of the line or topic |
-| Text field | Shift with text navigation, Ctrl+A, Ctrl+C | Select text or copy the selection |
+| Text field | Up/Down, Left/Right | Read by wrapped line or character |
+| Text field | Ctrl+Left/Right, Ctrl+Up/Down | Move by word or paragraph |
+| Text field | Home/End, Ctrl+Home/End | Move to the ends of the wrapped line or topic. At a soft wrap, End reads the first character of the next line. |
+| Text field | Shift with text navigation, Ctrl+A, Ctrl+C or Ctrl+Insert | Select text or copy the selection |
 | Text field | Shift+Tab | Return to the topic tree |
 | Text field | Tab | Go to the sound previews when available, otherwise return to the topics |
 | Sound previews | Up/Down, then Enter or Space | Choose and play a sound |
@@ -43,6 +44,8 @@ Events or repeat it with the tracked-quests binding (O by default).
 
 Typing in the topic tree searches category and topic titles. The text field and any sound previews follow the
 last topic you focused. A different topic starts the text at the top and supplies its own sounds.
+The [review section length](ui-settings.md) sets the target. The reader keeps complete sentences together,
+including sentences longer than the target. Copy preserves the article's authored line breaks.
 Moving focus to a preview leaves it silent until you activate it. Help also works from the main
 menu. If the game's text isn't available yet, tutorial titles and names use fallbacks and native
 paragraphs are left out. See [Tutorials](tutorials.md).

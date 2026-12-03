@@ -18,6 +18,18 @@ public static class FeedbackChecks
 
     public static string Run()
     {
+        var field = typeof(UIManager).Assembly.GetType("InkboundAccess.Plugin").GetField("Log", Flags);
+        var previous = field.GetValue(null);
+        using (var log = new BepInEx.Logging.ManualLogSource("FeedbackChecks"))
+        {
+            field.SetValue(null, log);
+            try { return CheckEditor(); }
+            finally { field.SetValue(null, previous); }
+        }
+    }
+
+    private static string CheckEditor()
+    {
         var manager = new UIManager();
         var input = new EditBox("feedback:text") { AlwaysEdit = true, Multiline = true, EnterToCommit = false };
         Call("BindNewline", input);
@@ -28,10 +40,11 @@ public static class FeedbackChecks
         Field("_input", input);
         Field("_root", root);
         manager.Add(root, announce: false, focusTarget: input);
-        void Send(Key key, InputPhase phase = InputPhase.Press, bool repeat = false)
+        void Send(Key key, InputPhase phase = InputPhase.Press, bool repeat = false, bool ctrl = false)
         {
             var e = new InputEvent();
-            foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)phase), ("IsRepeat", (object)repeat) })
+            foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)phase),
+                ("IsRepeat", (object)repeat), ("Ctrl", (object)ctrl) })
                 typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(e, new[] { pair.Item2 });
             manager.Dispatch(e);
         }
@@ -44,9 +57,12 @@ public static class FeedbackChecks
             Check(!HasText, "Whitespace feedback accepted");
             input.SetText("First");
             Check(HasText, "Nonempty feedback rejected");
+            int notifications = 0;
+            input.OnTextChange.Subscribe(e => notifications++);
             Send(Key.Enter);
             Flush();
             Check(input.Buffer == "First\n" && submissions == 0, "Enter submitted instead of inserting newline");
+            Check(notifications == 1, "Enter must notify native text synchronization exactly once");
             Send(Key.Enter, repeat: true);
             Send(Key.Enter, InputPhase.Release);
             Flush();
@@ -56,6 +72,11 @@ public static class FeedbackChecks
             input.MaxCharacters = input.Buffer.Length;
             Send(Key.Enter);
             Check(input.Buffer == "First\nSecond", "Newline bypassed character limit");
+            Check(notifications == 2, "Rejected newline must not send a change notification");
+            manager.SetFocus(submit, announce: false);
+            manager.SetFocus(input, announce: false);
+            Send(Key.Z, ctrl: true);
+            Check(input.Buffer == "First\n", "Undo must retain the draft's edit history across focus changes");
             Call("Sync");
             Check(manager.FocusedWidget == input && !root.Destroyed, "Refresh disturbed editor");
             var modal = new Panel("cover") { Layer = 200 };

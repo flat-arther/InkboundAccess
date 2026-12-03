@@ -69,7 +69,7 @@
   "modsettings.help.SimplifyTreeNavigation": "Droite développe et entre dans une branche. Gauche revient au parent et le replie.",
   "modsettings.key.SpeakTreeItemCount": "Annoncer le nombre d'éléments des branches développées",
   "modsettings.key.TokenSplitLength": "Longueur des sections de révision",
-  "modsettings.help.TokenSplitLength": "Nombre cible de caractères par section de révision d'Interface. Les phrases restent entières.",
+  "modsettings.help.TokenSplitLength": "Nombre cible de caractères par section de révision d'Interface et par ligne en lecture seule. Les phrases restent entières.",
   "modsettings.characters": "{value} caractères",
   "modsettings.search_backspace": "Supprimer le dernier caractère de recherche",
   "modsettings.search_cleared": "Recherche effacée",

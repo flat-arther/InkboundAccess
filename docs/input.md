@@ -24,12 +24,30 @@ passage) at the character and Z and Shift+Z the zone at the cursor, or "No zone"
 preview, including predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
 menus retain their own Space activation. See [Movement](movement.md).
 
-Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
-normal typing, selection, clipboard and cursor commands. Up/Down stay editing commands while
-the field is active; use Tab/Shift+Tab to leave it. A newline-only insertion preserves the selection.
-Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors all
-read their character limits from their corresponding native input field; zero means unlimited.
-The same limit applies to typing and paste, including selection replacement.
+## Text fields
+
+| Control | Action |
+| --- | --- |
+| Left / Right, Ctrl+Left / Right | Move by character or word, including across tabs and line breaks |
+| Up / Down, Ctrl+Up / Down | Move by line or, in multiline fields, by paragraph |
+| Home / End, Ctrl+Home / End | Move to either end of the line or of the full text |
+| Shift with navigation, Ctrl+A | Extend a selection or select all |
+| Ctrl+C or Ctrl+Insert | Copy the selection, including in read-only text |
+| Ctrl+X or Shift+Delete | Cut the selection in an editable field |
+| Ctrl+V or Shift+Insert | Paste at the caret or replace the selection in an editable field |
+| Backspace / Delete, Ctrl+Backspace / Delete | Delete a character, a word or the current selection |
+| Ctrl+Z, Ctrl+Y | Undo or redo an edit |
+| Tab / Shift+Tab | Move to the next or previous control |
+
+The read-only Help reader groups complete sentences using the [review section length](ui-settings.md).
+Selections and copied text preserve the article's authored line breaks. Editable fields use
+authored lines. Single-line fields remove line breaks from pasted text. Pasting only line
+breaks preserves the selection. Up/Down stay editing commands while the field is active.
+Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors
+read their character limits from their corresponding native input field. Zero means unlimited.
+The limit applies to typing and paste, including when replacing a selection.
+
+## Gameplay and menus
 
 During the prologue's first fight, End turn is blocked on the first turn until a binding is
 used. Selecting or aiming one doesn't count. Nothing else is blocked. See [Tutorials](tutorials.md).

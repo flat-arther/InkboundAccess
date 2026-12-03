@@ -30,7 +30,8 @@ namespace InkboundAccess.UI
             SimpleTrees = config.Bind("UI navigation", "SimplifyTreeNavigation", false, "Right expands and enters in one step; Left returns and collapses the parent.");
             TreeCounts = config.Bind("UI navigation", "SpeakTreeItemCount", true, "Include child counts in expanded tree rows.");
             ReviewLength = config.Bind("UI navigation", "TokenSplitLength", 75,
-                new ConfigDescription("Target character count for Interface review-buffer sections.", new AcceptableValueRange<int>(20, 1000)));
+                new ConfigDescription("Target character count for Interface review sections and read-only text lines.",
+                    new AcceptableValueRange<int>(20, 1000)));
         }
 
         internal static bool Allows(SpeechElement element, string role)
