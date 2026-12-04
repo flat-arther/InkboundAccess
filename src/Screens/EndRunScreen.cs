@@ -153,7 +153,8 @@ namespace InkboundAccess.Screens
                 summaryLines.Add(Message.Raw(GameText.Of(visual.victoryLabel)));
             if (visual.defeatLabel.gameObject.activeSelf)
                 summaryLines.Add(Message.Raw(GameText.Of(visual.defeatLabel)));
-            string subtitle = GameText.Of(visual.subtitleTextLocEvent);
+            // Native subtitles wrap the sentence before the dynamic boss/stage name for layout.
+            string subtitle = GameText.Of(visual.subtitleTextLocEvent).Replace('\n', ' ');
             if (!string.IsNullOrWhiteSpace(subtitle))
                 summaryLines.Add(Message.Raw(subtitle));
             bool daily = visual.dailyChallengeVictoryScoreContainer.activeSelf || visual.dailyChallengeDefeatScoreContainer.activeSelf;
@@ -205,7 +206,7 @@ namespace InkboundAccess.Screens
                         accolade = GameText.Of(accolade.accoladeLocEvent), explanation = GameText.Of(accolade.explainerLocEvent),
                     })));
                 }
-                else Row(accolades, index.ToString(), GameText.Of(accolade.noRecordLocEvent));
+                else accolades.Description = GameText.Of(accolade.noRecordLocEvent);
             }
             for (int index = 0; index < owners.Count; index++)
             {

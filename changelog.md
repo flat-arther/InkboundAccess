@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
 - Changed the Party tree so Run details appears first, before party members.
 - Changed review buffers to remember your line for each subject when you switch away and return, including through direct shortcuts.
@@ -25,6 +26,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed the run-results summary splitting the journey sentence before the area name.
 - Fixed hazard sounds starting during turn setup. They now wait until the player turn is ready for actions.
 - Fixed Alt+Up/Down switching from the selected enemy to an aura after loading combat. Review keys stay in the selected buffer; scanner and cursor actions select their own buffers immediately.
 - Fixed I, Alt+I and automatic readouts moving focus or resetting the selected review buffer and line.
