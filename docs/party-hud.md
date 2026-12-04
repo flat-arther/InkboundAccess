@@ -10,8 +10,8 @@ Actions run on initial key-down, including Enter/Space and Escape where bound. H
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 `Screens/PartyHud.cs` adds a Party tree immediately after Equipment in Game View. It combines
-the native party panel's current information with teammate build inspection. Members appear with
-the local player first and other members alphabetically, followed by Invite players and Cancel
+the native party panel's current information with teammate build inspection. Run details appears
+first, followed by the local player and other members alphabetically, then Invite players and Cancel
 matchmaking when their native controls are visible. The combined tree needs no separate Party
 Details button. Native run-results Party Details remains a separate end-run view.
 
@@ -31,8 +31,8 @@ Missing world characters expose their
 name and an unavailable-information tooltip rather than retained run stats.
 
 Your own entry expands into [Tracked quests](objectives.md), then Vestige sets. Tracked quests
-contains individual quest leaves. Run details is a shared top-level branch after the members,
-before invitation controls, with one read-only row per entry in the
+contains individual quest leaves. Run details is the first shared top-level branch, before members
+and invitation controls, with one read-only row per entry in the
 [Run details buffer](buffers.md), in the same order and with the same complete readout. Both
 views use the same live data, including location/room, encounters, difficulty/challenge information,
 modifiers and keys when applicable. Personal Kwillings/Glyphs belong to the Player buffer

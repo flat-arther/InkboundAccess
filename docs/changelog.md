@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed the Party tree so Run details appears first, before party members.
 - Changed review buffers to remember your line for each subject when you switch away and return, including through direct shortcuts.
 - Changed background processing so menus, event logging and positional sounds require less work each frame.
 - Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.

@@ -33,12 +33,16 @@ try {
             }
         }
     }
-    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $locale = @{}
+    Get-ChildItem (Join-Path $root 'assets\locale\en-US') -Filter '*.json' | ForEach-Object {
+        $table = Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json
+        foreach ($property in $table.PSObject.Properties) { $locale[$property.Name] = $property.Value }
+    }
     foreach ($file in @('Screens/PartyHud', 'Screens/PartyMenus', 'Screens/PartyInvites', 'Screens/LivePartyBuild', 'Screens/TrackedQuests', 'Screens/QuestProgress')) {
         $source = Get-Content -Raw -LiteralPath (Join-Path $root "src/$file.cs")
         foreach ($match in [regex]::Matches($source, '"((?:party|hud|buffers|endrun|swap|icon|value|action|logbook|quests)\.[a-z_]+)"')) {
             $key = $match.Groups[1].Value
-            if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization key: $key" }
+            if (!$locale.ContainsKey($key)) { throw "Missing localization key: $key" }
             $checks++
         }
     }

@@ -135,7 +135,10 @@ namespace InkboundAccess.Screens
                 manager.Batch(() =>
                 {
                     var keep = new HashSet<string>();
-                    int index = 0;
+                    var runDetails = RefreshRunDetails();
+                    keep.Add(runDetails.Id);
+                    if (_tree.GetChildIndex(runDetails) != 0) _tree.ReorderChild(runDetails, 0);
+                    int index = 1;
                     foreach (var member in Members.OrderBy(m => Resolve(MemberKey(m)) == Player ? 0 : 1).ThenBy(m => m.characterDisplayName, StringComparer.InvariantCultureIgnoreCase))
                     {
                         string key = MemberKey(member);
@@ -164,9 +167,6 @@ namespace InkboundAccess.Screens
                             });
                         }
                     }
-                    var runDetails = RefreshRunDetails();
-                    keep.Add(runDetails.Id);
-                    if (_tree.GetChildIndex(runDetails) != index) _tree.ReorderChild(runDetails, index);
                     foreach (bool cancel in new[] { false, true })
                     {
                         var row = LivePartyBuild.Row(_tree, cancel ? "cancel-search" : InviteActionKey, () => UtilityLabel(cancel));
