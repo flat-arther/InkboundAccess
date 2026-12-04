@@ -81,7 +81,12 @@ namespace InkboundAccess.Combat
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
-        private static void Activated() { _announcedAbility = null; _previewRequested = null; _immuneAim = null; Invalidate(); }
+        private static void Activated()
+        {
+            _announcedAbility = null; _previewRequested = null; _immuneAim = null; Invalidate();
+            try { if (NavigationCursor.Aiming) NavigationCursor.FocusForReview(); }
+            catch (Exception error) { Plugin.Log.LogError("[buffers:binding-activated] " + error); }
+        }
 
         private sealed class AimStamp
         {

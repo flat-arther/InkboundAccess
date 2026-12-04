@@ -3,7 +3,11 @@
 param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Inkbound')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$locale = Get-Content (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\assets\locale\en-US\ui.json') -Raw | ConvertFrom-Json
+$locale = @{}
+Get-ChildItem (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\assets\locale\en-US') -Filter '*.json' | ForEach-Object {
+    $table = Get-Content $_.FullName -Raw | ConvertFrom-Json
+    foreach ($property in $table.PSObject.Properties) { $locale[$property.Name] = $property.Value }
+}
 $catalog = @(Import-Csv (Join-Path $root 'docs\binding-artwork-descriptions.csv'))
 if ($catalog.Count -ne 176) { throw 'Expected 176 reviewed binding artwork descriptions.' }
 foreach ($entry in $catalog) {

@@ -8,6 +8,10 @@ VSync frame pacing. No live dev server was available and no game was launched. T
 mod reference to `vSyncCount` or `targetFrameRate`. That rules out a direct setting override,
 not a contribution to CPU work, allocation pressure or missed frame deadlines.
 
+A subsequent review-buffer change on the same date removed its periodic context reads and forced
+context checks on review keys. Selection now follows scanner/cursor actions and UI focus events;
+see [Review buffers](buffers.md). The buffer timing findings below describe the earlier code.
+
 ### Audit findings
 
 - `Core/Ticker` dispatches gameplay work in Update and deferred UI work in LateUpdate.

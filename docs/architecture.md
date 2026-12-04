@@ -77,12 +77,12 @@
   - `Buffers/`: live read-only review sources, selection and global Alt navigation, owned by each
     UI manager. Typed source slots keep Player/Scanner/Navigation cursor first and Run details/Chat/Events
     last, with fixed Alt number-row selection independent of availability. Other sources include
-    Interface, focused items and individual hazards. The ticker handles silent cursor-context selection;
+    Interface, focused items and individual hazards. Scanner/cursor actions and UI focus events select sources;
     see [review buffers](buffers.md).
     `ReviewBuffer` exposes a zero-based default position (negative indices count from the end),
-    optional position memory and optional stable line keys. `BufferCollection` owns per-key
+    position memory by default and optional stable line keys. `BufferCollection` owns per-key
     positions across source reconstruction and focus changes. Chat/Events opt into last-entry
-    defaults and stable-ID memory; other sources retain first-entry defaults.
+    defaults and stable-ID memory; other sources start at the first entry and remember their positions too.
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
     `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`

@@ -194,6 +194,7 @@ namespace InkboundAccess.Exploration
                         bool polar = PolarMode;
                         if (polar) StepPolar(direction, step);
                         else StepGrid(direction, step == CursorStep.Fine);
+                        FocusForReview();
                         NextCursorStep[direction] = Time.unscaledTime + (polar ? .2f : .125f);
                     },
                 });
@@ -231,6 +232,7 @@ namespace InkboundAccess.Exploration
             {
                 Place(PlayerPosition);
                 Anchor.Reset();
+                FocusForReview();
             });
             Bind("ListenerToggle", Key.C, () =>
             {
@@ -322,8 +324,16 @@ namespace InkboundAccess.Exploration
         {
             _announcement = text;
             if (!Active || string.IsNullOrWhiteSpace(text)) return;
-            _widget.Focus(announce: false);
             _widget.Announce();
+        }
+
+        internal static void FocusForReview()
+        {
+            if (!Active) return;
+            bool focused = _widget.IsFocused;
+            _widget.Focus(announce: false);
+            // A focus change already selects the subject through the manager's focus event.
+            if (focused) UIManager.Instance.ReviewBuffers?.SelectNavigation();
         }
 
         private static void ClearMotion()
@@ -558,6 +568,7 @@ namespace InkboundAccess.Exploration
             {
                 Anchor.Place(target.Id);
             }
+            FocusForReview();
             BindingPreview.RequestRead(scannerReadout, scannerIndex, scannerReadout == null ? (int?)null : target.Id);
         }
 
@@ -742,6 +753,7 @@ namespace InkboundAccess.Exploration
         private static void ReadPosition()
         {
             _objects = null;
+            FocusForReview();
             var item = Hit();
             Announce(Message.Join("\n", Message.Raw(BindingPreview.PositionText()),
                 Message.Raw(item == null ? Loc.T("preview.empty") : item.SpokenName),

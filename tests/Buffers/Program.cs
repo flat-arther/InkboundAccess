@@ -53,7 +53,7 @@ internal static class Program
         Check(buffers.Run(BufferCommand.Previous).Label == "One", "Reverse wrap skips empty buffers");
         buffers.Run(BufferCommand.NextLine);
         buffers.Run(BufferCommand.Next);
-        Check(buffers.Run(BufferCommand.Next).Text == "First", "Reentry resets line");
+        Check(buffers.Run(BufferCommand.Next).Text == "Second", "Reentry restores each subject's line");
         extra.Clear();
         read = buffers.Run(BufferCommand.NextLine);
         Check(read.Label == "Interface" && read.IncludeLabel && read.Text == "Volume", "Vanished source falls back");
@@ -161,14 +161,48 @@ internal static class Program
         scanner.Add(Named("Scanner"));
         Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Appearing Scanner occupies its fixed shortcut");
         shortcuts.Run(BufferCommand.NextLine);
-        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Direct selection restarts first line");
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner second", "Direct selection restores its line");
         scanner.Clear(); player.Clear(); cursor.Clear();
         Check(shortcuts.SelectShortcut(0) == null && shortcuts.SelectShortcut(1) == null && shortcuts.SelectShortcut(2) == null,
             "All absent fixed sources remain absent while other buffers are active");
         CheckPositions();
+        CheckSelectionEvents();
         CheckSelectiveReading();
         CheckSourceDiscovery();
         Console.WriteLine($"{_checks} buffer checks passed");
+    }
+
+    private static void CheckSelectionEvents()
+    {
+        var review = new BufferCollection();
+        string enemy = "enemy1";
+        bool aura = false;
+        string hp = "450 HP";
+        review.Register(() => new[] { new ReviewBuffer(enemy, enemy, () => new[] { enemy, hp, "Attack" }) },
+            2, BufferSlot.Scanner);
+        review.Register(() => aura ? new[] { new ReviewBuffer("aura", "Aura", () => new[] { "Circle", "3 damage" }) }
+            : Array.Empty<ReviewBuffer>(), 3, BufferSlot.NavigationCursor);
+        review.AutoSelect(enemy); // The scanner selection event.
+        aura = true; // Authoritative background content becomes available after selection.
+        Check(review.HasAny() && review.HasShortcut(2), "New cursor content becomes available independently of selection");
+        var read = review.Run(BufferCommand.NextLine);
+        Check(read.Label == "enemy1" && read.Text == "450 HP" && !read.IncludeLabel,
+            "First line gesture stays on the scanner when a stationary cursor's aura appears");
+        hp = "400 HP";
+        Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "Selected contents remain live without a selection event");
+        review.AutoSelect("aura"); // The player intentionally uses the cursor.
+        Check(review.Run(BufferCommand.NextLine).Text == "3 damage", "Intentional navigation selects cursor content");
+        review.AutoSelect(enemy);
+        Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "Returning to the same enemy restores its line");
+        enemy = "enemy2";
+        review.AutoSelect(enemy);
+        Check(review.Run(BufferCommand.CurrentLine).Text == "enemy2", "A new scanner subject starts at its first line");
+        review.SelectShortcut(2);
+        Check(review.Run(BufferCommand.CurrentLine).Text == "3 damage", "Manual cursor selection restores its independent position");
+        aura = false;
+        read = review.Run(BufferCommand.NextLine);
+        Check(read.IncludeLabel && read.Label == "enemy2" && read.Text == "enemy2",
+            "A disappeared selection announces fallback without skipping its starting entry");
     }
 
     private static void CheckSourceDiscovery()
@@ -342,7 +376,7 @@ internal static class Program
 
         var defaults = new BufferCollection();
         defaults.Register(() => new[] { new ReviewBuffer("custom", "Custom", () => new[] { "First", "Middle", "Last" },
-            defaultPosition: 1) }, 1, BufferSlot.Chat);
+            defaultPosition: 1, rememberPosition: false) }, 1, BufferSlot.Chat);
         Check(defaults.SelectShortcut(10).Text == "Middle", "Shared default position supports an arbitrary line");
         defaults.Run(BufferCommand.NextLine);
         Check(defaults.SelectShortcut(10).Text == "Middle", "Unremembered buffers return to their configured default");

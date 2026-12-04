@@ -48,7 +48,6 @@ namespace InkboundAccess
             Run(Screens.StartupNotice.Tick, "startup-notice");
             Run(Screens.ModTutorialScreen.Tick, "tutorial");
             Run(Events.GameEventLog.Tick, "events-log");
-            Run(() => manager.ReviewBuffers?.Tick(), "review-buffers");
             // End this frame's completions, then open the next frame: work deferred during frame N runs at the
             // end of frame N + 1.
             Run(manager.EndTick, "ui");

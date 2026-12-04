@@ -21,7 +21,7 @@ namespace InkboundAccess.Buffers
         internal static EntityHandle Player => NavigationCursor.Player;
         internal static string Context => World.GetWorldGenerationDBRo().GetStageGuid() + ":" + Player.Handle + ":";
         internal static string ScannerKey(int id) => Context + "scanner:" + id;
-        internal static string NavKey(int id) => Context + "nav:" + id;
+        internal static string NavKey(ScanItem item) => Context + "nav:" + (item.HazardKey ?? item.Id.ToString());
 
         private sealed class ReadContext
         {
@@ -139,13 +139,13 @@ namespace InkboundAccess.Buffers
             if (!Available || !NavigationCursor.InitializedForWorld) yield break;
             var item = NavigationSubject();
             if (item == null) yield break;
-            int id = item.Id;
+            string key = NavKey(item);
             string context = Context;
-            yield return new ReviewBuffer(NavKey(id), Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
+            yield return new ReviewBuffer(key, Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || !NavigationCursor.InitializedForWorld) return Array.Empty<string>();
                 var current = NavigationSubject();
-                return current?.Id == id ? ObjectLines(current, true) : Array.Empty<string>();
+                return current != null && NavKey(current) == key ? ObjectLines(current, true) : Array.Empty<string>();
             });
         }
 

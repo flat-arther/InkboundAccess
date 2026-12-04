@@ -17,7 +17,7 @@ namespace InkboundAccess.Buffers
         // Optional line keys preserve identity through filtering/eviction. Blank keys are
         // placeholders and do not replace a remembered position.
         public ReviewBuffer(string key, string label, Func<IReadOnlyList<string>> getLines,
-            int defaultPosition = 0, bool rememberPosition = false, Func<IReadOnlyList<string>> getLineKeys = null)
+            int defaultPosition = 0, bool rememberPosition = true, Func<IReadOnlyList<string>> getLineKeys = null)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException(nameof(key));
             Key = key;

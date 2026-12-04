@@ -97,7 +97,11 @@ namespace InkboundAccess.Exploration
                 Action = e =>
                 {
                     e.Prevent();
-                    try { action(); }
+                    try
+                    {
+                        action();
+                        UIManager.Instance.ReviewBuffers?.SelectScanner();
+                    }
                     catch (Exception error)
                     {
                         Plugin.Log.LogError($"[scanner:{id}] {error}");

@@ -17,11 +17,14 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed review buffers to remember your line for each subject when you switch away and return, including through direct shortcuts.
 - Changed background processing so menus, event logging and positional sounds require less work each frame.
 - Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ### Fixed
 
+- Fixed Alt+Up/Down switching from the selected enemy to an aura after loading combat. Review keys stay in the selected buffer; scanner and cursor actions select their own buffers immediately.
+- Fixed I, Alt+I and automatic readouts moving focus or resetting the selected review buffer and line.
 - Fixed word movement, selection, and deletion across line breaks and tabs, and aligned common punctuation stops with Windows. End speaks the character at the wrap boundary in Help, and copying preserves the original line breaks.
 - Fixed copying with no selection so it leaves the clipboard alone. Paste announces the text that fits, and newlines in Feedback synchronize with the form immediately.
 

@@ -16,8 +16,8 @@ Each operation keeps its own consistent snapshot; no availability or text snapsh
 into the next operation. Filtering, empty/failing-source fallback, duplicate-key ownership and
 remembered line identities use the same shared navigation rules.
 
-Navigation-subject discovery is shared within a synchronous buffer read. Automatic context
-updates, focus selection and explicit review gestures use `GameBufferSources.BeginRead()`;
+Navigation-subject discovery is shared within a synchronous buffer read. Selection events,
+focus selection and explicit review gestures use `GameBufferSources.BeginRead()`;
 nested readers share the outer scope. The scope retains copied `ScanItem` facts only and
 ends before speech delivery. It never spans a yield or game action. Cursor position/revision,
 world/player context and frame changes invalidate the subject; the next operation recollects
@@ -72,9 +72,11 @@ are filtered or evicted, even when a ping's live location text changes. If the s
 itself disappears, the saved line index is clamped to the retained history. Empty-history
 placeholders remain readable without replacing your saved position.
 
-Other buffers keep their existing first-entry behavior. Each source can set a default position
-and opt into position memory through the shared buffer system; remembering is not hard-coded
-to Chat or Events. Memory clears when the UI manager shuts down or its collection is reset.
+Other buffers start at the first entry on first use and remember their line independently for
+each subject. Switching away and returning, including through a direct shortcut, restores that
+subject's position. A subject with no saved position starts at its default entry. Each source can
+override its default position or opt out of memory. Memory clears when the UI manager shuts down
+or its collection is reset.
 
 ## Sources and cycle order
 
@@ -248,12 +250,24 @@ and keeps Game View as the bottom root. `Collection.Register(collect, priority)`
 automatic selection. Keys must be unique and stable for each subject. Collection isolates failing
 sources and logs errors. Callbacks run synchronously on Unity's thread via UI dispatch.
 
-The ticker silently updates preference when scanner selection or the settled navigation cursor's
-object changes. Scanner selection prefers Scanner; navigation-object changes prefer Navigation
-cursor. Menu focus prefers Interface. Otherwise the default priority is Interface, Scanner,
-Navigation cursor, Hazards, Player, Run details. Manual buffer cycling is retained while those
-subjects stay unchanged. Collection/read callbacks resolve current state on Unity's thread without
-retaining pooled callback components. Gameplay sources detach outside World.
+Selection is event-driven. Scanner actions select Scanner immediately, including reselecting the
+same object or using scanner-follow mode. Deliberate cursor steps, scanner jumps, cursor reset,
+explicit cursor inspection with K, and native binding activation select Navigation cursor.
+UI focus changes select the focused control's preferred source; equivalent focus restoration
+preserves the selected buffer and line. Incoming-damage readouts (I/Alt+I), automatic forecasts,
+position/preview delivery and other status announcements do not move focus or select a buffer.
+
+There is no buffer-selection ticker or context check before line review. Alt+Up/Down, Home/End
+and sharing read the selected buffer's live contents. Newly available hazards, changed native
+values and background readouts cannot take over a valid manual selection. Navigation hazards use
+their stable hazard keys rather than the scanner's synthetic numeric IDs.
+
+Availability is resolved live, without cached flags or a separate availability poll. If the selected
+source disappears or becomes empty, the next review gesture enters an available fallback and
+announces its name and starting or remembered entry without advancing it. The fallback priority
+is focused items, Interface, Scanner, Navigation cursor, Hazards, Player, Run details, Chat, Events.
+Collection/read callbacks resolve current state on Unity's thread without retaining pooled callback
+components. Gameplay sources detach outside World.
 
 ## Verification
 

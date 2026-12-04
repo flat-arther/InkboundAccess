@@ -21,8 +21,13 @@ internal static class PreviewChecks
         { Id = id, Name = "Inkling " + id, Result = result };
     public static void Main()
     {
-        using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
+        var locale = new Dictionary<string, string>();
+        foreach (var path in Directory.GetFiles("assets/locale/en-US", "*.json"))
+        {
+            using var part = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var property in part.RootElement.EnumerateObject()) locale[property.Name] = property.Value.GetString();
+        }
+        Message.LocalizationResolver = (table, key) => locale[key];
         Equal("", Message.Raw(null).Resolve());
         Equal("24 damage", Message.Join("\n", Message.Raw(null), Message.Raw("24 damage")).Resolve());
         var hazardTargets = new List<PreviewReadout.Target>
