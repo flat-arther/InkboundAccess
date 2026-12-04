@@ -40,8 +40,9 @@ public static class SettingsChecks
         var logField = typeof(Plugin).GetField("Log", Static);
         logField.SetValue(null, new ManualLogSource("SettingsChecks"));
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Static).GetValue(null);
-        var locale = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json")));
-        tables["ui"] = locale.ToDictionary(p => p.Key, p => (string)p.Value);
+        tables["ui"] = Directory.GetFiles(Path.Combine(repository, "assets/locale/en-US"), "*.json")
+            .SelectMany(file => (Dictionary<string, object>)Json.Parse(File.ReadAllText(file)))
+            .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
         string prefix = Path.Combine(repository, "tests/UI/bin/settings-" + Guid.NewGuid().ToString("N"));
         var config = new ConfigFile(prefix + ".cfg", false);

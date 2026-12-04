@@ -1,5 +1,9 @@
 # Review buffers
 
+Shift+F4 sends the current entry's text to Party chat without advancing the buffer or moving
+focus. Shift+F3 sends the focused control's label, value and description instead, regardless
+of which buffer is selected. See [Chat](chat.md).
+
 Ported from `D:\games\Dos2Access`'s `Client/Buffers/` Lua system. Buffers are named,
 read-only lists reviewed without changing accessible focus, selecting equipment or issuing game
 commands. Collection happens again on each review key, and the selected source supplies fresh lines.

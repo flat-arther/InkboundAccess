@@ -1,5 +1,11 @@
 # Chat
 
+Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
+Party uses a page turn and two warm descending drops. Your own messages also play the cue,
+including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. F12 > Audio cues >
+Chat has separate volume sliders with previews; zero mutes that channel's cue. Sounds are
+independent of chat history filters and speech output choices and follow master mod audio volume.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
@@ -11,6 +17,8 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | --- | --- |
 | Backslash (`\`) in gameplay, Equipment or Party | Open chat using the current send channel (`OpenChat`) |
 | Shift+Backslash | Open chat set to Party before the first focus announcement (`OpenPartyChat`) |
+| Shift+F3 anywhere | Send the focused control's label, value and description to Party |
+| Shift+F4 anywhere | Send the current review buffer entry to Party |
 | Enter in Message | Commit/send through the native handler; clear the field and keep editing |
 | Tab / Shift+Tab | Move between Message, Channel, History and Filters |
 | Enter / Space on Channel | Open the Local/Party dropdown; arrows browse, Enter selects, Escape cancels |
@@ -22,6 +30,12 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 
 Both opening actions are remappable through `InputBindings.json`. Openings land directly in
 the Message field, whose label names the authoritative send channel, for example Message Party.
+The fixed sharing shortcuts send directly without opening Chat, changing the selected channel,
+clearing a draft or moving focus. Shift+F3 omits role, state, position and extra review details.
+Shift+F4 sends only the selected entry's text, without a buffer title, and keeps its review position.
+Sharing requires an available native chat connection and a current party. It also works from
+Logbook, Settings, Pause and other covering screens: native chat panel visibility and editor
+locks do not gate these direct sends.
 The field supports the shared [text editing shortcuts](input.md#text-fields).
 The send channel and history filters are independent. Local targets the current server instance;
 Party targets the native party channel. Native localized channel slash shortcuts remain supported.

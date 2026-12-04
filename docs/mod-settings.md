@@ -1,5 +1,10 @@
 # Mod settings
 
+Audio cues > Chat provides independent Local and Party player-message volumes, including
+your own messages. Adjusting a slider previews its paper-and-ink cue; zero mutes it. Reset
+settings restores both volumes to 100%. Master mod volume also applies. These volumes are
+independent of Announcements > Chat speech/history choices.
+
 F12 opens Mod Settings over the current accessible UI, in menus or gameplay. Pressing it again
 does not create another panel. F12 executes on initial key-down, without waiting for release.
 Binding and sonar category subtrees are assembled before attachment to avoid repeatedly validating

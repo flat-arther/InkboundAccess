@@ -4,9 +4,9 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 36 definitions and 36 distinct WAV files: four wall tones, fourteen hazard cues,
+It contains 38 definitions and 38 distinct WAV files: four wall tones, fourteen hazard cues,
 two cursor object-boundary cues, three binding-range cues, twelve object/sonar cues, including General/tracking.wav, and
-`ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
+two paper-and-ink chat cues, and `ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
 played at -9 dB. `UIManager` plays it for every container navigation wrap
 (menus, lists, tab strips, tables and type-to-find results); the scanner plays it when item,
 category, subcategory or direct-review cycling wraps. The F12 glossary describes their actual
@@ -16,6 +16,18 @@ to a removed cue falls back to its category's default, as reflected in its dropd
 See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an inside bed and
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
 instances. Outside tones use Grimdark's directional sizzle bank at its original pitch.
+
+`ui/chat-local.wav` is a 0.40-second page flick with one bright ink drop; `ui/chat-party.wav` is a
+0.46-second paper sweep with two warm descending drops. Both are original procedural cues,
+rebuilt deterministically with `python scripts/generate-chat-audio.py`: mono 44.1 kHz 16-bit PCM,
+RMS -25 dBFS, rounded attacks and faded tails. No third-party recordings are used.
+The paper layer uses quiet, darker filtered noise with slow swells to keep it behind the ink drops.
+Player chat, including your own native send echo and shared focus/buffer text, plays the matching channel cue.
+NPC, system, ping and gameplay messages do not.
+Both cues use the shared `ui` tag; deployment removes their former `chat/` copies.
+F12 > Audio cues > Chat provides independent Local and Party volume sliders with previews;
+zero mutes a cue. Chat speech/history preferences
+are independent, and master mod audio volume still applies.
 Inside guidance uses directional exit pulses.
 All fourteen hazard cues, including the friendly aura chimes, share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
 the outside bank and `inside_low/` Grimdark's decorrelated bed pair.

@@ -8,6 +8,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Shift+F2 to read the current focus path, Shift+F3 to send the focused control's label, value and description to Party chat, and Shift+F4 to send the current review buffer entry. Sharing works from menus, including Logbook, Settings and Pause, while chat is connected.
+- Added distinct soft paper-and-ink sounds for Local and Party player messages, including your own, with separate volume sliders and previews in F12 under Audio cues > Chat. NPC, system, ping and gameplay messages do not play these sounds.
 - Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
 - Added player reference articles to F11 Help, including an Audio category with playable wall tone, sonar, and hazard examples.
 - Added undo, redo, cut, and Windows clipboard shortcuts to editable text fields. Ctrl+Up and Ctrl+Down move by paragraph in multiline fields.

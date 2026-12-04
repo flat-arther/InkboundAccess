@@ -92,6 +92,9 @@ namespace InkboundAccess.UI
         public UIManager()
         {
             Instance = this;
+            BindGesture(new InputBinding { Id = "UI.ReadPath", Key = Key.F2, Shift = true,
+                Phase = InputPhase.Press, AllowRepeat = false, Description = "input.read_focus_path",
+                Action = e => { e.Prevent(); ReadPath(); } });
             TypeToFind = new TypeToFind(this);
             Bind(new InputBinding { Id = "Search.Clear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "modsettings.search_clear", When = e => TypeToFind.HasQuery,

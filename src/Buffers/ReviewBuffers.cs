@@ -73,6 +73,30 @@ namespace InkboundAccess.Buffers
             Bind(BufferCommand.FirstLine, Key.Home, "buffers.first_line");
             Bind(BufferCommand.LastLine, Key.End, "buffers.last_line");
             for (int i = 0; i < ShortcutKeys.Length; i++) BindShortcut(i);
+            manager.BindGesture(new InputBinding {
+                Id = "Buffers.ShareFocus", Key = Key.F3, Shift = true, AllowRepeat = false,
+                Description = "chat.share_focus", Action = e => {
+                    e.Prevent();
+                    var info = _manager.FocusedWidget?.GetInfo();
+                    if (info == null) return;
+                    ChatScreen.SendPartyText(Message.Join("\n", Message.Raw(info.Label),
+                        Message.Raw(info.Value), Message.Raw(info.Description)).Resolve());
+                },
+            });
+            manager.BindGesture(new InputBinding {
+                Id = "Buffers.ShareEntry", Key = Key.F4, Shift = true, AllowRepeat = false,
+                Description = "chat.share_buffer", Action = e => {
+                    e.Prevent();
+                    BufferReadout readout;
+                    using (GameBufferSources.BeginRead())
+                    {
+                        Tick(force: true);
+                        readout = Collection.Run(BufferCommand.CurrentLine);
+                    }
+                    if (readout == null) ScreenReader.Say(Loc.T("buffers.none"));
+                    else ChatScreen.SendPartyText(readout.Text);
+                },
+            });
         }
 
         private void BindShortcut(int shortcut)
@@ -182,6 +206,8 @@ namespace InkboundAccess.Buffers
         public void Dispose()
         {
             _focusSubscription.Dispose();
+            _manager.UnbindGesture("Buffers.ShareFocus");
+            _manager.UnbindGesture("Buffers.ShareEntry");
             foreach (BufferCommand command in Enum.GetValues(typeof(BufferCommand))) _manager.UnbindGesture("Buffers." + command);
             for (int i = 0; i < ShortcutKeys.Length; i++) _manager.UnbindGesture("Buffers.Select" + i);
             Collection.Reset();

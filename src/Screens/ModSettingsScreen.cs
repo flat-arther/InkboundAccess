@@ -67,6 +67,9 @@ namespace InkboundAccess.Screens
             Exposed.Clear();
             var audio = Group(_tree, "audio");
             AddEntry(audio, _master);
+            var chatAudio = Group(audio, "chat_audio");
+            AddEntry(chatAudio, ChatScreen.LocalSoundVolume);
+            AddEntry(chatAudio, ChatScreen.PartySoundVolume);
             Section(Group(audio, "walls"), "Wall tones");
             Section(Group(audio, "hazards"), "Hazard audio");
             var sonar = Group(audio, "sonar");
@@ -220,6 +223,11 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
+            if (section == "Chat audio")
+            {
+                Preview(key == "ChatLocalVolume" ? "ChatLocal" : "ChatParty", number.Value);
+                return;
+            }
             if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "OutsideGuidanceVolume"
                 && key != "InsideGuidanceVolume") return;
             string cue = key == "BedVolume" ? "HazardBedLeft" : key == "InsideGuidanceVolume" ? "HazardExitPointer" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"

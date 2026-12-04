@@ -15,9 +15,16 @@ namespace InkboundAccess.Screens
         private static readonly Dictionary<Category, ConfigEntry<ChatOutput>> Outputs = new Dictionary<Category, ConfigEntry<ChatOutput>>();
         private static readonly HashSet<Category> HiddenCategories = new HashSet<Category>();
         internal static IEnumerable<ConfigEntry<ChatOutput>> OutputSettings => Outputs.Values;
+        internal static ConfigEntry<float> LocalSoundVolume, PartySoundVolume;
 
         internal static void InitializeSettings(ConfigFile config)
         {
+            LocalSoundVolume = config.Bind("Chat audio", "ChatLocalVolume", 1f,
+                new ConfigDescription("Local player-message cue volume, including your own messages. Zero mutes the cue.",
+                    new AcceptableValueRange<float>(0, 1)));
+            PartySoundVolume = config.Bind("Chat audio", "ChatPartyVolume", 1f,
+                new ConfigDescription("Party player-message cue volume, including your own messages. Zero mutes the cue.",
+                    new AcceptableValueRange<float>(0, 1)));
             foreach (Category category in Enum.GetValues(typeof(Category)))
             {
                 var setting = config.Bind("Chat announcements", category.ToString(), DefaultOutput(category),

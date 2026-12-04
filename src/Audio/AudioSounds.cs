@@ -44,6 +44,8 @@ namespace InkboundAccess.Audio
             new SoundDefinition("Unknown", "interactables", "unknown.wav", "AudioUnknownName", "AudioUnknownDesc", 0f),
             // Generated digital click when menu or scanner navigation wraps past an end.
             new SoundDefinition("NavigationWrap", "ui", "wrap-click.wav", "AudioNavigationWrapName", "AudioNavigationWrapDesc", -9f),
+            new SoundDefinition("ChatLocal", "ui", "chat-local.wav", "chat.audio.local_name", "chat.audio.local_desc"),
+            new SoundDefinition("ChatParty", "ui", "chat-party.wav", "chat.audio.party_name", "chat.audio.party_desc"),
         };
     }
 }

@@ -26,6 +26,11 @@ menus retain their own Space activation. See [Movement](movement.md).
 
 ## Text fields
 
+Shift+F2 reads the current focus path from the root to the focused control, using the usual
+focus announcements. Shift+F3 sends the focused control's label, value and description to
+Party chat. Shift+F4 sends the current review buffer entry to Party chat. These fixed global
+shortcuts also work inside menus and text fields; sharing leaves focus and the chat draft intact.
+
 | Control | Action |
 | --- | --- |
 | Left / Right, Ctrl+Left / Right | Move by character or word, including across tabs and line breaks |

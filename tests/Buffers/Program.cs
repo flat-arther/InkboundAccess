@@ -23,6 +23,10 @@ internal static class Program
         using var source = buffers.Register(() => live, 1);
         buffers.AutoSelect();
         Check(buffers.Run(BufferCommand.NextLine).Text == "50", "Silent selection starts on first line");
+        Check(buffers.Run(BufferCommand.CurrentLine).Text == "50", "Sharing reads current entry without advancing");
+        lines = new[] { "Volume", "60", "Master volume" };
+        Check(buffers.Run(BufferCommand.CurrentLine).Text == "60", "Current entry reads refreshed text at the same position");
+        lines = new[] { "Volume", "50", "Master volume" };
         Check(buffers.Run(BufferCommand.NextLine).Text == "Master volume", "Next line");
         Check(buffers.Run(BufferCommand.NextLine).Text == "Master volume", "Last line clamps");
         Check(buffers.Run(BufferCommand.FirstLine).Text == "Volume", "Home");

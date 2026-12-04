@@ -196,6 +196,16 @@ public static class ChatChecks
 
     public static string Run()
     {
+        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "System" })
+        {
+            string expected = category == "Local" ? "ChatLocal" : category == "Party" ? "ChatParty" : null;
+            foreach (string sender in new[] { "local-player", "other-player" })
+                Check((string)Call("PlayerMessageCue", new ChatUIEntry { fromPlayerId = sender }, Category(category)) == expected,
+                    "Player cue routing includes own echo and excludes other message types: " + category);
+            foreach (string sender in new[] { null, "", "FROM_NPC" })
+                Check(Call("PlayerMessageCue", new ChatUIEntry { fromPlayerId = sender }, Category(category)) == null,
+                    "Non-player entry must not play a chat cue: " + category);
+        }
         Message.LocalizationResolver = (table, key) => key == "chat.player_message" ? "{channel}, {sender}: {text}"
             : key == "chat.npc_message" ? "{sender}: {text}"
             : key == "chat.party_you_joined" ? "You joined {party}."
@@ -277,9 +287,15 @@ public static class ChatChecks
         }
         config[new ConfigDefinition("Chat announcements", "Local")].BoxedValue = Mode("HistoryOnly");
         config[new ConfigDefinition("Chat announcements", "System")].BoxedValue = Mode("Disabled");
+        config[new ConfigDefinition("Chat audio", "ChatLocalVolume")].BoxedValue = 0f;
+        config[new ConfigDefinition("Chat audio", "ChatPartyVolume")].BoxedValue = .35f;
         config.Save();
         var loaded = new ConfigFile(configPath, true);
         Call("InitializeSettings", loaded);
+        Check((float)loaded[new ConfigDefinition("Chat audio", "ChatLocalVolume")].BoxedValue == 0f,
+            "Local cue mute survives restart");
+        Check((float)loaded[new ConfigDefinition("Chat audio", "ChatPartyVolume")].BoxedValue == .35f,
+            "Party cue volume is saved independently");
         Check(!(bool)Call("Spoken", Category("Local")) && (bool)Call("Visible", Category("Local")), "History-only survives restart");
         Check(!(bool)Call("Visible", Category("System")), "Disabled survives restart");
         CheckPartyEvents();
@@ -287,7 +303,8 @@ public static class ChatChecks
         var npcSetting = loaded[new ConfigDefinition("Chat announcements", "Npc")];
         npcSetting.BoxedValue = npcSetting.DefaultValue;
         Check(!(bool)Call("Spoken", Category("Npc")) && (bool)Call("Visible", Category("Npc")), "Reset restores NPC history-only default");
-        foreach (var pair in loaded) pair.Value.BoxedValue = Mode("HistoryAndSpeech");
+        foreach (var pair in loaded.Where(pair => pair.Key.Section == "Chat announcements"))
+            pair.Value.BoxedValue = Mode("HistoryAndSpeech");
         File.Delete(configPath);
         loaded.SaveOnConfigSet = false;
 
@@ -410,7 +427,16 @@ public static class ChatChecks
             var chatSettings = (Container)settingsTree.Children[1];
             Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes six chat dropdowns");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
-            Check(loaded.All(pair => exposed.Contains(pair.Value)), "Chat preferences participate in settings reset");
+            var audioSettings = new Tree("chat-test-audio");
+            foreach (var pair in loaded.Where(pair => pair.Key.Section == "Chat audio"))
+                settingsScreen.GetMethod("AddEntry", Static).Invoke(null, new object[] { audioSettings, pair.Value });
+            Check(audioSettings.Children.Count == 2 && audioSettings.Children.All(c => c is Slider),
+                "Chat audio exposes independent volume sliders");
+            Check(((Slider)audioSettings.Children.Single(c => c.Id.EndsWith(":ChatLocalVolume"))).GetRawValue() == 0
+                && Math.Abs(((Slider)audioSettings.Children.Single(c => c.Id.EndsWith(":ChatPartyVolume"))).GetRawValue() - 35) < .001,
+                "Chat volumes display saved percentages");
+            Check(loaded.All(pair => exposed.Contains(pair.Value)), "Chat and audio preferences participate in settings reset");
+            audioSettings.Destroy();
             var shared = (Dropdown)chatSettings.Children[0];
             manager.SetFocus(localFilter, announce: false);
             localFilter.ValueSetter(false);
