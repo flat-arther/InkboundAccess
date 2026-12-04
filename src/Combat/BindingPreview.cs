@@ -12,7 +12,6 @@ using ShinyShoe.Ares;
 using UnityEngine;
 using Data = ShinyShoe.Ares.SharedSOs;
 using Outcome = InkboundAccess.Combat.PreviewOutcome;
-using StatusOutcome = InkboundAccess.Combat.PreviewStatus;
 
 namespace InkboundAccess.Combat
 {
@@ -21,24 +20,14 @@ namespace InkboundAccess.Combat
     internal static class BindingPreview
     {
         private static readonly PreviewReadout Readout = new PreviewReadout();
+        private static readonly BindingReadState Pending = new BindingReadState();
         private static string _lastPosition, _lastDistance, _lastAngle, _lastValidity;
         private static float _nextRead;
-        private static bool _pendingHoverDetailed;
-        private static readonly Dictionary<int, Outcome> Outcomes = new Dictionary<int, Outcome>();
+        private static readonly BindingSimulation Simulation = new BindingSimulation();
         private static readonly HashSet<int> ImmuneTargets = new HashSet<int>();
-        private static AimStamp _immuneAim;
-        private static AimStamp _simulationAim;
+        private static BindingAim _immuneAim;
         private static string _announcedAbility;
-        private static int _spokenRevision = -1, _pendingOutcomeRevision = -1;
-        private static bool _readRequested;
-        private static string _scannerReadout, _scannerIndex;
-        private static int? _scannerTargetId;
-        private static AimStamp _previewRequested;
-        private static bool _pendingPreviewDetailed;
-        private static bool _previewDetailed;
-        private static bool _pendingOutcomeDetailed;
         private static bool _firstPreview;
-        private static string _castWarning;
         private static AimCoordinates? _walkBaseline;
         private static bool _walkPending;
 
@@ -83,51 +72,9 @@ namespace InkboundAccess.Combat
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
         private static void Activated()
         {
-            _announcedAbility = null; _previewRequested = null; _immuneAim = null; Invalidate();
+            _announcedAbility = null; Pending.PreviewAim = null; _immuneAim = null; Invalidate();
             try { if (NavigationCursor.Aiming) NavigationCursor.FocusForReview(); }
             catch (Exception error) { Plugin.Log.LogError("[buffers:binding-activated] " + error); }
-        }
-
-        private sealed class AimStamp
-        {
-            private readonly int _ability, _player, _index;
-            private readonly string _id, _stage;
-            private readonly int _turn;
-            private readonly EntityHandle _zone;
-            private readonly EntityHandle _caster;
-            private readonly FixVec2 _pointer, _origin;
-            private readonly Data.TargetInfo.IReadonly _info;
-
-            internal AimStamp(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world)
-            {
-                var player = targeting.GetEntityHandle();
-                _ability = targeting.AbilityHandle.RawInt;
-                _player = player.Handle;
-                _id = targeting.AbilityId;
-                _stage = world.GetWorldGenerationDBRo().GetStageGuid();
-                _zone = world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(player);
-                _turn = world.GetCombatZoneDBRo().TryGetCombatStateRo(_zone, out var combat)
-                    ? combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() : -1;
-                _info = targeting.GetTargetInfo();
-                TotemHelper.TryGetCasterOrTotemEntityHandle(_info, player, world.GetTotemDBRo(), out _caster);
-                _pointer = targeting.GetPointerPos();
-                _origin = _caster.IsValid ? world.GetWorldBoardDBRo().GetEntityPosition(_caster) : FixVec2.Zero;
-                _index = world.GetUnitCombatDBRo().GetDynamicTargetingIndex(player);
-            }
-
-            internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world)
-            {
-                if (_ability != targeting.AbilityHandle.RawInt || _id != targeting.AbilityId
-                    || _player != targeting.GetEntityHandle().Handle || _pointer != targeting.GetPointerPos()
-                    || !ReferenceEquals(_info, targeting.GetTargetInfo())
-                    || _stage != world.GetWorldGenerationDBRo().GetStageGuid()) return false;
-                if (_zone != world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(targeting.GetEntityHandle())
-                    || !world.GetCombatZoneDBRo().TryGetCombatStateRo(_zone, out var combat)
-                    || combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() != _turn) return false;
-                TotemHelper.TryGetCasterOrTotemEntityHandle(_info, targeting.GetEntityHandle(), world.GetTotemDBRo(), out var caster);
-                return caster == _caster && (caster.IsInvalid || _origin == world.GetWorldBoardDBRo().GetEntityPosition(caster))
-                    && _index == world.GetUnitCombatDBRo().GetDynamicTargetingIndex(targeting.GetEntityHandle());
-            }
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "UpdateTargetingState")]
@@ -142,11 +89,11 @@ namespace InkboundAccess.Combat
                 {
                     ImmuneTargets.Clear();
                     foreach (var handle in FindImmuneTargets(targeting.GetEntityHandle(), targeting.GetTargetInfo(),
-                        targeting.GetPointerPos(), comps.predictedWorldStateRo)) ImmuneTargets.Add(handle.Handle);
-                    _immuneAim = new AimStamp(targeting, comps.predictedWorldStateRo);
+                        targeting.GetPointerPos(), comps.predictedWorldStateRo, comps.assetLibrary)) ImmuneTargets.Add(handle.Handle);
+                    _immuneAim = new BindingAim(targeting, comps.predictedWorldStateRo);
                 }
                 if (!targeting.TargetIsValid) { Invalidate(); return; }
-                if (_simulationAim != null && _simulationAim.Matches(targeting, comps.predictedWorldStateRo)) return;
+                if (Simulation.Aim != null && Simulation.Aim.Matches(targeting, comps.predictedWorldStateRo)) return;
                 // Do not restart the native debounce timer on every cursor frame: that starves held-arrow previews.
                 comps.combatPrediction.TriggerAbilitySimulationUpdate = true;
             }
@@ -157,11 +104,10 @@ namespace InkboundAccess.Combat
         private static void NativeDirty() { _immuneAim = null; Invalidate(); }
 
         internal static IEnumerable<EntityHandle> FindImmuneTargets(EntityHandle player, Data.TargetInfo.IReadonly info,
-            FixVec2 pointer, WorldState.IReadonly world)
+            FixVec2 pointer, WorldState.IReadonly world, ShinyShoe.SharedDataLoader.AssetLibrary assets)
         {
             var units = world.GetUnitCombatDBRo();
             var definitions = world.GetScriptableObjectDBRo();
-            var assets = WorldModel.Application.AssetLibrary;
             // Units invulnerable by definition (bombs, gunk) can never become targets; only
             // temporary invulnerability such as boss phase transitions is worth reporting.
             var immune = units.GetUnitsOnTeam(Team.Enemy).Where(unit => units.GetInvulnerable(unit)
@@ -184,152 +130,21 @@ namespace InkboundAccess.Combat
                 || probe.GetTargetUnitsAffectedByAurasHandles().Any(target => target == unit)).ToArray();
         }
 
-        private static void Invalidate()
-        {
-            _simulationAim = null;
-            _castWarning = null;
-            Outcomes.Clear();
-        }
+        private static void Invalidate() => Simulation.Clear();
 
         [HarmonyPostfix, HarmonyPatch(typeof(CombatPreviewSystem), "UpdateTargetingSimulation")]
         private static void Capture(CombatPreviewSystem.Components comps)
         {
-            try
-            {
-                Invalidate();
-                if (!comps.targetingSystemRo.GetIsTargeting() || !comps.targetingSystemRo.TargetIsValid) return;
-                GameText.Localization = WorldModel.Application.GetLocalizationRo();
-                var predicted = comps.combatPrediction.SimulatedAbilityWorldStateCopy.GetUnitCombatDBRo();
-                var current = comps.predictedWorldStateRo.GetUnitCombatDBRo();
-                var damage = new Dictionary<int, int>();
-                var effects = new Dictionary<int, Outcome>();
-                var local = comps.targetingSystemRo.GetEntityHandle();
-                var randomChanges = ChanceStatusPreview.RandomChanges(comps.combatPrediction.AbilitySimulatedWorldStateChanges);
-                bool finishesCombat = comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo
-                    .Any(change => change is WorldStateChangeCombatFinishedStartSequence);
-                var warningTargets = new List<PreviewReadout.Target>();
-                foreach (var recipient in GameBufferSources.Party(comps.predictedWorldStateRo))
-                {
-                    var reaction = new Outcome();
-                    foreach (var source in IncomingThreats.Sources(comps.predictedWorldStateRo,
-                        comps.combatPrediction.AbilitySimulatedWorldStateChanges, recipient, comps.assetLibrary))
-                    {
-                        if (source.Owner == local.Handle || (source.Damage <= 0 && source.HpLoss <= 0 && source.ShieldLoss <= 0)) continue;
-                        string key = source.Kind == "other" ? "preview.retaliation" : "preview.external_damage";
-                        if (!string.IsNullOrWhiteSpace(source.DamageType)) key += "_typed";
-                        reaction.Consequences[source.Owner + ":" + source.EffectId + ":" + source.DamageType] =
-                            Loc.T(key, new { amount = source.Damage, type = source.DamageType, name = source.Name, effect = source.Effect });
-                    }
-                    foreach (var source in TriggeredEffects.Statuses(comps.predictedWorldStateRo,
-                        comps.combatPrediction.SimulatedAbilityWorldStateCopy,
-                        comps.combatPrediction.AbilitySimulatedWorldStateChanges, recipient))
-                        reaction.Consequences[source.Owner.Handle + ":status:" + source.Status.Guid + ":" + source.Chance] =
-                            Loc.T(source.Chance < 100 ? "preview.external_status_chance" : "preview.external_status", new
-                            { name = IncomingThreats.SourceName(source.Owner, current.GetHasEntity(source.Owner)
-                                ? comps.predictedWorldStateRo : comps.combatPrediction.SimulatedAbilityWorldStateCopy),
-                                effect = GameText.Key(source.Status.NameKey), amount = source.Stacks, chance = source.Chance });
-                    if (reaction.Consequences.Count == 0) continue;
-                    reaction.Kills = NewlyDefeated(recipient, current, predicted);
-                    effects[recipient.Handle] = reaction;
-                    warningTargets.Add(new PreviewReadout.Target { Id = recipient.Handle,
-                        Name = GameBufferSources.PartyName(recipient, comps.predictedWorldStateRo), Result = reaction.Describe() });
-                }
-                _castWarning = warningTargets.Count == 0 ? null : new PreviewReadout().Read(warningTargets, true);
-                foreach (var change in comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo)
-                {
-                    if (change is WorldStateChangeCombatFinishedStartSequence) break;
-                    if (change is WorldStateChangeHealUnit heal)
-                    {
-                        var healing = Result(effects, heal.UnitEntityHandle.Handle);
-                        healing.HealingAttempt = true;
-                        healing.Healing += heal.HealAmount;
-                    }
-                    else if (change is WorldStateChangeAddEnergyShieldToUnit shield)
-                        Result(effects, shield.UnitEntityHandle.Handle).ShieldGain += shield.AddEnergyShield;
-                    else if (change is WorldStateChangeUnitAddStatusEffectStacks gain)
-                    {
-                        randomChanges.TryGetValue(change, out int chance);
-                        // Party reactions are attributed separately from outgoing binding effects.
-                        if (!ExternalPartyEffect(gain.TargetUnitEntityHandle, gain.CasterUnitEntityHandle, local,
-                            comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy))
-                            CaptureStatus(effects, gain.TargetUnitEntityHandle.Handle, gain.CasterUnitEntityHandle.Handle,
-                                gain.StatusEffectData, gain.StacksAdded, false, current, chance == 0 ? 100 : chance);
-                    }
-                    else if (change is WorldStateChangeUnitRemoveStatusEffectStacks loss)
-                    {
-                        randomChanges.TryGetValue(change, out int chance);
-                        // Ending the encounter retires Weaver's combat statuses before the
-                        // formal finish event too. These are not another target of the cast.
-                        if (!finishesCombat || loss.TargetUnitEntityHandle != local)
-                            CaptureStatus(effects, loss.TargetUnitEntityHandle.Handle, loss.CasterUnitEntityHandle.Handle,
-                                loss.StatusEffectData, loss.StacksRemoved, true, current, chance == 0 ? 100 : chance);
-                    }
-                    if (!(change is WorldStateChangeDamageUnit hit)) continue;
-                    if (current.GetTeam(hit.TargetUnitHandle) == Team.Friendly && hit.SourceEntityHandle != local) continue;
-                    var result = Result(effects, hit.TargetUnitHandle.Handle);
-                    if (hit.WasDodged) { result.Dodges = true; continue; }
-                    damage.TryGetValue(hit.TargetUnitHandle.Handle, out int amount);
-                    damage[hit.TargetUnitHandle.Handle] = amount + Math.Max(0, hit.DamageAmount);
-                }
-                foreach (var candidate in ChanceStatusPreview.Read(comps.combatPrediction.SimulatedAbilityWorldStateCopy))
-                {
-                    if (ExternalPartyEffect(new EntityHandle(candidate.Target), new EntityHandle(candidate.Source), local,
-                        comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy)) continue;
-                    Result(effects, candidate.Target).Effects[candidate.Id + ":chance:" + candidate.Effect.Removed + ":" + candidate.Effect.Chance]
-                        = candidate.Effect;
-                }
-                foreach (var handle in current.GetUnits())
-                {
-                    if (!predicted.GetHasEntity(handle) || current.GetIsDead(handle)) continue;
-                    // Blight pools and Creeping Blight are native units the simulation hits, not targets.
-                    if (BlightHelper.IsGroundGunk(handle, comps.predictedWorldStateRo, WorldModel.Application.AssetLibrary)) continue;
-                    var before = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current);
-                    var after = UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted);
-                    bool despawns = predicted.GetIsDespawned(handle);
-                    bool kills = !despawns && NewlyDefeated(handle, current, predicted);
-                    damage.TryGetValue(handle.Handle, out int damageAmount);
-                    bool hitTarget = damage.ContainsKey(handle.Handle);
-                    effects.TryGetValue(handle.Handle, out var result);
-                    // Keep attributed reactions alongside actual self-healing/shield/status results.
-                    if (handle == local && !hitTarget && result == null) continue;
-                    if (before == after && !kills && !despawns && !hitTarget && result == null) continue;
-                    result = result ?? new Outcome();
-                    result.Damage = damageAmount;
-                    result.Hp = Math.Max(0, after.hp);
-                    result.MaxHp = after.maxHp;
-                    result.PercentHealth = GameBufferSources.UsePercentHealth(handle, local, comps.predictedWorldStateRo);
-                    result.Shield = Math.Max(0, after.energyShield);
-                    result.ShieldChanged = before.energyShield != after.energyShield;
-                    result.Hit = hitTarget;
-                    result.Kills = kills;
-                    result.Despawns = despawns;
-                    result.Immune = current.GetInvulnerable(handle);
-                    Outcomes[handle.Handle] = result;
-                }
-                _simulationAim = new AimStamp(comps.targetingSystemRo, comps.predictedWorldStateRo);
-            }
+            try { Simulation.Capture(comps); }
             catch (Exception e) { Invalidate(); Plugin.Log.LogError($"[binding:capture] {e}"); }
         }
 
-        internal static bool NewlyDefeated(EntityHandle handle, UnitCombatDB.IReadonly current, UnitCombatDB.IReadonly predicted)
-        {
-            return !current.GetIsDead(handle) && !current.GetIsNearDeath(handle)
-                && UnitCombatDBHelper.GetHpEnergyShieldStats(handle, current).hp > 0
-                && (predicted.GetIsDead(handle) || predicted.GetIsNearDeath(handle)
-                    || UnitCombatDBHelper.GetHpEnergyShieldStats(handle, predicted).hp <= 0);
-        }
-
-        private static bool ExternalPartyEffect(EntityHandle target, EntityHandle source, EntityHandle caster,
-            WorldState.IReadonly current, WorldState.IReadonly predicted) => source != caster
-            && current.GetUnitCombatDBRo().GetTeam(target) == Team.Friendly
-            && TriggeredEffects.ExternalHostile(source, target, current, predicted);
-
         internal static bool Ready => WorldModel.Available && NavigationCursor.Aiming
             && WorldModel.Application.Targeting.GetPointerPos() == NavigationCursor.Position
-            && WorldModel.Application.Targeting.TargetIsValid && _simulationAim != null
-            && _simulationAim.Matches(WorldModel.Application.Targeting, NavigationCursor.World);
+            && WorldModel.Application.Targeting.TargetIsValid && Simulation.Aim != null
+            && Simulation.Aim.Matches(WorldModel.Application.Targeting, NavigationCursor.World);
 
-        internal static string CastWarning => Ready ? _castWarning : null;
+        internal static string CastWarning => Ready ? Simulation.Warning : null;
 
         internal static bool TryCastWarning(out string warning)
         {
@@ -352,44 +167,16 @@ namespace InkboundAccess.Combat
 
         internal static Func<bool> CaptureAim()
         {
-            var stamp = new AimStamp(WorldModel.Application.Targeting, NavigationCursor.World);
+            var stamp = new BindingAim(WorldModel.Application.Targeting, NavigationCursor.World);
             return () => WorldModel.Available && NavigationCursor.Aiming
                 && stamp.Matches(WorldModel.Application.Targeting, NavigationCursor.World);
         }
-
-        private static Outcome Result(Dictionary<int, Outcome> results, int id)
-        {
-            if (!results.TryGetValue(id, out var result)) results[id] = result = new Outcome();
-            return result;
-        }
-
-        private static void CaptureStatus(Dictionary<int, Outcome> results, int targetId, int casterId,
-            Data.StatusEffectData data, int amount, bool removed, UnitCombatDB.IReadonly units, int chance = 100)
-        {
-            var target = new EntityHandle(targetId);
-            if (data == null || amount <= 0 || !units.GetHasEntity(target)) return;
-            // The local aspect counter (Psionic Charge, Heat) is hidden natively but shown on the aspect icon.
-            bool counter = target == NavigationCursor.Player
-                && GameBufferSources.AspectCounter(target, data, NavigationCursor.World, WorldModel.Application.AssetLibrary);
-            if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
-                units.GetTeam(target) == Team.Friendly, casterId == NavigationCursor.Player.Handle))) return;
-            var result = Result(results, targetId);
-            string key = chance < 100 ? data.Guid + ":chance:" + removed + ":" + chance : data.Guid + (removed ? ":loss" : ":gain");
-            if (!result.Effects.TryGetValue(key, out var effect))
-            {
-                effect = new StatusOutcome { Name = GameText.Key(data.NameKey), Removed = removed, Chance = chance };
-                result.Effects.Add(key, effect);
-            }
-            effect.Amount += amount;
-        }
-
-        private static string OutcomeText(Outcome outcome, bool detailed = false) => outcome.Describe(detailed);
 
         private static Outcome CurrentOutcome(int id)
         {
             if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World))
                 return new Outcome { Immune = true };
-            if (Ready && Outcomes.TryGetValue(id, out var result)) return result;
+            if (Ready && Simulation.Outcomes.TryGetValue(id, out var result)) return result;
             var units = NavigationCursor.World.GetUnitCombatDBRo();
             var handle = new EntityHandle(id);
             if (!units.GetHasEntity(handle)
@@ -404,7 +191,7 @@ namespace InkboundAccess.Combat
         {
             if (!Ready) return null;
             var result = CurrentOutcome(id);
-            return result == null ? null : Details(result, true);
+            return result == null ? null : result.Describe(true);
         }
 
         internal static string HoverHealth(int id, bool detailed)
@@ -425,22 +212,8 @@ namespace InkboundAccess.Combat
         internal static string HoverPreview(int id, bool detailed, bool includeOutcome = true)
         {
             if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World)) return null;
-            if (!includeOutcome || !Ready || !Outcomes.TryGetValue(id, out var result)) return null;
-            return Details(result, detailed);
-        }
-
-        private static string Details(Outcome result, bool detailed)
-        {
-            return OutcomeText(result, detailed);
-        }
-
-        internal static string AppendHovered(string text, int id, bool detailed, bool includeOutcome = true)
-        {
-            if (GameBufferSources.InvulnerableEnemy(new EntityHandle(id), NavigationCursor.World))
-                return Message.Join("\n", Message.Raw(text), Message.Raw(Loc.T("preview.immune"))).Resolve();
-            string intent = detailed ? IncomingThreats.Individual(id) : null;
-            return Message.Join("\n", Message.Raw(text), Message.Raw(HoverHealth(id, detailed)),
-                Message.Raw(HoverPreview(id, detailed, includeOutcome)), Message.Raw(intent)).Resolve();
+            if (!includeOutcome || !Ready || !Simulation.Outcomes.TryGetValue(id, out var result)) return null;
+            return result.Describe(detailed);
         }
 
         internal static string Append(string text, int id) => Message.Join("\n", Message.Raw(text),
@@ -448,26 +221,24 @@ namespace InkboundAccess.Combat
 
         internal static void RequestRead(string scannerReadout = null, string scannerIndex = null, int? scannerTargetId = null)
         {
-            _readRequested = true;
-            _scannerReadout = scannerReadout;
-            _scannerIndex = scannerIndex;
-            _scannerTargetId = scannerTargetId;
+            Pending.Requested = true;
+            Pending.ScannerReadout = scannerReadout;
+            Pending.ScannerIndex = scannerIndex;
+            Pending.ScannerTargetId = scannerTargetId;
         }
 
         internal static void SilenceCursorRelocation(bool reset = false)
         {
             if (reset) { Readout.Reset(); ResetPosition(); _announcedAbility = null; }
             Invalidate();
-            _spokenRevision = NavigationCursor.CursorRevision;
-            _pendingOutcomeRevision = -1;
-            _pendingOutcomeDetailed = _pendingHoverDetailed = false;
-            _pendingPreviewDetailed = false;
-            _previewRequested = null;
-            _scannerReadout = _scannerIndex = null;
-            _scannerTargetId = null;
+            Pending.SpokenRevision = NavigationCursor.CursorRevision;
+            Pending.OutcomeRevision = -1;
+            Pending.ClearDetails();
+            Pending.PreviewAim = null;
+            Pending.ClearScanner();
         }
-        internal static bool CursorReadPending => _readRequested || _spokenRevision != NavigationCursor.CursorRevision
-            || _pendingOutcomeRevision == NavigationCursor.CursorRevision;
+        internal static bool CursorReadPending => Pending.Requested || Pending.SpokenRevision != NavigationCursor.CursorRevision
+            || Pending.OutcomeRevision == NavigationCursor.CursorRevision;
 
         internal static void RequestPreview(bool detailed = false)
         {
@@ -476,8 +247,8 @@ namespace InkboundAccess.Combat
                 NavigationCursor.Announce(Loc.T("preview.no_binding"));
                 return;
             }
-            _previewRequested = new AimStamp(WorldModel.Application.Targeting, NavigationCursor.World);
-            _previewDetailed = detailed;
+            Pending.PreviewAim = new BindingAim(WorldModel.Application.Targeting, NavigationCursor.World);
+            Pending.RequestedPreviewDetailed = detailed;
         }
 
         internal static string PositionText()
@@ -492,9 +263,9 @@ namespace InkboundAccess.Combat
             if (!WorldModel.Available)
             {
                 _immuneAim = null; ImmuneTargets.Clear();
-                Invalidate(); _announcedAbility = null; _readRequested = false; _previewRequested = null;
+                Invalidate(); _announcedAbility = null; Pending.Requested = false; Pending.PreviewAim = null;
                 Readout.Reset(); ResetPosition();
-                _spokenRevision = _pendingOutcomeRevision = -1;
+                Pending.SpokenRevision = Pending.OutcomeRevision = -1;
                 CursorZones.Reset();
                 return;
             }
@@ -510,8 +281,8 @@ namespace InkboundAccess.Combat
                 _announcedAbility = ability;
                 Readout.Reset(); ResetPosition();
                 _firstPreview = aiming;
-                _spokenRevision = NavigationCursor.CursorRevision;
-                _pendingOutcomeRevision = aiming ? NavigationCursor.CursorRevision : -1;
+                Pending.SpokenRevision = NavigationCursor.CursorRevision;
+                Pending.OutcomeRevision = aiming ? NavigationCursor.CursorRevision : -1;
                 if (aiming) NavigationCursor.Announce(Describe());
             }
             if (!aiming) Invalidate();
@@ -529,21 +300,20 @@ namespace InkboundAccess.Combat
             bool walkStopped = aiming && _walkPending && !walking;
             if (!NavigationCursor.CursorSettled) return;
             if (aiming && targeting.GetPointerPos() != NavigationCursor.Position) return;
-            bool moved = _spokenRevision != NavigationCursor.CursorRevision;
-            bool repeat = _readRequested;
-            if (moved && !repeat) { _scannerReadout = _scannerIndex = null; _scannerTargetId = null; }
-            bool previewRepeat = _previewRequested != null && aiming
-                && _previewRequested.Matches(targeting, NavigationCursor.World);
-            if (moved && _pendingOutcomeRevision != NavigationCursor.CursorRevision)
+            bool moved = Pending.SpokenRevision != NavigationCursor.CursorRevision;
+            bool repeat = Pending.Requested;
+            if (moved && !repeat) { Pending.ClearScanner(); }
+            bool previewRepeat = Pending.PreviewAim != null && aiming
+                && Pending.PreviewAim.Matches(targeting, NavigationCursor.World);
+            if (moved && Pending.OutcomeRevision != NavigationCursor.CursorRevision)
             {
-                _pendingOutcomeDetailed = _pendingHoverDetailed = false;
-                _pendingPreviewDetailed = false;
+                Pending.ClearDetails();
             }
             if (!moved && !repeat && !previewRepeat && !walkStopped && Time.unscaledTime < _nextRead) return;
-            _previewRequested = null;
-            if (previewRepeat) _pendingPreviewDetailed = _previewDetailed;
+            Pending.PreviewAim = null;
+            if (previewRepeat) Pending.PreviewDetailed = Pending.RequestedPreviewDetailed;
             _nextRead = Time.unscaledTime + .15f;
-            _spokenRevision = NavigationCursor.CursorRevision;
+            Pending.SpokenRevision = NavigationCursor.CursorRevision;
             string position = null;
             if (walkStopped && !repeat)
             {
@@ -564,10 +334,10 @@ namespace InkboundAccess.Combat
                 _walkBaseline = aimPosition;
                 _walkPending = false;
             }
-            _readRequested = false;
+            Pending.Requested = false;
             // Orientation is independent of simulation readiness and always queues first.
-            bool scannerBrowsing = _scannerReadout != null;
-            NavigationCursor.Announce(scannerBrowsing && !aiming ? _scannerReadout : position);
+            bool scannerBrowsing = Pending.ScannerReadout != null;
+            NavigationCursor.Announce(scannerBrowsing && !aiming ? Pending.ScannerReadout : position);
             string validity = aiming && !targeting.TargetIsValid
                 ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
             string validityReadout = null;
@@ -578,44 +348,44 @@ namespace InkboundAccess.Combat
             // The readout behind the spoken targets text; its names need no separate hover readout.
             PreviewReadout spoken = null;
             // Preserve explicit inspection of zones as well as targets while the native preview runs.
-            bool fullInspection = repeat || _pendingHoverDetailed;
-            bool contentRepeat = repeat || previewRepeat || _pendingOutcomeDetailed;
-            bool detailedHover = repeat || (Ready && _pendingHoverDetailed);
+            bool fullInspection = repeat || Pending.HoverDetailed;
+            bool contentRepeat = repeat || previewRepeat || Pending.OutcomeDetailed;
+            bool detailedHover = repeat || (Ready && Pending.HoverDetailed);
             if (aiming && targeting.TargetIsValid)
             {
                 if (Ready)
                 {
                     spoken = Readout;
                     targets = Targets(contentRepeat);
-                    if (_pendingPreviewDetailed)
+                    if (Pending.PreviewDetailed)
                     {
                         // Detailed inspection must not replace the automatic short-outcome baseline.
                         spoken = new PreviewReadout();
                         targets = spoken.Read(TargetResults(true, detailed: true), true);
                     }
-                    _pendingPreviewDetailed = false;
-                    _pendingOutcomeRevision = -1;
-                    _pendingOutcomeDetailed = false;
+                    Pending.PreviewDetailed = false;
+                    Pending.OutcomeRevision = -1;
+                    Pending.OutcomeDetailed = false;
                     _firstPreview = false;
                 }
                 else
                 {
-                    _pendingOutcomeRevision = NavigationCursor.CursorRevision;
-                    _pendingOutcomeDetailed |= repeat || previewRepeat;
+                    Pending.OutcomeRevision = NavigationCursor.CursorRevision;
+                    Pending.OutcomeDetailed |= repeat || previewRepeat;
                     if (!app.CombatPreviewState.SimulationIsEnabled
                         || NavigationCursor.World.GetWorldGenerationDBRo().GetStageMutatorsGuids().Any(id => id == "3h18v2kY"))
                     {
                         spoken = Readout;
                         targets = UnavailableTargets(contentRepeat);
-                        _pendingPreviewDetailed = false;
-                        _pendingOutcomeRevision = -1;
-                        _pendingOutcomeDetailed = false;
+                        Pending.PreviewDetailed = false;
+                        Pending.OutcomeRevision = -1;
+                        Pending.OutcomeDetailed = false;
                     }
                     else
                     {
                         // Do not let hazards/object details get ahead of the matching outgoing results.
                         // A later revision clears these requests before any delayed content is read.
-                        _pendingHoverDetailed |= repeat;
+                        Pending.HoverDetailed |= repeat;
                         return;
                     }
                 }
@@ -624,36 +394,32 @@ namespace InkboundAccess.Combat
             {
                 targets = Readout.Read(TargetResults(false)
                     .Where(target => ImmuneTargets.Contains(target.Id)).ToList(), contentRepeat);
-                if (_pendingPreviewDetailed)
+                if (Pending.PreviewDetailed)
                     targets = new PreviewReadout().Read(TargetResults(false, detailed: true)
                         .Where(target => ImmuneTargets.Contains(target.Id)).ToList(), true);
-                _pendingOutcomeRevision = -1;
-                _pendingOutcomeDetailed = _pendingHoverDetailed = false;
-                _pendingPreviewDetailed = false;
+                Pending.OutcomeRevision = -1;
+                Pending.ClearDetails();
             }
             string zones = (NavigationCursor.Inspecting && NavigationCursor.Position != NavigationCursor.PlayerPosition) || fullInspection
                 ? CursorZones.Read(false, force: moved || fullInspection) : null;
             string hover = moved || fullInspection || NavigationCursor.Inspecting
                 ? NavigationCursor.HoveredObjectText(detailedHover, named: spoken?.Named) : null;
             bool scannerFallback = scannerBrowsing && aiming
-                && (!targeting.TargetIsValid || !_scannerTargetId.HasValue || spoken?.Named.Contains(_scannerTargetId.Value) != true);
-            if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == _scannerTargetId) hover = null;
-            _pendingHoverDetailed = false;
+                && (!targeting.TargetIsValid || !Pending.ScannerTargetId.HasValue || spoken?.Named.Contains(Pending.ScannerTargetId.Value) != true);
+            if (scannerBrowsing && (!aiming || scannerFallback) && NavigationCursor.Hit()?.Id == Pending.ScannerTargetId) hover = null;
+            Pending.HoverDetailed = false;
             NavigationCursor.Announce(Message.Join("\n", Message.Raw(targets),
-                Message.Raw(validityReadout), Message.Raw(zones), Message.Raw(scannerFallback ? _scannerReadout : null), Message.Raw(hover),
-                Message.Raw(aiming && !scannerFallback ? _scannerIndex : null)).Resolve());
-            _scannerReadout = _scannerIndex = null;
-            _scannerTargetId = null;
+                Message.Raw(validityReadout), Message.Raw(zones), Message.Raw(scannerFallback ? Pending.ScannerReadout : null), Message.Raw(hover),
+                Message.Raw(aiming && !scannerFallback ? Pending.ScannerIndex : null)).Resolve());
+            Pending.ClearScanner();
         }
 
         private static void ResetPosition()
         {
             ResetWalkReadout();
             _lastPosition = _lastDistance = _lastAngle = _lastValidity = null;
-            _pendingOutcomeDetailed = _pendingHoverDetailed = false;
-            _pendingPreviewDetailed = false;
-            _scannerReadout = _scannerIndex = null;
-            _scannerTargetId = null;
+            Pending.ClearDetails();
+            Pending.ClearScanner();
         }
 
         internal static void ResetWalkReadout()
@@ -683,7 +449,7 @@ namespace InkboundAccess.Combat
             int changed = full || NavigationCursor.PolarReadout == 0 || origin != NavigationCursor.CastingOrigin
                 ? 3 : NavigationCursor.PolarReadout;
             new AimCoordinates(delta, NavigationCursor.PolarHeading, polar: true).ReadPolar(out var distance, out var angle);
-            bool repeat = _readRequested || forceRepeat;
+            bool repeat = Pending.Requested || forceRepeat;
             string readDistance = (changed & 1) != 0 && (repeat || distance != _lastDistance) ? distance : null;
             string readAngle = (changed & 2) != 0 && (repeat || angle != _lastAngle) ? angle : null;
             _lastDistance = distance; _lastAngle = angle;
@@ -854,7 +620,7 @@ namespace InkboundAccess.Combat
             ids.RemoveWhere(id => !auraOnly.Contains(id) && !BindingTargets.ActionReaches(new EntityHandle(id)));
             nativeIds.IntersectWith(ids);
             if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
-            if (available) foreach (int id in Outcomes.Keys) ids.Add(id);
+            if (available) foreach (int id in Simulation.Outcomes.Keys) ids.Add(id);
             var result = new List<PreviewReadout.Target>();
             foreach (var item in WorldModel.Collect(out var unused).OrderBy(i => i.Id))
             {

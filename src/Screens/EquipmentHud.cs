@@ -461,7 +461,7 @@ namespace InkboundAccess.Screens
                 parts.Add(Message.Raw(GameText.Format(equipment.DescriptionKey, context)));
             if (!consumable)
             {
-                parts.Add(Message.Raw(UpgradeDraftScreen.ReadVestigeSets(row, Sets(equipment), Player, DraftReadContext.Capture(app, world))));
+                parts.Add(Message.Raw(ItemPresentation.ReadVestigeSets(row, Sets(equipment), Player)));
                 foreach (var child in row.Children) child.SetFocusSound(() => Vestige(slot)?.GetGameUIButton().PlayHoverAudio());
             }
             row.Description = Message.Join("\n", parts.ToArray()).Resolve();

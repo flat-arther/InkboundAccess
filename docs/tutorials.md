@@ -156,10 +156,9 @@ automatically at their usual times if you read them in Help.
 
 ## Implementation
 
-- `Tutorials/LessonProgress.cs`: lesson order, completion rules, saves and migration. It doesn't
+- `Tutorials/LessonProgress.cs`: lesson order, completion rules and current-format saves. It doesn't
   use game objects.
-- `Tutorials/TutorialCatalog.cs`: the other tutorials' IDs and priority, Help groups and migration of
-  older acknowledgements and pending IDs.
+- `Tutorials/TutorialCatalog.cs`: the other tutorials' current IDs, priority and Help groups.
 - `Screens/TutorialText.cs`: titles, text and objectives, all with current bindings. It also has the
   fallbacks for native titles and names.
 - `Screens/ModTutorialScreen.cs`: native events and state, guided lesson dialogs, objectives and
@@ -185,14 +184,13 @@ the installation. The following settings are separate for each player, character
 - `Explanations2.<profile>`: acknowledged IDs
 - `Pending2.<profile>`: IDs waiting to be shown
 
-Progress from versions 3 to 7 and the original prototype moves to the nearest current step.
-Finished material stays finished, removed steps cannot block progress and older acknowledgements
-carry over to matching new tutorials. Removed pending tutorials are dropped. Invalid progress
-starts the lessons again.
+Only the current progress format is supported. Unsupported or invalid records start the lessons
+again. Acknowledgements and pending queues retain only current tutorial IDs; removed IDs are
+ignored without mapping them to new tutorials.
 
 ## Verification
 
-- `script/test-tutorials.ps1`: lesson rules, interruptions, saves, migration, priorities, text
+- `script/test-tutorials.ps1`: lesson rules, interruptions, saves, unsupported-record resets, priorities, text
   limits, placeholders, binding IDs and locale keys.
 - `script/test-tutorial-isolation.ps1`: test profile isolation, native targets, the End turn
   block, dialog refresh and focus, and the pending queue.

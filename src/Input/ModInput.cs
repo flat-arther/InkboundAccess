@@ -221,13 +221,6 @@ namespace InkboundAccess.Input
             if (slots == null || (!slots.ContainsKey("Binding1") && !slots.ContainsKey("Binding2")))
             {
                 slots = new Dictionary<string, object>();
-                if (previous != null) slots["Binding1"] = previous;
-            }
-            // Fold the old independent scanner Slash action into slot 2 without losing remaps.
-            if (id == "ScannerMoveToTarget" && actions.TryGetValue("ScannerJumpToTarget", out var oldAlternate))
-            {
-                if (!slots.ContainsKey("Binding2")) slots["Binding2"] = oldAlternate;
-                actions.Remove("ScannerJumpToTarget");
             }
             string key = slot == 0 ? "Binding1" : "Binding2";
             if (reset) slots.Remove(key);
@@ -243,7 +236,6 @@ namespace InkboundAccess.Input
         {
             var root = ReadBindingDocument(out var actions);
             foreach (var action in _gameActions) actions.Remove(action.Id);
-            actions.Remove("ScannerJumpToTarget");
             WriteBindings(root);
         }
 
@@ -280,7 +272,7 @@ namespace InkboundAccess.Input
         }
 
         /// <summary>
-        /// Reads <c>{"GameActions": {"Id": {"Key": "F1", "Shift": true}, "Other": false}}</c>. User data:
+        /// Reads <c>{"GameActions": {"Id": {"Binding1": {"Key": "F1", "Shift": true}, "Binding2": false}}}</c>. User data:
         /// malformed files and entries are reported and fall back to the defaults.
         /// </summary>
         public static void LoadGameBindings()
@@ -312,12 +304,9 @@ namespace InkboundAccess.Input
                                     else Plugin.Log.LogError(Loc.T("input.invalid_game_binding", new { action = property.Key, file = GameBindingsFile }));
                                 }
                         }
-                        else if (TryParseOverride(property.Value, out var chord)) _overrides[property.Key] = chord;
                         else Plugin.Log.LogError(Loc.T("input.invalid_game_binding", new { action = property.Key, file = GameBindingsFile }));
                     }
             }
-            if (!_secondaryOverrides.ContainsKey("ScannerMoveToTarget") && _overrides.TryGetValue("ScannerJumpToTarget", out var alternate))
-                _secondaryOverrides["ScannerMoveToTarget"] = alternate;
             foreach (var action in _gameActions)
             {
                 action.Binding = ResolveGameAction(action);

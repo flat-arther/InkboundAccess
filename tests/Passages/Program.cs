@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using InkboundAccess.Events;
@@ -57,7 +58,7 @@ namespace InkboundAccess.Localization
 }
 namespace InkboundAccess.Events
 {
-    public enum LogCategory { Progression }
+    public enum LogCategory { Exploration }
     public static class GameEventLog
     {
         public static readonly List<string> Entries = new();
@@ -73,8 +74,10 @@ static class Program
 
     static void Main()
     {
-        using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
+        var locale = Directory.GetFiles("assets/locale/en-US", "*.json")
+            .SelectMany(path => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+        Message.LocalizationResolver = (table, key) => locale[key];
         var patch = typeof(PassageEvents).GetNestedType("UnlockPatch", BindingFlags.NonPublic);
         var prefix = patch.GetMethod("Prefix", BindingFlags.NonPublic | BindingFlags.Static);
         var postfix = patch.GetMethod("Postfix", BindingFlags.NonPublic | BindingFlags.Static);

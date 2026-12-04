@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using InkboundAccess;
@@ -56,7 +57,9 @@ internal static class EnemyReadoutChecks
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Run()
     {
-        var strings = (Dictionary<string, object>)Json.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
+        var strings = Directory.GetFiles("assets/locale/en-US", "*.json")
+            .SelectMany(path => (Dictionary<string, object>)Json.Parse(File.ReadAllText(path)))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
         Message.LocalizationResolver = (table, key) => (string)strings[key];
         var assembly = typeof(Plugin).Assembly;
         var type = assembly.GetType("InkboundAccess.Combat.EnemyIntentReadout", true);
@@ -87,12 +90,12 @@ internal static class EnemyReadoutChecks
         PreviewDefeat(assembly);
         CounterContext(assembly);
         var areaText = assembly.GetType("InkboundAccess.Combat.CursorZones", true).GetMethod("AttackAreaText", Members);
-        Check((string)areaText.Invoke(null, new object[] { "Enemy", "Circle", "3 damage", false, false }) == "Cursor in Enemy's Circle",
+        Check((string)areaText.Invoke(null, new object[] { "Enemy", "Circle", "3 damage", false }) == "Cursor in Enemy's Circle",
             "Enemy-area cursor warning identifies the cursor without unspoken damage");
-        Check((string)areaText.Invoke(null, new object[] { "Enemy", "Circle", "3 damage", false, true }) == "Enemy Circle 3 damage",
+        Check((string)areaText.Invoke(null, new object[] { "Enemy", "Circle", "3 damage", true }) == "Enemy Circle 3 damage",
             "Character On/Off coverage never calls the character the cursor");
-        Check((string)areaText.Invoke(null, new object[] { "Pool", "Circle", "3 damage", true, false }) == "Pool Circle 3 damage",
-            "Ground-hazard cursor inspection retains damage");
+        Check((string)areaText.Invoke(null, new object[] { "Pool", "Circle", "3 damage", true }) == "Pool Circle 3 damage",
+            "Concise zone inspection retains damage");
         NativeApplications(type, assembly);
         DirectAttackScaling(assembly);
         ChanceStatuses(assembly);
@@ -419,7 +422,7 @@ internal static class EnemyReadoutChecks
         units.SetStat(unit, "frNtAO1z", 1);
         units.SetInvulnerable(unit, true);
         var after = new WorldState(); before.CopyTo(after);
-        var method = assembly.GetType("InkboundAccess.Combat.BindingPreview", true).GetMethod("NewlyDefeated", Members);
+        var method = assembly.GetType("InkboundAccess.Combat.BindingSimulation", true).GetMethod("NewlyDefeated", Members);
         Func<bool> defeated = () => (bool)method.Invoke(null,
             new object[] { unit, before.GetUnitCombatDBRo(), after.GetUnitCombatDBRo() });
         Check(!defeated(), "Unchanged immune unit at 1 HP is not lethal");
@@ -444,11 +447,11 @@ internal static class EnemyReadoutChecks
         info.SetRange(new ShinyShoe.Ares.Range(0, 10)); info.SetWidth(6);
         var coverage = assembly.GetType("InkboundAccess.Combat.BindingPreview", true).GetMethod("FindImmuneTargets", Members);
         var covered = (IEnumerable<EntityHandle>)coverage.Invoke(null,
-            new object[] { player, info, FixedPointy.FixVec2.Zero, before });
+            new object[] { player, info, FixedPointy.FixVec2.Zero, before, new Library() });
         Check(new List<EntityHandle>(covered).Contains(unit), "Native area coverage includes an immune 1 HP enemy for inspection");
         Check(units.GetInvulnerable(unit) && units.GetIsNearDeath(unit), "Informational coverage never changes live immunity or near-death state");
         covered = (IEnumerable<EntityHandle>)coverage.Invoke(null,
-            new object[] { player, info, new FixedPointy.FixVec2(100, 100), before });
+            new object[] { player, info, new FixedPointy.FixVec2(100, 100), before, new Library() });
         Check(new List<EntityHandle>(covered).Count == 0, "Unrelated immune enemies outside the aimed area are omitted");
     }
 

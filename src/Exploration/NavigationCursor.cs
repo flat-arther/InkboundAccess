@@ -1,7 +1,6 @@
 using InkboundAccess.Combat;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using BepInEx.Configuration;
 using FixedPointy;
 using HarmonyLib;
@@ -100,39 +99,6 @@ namespace InkboundAccess.Exploration
             return Position.FixVec2ToVector3();
         }
 
-        private static void BindFollowScanner(ConfigFile config)
-        {
-            const string section = "Navigation";
-            const string key = "FollowScanner";
-            bool hasSavedScannerSetting = false;
-            if (File.Exists(config.ConfigFilePath))
-            {
-                bool inNavigation = false;
-                foreach (string raw in File.ReadLines(config.ConfigFilePath))
-                {
-                    string line = raw.Trim();
-                    if (line.StartsWith("[") && line.EndsWith("]")) inNavigation = line == "[" + section + "]";
-                    int separator = line.IndexOf('=');
-                    if (!inNavigation || separator < 0 || line.Substring(0, separator).Trim() != key) continue;
-                    hasSavedScannerSetting = true;
-                    break;
-                }
-            }
-
-            bool save = config.SaveOnConfigSet;
-            config.SaveOnConfigSet = false;
-            try
-            {
-                var legacy = config.Bind(section, "FollowReviewCursor", false);
-                _followScanner = config.Bind(section, key, false,
-                    "Place the navigation cursor on each scanner selection, as with Home. While aiming, attach aim to selected units.");
-                if (!hasSavedScannerSetting) _followScanner.Value = legacy.Value;
-                config.Remove(legacy.Definition);
-            }
-            finally { config.SaveOnConfigSet = save; }
-            if (save) config.Save();
-        }
-
         public static void Initialize(ConfigFile config)
         {
             _aimRelativeWalking = config.Bind("Navigation", "AimRelativeWalking", false,
@@ -147,7 +113,8 @@ namespace InkboundAccess.Exploration
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
             _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", false,
                 "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
-            BindFollowScanner(config);
+            _followScanner = config.Bind("Navigation", "FollowScanner", false,
+                "Move the cursor to scanner selections. While aiming, attach aim to selected units.");
             PositionReadout.Initialize(config);
             _widget = GameViewScreen.View.AddChild(new Widget("navigation")
             {
@@ -678,8 +645,6 @@ namespace InkboundAccess.Exploration
             }
             _soundObjectId = id;
         }
-
-        internal static void ReadHoveredObject(bool repeat = false) => Announce(HoveredObjectText(repeat));
 
         internal static string HoveredObjectText(bool repeat = false, ICollection<int> named = null)
         {

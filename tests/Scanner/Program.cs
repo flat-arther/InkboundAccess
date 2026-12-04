@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using InkboundAccess.Exploration;
 
@@ -10,8 +11,9 @@ namespace InkboundAccess.Localization
 {
     internal static class Loc
     {
-        private static readonly Dictionary<string, string> Strings = JsonSerializer.Deserialize<Dictionary<string, string>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui.json")));
+        private static readonly Dictionary<string, string> Strings = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "locale"), "*.json")
+            .SelectMany(path => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
         public static string T(string key, object args = null)
         {
             string text = Strings[key];

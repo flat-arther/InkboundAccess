@@ -14,6 +14,23 @@ using InkboundAccess.UI.Widgets;
 using UnityEngine.InputSystem;
 using InputBinding = InkboundAccess.Input.InputBinding;
 
+internal static class SettingsBootstrap
+{
+    public static void Main(string[] args)
+    {
+        AppDomain.CurrentDomain.AssemblyResolve += (sender, e) => {
+            foreach (string dir in new[] { "Inkbound_Data/Managed", "BepInEx/plugins/InkboundAccess", "BepInEx/core" })
+            {
+                string path = Path.Combine(args[0], dir, new AssemblyName(e.Name).Name + ".dll");
+                if (File.Exists(path)) return Assembly.LoadFrom(path);
+            }
+            return null;
+        };
+        try { Console.WriteLine(Assembly.GetExecutingAssembly().GetType("SettingsChecks").GetMethod("Run").Invoke(null, new object[] { args[1] })); }
+        catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    }
+}
+
 public static class SettingsChecks
 {
     const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -153,12 +170,11 @@ public static class SettingsChecks
                 && UIManager.KeyName(Key.RightBracket) == "Right bracket", "Symbol keys use localized words");
             Check((string)Call(settings, "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
                 "Modified numpad chords retain the keypad distinction");
-            File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":false,\"ScannerJumpToTarget\":{\"Key\":\"F7\"}}}");
+            File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":{\"Binding1\":false,\"Binding2\":{\"Key\":\"F7\"}}}}");
             ModInput.LoadGameBindings();
-            Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F7, "Legacy scanner remaps preserved");
+            Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F7, "Both current binding slots load");
             Save("ScannerMoveToTarget", Key.F11, 1);
             Check(Binding("ScannerMoveToTarget", 0) == null && Binding("ScannerMoveToTarget", 1).Key == Key.F11, "Secondary save keeps primary unbound");
-            Check(!File.ReadAllText(prefix + ".json").Contains("ScannerJumpToTarget"), "Old scanner alias migrated");
             ModInput.LoadGameBindings(); Check(Binding("ScannerMoveToTarget", 1).Key == Key.F11, "Secondary persists");
             Save("ScannerMoveToTarget", Key.F10, 0);
             var delegated = root.Add(new Button("delegated"));
@@ -265,7 +281,7 @@ public static class SettingsChecks
         Check(Entry("InsideMode").BoxedValue.ToString() == "Pulse", "Four-area sweep remains selectable");
         var tones = outside.Options.Single(o => o.Id == "Tones").Value;
         Entry("InsideMode").BoxedValue = tones;
-        Check(Entry("InsideMode").BoxedValue.ToString() == "Nearest", "Legacy inside tones clamp to nearest clear point");
+        Check(Entry("InsideMode").BoxedValue.ToString() == "Nearest", "Invalid inside mode falls back to nearest clear point");
         Check(Entry("OutsideMode").BoxedValue.ToString() == "Tones", "Inside changes preserve outside choice");
         var disabled = inside.Options.Single(o => o.Id == "Disabled").Value;
         inside.SetValue(disabled);
@@ -290,6 +306,11 @@ public static class SettingsChecks
         var sourceType = sonar.GetNestedType("Source", BindingFlags.NonPublic);
         var audioField = typeof(Plugin).GetField("Audio", Static);
         var previous = audioField.GetValue(null);
+        // Playback needs a listener but this offline fixture has no native world/player.
+        var cursor = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.NavigationCursor");
+        var followsCursor = cursor.GetField("_followCursor", Static);
+        var previousFollow = followsCursor.GetValue(null);
+        followsCursor.SetValue(null, true);
         using (var audio = new InkboundAccess.Audio.AudioManager())
         {
             audio.MasterVolume = 0;
@@ -387,7 +408,7 @@ public static class SettingsChecks
                 Call(sonar, "Reset");
                 Check(sonar.GetField("_trackedId", Static).GetValue(null) == null, "World reset clears tracked identity");
             }
-            finally { Call(sonar, "Reset"); audioField.SetValue(null, previous); }
+            finally { Call(sonar, "Reset"); audioField.SetValue(null, previous); followsCursor.SetValue(null, previousFollow); }
         }
     }
 
@@ -405,7 +426,7 @@ public static class SettingsChecks
         const string global = "Object sonar profile Global", combat = "Object sonar profile Combat", run = "Object sonar profile Run";
         Check(Entry(global, "LoopRange").BoxedValue.Equals(40f), "Fresh loop detection range is forty meters");
         Check(Entry(global, "Volume").BoxedValue.Equals(.4f) && Entry(global, "TrackingNearInterval").BoxedValue.Equals(.2f)
-            && Entry(global, "TrackingResponseDistance").BoxedValue.Equals(40f), "Fresh installs retain tuned defaults without legacy migration overwriting them");
+            && Entry(global, "TrackingResponseDistance").BoxedValue.Equals(40f), "Fresh installs use tuned defaults");
         Check(Entry(combat, "TrackingNearInterval").DefaultValue.Equals(.1f) && Entry(combat, "TrackingResponseDistance").DefaultValue.Equals(20f),
             "Reset defaults retain the separate combat tracking tuning");
         Check(Entry(run + " Allies", "Loop").DefaultValue.ToString() == "Inherit" && Entry(run + " Destructibles", "Sound").DefaultValue.Equals("LootEnvironment"),
@@ -551,67 +572,21 @@ public static class SettingsChecks
         var reloaded = new ConfigFile(prefix + ".cfg", false); Call(settings, "Initialize", reloaded);
         Check(reloaded[new ConfigDefinition(global, "TrackingResponseDistance")].BoxedValue.Equals(30f), "Tracking response distance survives reload");
         Check(reloaded[new ConfigDefinition(combat + " Enemies", "FocusCue")].BoxedValue.ToString() == "Off", "Independent category choices survive reload");
-        string legacyFile = prefix + ".sonar.cfg";
-        try
-        {
-            File.WriteAllText(legacyFile, "[Object sonar]\nMode = SelectedOnly\nVolume = 0.4\nRange = 30\nNearPulseInterval = 0.7\nFarPulseInterval = 2\n[Object sonar outside combat Pickups]\nMode = Always\nVolume = 0.8\nSound = LootChest\n[Object sonar in combat Enemies]\nMode = Disabled\n[Object sonar profile Run Pickups]\nLoop = Off\n");
-            var legacy = new ConfigFile(legacyFile, false); Call(settings, "Initialize", legacy);
-            object Value(string section, string key) => legacy[new ConfigDefinition(section, key)].BoxedValue;
-            Check((float)Value(global, "Volume") == .4f && (float)Value(global, "LoopRange") == 30f, "Migration preserves shared volume and range");
-            Check((float)Value(global, "TrackingNearInterval") == .7f && (float)Value(global, "TrackingFarInterval") == 2f, "Migration preserves tracking cadence");
-            Check(Value("Object sonar profile Atheneum Pickups", "Loop").ToString() == "On", "Outside-combat looping migrates to Atheneum");
-            Check(Value(run + " Pickups", "Loop").ToString() == "Off", "Explicit new profile value wins migration");
-            Check((float)Value(run + " Pickups", "Volume") == .8f && (string)Value(run + " Pickups", "Sound") == "LootChest", "Outside-combat sound and volume migrate to run");
-            Check(Value(combat + " Enemies", "FocusCue").ToString() == "Off" && Value(combat + " Enemies", "Tracking").ToString() == "Off", "Disabled categories remain silent");
-            var again = new ConfigFile(legacyFile, false); Call(settings, "Initialize", again);
-            Check(again[new ConfigDefinition(run + " Pickups", "Loop")].BoxedValue.ToString() == "Off", "Migration stable on restart");
-            File.WriteAllText(legacyFile, "[Sonar migration]\nProfiles = true\n[Object sonar profile Global]\nRange = 25\nLoopInterval = 0.7\nTrackingNearInterval = 0.1\nTrackingFarInterval = 1.7\n[Object sonar profile Run Pickups]\nLoop = Inherit\nLoopInterval = 0.55\n[Object sonar profile Combat Enemies]\nLoop = Inherit\n[Object sonar profile Atheneum Characters]\nLoop = Inherit\n[Object sonar profile Combat Healing]\nLoop = On\nRange = 12\n");
-            var previousProfiles = new ConfigFile(legacyFile, false); Call(settings, "Initialize", previousProfiles);
-            object Upgraded(string section, string key) => previousProfiles[new ConfigDefinition(section, key)].BoxedValue;
-            Check(Upgraded(global, "LoopRange").Equals(40f) && !previousProfiles.Any(p => p.Key.Section.StartsWith("Object sonar profile ") && p.Key.Key == "Range"),
-                "Old default shared range upgrades to forty-meter loop range and retires shared keys");
-            Check(Upgraded(run + " Pickups", "Loop").ToString() == "On" && Upgraded(combat + " Enemies", "Loop").ToString() == "Off"
-                && Upgraded("Object sonar profile Atheneum Characters", "Loop").ToString() == "Off", "Inherited old loops adopt context-specific defaults once");
-            Check(Upgraded(combat + " Healing", "Loop").ToString() == "On" && Upgraded(combat + " Healing", "LoopRange").Equals(12f),
-                "Explicit category loop and custom range survive the default migration");
-            Check(!previousProfiles.ContainsKey(new ConfigDefinition(global, "LoopInterval"))
-                && Upgraded(global + " Services", "LoopInterval").Equals(1.8f)
-                && Upgraded(run + " Pickups", "LoopInterval").Equals(.55f),
-                "Shared loop timing retires while new category defaults and explicit category intervals survive");
-            Check(Upgraded(global, "TrackingNearInterval").Equals(.1f) && Upgraded(global, "TrackingFarInterval").Equals(1.7f),
-                "Range split preserves customized tracking cadence");
-            File.WriteAllText(legacyFile, "[Sonar migration]\nProfiles = true\nQuestObjectivesAndRanges = true\n[Object sonar profile Global Mechanisms]\nSound = LootChest\nLoopInterval = 0.75\n[Object sonar profile Run Services]\nLoopInterval = 0.9\n[Object sonar profile Run Mechanisms]\nLoopInterval = 0.3\n");
-            var mergedServices = new ConfigFile(legacyFile, false); Call(settings, "Initialize", mergedServices);
-            Check(mergedServices[new ConfigDefinition(global + " Services", "Sound")].BoxedValue.Equals("LootChest")
-                && mergedServices[new ConfigDefinition(global + " Services", "LoopInterval")].BoxedValue.Equals(.75f), "Absent Services preferences adopt saved Mechanisms sound and timing");
-            Check(mergedServices[new ConfigDefinition(run + " Services", "LoopInterval")].BoxedValue.Equals(.9f)
-                && !mergedServices.Any(p => p.Key.Section.EndsWith(" Mechanisms")), "Explicit Services preferences win the merge and old sections are removed");
-            File.WriteAllText(legacyFile, "[Sonar migration]\nProfiles = true\n[Object sonar profile Global Services]\nRange = 17\n[Object sonar profile Global Mechanisms]\nLoopRange = 9\n[Object sonar profile Run Services]\nRange = 13\n[Object sonar profile Run Mechanisms]\nRange = 6\n");
-            var rangeAliases = new ConfigFile(legacyFile, false); Call(settings, "Initialize", rangeAliases);
-            Check(rangeAliases[new ConfigDefinition(global + " Services", "LoopRange")].BoxedValue.Equals(17f),
-                "An explicit old Services range wins over a newer Mechanisms loop range");
-            Check(rangeAliases[new ConfigDefinition(run + " Services", "LoopRange")].BoxedValue.Equals(13f),
-                "An explicit old Services range wins over an old Mechanisms range");
-        }
-        finally { if (File.Exists(legacyFile)) File.Delete(legacyFile); }
         Call(settings, "Initialize", config);
         screen.GetField("_sonarProfile", Static).SetValue(null, Profile("Global"));
     }
     static void CheckEventSettings(ConfigFile config, string prefix, Panel root, UIManager manager)
     {
-        config.Bind("Events log", "AutomaticSpeech", false, "Legacy speech choice");
-        config.Bind("Events log", "Binding", false, "Legacy category choice");
-        config.Bind("Events log", "Enemies", false, "Legacy participant choice");
         var log = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.GameEventLog");
         Call(log, "InitializeSettings", config);
         ConfigEntryBase Category(string key) => config[new ConfigDefinition("Events log categories", key)];
         ConfigEntryBase Person(string key) => config[new ConfigDefinition("Events log participants", key)];
         void Set(ConfigEntryBase entry, string mode) => entry.BoxedValue = Enum.Parse(entry.DefaultValue.GetType(), mode);
-        Check(Category("Combat").BoxedValue.ToString() == "LogOnly", "Legacy speech-off migrates enabled categories to log only");
-        Check(Category("Actions").BoxedValue.ToString() == "Disabled", "Legacy disabled category stays disabled");
-        Check(Person("Enemies").BoxedValue.ToString() == "Disabled", "Legacy disabled participant stays disabled");
-        Check(Category("Actions").DefaultValue.ToString() == "LogAndSpeech", "Reset defaults independent of migrated saved values");
-        Check(!config.Any(p => p.Key.Section == "Events log"), "Legacy booleans retired");
+        Check(Category("Combat").BoxedValue.ToString() == "LogAndSpeech"
+            && Person("Enemies").BoxedValue.ToString() == "LogAndSpeech", "Current event delivery defaults to log and speech");
+        Check(!config.Any(p => p.Key.Section == "Events log migration"), "Current settings do not register migration flags");
+        Set(Category("Combat"), "LogOnly");
+        Set(Category("Actions"), "Disabled");
         var entryType = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.LogEntry");
         var entry = Activator.CreateInstance(entryType, true);
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -644,10 +619,10 @@ public static class SettingsChecks
         var loaded = new ConfigFile(prefix + ".cfg", false);
         Call(log, "InitializeSettings", loaded);
         Check(loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue.ToString() == "LogAndSpeech"
-            && loaded[new ConfigDefinition("Events log categories", "Actions")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart without remigration");
+            && loaded[new ConfigDefinition("Events log categories", "Actions")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart");
         Check(loaded.Count(p => p.Key.Section == "Events log categories") == 10
             && !loaded.Any(p => p.Key.Section == "Events log categories" && new[] { "Binding", "Consumable", "Equipment", "Status", "Quests", "Stats" }.Contains(p.Key.Key)),
-            "Migration removes retired event types and exposes the agreed ten types");
+            "Current settings expose the agreed ten types");
         var screen = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.EventLogScreen");
         var journal = log.GetField("Journal", Static).GetValue(null);
         var history = (System.Collections.IList)journal.GetType().GetField("Entries", fields).GetValue(journal);

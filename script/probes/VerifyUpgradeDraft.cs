@@ -40,6 +40,8 @@ public static class InkboundProbe
             Check(Adapter.GetField("_root", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null) == null,
                 "Do not run while a real draft is open");
             Patch(harmony, typeof(ScreenReader).GetMethod("Say"), "Mute");
+            Patch(harmony, typeof(Plugin).Assembly.GetType("InkboundAccess.Buffers.ItemBufferSources")
+                .GetMethod("Tooltip", BindingFlags.Static | BindingFlags.NonPublic), "NoLiveTooltip");
             Patch(harmony, typeof(GameUIButton).GetMethod("CanBeActivated"), "CanActivate");
             // Fixtures have no draft in the world databases; the native button state stands in for eligibility.
             Patch(harmony, Adapter.GetMethod("CanReroll", BindingFlags.Static | BindingFlags.NonPublic), "Eligible");
@@ -94,7 +96,7 @@ public static class InkboundProbe
             Check(!second.IsEnabled() && !second.IsHidden() && manager.SetFocus(second), "Disabled choice is not inspectable");
             Check(!second.Activate(), "Disabled choice accepted activation");
             Set(visual, "isLocked", true);
-            Check(!root.IsEnabled() && !first.Activate(), "Locked panel accepted activation");
+            Check(root.IsEnabled() && !first.IsEnabled() && !first.Activate(), "Locked panel accepted activation");
             Set(visual, "isLocked", false);
             Check(root.IsEnabled(), "Panel did not unlock");
             Check(first.Activate(), "Enabled choice did not accept activation");
@@ -110,7 +112,7 @@ public static class InkboundProbe
                 && manager.FocusedWidget.Id == second.Id && second.Destroyed,
                 "Draft refresh remounted its panel/list or lost logical focus");
             visual.GetComponent<Canvas>().enabled = false; Tick();
-            Check(ReferenceEquals(root, Root()) && !root.IsEnabled(), "Draft visibility gap discarded the mounted panel");
+            Check(ReferenceEquals(root, Root()) && root.IsEnabled() && root.Walk().Where(w => w is IActivatable).All(w => !w.IsEnabled()), "Draft visibility gap discarded the mounted panel");
             visual.GetComponent<Canvas>().enabled = true; Tick();
             Check(ReferenceEquals(root, Root()), "Draft visibility recovery reopened the panel");
             VerifyReroll(manager, visual, cards);
@@ -168,8 +170,16 @@ public static class InkboundProbe
                 ((GameObject)Get(cards[0], "abilityAreaParent")).SetActive(true);
                 ((GameObject)Get(cards[0], "cooldownArea")).SetActive(true);
                 ((TextMeshProUGUI)Get(cards[0], "descriptionLabel")).text = "Restore 4 " + GameIcons.Keyword("hpicon") + "HP to yourself or an Ally.";
-                Static("_comps", CaptureContext(Adapter, new ShinyShoe.UpgradeDraftScreen.Components()));
-                var readout = ((string label, string description))Adapter.GetMethod("BindingCard", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { cards[0] });
+                var readWorld = new ShinyShoe.Ares.WorldState();
+                var app = (ClientApplicationState)typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.WorldModel")
+                    .GetField("Application", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                var readSource = new ShinyShoe.UpgradeDraftScreen.Components();
+                Set(readSource, "worldStateRo", readWorld); Set(readSource, "abilityDbRo", readWorld.GetAbilityDBRo());
+                Set(readSource, "assetLibrary", app.AssetLibrary); Set(readSource, "localizationRo", app.GetLocalizationRo());
+                var readContext = CaptureContext(Adapter, readSource);
+                var readout = ((string label, string description))typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ItemPresentation")
+                    .GetMethod("Card", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { cards[0], readContext, false, null });
                 Check(readout.description == "1 Will\n5-turn cooldown\nRestore 4 HP to yourself or an Ally.", "Full draft description has unlabeled numbers or duplicate Health");
             }
             finally
@@ -223,7 +233,7 @@ public static class InkboundProbe
             // Single actions dispatch on initial key-down; the waiting scope still owns Escape.
             if (phase == InkboundAccess.Input.InputPhase.Press)
                 Check(input.Prevented, "Waiting Escape press was not blocked");
-            Check(!root.IsEnabled(), "Waiting Escape scope remained enabled");
+            Check(root.IsEnabled(), "Waiting panel blocked reading/navigation");
         }
         Settle(manager);
         Check(Submits == before, "Waiting Escape or stale choice submitted");
@@ -372,6 +382,7 @@ public static class InkboundProbe
         Set(visual, "mode", UpgradeDraftScreenVisual.DraftMode.AbilityUpgrade);
         cards.ForEach(c => c.gameObject.SetActive(true));
         var effect = new ShinyShoe.Ares.SharedSOs.StatusEffectData();
+        Set(effect, "helperData", new ShinyShoe.Ares.SharedSOs.HelperData());
         var upgrade = new ShinyShoe.Ares.SharedSOs.AbilityUpgradeData();
         Set(upgrade, "statusEffect", effect);
         Set(cards[0], "<AbilityUpgradeData>k__BackingField", upgrade);
@@ -407,7 +418,7 @@ public static class InkboundProbe
         try
         {
             Check(saved.Keys.First(f => f.Name == "_root").GetValue(null) == null, "Do not run during a real replacement");
-            Patch(harmony, Adapter.GetMethod("CanReplace", BindingFlags.Static | BindingFlags.NonPublic), "AllowedSlot");
+            Patch(harmony, typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.DraftReplacement").GetMethod("CanReplace", BindingFlags.Static | BindingFlags.NonPublic), "AllowedSlot");
             SwapFixture = true;
             var screen = new ShinyShoe.SwapScreen();
             screen.SwapType = ShinyShoe.SwapScreen.SwapScreenType.Ability;
@@ -450,7 +461,7 @@ public static class InkboundProbe
             Check(root != null && root.Children.Count == 2, "Replacement list/cancel missing");
             visual.GetComponent<Canvas>().enabled = false;
             adapter.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
-            Check(ReferenceEquals(root, Field(adapter, "_root").GetValue(null)) && !root.IsEnabled(),
+            Check(ReferenceEquals(root, Field(adapter, "_root").GetValue(null)) && root.IsEnabled() && root.Walk().Where(w => w is IActivatable).All(w => !w.IsEnabled()),
                 "Temporary binding invisibility removed the panel or left actions enabled");
             visual.GetComponent<Canvas>().enabled = true;
             adapter.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
@@ -459,6 +470,16 @@ public static class InkboundProbe
             Check(list.Children.Count == 2 && list.Children[0] is StaticText && list.Children[1].Id == "bindingswap:slot:1",
                 "Replacement did not restrict to allowed slots");
             var choice = (Button)list.Children[1];
+            manager.SetFocus(choice, announce: false);
+            var cancelControl = root.Children[1];
+            var oldChoice = choice;
+            Field(adapter, "_dirty").SetValue(null, true);
+            adapter.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            Check(ReferenceEquals(root, Field(adapter, "_root").GetValue(null))
+                && ReferenceEquals(list, root.Children[0]) && ReferenceEquals(cancelControl, root.Children[1])
+                && oldChoice.Destroyed && manager.FocusedWidget.Id == oldChoice.Id,
+                "Binding refresh replaced panel/actions or lost logical focus");
+            choice = (Button)list.Children[1];
             int before = Submits;
             Check(choice.Activate(), "Replacement choice disabled"); Settle(manager);
             Check(Submits == before + 1, "Replacement did not submit native hand button");
@@ -550,7 +571,7 @@ public static class InkboundProbe
                 var root = (Widget)Field(adapter, "_root").GetValue(null);
                 Check(root != null && root.Children.Count == 2, "Item swap failed to mount after pooled release");
                 visual.GetComponent<Canvas>().enabled = false; tick.Invoke(null, null);
-                Check(ReferenceEquals(root, Field(adapter, "_root").GetValue(null)) && !root.IsEnabled(),
+                Check(ReferenceEquals(root, Field(adapter, "_root").GetValue(null)) && root.IsEnabled() && !root.Children[1].IsEnabled() && root.Children[0].Children.Skip(1).All(w => !w.IsEnabled()),
                     "Temporary item invisibility removed the panel or left actions enabled");
                 visual.GetComponent<Canvas>().enabled = true; tick.Invoke(null, null);
                 var choices = root.Children[0];
@@ -694,6 +715,7 @@ public static class InkboundProbe
     private static void Settle(UIManager manager) { manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick(); }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
     public static bool Mute() => false;
+    public static bool NoLiveTooltip(ref string __result) { __result = null; return false; }
     private sealed class AmountContext : ILocalizationParameterContext
     {
         public bool TryGetLocalizationParameterReplacementText(string param, out string value) { value = ""; return false; }

@@ -47,47 +47,19 @@ namespace InkboundAccess.Events
             try
             {
                 config.SaveOnConfigSet = false;
-                var migrated = config.Bind("Events log migration", "OutputModes", false, "Internal migration of legacy event filters.");
-                var typesMigrated = config.Bind("Events log migration", "EventTypes", false, "Internal migration to shared event types.");
-                bool speech = migrated.Value || config.Bind("Events log", "AutomaticSpeech", true, "Legacy preference.").Value;
-                var old = new Dictionary<string, EventOutput>();
-                if (!typesMigrated.Value)
-                {
-                    foreach (string key in EventTypes.Legacy)
-                    {
-                        var value = config.Bind("Events log categories", key, EventOutput.LogAndSpeech,
-                            "Disable this category, keep it in the log only, or log and speak it.").Value;
-                        if (!migrated.Value)
-                            value = !config.Bind("Events log", key, true, "Legacy preference.").Value ? EventOutput.Disabled
-                                : speech ? EventOutput.LogAndSpeech : EventOutput.LogOnly;
-                        old[key] = value;
-                    }
-                }
                 Categories.Clear(); People.Clear();
                 foreach (var category in EventTypes.All)
                 {
                     var entry = config.Bind("Events log categories", category.ToString(), EventOutput.LogAndSpeech,
                         "Disable this category, keep it in the log only, or log and speak it.");
-                    if (!typesMigrated.Value) entry.Value = EventTypes.Migrate(category, key => old[key]);
                     Categories[category] = entry;
                 }
                 foreach (var person in EventTypes.Participants)
                 {
-                    bool enabled = migrated.Value || config.Bind("Events log", person.ToString(), true, "Legacy preference.").Value;
                     var entry = config.Bind("Events log participants", person.ToString(), EventOutput.LogAndSpeech,
                         "Disable these participants, keep them in the log only, or log and speak their events.");
-                    if (!migrated.Value) entry.Value = enabled ? EventOutput.LogAndSpeech : EventOutput.Disabled;
                     People[person] = entry;
                 }
-                config.Remove(new ConfigDefinition("Events log", "AutomaticSpeech"));
-                foreach (string key in EventTypes.Legacy)
-                {
-                    config.Remove(new ConfigDefinition("Events log", key));
-                    if (!EventTypes.All.Any(t => t.ToString() == key)) config.Remove(new ConfigDefinition("Events log categories", key));
-                }
-                foreach (var entry in OutputSettings) config.Remove(new ConfigDefinition("Events log", entry.Definition.Key));
-                migrated.Value = true;
-                typesMigrated.Value = true;
                 foreach (var entry in OutputSettings) entry.SettingChanged += (s, e) => { SettingsRevision++; Screens.ScreenLifecycle.Schedule(Screens.EventLogScreen.Tick); };
                 SettingsRevision++;
             }

@@ -215,11 +215,9 @@ matching rule, independently of these delivery modes.
 New settings default to Log and speech. There is no separate automatic-speech switch.
 Announcements queue through `ScreenReader.Say` without silencing or requesting interruption.
 Delivery preferences persist under `Events log categories` and `Events log participants` in the
-BepInEx config. Migration preserves legacy output preferences: merged types take the most
-restrictive contributing setting, old currency Resources becomes Currency, and new Resources
-inherits the stricter old Combat/Binding setting. The migration runs once; subsequent launches
-keep the new values. The older boolean-filter migration also preserves disabled filters and
-maps enabled categories to Log only when AutomaticSpeech was off.
+BepInEx config. Only the current category and participant settings are supported. Obsolete
+boolean filters and previous category mappings are ignored; missing current settings use
+Log and speech.
 
 ## Collection and verification
 

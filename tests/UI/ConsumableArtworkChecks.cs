@@ -18,7 +18,7 @@ public static class ConsumableArtworkChecks
         localization.GetMethod("LoadLanguage", flags).Invoke(null, new[] { (object)"en-US", localization.GetField("_fallbackTables", flags).GetValue(null) });
         Message.LocalizationResolver = LocalizationManager.Get;
         var art = typeof(Plugin).Assembly.GetType("InkboundAccess.Buffers.ItemBufferSources").GetMethod("Art", flags);
-        var locale = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(pluginDir, "assets", "locale", "en-US", "ui.json")));
+        var locale = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(pluginDir, "assets", "locale", "en-US", "artwork.json")));
         int checks = 0;
         foreach (var pair in locale)
         {

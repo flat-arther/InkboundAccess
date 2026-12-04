@@ -76,22 +76,15 @@ namespace InkboundAccess.Exploration
                 new ConfigDescription("Outside danger: directional sizzles, a danger-boundary pulse, or disabled.",
                     new OutsideGuidanceModes()));
             _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Nearest,
-                new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled. Legacy tone selections use nearest clear point.",
+                new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled.",
                     new InsideGuidanceModes()));
             _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
             _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
-            // Seed both relative levels from the former shared guidance level, then drop it.
-            var legacyGuidance = config.Bind("Hazard audio", "GuidanceVolume", 1f, "Legacy shared guidance volume.");
-            float guidance = Mathf.Clamp01(legacyGuidance.Value);
-            config.Remove(legacyGuidance.Definition);
             _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", 1, 0, 1);
             _insideGuidanceVolume = Number(config, "InsideGuidanceVolume", 1, 0, 1);
-            // Only a changed legacy level needs carrying over; defaults stay at full for Reset settings.
-            if (guidance != 1) _outsideGuidanceVolume.Value = _insideGuidanceVolume.Value = guidance;
-            config.Save();
             _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);

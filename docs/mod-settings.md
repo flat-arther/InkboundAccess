@@ -149,7 +149,8 @@ Close preserves changes. Simple settings omit redundant tooltips; shared explana
 their category rather than being repeated on each switch.
 
 Preferences remain in `BepInEx/config/inkbound.access.cfg`; gameplay bindings remain in
-`BepInEx/config/InkboundAccess/InputBindings.json`. Existing values take precedence over defaults.
+`BepInEx/config/InkboundAccess/InputBindings.json`. Current-format values take precedence over defaults. Only the current two-slot binding format
+(`Binding1` and `Binding2`) is supported; obsolete flat chords and renamed action aliases are ignored.
 Settings widgets read the feature-owned config entries directly; there is no parallel preferences
 store. The mounted root, tree, unaffected widgets and category expansion state survive updates.
 
@@ -162,7 +163,8 @@ binding persistence, then restores changed preferences/bindings. The probe expec
 to be available. It does not start or stop the user's screen reader.
 
 `script/test-mod-settings.ps1` checks settings gates, Civ-style navigation, sentence-preserving
-review sections, dual-binding migration/persistence and dynamic shortcut dispatch without Unity.
+review sections, current dual-binding persistence and dynamic shortcut dispatch without Unity. The fixture runs on .NET 10 so native fixed-point helpers can use their Span-based
+implementation; native audio remains muted.
 
 ## UI settings
 

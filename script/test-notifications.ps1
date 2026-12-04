@@ -58,12 +58,16 @@ try {
         }
     }
     }
-    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $locale = @{}
+    foreach ($table in Get-ChildItem (Join-Path $root 'assets/locale/en-US') -Filter '*.json') {
+        $data = Get-Content -Raw -LiteralPath $table.FullName | ConvertFrom-Json
+        foreach ($property in $data.PSObject.Properties) { $locale[$property.Name] = $property.Value }
+    }
     $source = Get-Content -Raw -LiteralPath (Join-Path $root 'src\Screens\NotificationScreens.cs')
-    $keys = @([regex]::Matches($source, 'Loc.T\("([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-    $keys += 'log.filter.Progression', 'log.filter.Quests'
+    $keys = @([regex]::Matches($source, 'Loc.T\("([^"]+)"(?=\s*[,\)])') | ForEach-Object { $_.Groups[1].Value })
+    $keys += 'log.filter.Progression'
     foreach ($key in $keys) {
-        if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing localization: $key" }
+        if (!$locale.ContainsKey($key)) { throw "Missing localization: $key" }
         $checks++
     }
     if (!$SourceOnly) {

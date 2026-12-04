@@ -18,7 +18,7 @@
     <Compile Include="../../src/Exploration/ScanTaxonomy.cs" Link="ScanTaxonomy.cs" />
     <Compile Include="../../src/Exploration/QuestMarkerKind.cs" Link="QuestMarkerKind.cs" />
     <Compile Include="../../src/Screens/QuestProgress.cs" Link="QuestProgress.cs" />
-    <None Include="../../assets/locale/en-US/ui.json" Link="ui.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/locale/en-US/*.json" Link="locale/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/scanner-interactables.json" Link="scanner-interactables.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

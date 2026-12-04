@@ -34,11 +34,10 @@ namespace InkboundAccess.Screens
         {
             Close(); Pending.Clear();
             _saved = config.Bind("Tutorial progress", "Explanations2." + profile, "", "Acknowledged tutorials outside the guided lessons.");
-            _seen = new HashSet<string>(_saved.Value.Split('|').Where(key => key.Length > 0));
-            TutorialCatalog.MigrateSeen(_seen);
+            _seen = new HashSet<string>(_saved.Value.Split('|').Where(TutorialCatalog.IsPopup));
             SaveSeen();
             _pendingSaved = config.Bind("Tutorial progress", "Pending2." + profile, "", "Tutorials waiting to be shown.");
-            foreach (string key in _pendingSaved.Value.Split('|').SelectMany(TutorialCatalog.MigratePending))
+            foreach (string key in _pendingSaved.Value.Split('|').Where(TutorialCatalog.IsPopup))
                 if (!_seen.Contains(key) && !Pending.Contains(key)) Pending.Add(key);
             SavePending();
         }

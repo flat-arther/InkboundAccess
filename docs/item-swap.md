@@ -76,7 +76,9 @@ Replacement resolves the current slot and checks both inventory and entity handl
 highlight filter, button availability, and screen/hand readiness before submitting its game button.
 Disabled equipped items remain inspectable. Inventory identity or eligibility changes silently refresh
 the choices inside the existing panel and choices container, preserving focus and invalidating old
-callbacks. This prevents inventory updates just before a native close from reopening the panel.
+callbacks. Refresh builds only the replacement rows, without constructing a temporary panel or
+action controls. The choices container is replaced only when switching between a list and a tree.
+This prevents inventory updates just before a native close from reopening the panel.
 Temporary native invisibility retains the mounted panel with actions disabled; local opens and
 closes invalidate old callbacks. World commands
 are blocked while the item swap is visible, including its opening period. Native pooled callback

@@ -1,25 +1,24 @@
-[CmdletBinding()]
+# Tests the installed settings, widgets and muted native audio without launching the game.
 param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Inkbound')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'compile-diagnostic.ps1')
-$output = Join-Path $root 'tests\UI\bin'
+$output = Join-Path $root 'tests/UI/bin/settings'
 [void][IO.Directory]::CreateDirectory($output)
-$assembly = Join-Path $output 'SettingsChecks.dll'
-Build-DiagnosticAssembly $GameDir (Join-Path $root 'tests\UI\SettingsChecks.cs') $assembly
-$search = @((Join-Path $GameDir 'BepInEx\plugins\InkboundAccess'), (Join-Path $GameDir 'Inkbound_Data\Managed'), (Join-Path $GameDir 'BepInEx\core'))
-$resolver = [ResolveEventHandler] {
-    param($sender, $eventArgs)
-    $name = ([Reflection.AssemblyName]::new($eventArgs.Name)).Name + '.dll'
-    foreach ($directory in $search) {
-        $path = Join-Path $directory $name
-        if (Test-Path -LiteralPath $path) { return [Reflection.Assembly]::LoadFrom($path) }
-    }
-    return $null
-}
-[AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
+$exe = Join-Path $output 'SettingsChecks.exe'
+Build-DiagnosticAssembly $GameDir (Join-Path $root 'tests/UI/SettingsChecks.cs') $exe
+$response = $exe + '.rsp'
+[IO.File]::WriteAllLines($response, [string[]]([IO.File]::ReadAllLines($response) -replace '/target:library', '/target:exe'))
+$dotnetRoot = Split-Path (Get-Command dotnet).Source -Parent
+$sdk = Get-ChildItem (Join-Path $dotnetRoot 'sdk') -Directory |
+    Where-Object Name -Match '^\d+\.\d+\.\d+$' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+& dotnet (Join-Path $sdk.FullName 'Roslyn/bincore/csc.dll') /noconfig "@$response"
+if ($LASTEXITCODE -ne 0) { throw 'Settings check compilation failed.' }
+[IO.File]::WriteAllText((Join-Path $output 'SettingsChecks.runtimeconfig.json'),
+    '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}')
+Copy-Item -LiteralPath (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/inkbound_miniaudio.dll') -Destination $output -Force
+Push-Location $root
 try {
-    $fixture = [Reflection.Assembly]::LoadFrom($assembly)
-    try { $fixture.GetType('SettingsChecks').GetMethod('Run').Invoke($null, [object[]]@($root.ToString())) }
-    catch { throw $_.Exception.InnerException.ToString() }
-} finally { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver) }
+    & dotnet $exe $GameDir $root
+    if ($LASTEXITCODE -ne 0) { throw 'Settings checks failed.' }
+} finally { Pop-Location }

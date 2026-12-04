@@ -13,7 +13,7 @@ public static class InkboundProbe
         var move = type.GetMethod("MoveTo", Instance);
         var settled = type.GetMethod("IsSettled", Instance);
         var revision = type.GetProperty("Revision", Instance);
-        Action<FixVec2, bool> place = (position, force) => move.Invoke(feedback, new object[] { position, force });
+        Action<FixVec2, bool> place = (position, force) => move.Invoke(feedback, new object[] { position, force, false });
         Func<bool, bool> ready = held => (bool)settled.Invoke(feedback, new object[] { held });
         Func<int> version = () => (int)revision.GetValue(feedback, null);
         var tiny = new FixVec2(Fix.Epsilon, 0);

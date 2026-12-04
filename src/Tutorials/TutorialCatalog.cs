@@ -44,34 +44,5 @@ namespace InkboundAccess.Tutorials
             return null;
         }
 
-        // Acknowledgements from earlier versions that taught the same thing. New IDs never appear on the
-        // left, so acknowledging one new tutorial cannot mark another as read on the next load.
-        private static readonly Dictionary<string, string[]> Legacy = new Dictionary<string, string[]>
-        {
-            ["attackareas"] = new[] { "areaattacks", "hazardaudio" },
-            ["creepingblight"] = new[] { "groundhazards" },
-            ["groundeffects"] = new[] { "groundhazards" },
-            ["blight"] = new[] { "groundhazards" },
-            ["playerstats"] = new[] { "stats" },
-            ["statupgrades"] = new[] { "stats" },
-            ["screen.stats"] = new[] { "stats" },
-            ["screen.upgradedraft.passives"] = new[] { "stats" },
-            ["screen.upgradedraft.vestiges"] = new[] { "vestiges" },
-        };
-
-        /// <summary>Carry old acknowledgements over. Old keys stay, and repeating this changes nothing.</summary>
-        internal static void MigrateSeen(ISet<string> seen)
-        {
-            foreach (var entry in Legacy)
-                if (seen.Contains(entry.Key)) seen.UnionWith(entry.Value);
-        }
-
-        /// <summary>Current tutorials for a stored pending key. Removed tutorials return nothing.</summary>
-        internal static IEnumerable<string> MigratePending(string key)
-        {
-            // Entries for older hazard tutorials are dropped: the player may not have stood in the hazard.
-            if (key == "attackareas" || key == "blight") return Legacy[key];
-            return IsPopup(key) ? new[] { key } : new string[0];
-        }
     }
 }

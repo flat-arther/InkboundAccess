@@ -40,9 +40,8 @@ namespace InkboundAccess.Diagnostics
 
         internal static void Restore(object state)
         {
-            // The first host version handed the application state directly to the incoming module.
-            var saved = state as Tuple<ClientApplicationState, string, string>;
-            var app = saved?.Item1 ?? (ClientApplicationState)state;
+            var saved = (Tuple<ClientApplicationState, string, string>)state;
+            var app = saved.Item1;
             var gameState = app.GetGameFsmRo().GetGameState();
             WorldModel.Application = app;
             UIAdapter.GameText.Localization = app.GetLocalizationRo();

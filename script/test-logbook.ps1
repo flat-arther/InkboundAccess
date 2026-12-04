@@ -36,17 +36,21 @@ try {
             $checks++
         }
     }
-    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $locale = @{}
+    foreach ($table in Get-ChildItem (Join-Path $root 'assets/locale/en-US') -Filter '*.json') {
+        $data = Get-Content -Raw -LiteralPath $table.FullName | ConvertFrom-Json
+        foreach ($property in $data.PSObject.Properties) { $locale[$property.Name] = $property.Value }
+    }
     $source = (Get-ChildItem -LiteralPath (Join-Path $root 'src\Screens') -Filter 'Logbook*.cs' |
         ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
-    $keys = @([regex]::Matches($source, '(?<![\w.])T\("([^"]+)"') | ForEach-Object { 'logbook.' + $_.Groups[1].Value })
+    $keys = @([regex]::Matches($source, '(?<![\w.])T\("([^"]+)"(?=\s*[,\)])') | ForEach-Object { 'logbook.' + $_.Groups[1].Value })
     $keys += @([regex]::Matches($source, 'Column\("[^"]+", "([^"]+)"') | ForEach-Object { 'logbook.' + $_.Groups[1].Value })
     $keys += @([regex]::Matches($source, '"(logbook\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $labelMap = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'src/Screens/LogbookScreen.cs')), '(?s)NativeLabels = .*?\r?\n        };').Value
     $nativeLabels = @([regex]::Matches($labelMap, '\["([^"]+)"\] = "UI_') | ForEach-Object { 'logbook.' + $_.Groups[1].Value })
     $nativeLabels += 'logbook.close' # DialogStaticStringTable's native Close option.
     foreach ($key in $keys | Select-Object -Unique | Where-Object { $_ -notin $nativeLabels }) {
-        if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing locale key: $key" }
+        if (!$locale.ContainsKey($key)) { throw "Missing locale key: $key" }
         $checks++
     }
     $tabType = $game.MainModule.GetType('ShinyShoe.LogbookScreenVisual').NestedTypes | Where-Object Name -CEQ 'Tab'

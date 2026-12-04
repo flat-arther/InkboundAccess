@@ -134,8 +134,7 @@ timer for 1.5 seconds; stalls emit once per source without replaying a missed ba
 
 Global category intervals supply defaults for their context counterparts. Context interval sliders
 support Delete to restore the current Global category value. Quest objectives reuses each marked
-object's underlying category interval, including context overrides. The former shared profile
-Loop interval is retired; existing explicit per-category intervals are preserved.
+object's underlying category interval, including context overrides.
 
 Tracking uses a separate clock with normalized progress through the current interval. It measures
 distance and updates progress every frame, including the tracked entity's authoritative position;
@@ -166,29 +165,22 @@ mode or gameplay profile releases old voices; tracking follows the current scann
 Setting changes release old voices and rebuild loop scheduling while retaining the scanner target.
 World exit or stage/player replacement clears both timers and tracking.
 
-## Persistence and migration
+## Persistence
 
 Preferences live in `BepInEx/config/inkbound.access.cfg`, in sections such as
 `[Object sonar profile Global]` and `[Object sonar profile Combat Enemies]`.
 Context behavior overrides use Inherit/Off/On, inherited sounds use an empty string, and inherited
 numbers use -1. Volume accepts 0-1, loop range 1-90 m and intervals have a minimum of 0.1 s.
 
-A one-time migration reads the retired shared/category settings and earlier split formats.
-Always becomes looping plus focus/tracking permission; Selected only becomes focus/tracking
-permission with looping off; Disabled turns all three off. Focus remains silent while looping.
-Former outside-combat category settings populate both Atheneum and In run. Existing sounds,
-volume, range and tracking cadence are retained where representable; explicitly saved new profile
-values win. Context volume, sound and tracking defaults remain inherited. Reset settings resets all four profiles,
-including profiles not currently displayed. Retired settings sections are removed after migration.
-The quest/range migration replaces inherited context loop values with the new context defaults
-once, preserving explicit On/Off choices. The previous shared Range keys become LoopRange;
-the previous stock Global 25 m becomes 40 m, while custom ranges survive as loop overrides.
-Saved interval and sound choices remain. Tracking response distance is a separate per-profile preference; the internal audibility limit is not exposed in settings.
+Only the current profile format is supported. Obsolete sections and keys are ignored; their
+values are not converted. Missing current values use the current defaults. Reset settings resets
+all four profiles, including profiles not currently displayed. Tracking response distance is a
+separate per-profile preference; the internal audibility limit is not exposed in settings.
 
 ## Verification
 
 Offline checks cover profile selection and focus preservation, inheritance and override priority,
-independent behaviors, Delete reset, saved values, migration, tracking overlay/fallback selection,
+independent behaviors, Delete reset, saved current-format values, tracking overlay/fallback selection,
 voice cleanup and stable identity pitch. Scheduler checks cover live approach/retreat timing,
 pause/resume, independent category intervals, order independence, simultaneous starts, timing variation, stalls and crowded fields. Muted native audio
 checks exercise the tracking asset and combine identity pitch with the rear-only positional cue.

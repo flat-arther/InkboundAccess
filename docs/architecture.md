@@ -95,7 +95,7 @@
     in ordinary Events history. `TutorialDialogContent` supplies separately readable
     rows and preserves mounted text widgets and focus during updates.
     `TutorialExplanations` owns the once-only tutorials, their acknowledgements and pending queue.
-    `Tutorials/TutorialCatalog` defines their IDs, priority and migration. `TutorialText` supplies
+    `Tutorials/TutorialCatalog` defines their current IDs and priority. `TutorialText` supplies
     all tutorial text with current bindings. `CombatTutorials` checks for standing in ground hazards and
     ready critical charges. `HelpScreen` is F11 Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
     using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
@@ -117,6 +117,9 @@
     game data. See [World descriptions](world-descriptions.md).
     Draft adapters use `DraftReadContext` to retain read-only services independently of the game's
     pooled callback components; the context is refreshed on local draft/replacement opening events.
+    `ItemPresentation` shares native card descriptions and set branches across draft, replacement
+    and equipment adapters, taking explicit read context. `DraftReplacement` owns live native
+    eligibility for the selected binding replacement.
     `DraftPresentation` separates data readiness from intro playback and retires pending intro
     callbacks before actions, closing or replacement data, preserving native completion bookkeeping.
     `DraftInput` retains outro-only playback gates in native input handlers; `DraftSubmission`
@@ -182,7 +185,10 @@
     `TurnStatus` consumes real phase/completion changes for turn readouts and confirmed feedback;
     `TurnAnnouncementState` keeps copied identities for duplicate suppression and silent sync.
     The incoming forecast waits for the matching real turn entry. See [turns](turns.md).
-    PreviewOutcome holds copied native damage/healing/shield/status facts; PreviewReadout groups
+    `BindingSimulation` captures copied native outcomes and cast consequences; immutable
+    `BindingAim` identities reject stale results and `BindingReadState` holds pending read requests.
+    `BindingPreview` coordinates these with cursor feedback. PreviewOutcome holds copied native
+    damage/healing/shield/status facts; PreviewReadout groups
     completed results and compares stable entity IDs for concise in/out and outcome updates.
     `UnitNames` and `IdentityNames` supply shared object identities across scanner, cursor, forecasts,
     buffers and Events; unit numbers reset at combat end, other objects free theirs once gone. See [object names](object-names.md).

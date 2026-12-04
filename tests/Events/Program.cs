@@ -37,18 +37,6 @@ internal static class Program
     {
         Check(EventTypes.All.Select(t => t.ToString()).SequenceEqual(new[] { "Combat", "Turns", "Actions", "Effects", "Resources", "Currency", "Items", "Upgrades", "Progression", "Exploration" }),
             "UI and mod settings share exactly the agreed event type catalog");
-        var legacyTypes = EventTypes.Legacy.ToDictionary(k => k, k => EventOutput.LogAndSpeech);
-        legacyTypes["Resources"] = EventOutput.Disabled;
-        legacyTypes["Binding"] = EventOutput.LogOnly;
-        Check(EventTypes.Migrate(LogCategory.Currency, k => legacyTypes[k]) == EventOutput.Disabled,
-            "Old currency settings move from Resources to Currency");
-        Check(EventTypes.Migrate(LogCategory.Resources, k => legacyTypes[k]) == EventOutput.LogOnly,
-            "New Resources preserves Will and critical-charge delivery conservatively");
-        Check(EventTypes.Migrate(LogCategory.Actions, k => legacyTypes[k]) == EventOutput.LogOnly,
-            "Merged action settings do not enable previously silent announcements");
-        legacyTypes["Quests"] = EventOutput.Disabled;
-        Check(EventTypes.Migrate(LogCategory.Progression, k => legacyTypes[k]) == EventOutput.Disabled,
-            "Merged progression preserves disabled quest output");
         var view = new EventViewFilters();
         var reviewed = new LogEntry { Category = LogCategory.Combat, People = LogPeople.Self | LogPeople.Enemies };
         Check(view.Matches(reviewed), "Review filters initially show every type and participant");

@@ -24,11 +24,17 @@ public static class InkboundProbe
         var previous = UIManager.Instance;
         var instance = typeof(UIManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic);
         UIManager manager = null;
+        var mute = typeof(UIManager).Assembly.GetType("InkboundAccess.Diagnostics.DebugTestMute")
+            .GetField("Muted", BindingFlags.Static | BindingFlags.NonPublic);
+        bool wasMuted = (bool)mute.GetValue(null);
         try
         {
             Check(ScreenReader.ActiveReader != null, "A speech backend is required to check queued output");
             Patch(harmony, "prism_backend_output", "Capture");
             Patch(harmony, "Silence", "Stop");
+            // Exercise the speech wrapper after installing interceptors. Audio master gain stays muted;
+            // this synchronous game-thread probe cannot interleave another frame's output.
+            mute.SetValue(null, false);
             Interrupts.Clear(); Stops = 0;
             ScreenReader.Say(Loc.T("nav.ready"));
             Check(Interrupts.Count == 1 && !Interrupts[0], "Speech interrupted by default");
@@ -91,7 +97,7 @@ public static class InkboundProbe
         finally
         {
             try { if (manager != null) manager.Clear(); }
-            finally { instance.SetValue(null, previous); harmonyType.GetMethod("UnpatchSelf").Invoke(harmony, null); }
+            finally { mute.SetValue(null, wasMuted); instance.SetValue(null, previous); harmonyType.GetMethod("UnpatchSelf").Invoke(harmony, null); }
         }
     }
 

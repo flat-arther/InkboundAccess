@@ -361,3 +361,11 @@ at 29/50 HP. Follow-up fixes remove empty-fragment localization warnings, combat
 and duplicate K outcomes. Copied-world native checks in script/probes/VerifyHealingPreview.cs
 verify effective healing, shield grants, Full HP and cleanup filtering without changing live stats.
 Real ally targeting, boss immunity, dodge encounters and all mutations still need encounter coverage.
+
+## Preview implementation
+
+`BindingSimulation` owns copied native simulation outcomes, cast consequences and their
+`BindingAim` identity. `BindingPreview` rejects results whose identity no longer matches the
+current binding, turn, caster or coordinates. `BindingReadState` keeps pending cursor/scanner
+requests and detailed-read flags separate from simulation capture. The coordinator retains the
+existing settled-cursor and native-readiness gates, including held-arrow release and explicit rereads.

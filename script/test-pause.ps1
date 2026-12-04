@@ -9,7 +9,11 @@ $mod = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($dll)
 $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GameDir 'Inkbound_Data\Managed\Assembly-CSharp.dll'))
 try {
     $checks = 0
-    $locale = Get-Content -Raw -LiteralPath (Join-Path $root 'assets\locale\en-US\ui.json') | ConvertFrom-Json
+    $locale = @{}
+    foreach ($table in Get-ChildItem (Join-Path $root 'assets/locale/en-US') -Filter '*.json') {
+        $data = Get-Content -Raw -LiteralPath $table.FullName | ConvertFrom-Json
+        foreach ($property in $data.PSObject.Properties) { $locale[$property.Name] = $property.Value }
+    }
     foreach ($name in @('PauseScreen', 'CodeRedeemScreen', 'GameViewScreen', 'StatDetailsScreen', 'DesyncDialogScreen', 'LoginQueueScreen', 'FeedbackScreen')) {
         $adapter = $mod.MainModule.GetType("InkboundAccess.Screens.$name")
         if (!$adapter) { throw "Missing adapter: $name" }
@@ -36,7 +40,7 @@ try {
         $source = Get-Content -Raw -LiteralPath (Join-Path $root "src\Screens\$name.cs")
         foreach ($match in [regex]::Matches($source, '(?:Loc\.T\(|Description\s*=\s*)"([^"]+)"')) {
             $key = $match.Groups[1].Value
-            if ($locale.PSObject.Properties.Name -cnotcontains $key) { throw "Missing locale key: $key" }
+            if (!$locale.ContainsKey($key)) { throw "Missing locale key: $key" }
             $checks++
         }
     }

@@ -47,7 +47,8 @@ public static class InkboundQuery
             DamageHelper.ApplyAddEnergyShield(8, local, local, "", records, GameplayChangeContext.DamageResolution,
                 engine, simulation, App.AssetLibrary, prediction.abilitySimulatedWorldStateChanges);
             preview.GetMethod("Capture", Flags).Invoke(null, new object[] { comps });
-            var outcomes = (IDictionary)preview.GetField("Outcomes", Flags).GetValue(null);
+            var simulation = preview.GetField("Simulation", Flags).GetValue(null);
+            var outcomes = (IDictionary)simulation.GetType().GetField("Outcomes", Flags).GetValue(simulation);
             var result = outcomes[local.Handle];
             var type = result.GetType();
             int healed = (int)type.GetField("Healing").GetValue(result);

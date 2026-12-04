@@ -21,9 +21,8 @@ internal static class Program
         CheckInterruptions();
         CheckRemainingPrologue();
         CheckPersistence();
-        CheckMigration();
         CheckCatalog();
-        Console.WriteLine("PASS: " + checks + " tutorial progression, migration, catalog and locale checks");
+        Console.WriteLine("PASS: " + checks + " tutorial progression, persistence, catalog and locale checks");
     }
 
     private static void CheckLocale()
@@ -262,90 +261,15 @@ internal static class Program
             {
                 var p = At(step); p.Practising = practising || p.Waiting; p.Flags = 5; p.Turn = 7;
                 var restored = LessonProgress.Load(p.Save());
-                Check(restored.Save() == p.Save() && restored.LegacyTips.Count == 0, "Progress survives reload: " + step);
+                Check(restored.Save() == p.Save(), "Progress survives reload: " + step);
             }
-        foreach (string bad in new[] { "", null, "junk", "8|Aim|2|0|0", "8|Aim|1|-1|0", "8|4|1|0|0", "8|Cast|1|0|0", "9|Aim|1|0|0", "8|Aim|1|0",
+        foreach (string bad in new[] { "7|Aim|1|0|0|0|9", "20|1|0|0|0|3", "", null, "junk", "8|Aim|2|0|0", "8|Aim|1|-1|0", "8|4|1|0|0", "8|Cast|1|0|0", "9|Aim|1|0|0", "8|Aim|1|0",
             "999|1|0|0|0", "3|Cast|1|-1|0|0|1", "3|Cast|1|0|NaN|0|1", "3|Cast|1|0|Infinity|0|1", "3|999|1|0|0|0|1", "2|Cast|1|0|0|0|1", "8|Aim|1|0|0|0|1" })
             Check(LessonProgress.Load(bad).Save() == new LessonProgress().Save(), "Malformed progress starts again: " + bad);
     }
 
-    private static void CheckMigration()
-    {
-        // Old step, acknowledged, expected step, expected acknowledgement.
-        var cases = new (string Old, bool Read, Lesson Step, bool Practising)[]
-        {
-            ("Walk", false, Lesson.Walk, false), ("Walk", true, Lesson.FindNpc, false),
-            ("FindNpc", true, Lesson.FindNpc, true), ("ApproachNpc", false, Lesson.ApproachNpc, false),
-            ("FindExit", true, Lesson.FindExit, true),
-            ("CombatMovement", false, Lesson.CombatIntro, false), ("CombatMovement", true, Lesson.FindEnemy, false),
-            ("ReturnAnchor", false, Lesson.FindEnemy, false), ("ReturnAnchor", true, Lesson.FindEnemy, false),
-            ("FindEnemy", true, Lesson.FindEnemy, true), ("Equipment", false, Lesson.Equipment, false),
-            ("Aim", true, Lesson.Aim, true), ("Cast", false, Lesson.Aim, true), ("Cast", true, Lesson.Aim, true),
-            ("EndTurn", false, Lesson.EndTurn, false), ("EndTurn", true, Lesson.EndTurn, true),
-            ("EnemyTurn", true, Lesson.EnemyTurn, true), ("NextTurn", false, Lesson.AwaitOrb, true),
-            ("AwaitOrb", true, Lesson.AwaitOrb, true), ("CollectOrb", false, Lesson.CollectOrb, false),
-            ("CollectOrb", true, Lesson.FinishCombat, true), ("ReviewBuffers", false, Lesson.FinishCombat, true),
-            ("FinishCombat", true, Lesson.FinishCombat, true), ("Rewards", false, Lesson.TalkAfterFight, true),
-            ("Rewards", true, Lesson.TalkAfterFight, true), ("TalkAfterFight", true, Lesson.TalkAfterFight, true),
-            ("StartGuardian", true, Lesson.StartGuardian, true), ("GuardianFight", true, Lesson.GuardianFight, true),
-            ("TalkAfterGuardian", true, Lesson.TalkAfterGuardian, true), ("LeavePrologue", true, Lesson.LeavePrologue, true),
-        };
-        foreach (int version in new[] { 5, 6, 7 })
-            foreach (var c in cases)
-            {
-                var p = LessonProgress.Load(version + "|" + c.Old + "|" + (c.Read ? 1 : 0) + "|15|1.5|-2|9");
-                Check(p.Step == c.Step && p.Practising == c.Practising && p.Flags == 7 && p.Turn == 9,
-                    "Migrate version " + version + " " + c.Old + (c.Read ? " read" : " unread"));
-                Check(LessonProgress.Load(p.Save()).Save() == p.Save(), "Migration is stable: " + c.Old);
-            }
-        foreach (int version in new[] { 3, 4 })
-            Check(LessonProgress.Load(version + "|CombatMovement|1|4|0|0|0").Step == Lesson.CombatIntro,
-                "Older combat movement taught something else");
-        foreach (var pair in new[] { (3, Lesson.TalkAfterFight), (4, Lesson.TalkAfterFight), (5, Lesson.TalkAfterFight),
-            (6, Lesson.GuardianFight), (7, Lesson.Complete) })
-            Check(LessonProgress.Load(pair.Item1 + "|Complete|0|4|0|0|1").Step == pair.Item2, "Completion meant a different point in version " + pair.Item1);
-
-        string Tips(string save) => string.Join(",", LessonProgress.Load(save).LegacyTips);
-        Check(Tips("7|Walk|0|0|0|0|0") == "" && Tips("7|FindNpc|0|0|0|0|0") == "", "Old panel tips need no per-character acknowledgement");
-        Check(Tips("7|Aim|1|0|0|0|0") == "" && Tips("7|Cast|0|0|0|0|0") == "aimingmodes", "Aiming modes were taught before casting");
-        Check(Tips("3|FinishCombat|1|0|0|0|9").EndsWith("reviewbuffers") && Tips("3|Complete|0|0|0|0|9").EndsWith("reviewbuffers")
-            && !Tips("3|CollectOrb|1|0|0|0|9").Contains("reviewbuffers") && !Tips("4|FinishCombat|1|0|0|0|9").Contains("reviewbuffers"),
-            "Only version 3 taught review buffers as a lesson");
-        Check(LessonProgress.Load("7|Complete|0|0|0|0|1").LegacyTips.All(TutorialCatalog.IsPopup), "Taught tips are current tutorials");
-
-        LessonProgress Prototype(string save) => LessonProgress.Load(LessonProgress.MigratePrototype(save));
-        Check(Prototype("5|1|0|0|0|3").Step == Lesson.FindExit && Prototype("10|1|0|0|0|3").Step == Lesson.CombatIntro
-            && Prototype("20|1|0|0|0|3").Step == Lesson.Aim && Prototype("34|0|0|0|0|9").Step == Lesson.TalkAfterFight,
-            "Prototype progress migrates through version 7");
-        Check(Prototype("26|1|0|0|0|9").Turn == 9 && Prototype("4|0|7|0|0").Flags == 1, "Prototype turn and conversation are kept");
-        Check(Prototype("34|0|0|0|0|9").LegacyTips.SequenceEqual(new[] { "aimingmodes" }), "Prototype players keep their applicable tips");
-        foreach (string bad in new[] { "", null, "35|0|0|0|0", "x|0|0|0|0" })
-            Check(Prototype(bad).Save() == new LessonProgress().Save(), "Malformed prototype progress starts again");
-    }
-
     private static void CheckCatalog()
     {
-        HashSet<string> Seen(params string[] keys) { var set = new HashSet<string>(keys); TutorialCatalog.MigrateSeen(set); return set; }
-        Check(Seen("attackareas").IsSupersetOf(new[] { "attackareas", "areaattacks", "hazardaudio" }), "Old attack areas taught both new topics");
-        Check(!Seen("areaattacks").Contains("hazardaudio"), "Reading area attacks alone leaves hazard audio unread");
-        foreach (string key in new[] { "creepingblight", "groundeffects", "blight" })
-            Check(Seen(key).Contains("groundhazards"), "Ground hazards were taught by " + key);
-        Check(TutorialCatalog.MigratePending("blight").SequenceEqual(new[] { "groundhazards" }), "A pending Blight tutorial becomes ground hazards");
-        foreach (string key in new[] { "playerstats", "statupgrades", "screen.stats", "screen.upgradedraft.passives" })
-            Check(Seen(key).Contains("stats"), "Stats were taught by " + key);
-        Check(Seen("screen.upgradedraft.vestiges").Contains("vestiges"), "The vestige draft taught vestiges");
-        Check(Seen().Count == 0 && !Seen("shields", "carver").Any(TutorialCatalog.IsPopup), "Unrelated topics teach nothing new");
-        foreach (string id in TutorialCatalog.Popups)
-            Check(Seen(id).SetEquals(new[] { id }), "A current acknowledgement never spreads: " + id);
-        var twice = Seen("attackareas", "screen.stats");
-        Check(Seen(twice.ToArray()).SetEquals(twice), "Repeating the migration changes nothing");
-
-        Check(TutorialCatalog.MigratePending("attackareas").SequenceEqual(new[] { "areaattacks", "hazardaudio" }), "Pending attack areas become both topics");
-        foreach (string id in TutorialCatalog.Popups)
-            Check(TutorialCatalog.MigratePending(id).SequenceEqual(new[] { id }), "Current pending topics stay: " + id);
-        foreach (string key in new[] { "", "creepingblight", "groundeffects", "movement", "cooldowns", "shields", "carver", "atheneum", "consumables", "panels", "tabs", "tables", TutorialCatalog.Welcome })
-            Check(!TutorialCatalog.MigratePending(key).Any(), "Removed pending topics are dropped: " + key);
-
         var pending = new List<string> { "crit", "reviewbuffers", "groundhazards", "aimingmodes" };
         Check(TutorialCatalog.Next(pending, true) == "groundhazards" && TutorialCatalog.Next(pending, false) == "reviewbuffers",
             "Blight comes first, and only tips appear in the first fight");

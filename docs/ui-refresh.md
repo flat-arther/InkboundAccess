@@ -179,3 +179,8 @@ open/close cycles for Emotes, Mod Settings, Chat, Events and Cosmetic Vault, inc
 Game View readouts and unchanged reported focus. It also checks the remembered settings row
 after closing the glossary, a confirmation and binding capture, with exactly one return readout.
 It uses game-thread input, not desktop input.
+
+Replacement screens retain the mounted panel, Cancel control and choices container while
+repopulating the changed choices through `ReplaceChildren`. Only a list/tree mode change replaces
+the choices container, using scoped focus capture/restoration. No temporary panel is constructed
+for a content refresh. Background inventory updates restore silently.

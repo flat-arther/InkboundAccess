@@ -67,14 +67,15 @@ namespace InkboundAccess.Screens
             bool vestige = _modification || _screen.SwapType == GameScreen.SwapScreenType.Vestige;
             // Modification hides both cards; retain only the native stat aggregation helper.
             var card = _modification ? _visual.leftCardUI : _visual.GetItemCardUI();
-            var root = new Panel("equipmentswap")
-            {
-                Layer = 50,
-                Label = GameText.Of(_modification ? _visual.vestigeActionLabel
-                    : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel),
-            };
-            Container choices = vestige ? (Container)new Tree("equipmentswap:choices") : new ListWidget("equipmentswap:choices");
-            root.Add(choices);
+            bool first = _root == null;
+            var root = _root ?? new Panel("equipmentswap") { Layer = 50 };
+            string title = GameText.Of(_modification ? _visual.vestigeActionLabel
+                : vestige ? _visual.vestigeSwapLabel : _visual.consumableSwapLabel);
+            var current = first ? null : root.Children[0];
+            bool replaceContainer = current != null && (current is Tree) != vestige;
+            Container choices = current != null && !replaceContainer ? (Container)current
+                : vestige ? (Container)new Tree("equipmentswap:choices") : new ListWidget("equipmentswap:choices");
+            var rows = new List<Widget>();
             if (!_modification)
             {
                 Widget incoming = vestige ? (Widget)new TreeItem("equipmentswap:incoming") : new StaticText("equipmentswap:incoming");
@@ -87,8 +88,8 @@ namespace InkboundAccess.Screens
                     card.OwnerEntHandle, _context.worldStateRo, _context.assetLibrary);
                 if (incoming is TreeItem treeItem)
                     incoming.Description = Message.Join("\n", Message.Raw(incoming.GetDescription()),
-                        Message.Raw(UpgradeDraftScreen.ReadVestigeSets(treeItem, card, _context))).Resolve();
-                choices.Add(incoming);
+                        Message.Raw(ItemPresentation.ReadVestigeSets(treeItem, card))).Resolve();
+                rows.Add(incoming);
                 ItemBufferSources.Card(incoming, () => _visual == null ? null : _visual.GetItemCardUI());
             }
             var slots = Slots();
@@ -150,16 +151,37 @@ namespace InkboundAccess.Screens
                     _context.worldStateRo, _context.assetLibrary, out var localization))
                     parts.Add(Message.Raw(GameText.Format(equipment.DescriptionKey, localization)));
                 if (choice is TreeItem itemChoice)
-                    parts.Add(Message.Raw(UpgradeDraftScreen.ReadVestigeSets(itemChoice, Sets(equipment, player), player, _context)));
+                    parts.Add(Message.Raw(ItemPresentation.ReadVestigeSets(itemChoice, Sets(equipment, player), player)));
                 choice.Description = Message.Join("\n", parts.ToArray()).Resolve();
                 choice.Description = GameText.EquipmentKeywords(choice.Description.Get(), equipment, player, _context.worldStateRo, _context.assetLibrary);
                 choice.Enabled = new Dynamic<bool>(Current);
                 choice.SetFocusSound(() => Resolve(slot)?.GetGameUIButton().PlayHoverAudio());
                 ItemBufferSources.Inventory(choice, () => Resolve(slot), () => _context.networkRo.LocalEntityHandleInWorld);
-                choices.Add(choice);
+                rows.Add(choice);
             }
             choices.DefaultIndex = _modification
-                ? Math.Max(0, choices.GetChildren().FindIndex(w => w.IsEnabled())) : 1;
+                ? Math.Max(0, rows.FindIndex(w => w.IsEnabled())) : 1;
+            void RefreshChoices()
+            {
+                var focus = replaceContainer ? root.Manager?.CaptureFocus(root) : null;
+                choices.ReplaceChildren(rows, announce: false);
+                if (first) root.Add(choices);
+                else if (replaceContainer)
+                {
+                    root.RemoveChild(current, destroy: true);
+                    root.Add(choices, 0);
+                    if (focus != null) root.Manager.RestoreFocus(root, focus, announce: false);
+                }
+                root.Label = title;
+                CloseConfirmation();
+            }
+            if (!first)
+            {
+                root.Manager.Batch(RefreshChoices);
+                _identity = Identity();
+                return;
+            }
+            RefreshChoices();
             root.Add(new Button("equipmentswap:cancel", () => Guard(Cancel))
             {
                 Label = new Dynamic<string>(() => GameText.DialogOption("Cancel")),
@@ -171,33 +193,6 @@ namespace InkboundAccess.Screens
                 When = e => Ready && !_visual.requireModificationTaken,
                 Action = e => { e.Prevent(); Guard(Cancel); },
             });
-            if (_root != null)
-            {
-                // Inventory updates can precede the native close event. Refresh the choices
-                // silently in place instead of reopening the entire replacement panel.
-                var children = choices.GetChildren();
-                choices.ClearChildren(destroy: false);
-                var current = _root.Children[0];
-                var manager = _root.Manager;
-                manager.Batch(() =>
-                {
-                    if (current.GetType() == choices.GetType()) current.ReplaceChildren(children, announce: false);
-                    else
-                    {
-                        choices.AddChildren(children);
-                        root.RemoveChild(choices);
-                        var focus = manager.CaptureFocus(_root);
-                        _root.RemoveChild(current, destroy: true);
-                        _root.Add(choices, 0);
-                        manager.RestoreFocus(_root, focus, announce: false);
-                    }
-                    CloseConfirmation();
-                });
-                _root.Label = root.Label;
-                root.Destroy();
-                _identity = Identity();
-                return;
-            }
             ScreenLifecycle.Track(_visual, root);
             try { UIManager.Instance.Add(root); }
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }

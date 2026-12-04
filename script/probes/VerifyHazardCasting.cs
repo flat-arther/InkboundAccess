@@ -107,13 +107,13 @@ public static class InkboundProbe
             Patch(harmony, assembly.GetType("InkboundAccess.Combat.BindingAvailability").GetMethod("Failure", Static), "AvailableBinding");
             position.GetSetMethod(true).Invoke(null, new object[] { FixVec2.Zero });
             var audio = assembly.GetType("InkboundAccess.Exploration.HazardAudioSystem");
-            audio.GetMethod("Collect", Static).Invoke(null, new object[] { Fixture, Player, arena });
-            var field = audio.GetField("Field", Static).GetValue(null);
+            var field = Activator.CreateInstance(assembly.GetType("InkboundAccess.Exploration.HazardField"), true);
+            audio.GetMethod("CollectField", Static).Invoke(null, new object[] { Fixture, Player, FixVec2.Zero, field, null, false });
             Check(((IList)field.GetType().GetField("Shapes", Instance).GetValue(field)).Count == 1, "Ground missing from audio field");
             var hazardBuffers = assembly.GetType("InkboundAccess.Buffers.HazardBuffers");
-            Check(((IList)hazardBuffers.GetMethod("Find", Static).Invoke(null, new object[] { Fixture })).Count == 1, "Ground missing from hazard buffers");
+            Check(((IList)hazardBuffers.GetMethod("Find", Static).Invoke(null, new object[] { Fixture, true })).Count == 1, "Ground missing from hazard buffers");
             Fixture.GetWorldBoardDB().SetEntityPosition(Player, new FixVec2(1000, 1000));
-            Check(((IList)hazardBuffers.GetMethod("Find", Static).Invoke(null, new object[] { Fixture })).Count == 0, "Buffer persisted outside hazard");
+            Check(((IList)hazardBuffers.GetMethod("Find", Static).Invoke(null, new object[] { Fixture, true })).Count == 0, "Buffer persisted outside hazard");
             Fixture.GetWorldBoardDB().SetEntityPosition(Player, FixVec2.Zero);
             var items = Activator.CreateInstance(typeof(List<>).MakeGenericType(assembly.GetType("InkboundAccess.Exploration.ScanItem")));
             assembly.GetType("InkboundAccess.Exploration.ScannerTelegraphs").GetMethod("Add", Static)
@@ -132,9 +132,16 @@ public static class InkboundProbe
             var comps = new CombatPreviewSystem.Components { targetingSystemRo = targeting, predictedWorldStateRo = Fixture,
                 combatPrediction = prediction, assetLibrary = app.AssetLibrary };
             preview.GetMethod("Capture", Static).Invoke(null, new object[] { comps });
-            string warning = (string)preview.GetField("_castWarning", Static).GetValue(null);
+            var simulation = preview.GetField("Simulation", Static).GetValue(null);
+            var warningField = simulation.GetType().GetField("Warning", Instance);
+            string warning = (string)warningField.GetValue(simulation);
             Check(warning != null && warning.Contains("10"), "Missing reactive damage warning");
-            Check(!((IDictionary)preview.GetField("Outcomes", Static).GetValue(null)).Contains(Player.Handle), "Hazard mislabeled as binding hitting player");
+            var outcomes = (IDictionary)simulation.GetType().GetField("Outcomes", Instance).GetValue(simulation);
+            var reaction = outcomes[Player.Handle];
+            Check(reaction != null && !(bool)reaction.GetType().GetField("Hit", Instance).GetValue(reaction)
+                && (int)reaction.GetType().GetField("Damage", Instance).GetValue(reaction) == 0
+                && ((IDictionary)reaction.GetType().GetField("Consequences", Instance).GetValue(reaction)).Count > 0,
+                "Hazard must remain a separate consequence rather than an outgoing binding hit");
             Check((bool)preview.GetProperty("Ready", Static).GetValue(null), "Completed native fixture preview must be ready");
             position.GetSetMethod(true).Invoke(null, new object[] { new FixVec2(1, 0) });
             Check(!(bool)preview.GetProperty("Ready", Static).GetValue(null), "Cursor moved before native pointer update must reject stale preview");
@@ -172,8 +179,8 @@ public static class InkboundProbe
             Patch(harmony, typeof(EventSystemState).GetMethod("AddEvent"), "CaptureDeactivate");
             // Exercise the real mod Escape handler, redirecting its event into the isolated native queue.
             nav.GetMethod("Cancel", Static).Invoke(null, null);
-            Check(LastDeactivate != null && !LastDeactivate.SimForcedDeactivation
-                && !LastDeactivate.DeactivatedBecauseAbilityWasPlayed, "Escape must emit native voluntary binding cancellation");
+            Check(LastDeactivate != null && LastDeactivate.SimForcedDeactivation
+                && !LastDeactivate.DeactivatedBecauseAbilityWasPlayed, "Escape must emit native forced cancellation to clear HUD selection");
             var handleEvents = typeof(TargetingSystem).GetMethod("UpdateHandleEvents", Static);
             handleEvents.Invoke(null, new object[] { castComps });
             Check(!targeting.IsTargeting && targeting.AbilityHandle.IsInvalid, "Escape native event must clear binding targeting");
@@ -187,9 +194,9 @@ public static class InkboundProbe
             CapturedEvents.GetEventDB().RemoveAllEvents();
             restoreAim(); press(); Check(!targeting.ForceClickNextUpdate, "After selected-binding cancellation first Enter must warn again");
             targeting.PointerPos = new FixVec2(1, 0); press(); Check(!targeting.ForceClickNextUpdate, "Changed aim must rearm");
-            preview.GetField("_castWarning", Static).SetValue(null, warning + " changed"); press(); Check(!targeting.ForceClickNextUpdate, "Changed danger must rearm");
+            warningField.SetValue(simulation, warning + " changed"); press(); Check(!targeting.ForceClickNextUpdate, "Changed danger must rearm");
             cancel(); Ready = false; press(); Check(!targeting.ForceClickNextUpdate && Spoken.Last().Contains("updating"), "Pending preview must not cast");
-            Ready = true; preview.GetField("_castWarning", Static).SetValue(null, null); press(); Check(targeting.ForceClickNextUpdate, "Safe cast needs one Enter");
+            Ready = true; warningField.SetValue(simulation, null); press(); Check(targeting.ForceClickNextUpdate, "Safe cast needs one Enter");
             targeting.ForceClickNextUpdate = false;
             Ready = false; app.CombatPreviewState.SimulationIsEnabled = false;
             press(); Check(!targeting.ForceClickNextUpdate && Spoken.Last().Contains("unavailable"), "Disabled simulation must warn on ground");

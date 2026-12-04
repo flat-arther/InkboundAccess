@@ -106,13 +106,11 @@ namespace InkboundAccess.Screens
                 using (var hash = SHA256.Create())
                 {
                     string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(profile))).Replace("-", "");
-                    var previous = _config.Bind("Tutorial progress", "Prologue2." + key, "", "Previous guided prologue progress.");
-                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, LessonProgress.MigratePrototype(previous.Value),
+                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, "",
                         "Guided exploration/combat progress for this player and character.");
                     TutorialExplanations.SetProfile(_config, key);
                 }
                 _lesson = LessonProgress.Load(_saved.Value);
-                foreach (string tip in _lesson.LegacyTips) TutorialExplanations.Acknowledge(tip);
                 Save();
                 _npc = EntityHandle.InvalidEntity; _npcName = null; _lastObjective = _objectiveStep = _lastCombatState = null;
                 _guardianObjectiveAt = null;

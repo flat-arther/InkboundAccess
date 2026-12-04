@@ -64,7 +64,6 @@ namespace InkboundAccess.UI
         private List<Widget> _currentPath = new List<Widget>();
         private List<Change> _changes = new List<Change>();
         private List<Completion> _completions = new List<Completion>();
-        private readonly Dictionary<Widget, int> _completionHolds = new Dictionary<Widget, int>();
         private FocusAnnouncement _focusAnnouncement;
         private PendingFocusRequest _pendingFocus;
         private Widget _topRoot;
@@ -748,19 +747,6 @@ namespace InkboundAccess.UI
             });
         }
 
-        /// <summary>Delays completions and focus announcements for this widget's root until the returned action runs.</summary>
-        public Action HoldCompletion(Widget widget)
-        {
-            var root = widget.Root;
-            if (root.Manager != this) throw new InvalidOperationException("Completion holds require a mounted widget");
-            _completionHolds.TryGetValue(root, out var count);
-            _completionHolds[root] = count + 1;
-            return root.Own(() =>
-            {
-                if (--_completionHolds[root] == 0) _completionHolds.Remove(root);
-            }, mounted: true);
-        }
-
         /// <summary>Start of a frame, before input.</summary>
         public void BeginTick() => _completionTick++;
 
@@ -778,7 +764,6 @@ namespace InkboundAccess.UI
                 _focusAnnouncement = null;
                 return;
             }
-            if (_currentPath.Count > 0 && _completionHolds.ContainsKey(_currentPath[0])) return;
             _focusAnnouncement = null;
             SpeakPath(_currentPath, announcement.Divergence);
         }
@@ -796,7 +781,7 @@ namespace InkboundAccess.UI
                     valid = valid && !widget.Destroyed && widget.Manager == completion.Manager
                         && widget.MountRevision == completion.MountRevision && widget.Root == completion.Root;
                 if (!valid || (completion.Manager != null && GetTop() != completion.Root)) continue;
-                if (completion.Tick > _completionTick || (completion.Root != null && _completionHolds.ContainsKey(completion.Root)))
+                if (completion.Tick > _completionTick)
                     waiting.Add(completion);
                 else
                     Run(completion.Callback, widget?.Id);

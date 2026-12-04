@@ -81,9 +81,6 @@ namespace InkboundAccess.Localization
             return value;
         }
 
-        /// <summary>Like <see cref="Get"/> but quiet, returning <paramref name="fallback"/> on a miss.</summary>
-        public static string GetOrDefault(string table, string key, string fallback) => Find(table, key) ?? fallback;
-
         public static bool Has(string table, string key) => Find(table, key) != null;
 
         private static string Find(string table, string key)
