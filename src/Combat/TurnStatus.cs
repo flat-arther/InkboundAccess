@@ -20,8 +20,8 @@ namespace InkboundAccess.Combat
                     + ":" + combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() : null;
         }
 
-        internal static bool ForecastReady(WorldState.IReadonly world, EntityHandle local)
-            => Announcements.ForecastReady(Identity(world, local));
+        internal static bool PlayerTurnReady(WorldState.IReadonly world, EntityHandle local)
+            => Announcements.PlayerTurnReady(Identity(world, local));
 
         internal static void Synchronize(WorldState.IReadonly world, EntityHandle local)
         {

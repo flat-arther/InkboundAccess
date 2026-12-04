@@ -24,6 +24,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed hazard sounds starting during turn setup. They now wait until the player turn is ready for actions.
 - Fixed Alt+Up/Down switching from the selected enemy to an aura after loading combat. Review keys stay in the selected buffer; scanner and cursor actions select their own buffers immediately.
 - Fixed I, Alt+I and automatic readouts moving focus or resetting the selected review buffer and line.
 - Fixed word movement, selection, and deletion across line breaks and tabs, and aligned common punctuation stops with Windows. End speaks the character at the wrap boundary in Help, and copying preserves the original line breaks.

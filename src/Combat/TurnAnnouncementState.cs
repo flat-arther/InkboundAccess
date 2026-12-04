@@ -1,6 +1,7 @@
 namespace InkboundAccess.Combat
 {
     // Copied arena/player/round identities only. Synchronization establishes a silent baseline.
+    // Readiness gates both hazard feedback and the incoming forecast on the real player phase.
     internal sealed class TurnAnnouncementState
     {
         private string _player, _ready, _enemy, _completion;
@@ -14,7 +15,7 @@ namespace InkboundAccess.Combat
             _completion = identity; _ended = ended;
         }
 
-        internal bool ForecastReady(string identity) => identity != null && _player == identity && _ready == identity;
+        internal bool PlayerTurnReady(string identity) => identity != null && _player == identity && _ready == identity;
 
         internal bool StartPlayer(string identity)
         {

@@ -17,7 +17,7 @@ reads No players taking their turn. All controls use the normal gameplay scope a
 
 The native StartPlayerTurn setup phase adds Turn 5, Turn 6, etc. to Events under Turns/Self,
 before resource refreshes and turn-start effects such as Smite. The later actionable PlayerTurn
-phase enables the separate automatic forecast without repeating the turn number. Action readiness
+phase enables hazard audio and the separate automatic forecast without repeating the turn number. Action readiness
 still follows native availability. If a stream lacks the setup event, PlayerTurn supplies the
 announcement as a fallback. Combat ending during setup does not enable a forecast.
 The real enemy-phase

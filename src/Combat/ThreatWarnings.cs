@@ -22,7 +22,8 @@ namespace InkboundAccess.Combat
             var world = NavigationCursor.World;
             var local = NavigationCursor.Player;
             if (WorldEngineHelper.GetTurnPhase(world, local) != TurnPhase.PlayerTurn
-                || world.GetUnitCombatDBRo().GetHasEndedTurnState(local)) return;
+                || world.GetUnitCombatDBRo().GetHasEndedTurnState(local)
+                || !TurnStatus.PlayerTurnReady(world, local)) return;
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + .25f;
             var combat = world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(local);
