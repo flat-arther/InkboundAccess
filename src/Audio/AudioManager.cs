@@ -136,9 +136,9 @@ namespace InkboundAccess.Audio
             if (record.CompassPitchBands) semitones = offset.z < -.1f ? -4 : 0;
             var distance = Mathf.Sqrt(offset.x * offset.x + offset.z * offset.z);
             record.DistanceGain = Mathf.Clamp01(1 - distance / record.MaxDistance);
-            record.Sound.Pan = Mathf.Clamp(offset.x / PanDistance, -1, 1);
-            record.Sound.Pitch = record.BasePitch * Mathf.Pow(2, semitones / 12);
-            ApplyVolume(record);
+            record.Sound.SetMix(Mathf.Clamp(offset.x / PanDistance, -1, 1),
+                record.BasePitch * Mathf.Pow(2, semitones / 12),
+                GetTagVolume(record.Definition.Tag) * record.Gain * record.Volume * record.DistanceGain);
             return true;
         }
 
@@ -346,14 +346,17 @@ namespace InkboundAccess.Audio
             ThrowIfDisposed();
             UpdatePositions(_sounds.Values);
             UpdatePositions(_voices.Values);
+            if (_pending.Count == 0) return;
             var now = _clock.Elapsed.TotalMilliseconds;
-            var due = new List<Pending>();
+            List<Pending> due = null;
             for (int i = _pending.Count - 1; i >= 0; i--)
             {
                 if (_pending[i].Due > now) continue;
+                if (due == null) due = new List<Pending>();
                 due.Insert(0, _pending[i]);
                 _pending.RemoveAt(i);
             }
+            if (due == null) return;
             foreach (var item in due)
             {
                 if (item.Position.HasValue) PlayAt(item.Id, item.Position.Value, item.Options);

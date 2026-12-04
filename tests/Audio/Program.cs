@@ -58,6 +58,10 @@ static class Program
             Near(sound.Volume, .25f);
             Near(sound.Pan, -.75f);
             Near(sound.Pitch, 1.25f);
+            sound.SetMix(.5f, .75f, .6f);
+            Near(sound.Pan, .5f);
+            Near(sound.Pitch, .75f);
+            Near(sound.Volume, .6f);
             sound.Looping = true;
             sound.Spatialized = true;
             Check(sound.Looping && sound.Spatialized, "Native flags round trip");
@@ -130,6 +134,13 @@ static class Program
             manager.Queue("ObjectEnter", 0, loop);
             manager.Tick();
             Check(manager.IsPlaying("ObjectEnter"), "Due queue plays");
+            manager.Queue("ObjectEnter", 0, new PlaybackOptions { Loop = true, Pan = -.5f });
+            manager.Queue("ObjectEnter", 0, new PlaybackOptions { Loop = true, Pan = .75f });
+            manager.Queue("ObjectEnter", 60000, new PlaybackOptions { Loop = true, Pan = -1 });
+            manager.Tick();
+            Near(ManagedSound(manager, "ObjectEnter").Pan, .75f);
+            manager.Tick();
+            Near(ManagedSound(manager, "ObjectEnter").Pan, .75f);
             manager.PauseTag("General");
             Check(!manager.IsPlaying("ObjectEnter"), "Tag pauses");
             manager.Queue("ObjectEnter", 0, loop);

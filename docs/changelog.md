@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed background processing so menus, event logging and positional sounds require less work each frame.
 - Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ### Fixed

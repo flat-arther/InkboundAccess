@@ -118,6 +118,7 @@ namespace InkboundAccess.Events
 
         internal static void Flush()
         {
+            if (!Journal.HasPending) return;
             var entries = Journal.FlushImmediate();
             foreach (var entry in entries.Where(Spoken)) ScreenReader.Say(entry.Text);
         }

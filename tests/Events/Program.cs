@@ -70,14 +70,22 @@ internal static class Program
         Check(Output(EventOutput.LogAndSpeech, LogPeople.Self | LogPeople.Enemies, EventOutput.LogOnly, EventOutput.LogAndSpeech) == EventOutput.LogAndSpeech, "Mixed events retain any-participant matching");
         Check(Output(EventOutput.LogAndSpeech, LogPeople.Self | LogPeople.Enemies, EventOutput.LogOnly) == EventOutput.LogOnly, "Mixed events without speech-enabled participant stay log only");
         Check(Output(EventOutput.LogAndSpeech, 0, EventOutput.LogAndSpeech) == EventOutput.Disabled, "No eligible participant is excluded");
-        using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
+        var locale = Directory.GetFiles("assets/locale/en-US", "*.json").SelectMany(path =>
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            return document.RootElement.EnumerateObject().Select(property =>
+                (property.Name, Value: property.Value.GetString())).ToArray();
+        }).ToDictionary(entry => entry.Name, entry => entry.Value);
+        Message.LocalizationResolver = (table, key) => locale[key];
         var journal = new EventJournal();
+        Check(!journal.HasPending, "Idle journal has no immediate work");
         journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, Effect = "Max HP",
             StatDelta = 5, People = LogPeople.Self });
+        Check(journal.HasPending, "New immediate facts need flushing");
         journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, Effect = "Max HP",
             StatDelta = -3, People = LogPeople.Self });
         var stats = journal.Flush();
+        Check(!journal.HasPending, "Flushing drains immediate work");
         Check(stats.Select(row => row.Text).SequenceEqual(new[] { "Gained 5 Max HP.", "Lost 3 Max HP." }),
             "Stat gain and loss use the native stat name and omit the player name");
         Check(stats.Count == 2 && stats.All(row => row.Category == LogCategory.Upgrades && row.People == LogPeople.Self),

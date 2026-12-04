@@ -50,6 +50,7 @@ namespace InkboundAccess.Screens
 
         internal static void Tick()
         {
+            if (Updates.Count == 0 && Pending.Count == 0 && Controls.Count == 0) return;
             var updates = new List<Action>(Updates);
             Updates.Clear();
             foreach (var update in updates)

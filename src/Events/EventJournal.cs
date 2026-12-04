@@ -42,6 +42,7 @@ namespace InkboundAccess.Events
         private readonly List<LogFact> _turnStartCharges = new List<LogFact>();
         private long _nextId;
         internal int Revision { get; private set; }
+        internal bool HasPending => _pending.Count > 0;
         internal bool HasCurrencyGains => _currencyPending.Count > 0;
         internal void ReleaseCurrency(int? target = null)
         {

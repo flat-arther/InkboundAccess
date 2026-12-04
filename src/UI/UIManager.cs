@@ -767,6 +767,24 @@ namespace InkboundAccess.UI
         /// <summary>End of a frame: runs due completions, then the pending focus announcement.</summary>
         public void EndTick()
         {
+            // Focus announcements still run on idle frames; completion snapshots are only
+            // needed when there is work whose callbacks can mutate the pending queue.
+            if (_completions.Count > 0) RunCompletions();
+
+            var announcement = _focusAnnouncement;
+            if (announcement == null || announcement.Tick > _completionTick) return;
+            if (announcement.Revision != _focusRevision || !PathValid(_currentPath))
+            {
+                _focusAnnouncement = null;
+                return;
+            }
+            if (_currentPath.Count > 0 && _completionHolds.ContainsKey(_currentPath[0])) return;
+            _focusAnnouncement = null;
+            SpeakPath(_currentPath, announcement.Divergence);
+        }
+
+        private void RunCompletions()
+        {
             var pending = _completions;
             var waiting = new List<Completion>();
             _completions = new List<Completion>();
@@ -786,17 +804,6 @@ namespace InkboundAccess.UI
             var queued = _completions;
             _completions = waiting.Where(c => c.Generation == _completionGeneration).ToList();
             _completions.AddRange(queued);
-
-            var announcement = _focusAnnouncement;
-            if (announcement == null || announcement.Tick > _completionTick) return;
-            if (announcement.Revision != _focusRevision || !PathValid(_currentPath))
-            {
-                _focusAnnouncement = null;
-                return;
-            }
-            if (_currentPath.Count > 0 && _completionHolds.ContainsKey(_currentPath[0])) return;
-            _focusAnnouncement = null;
-            SpeakPath(_currentPath, announcement.Divergence);
         }
 
         private static void Run(Action callback, string owner)

@@ -20,6 +20,14 @@ namespace InkboundAccess.Audio
         private T Read<T>(Func<IntPtr, T> action) => _player.WithSound(this, action);
         private void Write(Action<IntPtr> action) => _player.WithSound(this, h => { action(h); return 0; });
 
+        // One worker round trip for a positional mix, rather than one wait per property.
+        internal void SetMix(float pan, float pitch, float volume) => Write(h =>
+        {
+            Miniaudio.ia_sound_set_pan(h, pan);
+            Miniaudio.ia_sound_set_pitch(h, pitch);
+            Miniaudio.ia_sound_set_volume(h, volume);
+        });
+
         public float Volume
         {
             get => Read(Miniaudio.ia_sound_get_volume);
