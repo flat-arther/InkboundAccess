@@ -20,7 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Host\**\*.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
+    <None Remove="Host\**\*" />
+    <Compile Remove="Host\**\*.cs;Diagnostics\CSharpEvaluator.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
     <ProjectReference Include="Host\InkboundAccess.Host.csproj" />
   </ItemGroup>
 
@@ -37,9 +38,14 @@
     <Reference Include="Cinemachine" HintPath="$(GameManaged)\Cinemachine.dll" Private="false" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <None Include="$(NuGetPackageRoot)system.runtime.interopservices.runtimeinformation\4.3.0\runtimes\win\lib\net45\System.Runtime.InteropServices.RuntimeInformation.dll" CopyToOutputDirectory="PreserveNewest" Link="System.Runtime.InteropServices.RuntimeInformation.dll" />
+    <None Include="..\third_party\roslyn\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <None Include="..\third_party\prism\*.dll;Audio\Native\inkbound_miniaudio.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <None Include="..\third_party\NOTICE" CopyToOutputDirectory="PreserveNewest" Link="native\NOTICE" />
+    <None Include="..\third_party\roslyn\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\roslyn-runtime.txt" />
     <None Include="..\third_party\prism\LICENSES\**\*;..\third_party\miniaudio\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -58,6 +64,10 @@
     </GetFileHash>
     <Error Condition="'$(ModuleOnly)' == 'true' and '$(NewHostHash)' != '$(InstalledHostHash)'"
            Text="The host changed. Close Inkbound and run a full deployment before using module-only builds." />
+    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+      <CompilerDependencies Include="$(TargetDir)System.Runtime.InteropServices.RuntimeInformation.dll;$(TargetDir)System.ValueTuple.dll;$(TargetDir)netstandard.dll;$(TargetDir)Microsoft.CodeAnalysis*.dll;$(TargetDir)System.Collections.Immutable.dll;$(TargetDir)System.Reflection.Metadata.dll;$(TargetDir)System.Memory.dll;$(TargetDir)System.Runtime.CompilerServices.Unsafe.dll;$(TargetDir)System.Threading.Tasks.Extensions.dll;$(TargetDir)System.Text.Encoding.CodePages.dll;$(TargetDir)System.Buffers.dll;$(TargetDir)System.Numerics.Vectors.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CompilerDependencies)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <Copy SourceFiles="$(HostBinary)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <!-- Retire exact unused files from older deployments and incremental output. -->
     <ItemGroup>

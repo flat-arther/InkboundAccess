@@ -38,8 +38,10 @@ if ($Start) {
     if (Get-Process -Name Inkbound -ErrorAction SilentlyContinue) {
         throw 'Inkbound is already running. Close it before starting a debug session.'
     }
-    # The startup marker survives Steam's separate process; shell environment variables do not.
-    & (Join-Path $PSScriptRoot 'dev-game.ps1') -GameDir $GameDir -Enable -Background
+    # Visibility alone is opt-in; Debug hosts always start their HTTP server.
+    $config = Join-Path $GameDir 'BepInEx/config/InkboundAccess'
+    [void][IO.Directory]::CreateDirectory($config)
+    [IO.File]::WriteAllText((Join-Path $config 'devserver.hidden'), 'Hide this background test session.')
     Start-Process -FilePath 'steam://rungameid/1062810' -WindowStyle Hidden
 }
 
@@ -73,7 +75,7 @@ do {
     }
     if (-not $session) { Start-Sleep -Milliseconds 100 }
 } while (-not $session -and [DateTime]::UtcNow -lt $deadline)
-if (-not $session) { throw 'No live debug bridge found. Enable with script\dev-game.ps1 -Enable while closed, then launch from Steam.' }
+if (-not $session) { throw 'No live debug bridge found. Install a Debug host, then launch from Steam.' }
 
 $request = @{
     command = $(if ($Command -eq 'wait') { 'state' } else { $Command })

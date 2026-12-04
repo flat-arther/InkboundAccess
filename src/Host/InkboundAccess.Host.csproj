@@ -5,13 +5,20 @@
     <RootNamespace>InkboundAccess</RootNamespace>
     <DefineConstants>$(DefineConstants);INKBOUND_HOST</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="System.Runtime.InteropServices.RuntimeInformation" Version="4.3.0" />
+    <PackageReference Include="System.ValueTuple" Version="4.5.0" GeneratePathProperty="true" />
+    <Reference Include="System.ValueTuple" HintPath="$(NuGetPackageRoot)system.valuetuple\4.5.0\lib\net461\System.ValueTuple.dll" Private="true" />
+    <Reference Include="netstandard" HintPath="$(MSBuildThisFileDirectory)..\..\third_party\roslyn\netstandard.dll" Private="true" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.8.0" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" Version="5.4.*" IncludeAssets="compile" />
     <PackageReference Include="UnityEngine.Modules" Version="2021.3.29" IncludeAssets="compile" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="Mono.Cecil" HintPath="$(GameDir)\BepInEx\core\Mono.Cecil.dll" Private="false" />
     <Reference Include="Unity.InputSystem" HintPath="$(GameManaged)\Unity.InputSystem.dll" Private="false" />
-    <Compile Include="..\Core\Json.cs" />
+    <Compile Include="..\Core\Json.cs;..\Diagnostics\CSharpEvaluator.cs" />
     <Compile Include="..\Diagnostics\DebugBridge.cs;..\Diagnostics\DebugWindow.cs;..\Diagnostics\DevServer.cs;..\Diagnostics\DevHttpServer.cs;..\Diagnostics\DevJson.cs" />
   </ItemGroup>
 </Project>

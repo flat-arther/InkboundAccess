@@ -1,4 +1,4 @@
-# Capture prefabs alone through the opt-in dev server. Limits: docs/world-descriptions.md.
+# Capture prefabs alone through the development server. Limits: docs/world-descriptions.md.
 # capture-models.ps1 -Models "name=address;name=address"  Captures each model alone in its idle pose (front, side, back, gameplay angle).
 # -Hide leaves out renderers with these exact names, separated by semicolons, such as beams that shrink the subject.
 param([string]$Models, [string]$OutDir, [string]$Hide)
@@ -83,4 +83,4 @@ foreach (var entry in "__MODELS__".Split(';')) {
 return outputs;
 '@
 [void][IO.Directory]::CreateDirectory($OutDir)
-& (Join-Path $PSScriptRoot 'dev-game.ps1') -Command eval -Code ($code.Replace('__MODELS__', $Models).Replace('__OUT__', $OutDir).Replace('__HIDE__', $Hide))
+& (Join-Path $PSScriptRoot 'invoke-http.ps1') -Command eval -Code ($code.Replace('__MODELS__', $Models).Replace('__OUT__', $OutDir).Replace('__HIDE__', $Hide))

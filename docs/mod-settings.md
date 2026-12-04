@@ -156,7 +156,7 @@ store. The mounted root, tree, unaffected widgets and category expansion state s
 
 ## Verification
 
-Run `script/dev-game.ps1 -Command eval -Source script/probes/VerifyModSettings.cs` in a hidden,
+Run `script/invoke-http.ps1 -Command eval -Source script/probes/VerifyModSettings.cs` in a hidden,
 muted dev session. It checks panel/navigation/focus behavior, reset cancellation, glossary closure,
 native SAPI parameter round trips, automatic NVDA selection, unchanged-backend retention and
 binding persistence, then restores changed preferences/bindings. The probe expects NVDA and SAPI

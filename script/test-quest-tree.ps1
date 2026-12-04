@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $arguments = @{}
 if ($GameDir) { $arguments.GameDir = $GameDir }
-$json = & (Join-Path $PSScriptRoot 'dev-game.ps1') -Command eval -Source (Join-Path $PSScriptRoot 'probes/InspectQuestTree.cs') @arguments
+$json = & (Join-Path $PSScriptRoot 'invoke-http.ps1') -Command eval -Source (Join-Path $PSScriptRoot 'probes/InspectQuestTree.cs') @arguments
 $audit = ($json -join "`n") | ConvertFrom-Json
 $output = Join-Path $root 'tools/local/diagnostics'
 [void][IO.Directory]::CreateDirectory($output)

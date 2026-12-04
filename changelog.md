@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed development builds so live assistance can connect during play without restarting the game or using a special launch.
 - Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
 - Changed the Party tree so Run details appears first, before party members.

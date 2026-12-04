@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][string]$Lighting, [Parameter(Mandatory)][string[]]$
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 if (!$OutDir) { $OutDir = Join-Path $root "tools/local/world-captures/$(if ($HideAnimated) { 'rooms-static' } else { 'rooms' })/$Lighting" }
-$dev = Join-Path $PSScriptRoot 'dev-game.ps1'
+$dev = Join-Path $PSScriptRoot 'invoke-http.ps1'
 $ci = [Globalization.CultureInfo]::InvariantCulture
 
 function Invoke-Query([string]$Code) { (& $dev -Command eval -Code $Code) -join "`n" }

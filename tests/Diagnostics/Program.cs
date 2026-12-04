@@ -112,6 +112,16 @@ internal static class Program
         Check(polls == 2 && !waiting.IsCompleted, "a deferred job polls at most once per frame");
         deferred.Tick();
         Check((await waiting).IsSuccessStatusCode && polls == 3 && prepared == 1, "a deferred job responds after its predicate matches");
+        using var direct = new DevHttpServer(0, null, (method, target, body) => "{\"ok\":true}", error => throw error, 1000);
+        using var directHttp = new HttpClient(new HttpClientHandler { UseProxy = false });
+        directHttp.BaseAddress = new Uri("http://127.0.0.1:" + direct.Port);
+        var directRequest = directHttp.GetAsync("/health");
+        deadline = DateTime.UtcNow.AddSeconds(3);
+        while (!directRequest.IsCompleted && DateTime.UtcNow < deadline) { direct.Tick(); Thread.Sleep(1); }
+        Check((await directRequest).IsSuccessStatusCode, "direct loopback requests need no bearer token");
+        directHttp.DefaultRequestHeaders.Add("Origin", "http://example.com");
+        Check((await directHttp.GetAsync("/health")).StatusCode == HttpStatusCode.Forbidden,
+            "direct mode still refuses browser origins before dispatch");
         Console.WriteLine(_checks + " dev-server transport checks passed.");
     }
 }

@@ -50,12 +50,11 @@
 - Protect the user's desktop and screen reader: do not steal focus or send synthetic input to the real desktop
   during background testing. If the user is playing, wait for them to hand control over before launching,
   stopping or driving the game.
-- Keep a running game open when the change can be hotloaded. For managed mod code and assets, check
-  `.\script\dev-game.ps1 -Command health` for an active dev session. Build and install with
-  `.\deploy.ps1 -ModuleOnly`, reload at a safe point with `.\script\dev-game.ps1 -Command reload`,
-  and verify the loaded generation with `.\script\dev-game.ps1 -Command module`. See [the hotload workflow](docs/debugging.md).
-  If the dev server is unavailable, a module-only deployment can prepare the update for the next launch.
-  Ask for a restart only when the change requires one or when immediate live activation is needed and hotloading is unavailable.
+- Keep a running game open when the change can be hotloaded. Debug hosts automatically start the
+  loopback HTTP server at `http://127.0.0.1:8771` on every normal Steam launch. Check `/health`, install
+  with `.\deploy.ps1 -ModuleOnly`, POST `/reload` at a safe point, and verify GET `/module`.
+  No enable script or special debug launch is needed. See [the hotload workflow](docs/debugging.md).
+  Host/native changes still need a restart; leave an existing player session open until handed over.
 - For host, native library or other changes that require a restart, use `.\deploy.ps1` with the game closed.
   It checks for BepInEx and honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
   A plain `dotnet build` from the repo root also performs a full deployment to `<game>\BepInEx\plugins\InkboundAccess\`
@@ -64,17 +63,18 @@
   is blocked, report the blocker; a staged build does not fulfill the build/install request.
 - Override the game directory in `GamePath.user.props` when needed; it defaults to `C:\Program Files (x86)\Steam\steamapps\common\Inkbound`.
 - Launch Inkbound through Steam, including development sessions; do not launch `Inkbound.exe` directly.
-- For arbitrary live game-state queries use `script\dev-game.ps1 -Command eval -Code 'return ...;'`.
-  Enable the server while closed with `-Enable`, then launch from Steam. See `docs/debugging.md`.
-- Prefer live queries through `script\dev-game.ps1`; `-Start -Background` requests a Steam debug launch.
-  The existing `script\debug-game.ps1` also provides `state`, `tree`, `key`, `text`, `speech`, `logs` and `probe`.
-  Bring the window to the foreground only when screenshots or physical
-  keyboard/mouse testing require it, using Computer Use. The bridge is opt-in and runs commands on Unity's thread.
-  Debug launches automatically hide the game's own window. Keep it hidden for background work; do not minimize it.
-  Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden` afterward.
-  Check `state.windowVisibility` and `state.windowFocused` when verifying background behavior.
-- Wait for actual state changes rather than fixed sleeps: e.g. `-Command key -Key Enter -WaitForRoot settings`,
-  or `-Command wait -WaitForFocus mainmenu:play`. Use `-Since` with `speech`/`logs` to collect new output.
+- For arbitrary live queries POST plain C# to `http://127.0.0.1:8771/eval`; POST a boolean expression
+  to `/wait` for actual state changes. The in-process Roslyn session retains variables between calls
+  and resets on module reload. Use GET `/state`, `/tree`, `/speech?since=N` and `/logs?since=N` to inspect.
+- Prefer direct HTTP for live testing. POST `/input` with JSON `key` and optional modifiers to drive
+  mod input without desktop input. POST `/window` with `visibility` set to `hidden` or `visible`.
+  Bring the game forward only for screenshots or physical keyboard/mouse checks using Computer Use.
+  Check `state.windowVisibility` and `state.windowFocused` for background behavior. Hide, never minimize.
+  Normal launches stay visible and audible. `script/debug-game.ps1 -Start` is optional for a new hidden
+  Steam test session; remove its `devserver.hidden` marker afterward. `script/invoke-http.ps1` remains an
+  optional adapter for repository tools and saved probes; it does not enable or launch the server.
+- `INKBOUND_NO_DEV=1` disables the Debug server; `INKBOUND_DEV_PORT` overrides 8771. Release hosts do
+  not start the server. Never restart an existing player session merely to attach the dev interface.
 - Check results in `<game>\BepInEx\LogOutput.log` (mod/BepInEx) and
   `%USERPROFILE%\AppData\LocalLow\Shiny Shoe\Inkbound\Player.log` (Unity, exceptions).
   A `<game>\preloader_*.log` file means BepInEx crashed before loading plugins.

@@ -226,7 +226,7 @@ then restores the selected set. Its 321 ms build and native initialization expla
 smaller opening hitches in this session; an 11-second initial-open freeze was not
 observed. Production behavior has not been changed by this investigation.
 
-Run `script/dev-game.ps1 -Command eval -Source script/probes/InspectLogbookPerformance.cs`
+Run `script/invoke-http.ps1 -Command eval -Source script/probes/InspectLogbookPerformance.cs`
 before opening the logbook, then again to read cumulative method timings. The probe
 only instruments methods; it does not navigate or send input. Instrumentation ends
 when the game exits. The corrective work should resolve catalogue parameters with
@@ -242,7 +242,7 @@ focus change), and Quests built in 1.71 ms. Native initialization remained about
 instrumented session measurements, not timing guarantees. Restoring expanded rows
 also restores their details, so refresh costs increase with the number expanded.
 
-`script/probes/VerifyLogbookPerformance.cs`, run through `dev-game.ps1 -Command eval
+`script/probes/VerifyLogbookPerformance.cs`, run through `invoke-http.ps1 -Command eval
 -Source ...` with the logbook open, passed 735 checks covering every collection mode,
 nonempty descriptions, deferred construction, expansion/focus restoration, factory
 retry/caching, deferred quest sets, key release and repeat deadlines. It simulates a
@@ -283,7 +283,7 @@ native group availability and only read applicable visible status fields. Named
 story sections, native quest identities, tracking and obscured objectives must remain
 intact. No production UI change was made during this audit.
 
-`script/probes/InspectQuestTree.cs`, run with `dev-game.ps1 -Command eval -Source`,
+`script/probes/InspectQuestTree.cs`, run with `invoke-http.ps1 -Command eval -Source`,
 expands and returns the full widget tree and matching native quest data. It changes
 browsing state only and does not activate tracking or rewards. The local snapshot is
 `tools/local/diagnostics/quests-tree.json`. Game audio was muted through FMOD's master

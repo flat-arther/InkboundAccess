@@ -139,7 +139,8 @@ namespace InkboundAccess.Diagnostics
                 { Send(stream, 400, "Invalid or duplicate header."); return; }
                 headers.Add(lines[i].Substring(0, colon), lines[i].Substring(colon + 1).Trim());
             }
-            if (headers.ContainsKey("Origin") || !headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + _token)
+            if (headers.ContainsKey("Origin") || (_token != null &&
+                (!headers.TryGetValue("Authorization", out var auth) || auth != "Bearer " + _token)))
             { Send(stream, 403, "A local session bearer token is required; browser origins are refused."); return; }
             if (first[0] != "GET" && first[0] != "POST")
             { Send(stream, 405, "Use GET or POST."); return; }

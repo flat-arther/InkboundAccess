@@ -267,7 +267,7 @@ Added five standalone diagnostic probes; no production behavior changed:
 
 Install work/native probes before starting the interval recorder; call their public
 `Start` methods for repeats and `Snapshot` methods to stop/report. Each source exposes
-`InkboundQuery.Run` for `dev-game.ps1 -Command eval -Source ...`. Stop the interval
+`InkboundQuery.Run` for `invoke-http.ps1 -Command eval -Source ...`. Stop the interval
 capture first, then the work capture, then run correlation before restarting either.
 The bounded call ring can fill during long detailed captures; prefer 20-second work
 windows and inspect `slowCallCount`/`capacity` before interpreting missing calls.
@@ -650,13 +650,13 @@ the first two recommendations. Leaner scanner collection remains potential futur
 With the development server enabled and a Steam-launched game running:
 
 ```powershell
-.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 # Leave the target scene active; the capture stops automatically after 20 seconds.
-.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 
-.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 # Leave the target scene active for up to 20 seconds.
-.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 ```
 
 `ProfileFrameWork` reports callback distributions, frame intervals, GC counts and

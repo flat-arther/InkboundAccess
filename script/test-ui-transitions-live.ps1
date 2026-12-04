@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Inkbound')
 $ErrorActionPreference = 'Stop'
-$dev = Join-Path $PSScriptRoot 'dev-game.ps1'
+$dev = Join-Path $PSScriptRoot 'invoke-http.ps1'
 $debug = Join-Path $PSScriptRoot 'debug-game.ps1'
 function State { & $dev -GameDir $GameDir -Command state | ConvertFrom-Json }
 function Cursor { (& $dev -GameDir $GameDir -Command speech | ConvertFrom-Json).lastSequence }

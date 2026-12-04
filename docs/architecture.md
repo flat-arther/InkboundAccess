@@ -205,7 +205,7 @@
     `ZoneShapeText` owns shared shape names and concise dimensions across targeting, scanner,
     enemy attacks and hazard buffers; dynamic geometry resolves through the native arena model.
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
-  - `Diagnostics/`: the opt-in file bridge and loopback HTTP development server. Socket requests
+  - `Diagnostics/`: the automatic Debug loopback HTTP server and diagnostic file bridge. Socket requests
     dispatch through the host ticker on Unity's thread; live C# queries expose native state through
     `DevContext`. See [development server](debugging.md).
   - `Localization/GameIcons.cs`: reusable localized TMP icon formatting, run by `TextUtil` before rich-text

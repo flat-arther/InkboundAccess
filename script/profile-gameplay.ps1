@@ -5,7 +5,7 @@ param(
     [string[]]$Phases = @('movement','cursor','aiming','aimingMovement','review')
 )
 $ErrorActionPreference = 'Stop'
-$dev = Join-Path $PSScriptRoot 'dev-game.ps1'
+$dev = Join-Path $PSScriptRoot 'invoke-http.ps1'
 $debug = Join-Path $PSScriptRoot 'debug-game.ps1'
 function Query([string]$Code) { (& $dev -Command eval -Code $Code | ConvertFrom-Json) }
 function Key([string]$Name, [int]$Hold = 0, [bool]$Alt = $false) {

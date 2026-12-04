@@ -36,6 +36,9 @@ namespace InkboundAccess
             _log = log;
         }
 
+        internal Assembly ModuleAssembly => _live?.Assembly;
+        internal byte[] ModuleBytes => _live?.RuntimeBytes;
+
         internal IModModule Active => _live?.Module;
         internal int Generation { get; private set; }
 

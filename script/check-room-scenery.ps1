@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][string[]]$Rooms)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$dev = "$root\script\dev-game.ps1"
+$dev = "$root\script\invoke-http.ps1"
 function Q([string]$c) { (& $dev -Command eval -Code $c) -join "`n" }
 function W([string]$n, [string]$want) {
     $end = [DateTime]::UtcNow.AddSeconds(60)

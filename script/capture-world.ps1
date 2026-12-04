@@ -1,4 +1,4 @@
-# Capture the loaded world through the opt-in dev server, with the window hidden.
+# Capture the loaded world through the development server, with the window hidden.
 # capture-world.ps1 -Shots "name,x,y,z,yaw,pitch,dist,fov;..."  Renders one or more shots with a temporary gameplay-matched camera.
 param([string]$Shots, [string]$OutDir, [int]$W = 1280, [int]$H = 720)
 $ErrorActionPreference = 'Stop'
@@ -39,4 +39,4 @@ return outputs;
 '@
 [void][IO.Directory]::CreateDirectory($OutDir)
 $code = $code.Replace('__SHOTS__', $Shots).Replace('__OUT__', $OutDir).Replace('__W__', "$W").Replace('__H__', "$H")
-& (Join-Path $PSScriptRoot 'dev-game.ps1') -Command eval -Code $code
+& (Join-Path $PSScriptRoot 'invoke-http.ps1') -Command eval -Code $code

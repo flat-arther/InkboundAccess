@@ -1,4 +1,4 @@
-# Shared client-side compiler. No compilation or NuGet dependency is added to the running game.
+# Shared client-side compiler for saved diagnostic probes; ordinary /eval source uses the host REPL.
 function Build-DiagnosticAssembly([string]$GameDir, [string]$Source, [string]$Assembly,
     [string]$ModuleReference = (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.dll')) {
     $framework = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2'
