@@ -7,16 +7,16 @@ Reviewed on 2026-11-06 from the existing October 27 extraction using the
 covering every trinket in the native Cabinet of Trinkets scene order. All 21
 decoded definitions are non-WIP and match the installed shared-data payloads.
 
-The [description catalog](trinket-artwork-descriptions.csv) records native names,
+The [description catalog](data/trinket-artwork-descriptions.csv) records native names,
 stable data IDs, large sprite names and English text. The
-[image mapping](trinket-artwork-player-art.csv) records all 63 references at
+[image mapping](data/trinket-artwork-player-art.csv) records all 63 references at
 64, 128 and 256 pixels, original sprite GUIDs, exported source paths, rectangles,
 crop dimensions and SHA-256 hashes. All references resolve. `CardUI.Set` uses
 `TrinketData.AssetAddressIcon256` for the native card.
 
 All 21 large crops were inspected individually at native size. Review sheets
 also compare each large crop with both smaller resolutions; the depicted
-subjects match. The [review record](trinket-artwork-audit.csv) preserves the
+subjects match. The [review record](data/trinket-artwork-audit.csv) preserves the
 description, inspection method and hashes of all three source crops per item.
 
 ## Second-pass description audit
@@ -48,25 +48,25 @@ pending; matching definition payloads does not verify image-bundle freshness.
 
 ## Regeneration and verification
 
-Run `scripts/inventory-trinket-artwork.ps1` from the repository root. It writes
+Run `script/inventory-trinket-artwork.ps1` from the repository root. It writes
 `player-art.csv`, original texture crops and labeled comparison sheets into
-`.local-tools/trinket-artwork/`, without overwriting the authored catalogs.
+`tools/local/trinket-artwork/`, without overwriting the authored catalogs.
 It resolves original sprite identities through `m_RenderDataKey`, validates
 texture GUIDs and bounds, and converts Unity's bottom-origin fractional
 rectangles to enclosing integer crops. Source alpha is retained. No image is
 generated or reconstructed. Large review images are unscaled; the smaller
 versions are fitted to 64 pixels for subject comparison.
 
-After direct deployment, run `scripts/test-trinket-artwork.ps1`. It checks all
+After direct deployment, run `script/test-trinket-artwork.ps1`. It checks all
 21 source/installed localized descriptions, 63 mappings and crop hashes, review
 records, native scene membership, definition references and installed definition
 payloads. It also checks second-pass record completeness, correction status and
-the audited large crop's hash. `scripts/test-item-buffers.ps1` checks the existing shared readout flow.
+the audited large crop's hash. `script/test-item-buffers.ps1` checks the existing shared readout flow.
 These checks validate integration and source integrity, not visual interpretation.
 
 ## In-game readout
 
-The existing [item review buffer](item-buffers.md) resolves
+The existing [item review buffer](buffers.md) resolves
 `artwork.trinket.<native data ID>` from `assets/locale/en-US/ui.json`. Artwork is
 the first trinket entry, followed by the native effect, sets and explanations.
 The shared adapter reuses it for the Cabinet, equipment, party and results

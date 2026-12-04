@@ -6,7 +6,7 @@ Audited on 2026-11-09 using native definitions, localization, UI code, exported
 sprites and the installed addressable catalog. The three lists consumed by
 `LogbookScreen.InitializeInternal` contain 10 potions (`O0OTMWII`), seven fish
 (`BhXuVmxK`) and zero keys (`rxpyO1SQ`). All 17 Logbook entries now have artwork
-descriptions in their [item review buffers](item-buffers.md).
+descriptions in their [item review buffers](buffers.md).
 
 The broader audit covers every equipment definition whose native type is
 `Usable` or `WorldItem`, including quest items, archived potions and older usable
@@ -23,12 +23,12 @@ artwork category. Inclusion in this inventory does not establish obtainability.
 | Definitions referencing an unavailable atlas | 7 |
 | Archived definitions with no sprite references | 3 |
 
-The [definition inventory](consumable-artwork-inventory.csv) records native names,
+The [definition inventory](data/consumable-artwork-inventory.csv) records native names,
 name keys, equipment types, Logbook membership and explicit gaps. The
-[image mapping](consumable-artwork-player-art.csv) records sprite names, original
+[image mapping](data/consumable-artwork-player-art.csv) records sprite names, original
 GUIDs, large-image fallback flags, crop paths, SHA-256 hashes and whether
 the atlas GUID appears in the installed catalog's decoded key data.
-The [description catalog](consumable-artwork-descriptions.csv) contains all 21
+The [description catalog](data/consumable-artwork-descriptions.csv) contains all 21
 authored descriptions. No gameplay descriptions or item labels were replaced.
 
 ## Image selection and gaps
@@ -77,7 +77,7 @@ cover visible subjects, poses, colors and markings, following the
 [screen artwork rules](screen-artwork.md). They avoid inferred materials,
 gameplay effects and unseen details.
 
-The [audit record](consumable-artwork-audit.csv) includes all 31 definitions,
+The [audit record](data/consumable-artwork-audit.csv) includes all 31 definitions,
 source hashes, review methods, previous text, final text and reasons. The
 second pass revised Plated Key to describe its notched bit rather than assert
 a single tooth; the other 20 descriptions had no correction identified. This
@@ -94,14 +94,14 @@ Accessible tooltips continue to omit artwork. Existing Alt review controls apply
 
 ## Regeneration and verification
 
-Run `scripts/inventory-consumable-artwork.ps1` from the repository root. It writes
+Run `script/inventory-consumable-artwork.ps1` from the repository root. It writes
 `inventory.csv`, `player-art.csv`, source PNG crops, an unscaled large review
-sheet and a normal/large comparison sheet under `.local-tools/consumable-artwork/`.
+sheet and a normal/large comparison sheet under `tools/local/consumable-artwork/`.
 It validates original sprite/texture GUIDs and converts Unity's bottom-origin
 rectangles to enclosing image rectangles while retaining source alpha.
 Regeneration does not overwrite authored descriptions, audit records or locale.
 
-`scripts/test-consumable-artwork.ps1` regenerates and compares the inventories,
+`script/test-consumable-artwork.ps1` regenerates and compares the inventories,
 checks all descriptions against source and installed localization, verifies
 crop/audit hashes and explicit gaps, compares all 31 equipment and three native
 list payloads with the installed game, and exercises installed artwork readouts

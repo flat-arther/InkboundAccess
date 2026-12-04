@@ -11,16 +11,16 @@ Work through the phases in order. Each depends on the one before it.
 
 ## Phase 0 - Preconditions
 
-- Launch Inkbound through Steam with the dev server enabled (or `.\scripts\dev-game.ps1 -Start -Background -Mute`).
+- Launch Inkbound through Steam with the dev server enabled (or `.\script\dev-game.ps1 -Start -Background -Mute`).
 - Verify the game actually ships the target locale (`LocalizationManager` follows `LocalizationSettings.SelectedLocale?.Identifier.Code`, so a locale the game lacks will never load):
   ```powershell
-  .\scripts\dev-game.ps1 -Command eval -Code 'return UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales.Locales.Select(l => l.Identifier.Code + " (" + l.LocaleName + ")").ToArray();'
+  .\script\dev-game.ps1 -Command eval -Code 'return UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales.Locales.Select(l => l.Identifier.Code + " (" + l.LocaleName + ")").ToArray();'
   ```
   Abort if the target locale is not in `AvailableLocales` (ignore `en-US (Pseudo-Locale(pseudo))`).
 
 ## Phase 1 - Harvest the game's vocabulary
 
-Do not translate Inkbound-specific terms from memory. Query Unity Localization's string tables in the target locale alongside `en-US` via `scripts/dev-game.ps1 -Command eval`:
+Do not translate Inkbound-specific terms from memory. Query Unity Localization's string tables in the target locale alongside `en-US` via `script/dev-game.ps1 -Command eval`:
 
 - `UIStaticStringTable`
 - `DialogStaticStringTable`
@@ -56,13 +56,13 @@ Translate all keys from each `assets/locale/en-US/<file>.json` into the matching
 
 Run the structural validator:
 ```powershell
-python scripts\validate-locale.py <lang>
+python script\validate-locale.py <lang>
 ```
 This gates valid UTF-8 JSON, no duplicate keys within or across files, exact file and key parity with `en-US/*.json`, no empty values, exact `{var}` placeholder parity, and no forbidden typographic punctuation. Fix until it exits 0.
 
 ## Phase 5 - Verify against the live game
 
-Deploy `assets/locale/<lang>/*.json` to `<GameDir>\BepInEx\plugins\InkboundAccess\assets\locale\<lang>\`, switch `LocalizationSettings.SelectedLocale` to `<lang>`, reload the mod (`.\scripts\dev-game.ps1 -Command reload`), and verify composed outputs via `eval`:
+Deploy `assets/locale/<lang>/*.json` to `<GameDir>\BepInEx\plugins\InkboundAccess\assets\locale\<lang>\`, switch `LocalizationSettings.SelectedLocale` to `<lang>`, reload the mod (`.\script\dev-game.ps1 -Command reload`), and verify composed outputs via `eval`:
 - `LocalizationManager.Language`
 - `Loc.T("game_view")`, `Loc.T("position", ...)`
 - Counted/pluralized keys (`tree.item_count_one` / `tree.item_count`, `binding.cooldown_one` / `binding.cooldown`, `trinkets.keys_one` / `trinkets.keys`)

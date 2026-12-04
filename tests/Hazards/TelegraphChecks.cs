@@ -160,8 +160,11 @@ internal static class TelegraphChecks
     {
         var resolver = mod.GetType("InkboundAccess.Localization.Message").GetProperty("LocalizationResolver");
         var previous = resolver.GetValue(null);
-        var locale = (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
-            .Invoke(null, new object[] { File.ReadAllText("assets/locale/en-US/ui.json") });
+        var locale = new Dictionary<string, object>();
+        foreach (var file in Directory.GetFiles("assets/locale/en-US", "*.json"))
+            foreach (var pair in (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
+                .Invoke(null, new object[] { File.ReadAllText(file) }))
+                locale.Add(pair.Key, pair.Value);
         resolver.SetValue(null, new Func<string, string, string>((table, key) => (string)locale[key]));
         try
         {
@@ -258,8 +261,11 @@ internal static class TelegraphChecks
         var message = mod.GetType("InkboundAccess.Localization.Message");
         var resolver = message.GetProperty("LocalizationResolver");
         var previous = resolver.GetValue(null);
-        var locale = (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
-            .Invoke(null, new object[] { File.ReadAllText("assets/locale/en-US/ui.json") });
+        var locale = new Dictionary<string, object>();
+        foreach (var file in Directory.GetFiles("assets/locale/en-US", "*.json"))
+            foreach (var pair in (Dictionary<string, object>)mod.GetType("InkboundAccess.Json").GetMethod("Parse")
+                .Invoke(null, new object[] { File.ReadAllText(file) }))
+                locale.Add(pair.Key, pair.Value);
         resolver.SetValue(null, new Func<string, string, string>((table, key) => (string)locale[key]));
         try
         {

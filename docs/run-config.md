@@ -64,6 +64,6 @@ and injected parameters, localization, and shared focus restoration. Actual hub 
 online selection responses, leadership changes, locked challenges and audible navigation
 still require live testing.
 
-`scripts/test-run-config.ps1` exercises the installed production loading transition,
+`script/test-run-config.ps1` exercises the installed production loading transition,
 stale-row removal, retained panel/list containers, focus preservation under a modal,
 completion refresh and shutdown invalidation without launching the game.

@@ -18,6 +18,6 @@ The root and its controls stay mounted while text, availability and mode update;
 scoped silent focus restoration preserves equivalent controls without taking focus
 from another root. Native clearing/destruction and ticker shutdown release the UI.
 
-`scripts/test-pause.ps1` includes declared Harmony target/injection, localization
+`script/test-pause.ps1` includes declared Harmony target/injection, localization
 and directly installed DLL checks for this adapter. Real desync reporting, native
 button dispatch, audible navigation and recovery require live verification.

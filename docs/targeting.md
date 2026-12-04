@@ -327,11 +327,11 @@ An unclassified native rejection retains the generic invalid-target message.
 including exact costs, discounts, increases, and native god mode bypass. It also checks radial
 range failures using temporary targeting fields restored before returning.
 
-Build/install with `scripts/deploy.ps1`. In a debug session loaded into gameplay, run:
+Build/install with `deploy.ps1`. In a debug session loaded into gameplay, run:
 
 ```powershell
-.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingPreview.cs
-.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingAvailability.cs
+.\script\debug-game.ps1 -Command probe -ProbeSource .\script\probes\VerifyBindingPreview.cs
+.\script\debug-game.ps1 -Command probe -ProbeSource .\script\probes\VerifyBindingAvailability.cs
 ```
 
 The probe checks native catalog shape localization and copied-world damage, shields, lethality,
@@ -358,6 +358,6 @@ A hidden, muted offline Weaver encounter verified Thread statuses, Constrict gro
 Stitch lethality, in/out transitions, stationary silence, repeated Home silence, K, and hazard
 changes. Object cues reported playing with master volume zero. The encounter cleared on turn 6
 at 29/50 HP. Follow-up fixes remove empty-fragment localization warnings, combat-cleanup targets
-and duplicate K outcomes. Copied-world native checks in scripts/probes/VerifyHealingPreview.cs
+and duplicate K outcomes. Copied-world native checks in script/probes/VerifyHealingPreview.cs
 verify effective healing, shield grants, Full HP and cleanup filtering without changing live stats.
 Real ally targeting, boss immunity, dodge encounters and all mutations still need encounter coverage.

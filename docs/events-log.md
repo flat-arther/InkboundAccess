@@ -228,13 +228,13 @@ the same ordered presentation collector. It copies player/object text into norma
 entries and shares current party-voter annotations with world readouts. Object names use the
 scanner's native title rules. The mod saves the localized name before the confirmed vote command
 can remove the choice and attaches it to that vote's presentation event. Native vote payloads
-provide fallback names. No initial-sync vote events are synthesized. `scripts/test-voting.ps1` checks
+provide fallback names. No initial-sync vote events are synthesized. `script/test-voting.ps1` checks
 name preservation, vote routing, player filters and current annotations without launching Unity.
 
 `Events/ChatNotices.cs` identifies those four native message keys, including nested localized
 messages, as they reach the native chat presentation callback. It copies text/category/participant
 facts into the normal notification path, preserving Events filters and delivery order without
-adding another announcement path or retaining native message objects. `scripts/test-chat.ps1`
+adding another announcement path or retaining native message objects. `script/test-chat.ps1`
 checks this routing and communication-message exclusions against the installed assembly.
 
 `Events/GameEventLog.cs` patches the declared `EventOrchestrationSystem.ScheduleWorldStateChanges`
@@ -282,16 +282,16 @@ statuses from retained dead units during combat cleanup; these bookkeeping event
 appear in the panel, review buffer or automatic speech. Status changes on living enemies
 and friendly units retain the existing visibility rules. Death and damage events are unchanged.
 
-- `scripts/test-events.ps1`: standalone aggregation, counter reconciliation, combat ordering,
+- `script/test-events.ps1`: standalone aggregation, counter reconciliation, combat ordering,
   Stunned reapplication grouping, immunity wording and history checks using .NET reference packs,
   without NuGet restore, game launch or speech output.
-- `scripts/test-native-combat.ps1`: installed managed game-code fixtures without Unity or Steam.
+- `script/test-native-combat.ps1`: installed managed game-code fixtures without Unity or Steam.
   Reconstructs a five-hit Flurry case using its extracted damage parameter, runs native damage
   and death checkpoints, and feeds those outcomes into the installed journal. Also checks native
   shield gains/consumption and the action-context snapshot against mutable native status reuse.
   The game's Mono Harmony cannot initialize under the .NET 10 fixture runtime, so the snapshot
   postfix is invoked explicitly; live hook installation remains an in-game check.
-- `scripts/test-native-combat.ps1 -Fixture Argolath`: restores extracted health-link,
+- `script/test-native-combat.ps1 -Fixture Argolath`: restores extracted health-link,
   Frostbite, near-death and revival action graphs with their original nodes and connections.
   Exercises those mechanics in an isolated active combat zone with neutral fixture stats and
   inert AI, then projects native outcomes into the installed journal. Saves the simplified
@@ -305,7 +305,7 @@ and friendly units retain the existing visibility rules. Death and damage events
   `argolath-phase-boundary-output.txt` replays the native trace with a phase-state notification
   inserted between targets, asserting separate summaries before/after that boundary; it does not
   simulate a full native boss AI phase transition.
-- `scripts/probes/VerifyEventLog.cs`: game-thread isolated world/widget fixtures, installed patch
+- `script/probes/VerifyEventLog.cs`: game-thread isolated world/widget fixtures, installed patch
   presence, use/result ordering, prediction/visibility gates, descriptions, Ctrl+L, filtering,
   chronological restoration, focus preservation and queued speech. Intercepts speech; sends no
   world commands or desktop input and restores configuration/UI state afterward.

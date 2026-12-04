@@ -38,8 +38,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
-    <None Update="native\NOTICE;native\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\third_party\prism\*.dll;Audio\Native\inkbound_miniaudio.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\third_party\NOTICE" CopyToOutputDirectory="PreserveNewest" Link="native\NOTICE" />
+    <None Include="..\third_party\prism\LICENSES\**\*;..\third_party\miniaudio\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

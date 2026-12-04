@@ -169,7 +169,7 @@ event/reward sequencing, audible pacing or the rendered composition:
 - Exercise a choice that opens a reward/selection screen and verify focus restoration.
 - Check state refresh, unavailable/disappearing choices, locking/unlocking, closing,
   reopening and scene teardown without stale handles or retained pooled state.
-- Build/install directly with `scripts/deploy.ps1` while the game is closed. Live
+- Build/install directly with `deploy.ps1` while the game is closed. Live
   testing must use Steam and the opt-in hidden bridge after a user handoff; inspect
   logs and background window visibility/focus. Audible pacing and visual composition
   remain live checks.

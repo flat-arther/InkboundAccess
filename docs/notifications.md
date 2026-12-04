@@ -58,9 +58,9 @@ skip flags. Shared widget defaults and input speech policy apply.
 
 ## Verification
 
-`scripts/test-events.ps1` checks notification text, category, ordering and independent history IDs
-alongside existing combat aggregation. `scripts/test-notifications.ps1` validates declared native
+`script/test-events.ps1` checks notification text, category, ordering and independent history IDs
+alongside existing combat aggregation. `script/test-notifications.ps1` validates declared native
 Harmony targets, injected parameter types, localized keys and installed artifact identity.
 These offline checks do not establish runtime animation timing or focus behavior.
-While the game is running, `scripts/test-notifications.ps1 -SourceOnly` checks source patch
+While the game is running, `script/test-notifications.ps1 -SourceOnly` checks source patch
 targets, required native fields and localization without building or checking installation.

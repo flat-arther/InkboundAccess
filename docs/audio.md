@@ -19,7 +19,7 @@ instances. Outside tones use Grimdark's directional sizzle bank at its original 
 
 `ui/chat-local.wav` is a 0.40-second page flick with one bright ink drop; `ui/chat-party.wav` is a
 0.46-second paper sweep with two warm descending drops. Both are original procedural cues,
-rebuilt deterministically with `python scripts/generate-chat-audio.py`: mono 44.1 kHz 16-bit PCM,
+rebuilt deterministically with `python script/generate-chat-audio.py`: mono 44.1 kHz 16-bit PCM,
 RMS -25 dBFS, rounded attacks and faded tails. No third-party recordings are used.
 The paper layer uses quiet, darker filtered noise with slow swells to keep it behind the ink drops.
 Player chat, including your own native send echo and shared focus/buffer text, plays the matching channel cue.
@@ -31,7 +31,7 @@ are independent, and master mod audio volume still applies.
 Inside guidance uses directional exit pulses.
 All fourteen hazard cues, including the friendly aura chimes, share the `hazard` tag under `assets/audio/hazard/`: `sizzle/` holds
 the outside bank and `inside_low/` Grimdark's decorrelated bed pair.
-`scripts/generate-hazard-audio.ps1` deterministically rebuilds the triangle
+`script/generate-hazard-audio.ps1` deterministically rebuilds the triangle
 exit pointer (mono 44.1 kHz PCM, RMS -20 dBFS). Stacked hazard transitions reuse the original
 150 ms `hazard_enter.wav` and `hazard_leave.wav` files with runtime pitch following overlap count;
 the queue waits for playback completion before starting another cue. `team-threat.wav` is a generated
@@ -46,7 +46,7 @@ distance reduces volume. Defaults are 12 meters for full pan and a one octave pi
 `SetTagVolume`, `SetTagEnabled`, `StopTag`, `PauseTag` and `MasterVolume` control groups or the entire mixer.
 The manager runs on the game thread; call it from mod features there.
 
-All cues use Grimdark's equal-power pan curve: for pan `p` in `[-1, 1]`, left gain is
+All cues use equal-power pan curve: for pan `p` in `[-1, 1]`, left gain is
 `cos((p + 1) * pi / 4)` and right gain is `sin((p + 1) * pi / 4)`. Center therefore
 uses approximately 0.707 per ear; fully sideways uses 1 in that ear and 0 in the other.
 The bridge preserves source channels and implements this through miniaudio's balance stage
@@ -76,4 +76,61 @@ sound operations run synchronously on a private MTA worker. Disposing a player r
 before the device; stale sound objects reject playback. The backend uses the system default output device,
 independently of the game's FMOD volume settings.
 
-See [native-audio.md](native-audio.md) for the bridge and [audio-testing.md](audio-testing.md) for verification.
+See [native audio bridge](#native-audio-bridge) and [audio backend checks](#audio-backend-checks) below.
+
+## Audio backend checks
+
+Run commands from the repository root on Windows x64 with an available output device:
+
+```powershell
+dotnet run --project tests/Audio/AudioChecks.csproj
+```
+
+The checks use the shipped native DLL and every catalog cue file, with master volume muted.
+They cover decoding failures, property round trips, playback/resume/end/restart, native 3D controls,
+concurrent calls, tag controls, queued playback/cancellation, positional pan/pitch/distance mixing,
+listener loss, partial catalog failures and disposal with live sounds. Only Unity value math is stubbed.
+
+For pan-curve changes, run the offline renderer from an x64 Visual Studio Developer PowerShell:
+
+```powershell
+cl /nologo /O2 /MT /TC /W3 tests/Audio/Panning.c /Fosrc/Audio/Native/obj/Panning.obj /Fesrc/Audio/Native/obj/Panning.exe
+./src/Audio/Native/obj/Panning.exe
+```
+
+Run `script/build-miniaudio.ps1` first to create the object directory and rebuild the shipped DLL,
+then deploy with `deploy.ps1`. The renderer includes the production bridge and checks actual
+stereo output at five pan positions, two volumes and both property-setting orders, using mono and
+unequal stereo sources. It uses an engine without an output device, so it cannot produce audible sound.
+
+An in-game startup check is also required after changing interop: launch Inkbound through Steam,
+confirm `[audio] miniaudio initialized` and absence of audio errors in BepInEx/LogOutput.log,
+then close the test game. The standalone checks cannot establish Unity/Mono native DLL resolution.
+
+## Native audio bridge
+
+Ported from Dos2Access's `ositools/Miniaudio/` and `Extender/Client/Access/AudioPlayer`.
+The same miniaudio 0.11.25 and stb_vorbis sources are vendored here. `src/Audio/Native/Bridge.c` provides an opaque C ABI;
+managed callers never allocate or marshal miniaudio structures. The decoder owns a copy of encoded data
+until sound destruction. Engine and decoder calls are serialized by the managed AudioPlayer worker.
+
+The bridge stores caller volume and pan separately, translating them into equal-power channel gains
+using miniaudio's default balance stage and a common gain. Newly loaded sounds start at center
+with 0.707 gain per channel. Changing volume preserves pan and changing pan preserves caller volume;
+the exported getters return the caller values. Source channel layouts remain unchanged.
+
+Build with `script/build-miniaudio.ps1` from the repository root (MSVC x64 tools required).
+The resulting DLL goes directly into `src/Audio/Native/`; deploy with `deploy.ps1`.
+Keep the included binary synchronized with `src/Audio/Native/Bridge.c`. No network access is needed to rebuild.
+
+Upstream source SHA-256 hashes, matching Dos2Access's setup-miniaudio.ps1:
+
+| File | SHA-256 |
+| --- | --- |
+| third_party/miniaudio/miniaudio.h | e9e742f8c4d7cdd0fc81ba7f1c47b719d98d45e0138849aa0ec1e574d554a1ee |
+| third_party/miniaudio/extras/stb_vorbis.c | c8daf8d9f0dad818a1cb6c9194eeb4503b63b8cbf8c744efc12942f3d679f686 |
+| third_party/miniaudio/LICENSE | cf00884e3bae1ec7b49e96bc014079f5b4c803987586b894ac431779927c67b3 |
+
+miniaudio and stb_vorbis are distributed under their public-domain license alternatives.
+The complete license texts remain in `third_party/miniaudio/LICENSE` and `third_party/miniaudio/extras/stb_vorbis.c` and are also shipped
+in the plugin's native/LICENSES directory.

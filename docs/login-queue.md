@@ -21,6 +21,6 @@ without polling widget states or separately announcing each update.
 Scoped silent focus restoration never takes focus from another root. Native
 unregistration/destruction and ticker shutdown release the adapter.
 
-`scripts/test-pause.ps1` includes declared Harmony target/injection and installed DLL
+`script/test-pause.ps1` includes declared Harmony target/injection and installed DLL
 checks for this screen. Actual server queue updates, admission, leaving and audible
 navigation require live verification.

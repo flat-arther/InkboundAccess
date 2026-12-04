@@ -44,7 +44,7 @@ shortcuts also work inside menus and text fields; sharing leaves focus and the c
 | Ctrl+Z, Ctrl+Y | Undo or redo an edit |
 | Tab / Shift+Tab | Move to the next or previous control |
 
-The read-only Help reader groups complete sentences using the [review section length](ui-settings.md).
+The read-only Help reader groups complete sentences using the [review section length](mod-settings.md).
 Selections and copied text preserve the article's authored line breaks. Editable fields use
 authored lines. Single-line fields remove line breaks from pasted text. Pasting only line
 breaks preserves the selection. Up/Down stay editing commands while the field is active.
@@ -119,7 +119,7 @@ F2 opens [Player Stats](player-stats.md) from gameplay or equipment focus
 stat tree and Right/Left expand or collapse categories.
 
 Focused bindings, ascensions, augments, vestiges, consumables and trinkets use
-[custom item buffers](item-buffers.md) through the existing Alt review controls.
+[custom item buffers](buffers.md) through the existing Alt review controls.
 They replace Interface for that item. F2 does not read artwork.
 
 F1 opens the [Logbook](logbook.md) from gameplay or equipment focus (`OpenLogbook`). F1/Escape closes
@@ -206,7 +206,7 @@ Tracking follows scanner focus automatically when enabled for that category; no 
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
-1â€“5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
+1–5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
 (`UseConsumable1` / `UseConsumable2`). Tree rows activate on Enter/Space; consumable slots use
 Shift+Up/Down to exchange adjacent occupied slots. Delete drops the focused consumable or vestige
 when the game allows it.

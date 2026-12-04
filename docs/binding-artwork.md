@@ -26,15 +26,15 @@ claim that every visual detail is unique. The descriptions cover all 42 base
 binding families and their three ascensions each. They do not cover augment
 icons, vestige effects, enemy abilities, targeting indicators or casting effects.
 
-The broader [definition inventory](binding-artwork-inventory.csv) still contains
+The broader [definition inventory](data/binding-artwork-inventory.csv) still contains
 338 icon-bearing ability definitions, including internal and non-binding effects.
 Its four unresolved sprite references belong to vestige or set effects outside
 this binding collection. They do not block these descriptions.
 
 ## Extraction and review
 
-Run `scripts/inventory-binding-artwork.ps1` from the repository root to regenerate
-`.local-tools/binding-artwork/bindings.csv`, `player-art.csv`, individual PNG crops
+Run `script/inventory-binding-artwork.ps1` from the repository root to regenerate
+`tools/local/binding-artwork/bindings.csv`, `player-art.csv`, individual PNG crops
 and the starter overview `starters.png`. Copying regenerated inventory CSVs into
 `docs/` is a separate authoring step. Regeneration does not overwrite descriptions.
 
@@ -51,9 +51,9 @@ claims about the surrounding frame or crop shape. Review corrected details from
 the initial reduced starter sheet, including Stitch's single trapped creature
 and Constrict's lowered hands.
 
-The [player artwork mapping](binding-artwork-player-art.csv) records every
+The [player artwork mapping](data/binding-artwork-player-art.csv) records every
 normal/large reference, crop path, hash and alternate-state condition. The
-[description catalog](binding-artwork-descriptions.csv) contains the authored
+[description catalog](data/binding-artwork-descriptions.csv) contains the authored
 text keyed by binding ID and image variant. The same text is presented below by
 binding family. These are visual descriptions, not replacement binding tooltips.
 
@@ -78,7 +78,7 @@ was needed for the offline checks.
 ## Artwork in review buffers
 
 Bindings and ascensions include artwork in the first entry of their
-[custom item buffer](item-buffers.md), attached to the native binding type.
+[custom item buffer](buffers.md), attached to the native binding type.
 Use the existing Alt review controls. F2 retains its Player Stats action.
 The 176 localized descriptions remain keyed by binding ID and alternate variant.
 Live builds use the owner's native override; cards use their requested/assigned

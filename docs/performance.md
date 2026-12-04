@@ -373,9 +373,9 @@ pacing were measured.
 With a muted development session already resumed into combat:
 
 ```powershell
-.\scripts\profile-gameplay.ps1 -OutputPath .\gameplay-capture.json
+.\script\profile-gameplay.ps1 -OutputPath .\gameplay-capture.json
 # Or repeat a subset without advancing the turn:
-.\scripts\profile-gameplay.ps1 -OutputPath .\walking-capture.json -Phases movement,aimingMovement
+.\script\profile-gameplay.ps1 -OutputPath .\walking-capture.json -Phases movement,aimingMovement
 ```
 
 The runner records native positions/HP/targeting, exact key sequences, inclusive method
@@ -496,7 +496,7 @@ sources, and no captured errors or exceptions.
 ### Repeat the UI investigation
 
 Use `ProfileFrameWork.cs` for frame captures as described below. Install
-`scripts/probes/ProfileCombatUi.cs` before the interaction sequence and invoke it
+`script/probes/ProfileCombatUi.cs` before the interaction sequence and invoke it
 again afterward to report inclusive timings and remove its patches. It records for
 up to 120 seconds and changes no focus or game actions itself. Its loaded
 `CombatUiBreakdown.Install()` method can reinstall it for another capture.
@@ -650,13 +650,13 @@ the first two recommendations. Leaner scanner collection remains potential futur
 With the development server enabled and a Steam-launched game running:
 
 ```powershell
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileFrameWork.cs
+.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 # Leave the target scene active; the capture stops automatically after 20 seconds.
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileFrameWork.cs
+.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileWorldCollection.cs
+.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 # Leave the target scene active for up to 20 seconds.
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileWorldCollection.cs
+.\script\dev-game.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 ```
 
 `ProfileFrameWork` reports callback distributions, frame intervals, GC counts and

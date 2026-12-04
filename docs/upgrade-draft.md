@@ -1,6 +1,6 @@
 # Upgrade drafts and binding replacement
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -159,7 +159,7 @@ Panels are committed only after complete construction and successful mounting; a
 readout cannot leave a detached root that prevents retry. Temporary opening invisibility retains
 the pending draft while waiting for readiness.
 
-`scripts/probes/VerifyUpgradeDraft.cs` exercises isolated Unity fixtures through the opt-in debug bridge.
+`script/probes/VerifyUpgradeDraft.cs` exercises isolated Unity fixtures through the opt-in debug bridge.
 It intercepts screen-reader output and native submits, restores the previous UI manager and adapter
 state, and destroys its fixtures. It sends no desktop input or world commands and changes no save.
 It covers readiness/timer gates, list/button structure, readable disabled states, normal submit,
@@ -179,13 +179,13 @@ The lifetime regression calls native pool release before mounting an augment pan
 but absent binding handle against an isolated empty ability database. It also verifies replacement
 context retention, a failed first build followed by successful retry, and temporary opening invisibility.
 
-`scripts/test-draft-submission.ps1` checks the production pending-action lifecycle, including
+`script/test-draft-submission.ps1` checks the production pending-action lifecycle, including
 duplicate suppression, eligibility/data changes, modal changes, unmount, destruction and shutdown.
-`scripts/test-draft-input.ps1` checks the transpilers against real installed native method bodies
+`script/test-draft-input.ps1` checks the transpilers against real installed native method bodies
 and constructs Harmony's lifecycle class processor to catch reserved-hook discovery failures.
 The helper is named `PrepareForAction`: Harmony treats `Prepare` as a special patch hook.
 
-`scripts/probes/VerifyLiveDraft.cs` observes real openings and completion/native-action counts.
+`script/probes/VerifyLiveDraft.cs` observes real openings and completion/native-action counts.
 Installing it only observes. Explicitly setting `DevContext.Values["liveDraftAction"]` to `leave`,
 `reroll` or `choice` arms one real accessible activation; setting `liveDraftDuringVideo` to true
 waits for actual playback. These actions spend native currency and change the saved run.

@@ -4,16 +4,21 @@
 | --- | --- |
 | `src/` | Mod source and BepInEx host (net472) |
 | `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
-| `src/native/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
+| `third_party/prism/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
 | `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
 | `assets/audio/` | Cue files grouped by sound tag, including independent hazard and wall tone banks |
-| `native/miniaudio/` | Native C bridge and vendored miniaudio 0.11.25 with Ogg Vorbis support |
+| `src/Audio/Native/` | Authored native C bridge and compiled audio DLL |
+| `third_party/miniaudio/` | Vendored miniaudio 0.11.25 and stb_vorbis sources |
+| `tools/` | ILSpy tool manifest, AssetRipper and SharedDataDecoder; local captures in ignored `local/` |
+| `script/` | Setup, extraction, build, diagnostics and test runners; historical helpers in ignored `local/` |
+| `tests/` | Check source and project files |
+| `docs/data/` | CSV inventories and audit evidence |
 | `decompiled/` | Game source decompiled with ILSpy (not committed; regenerate it) |
 | `decompiled/assets/` | Extracted Unity assets and decoded gameplay definitions (generated, not committed) |
-| `scripts/decompile.ps1` | Regenerates `decompiled/` from the installed game |
-| `scripts/install-bepinex.ps1` | Installs BepInEx and the unstripped core libs into the game |
+| `script/decompile.ps1` | Regenerates `decompiled/` from the installed game |
+| `script/install-bepinex.ps1` | Installs BepInEx and the unstripped core libs into the game |
 | `deploy.ps1` | Installs missing runtime prerequisites, then builds and installs the mod |
-| `scripts/deploy.ps1` | Builds and installs the mod directly into the game |
+| `script/build.ps1` | Internal build/install helper used by root deployment |
 
 ## Mod structure
 
@@ -95,7 +100,7 @@
     ready critical charges. `HelpScreen` is F11 Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
     using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
-    See [Tutorials](tutorials.md) and [Tutorial testing](tutorial-testing.md).
+    See [Tutorials](tutorials.md) and [Tutorial testing](tutorials.md).
     `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
     a separate Tab sequence of glossary/reset actions. It also supplies gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
@@ -196,21 +201,39 @@
   - `Core/`: plugin startup, per-frame work, shared text helpers, and the JSON reader.
   - `Diagnostics/`: the opt-in file bridge and loopback HTTP development server. Socket requests
     dispatch through the host ticker on Unity's thread; live C# queries expose native state through
-    `DevContext`. See [development server](dev-server.md).
+    `DevContext`. See [development server](debugging.md).
   - `Localization/GameIcons.cs`: reusable localized TMP icon formatting, run by `TextUtil` before rich-text
     stripping; `assets/text-icons.json` references audited native label keys and preserves token/stat context.
     See [text formatting](text-formatting.md).
   - `Core/Json.cs`: small JSON reader for mod data files.
 - `assets/locale/<code>/<table>.json`: mod strings, deployed next to the DLL.
-- `decompiled/`: ILSpy output of the game. Read-only reference, git-ignored, regenerate with `scripts\decompile.ps1`.
+- `decompiled/`: ILSpy output of the game. Read-only reference, git-ignored, regenerate with `script\decompile.ps1`.
   Game code is in `decompiled/Assembly-CSharp/`, mostly the `ShinyShoe` namespace. UI, TMP, Input System and
   Localization are decompiled next to it.
   `source-inputs.json` records the installed assembly hashes and regeneration time for checking stale output.
   `assets/definitions/` contains decoded gameplay data; `assets/unity/ExportedProject/Assets/` contains
   reconstructed Unity scenes, prefabs, localization, textures and other supported assets.
-- `scripts/`: `decompile.ps1`, `install-bepinex.ps1` and `deploy.ps1`, all take `-GameDir`.
+- `script/`: setup, extraction, diagnostics and check runners. Root `deploy.ps1` builds and installs;
+  `-ModuleOnly` supports a running host. See [setup](setup.md).
 
 ## Runtime
 
 The game runs on Unity 2021.3.29 (Mono). `Assembly-CSharp` is referenced publicized, so private members compile.
   Most game code is under the `ShinyShoe` namespace.
+
+## Developer tools and generated files
+
+`script/decompile.ps1` restores ILSpy from `tools/.config/dotnet-tools.json` and runs it
+with `tools/` as the working directory. To invoke ILSpy manually, change into `tools/` first.
+
+`script/extract-assets.ps1` exports native shared data with `script/export-shared-data.ps1`,
+decodes it using the source project in `tools/SharedDataDecoder/`, and runs AssetRipper from
+`tools/AssetRipper/AssetRipper.GUI.Free.exe`. AssetRipper's downloaded application and archive
+are local, ignored files; on another checkout, extract the application into that directory.
+Extraction writes generated reference material under `decompiled/assets/`.
+
+`tools/local/` preserves captures, audit results, save backups and scratch diagnostics. Historical
+PowerShell/Python authoring helpers live in ignored `script/local/` with their original topic
+subdirectories. Supported scripts live directly in `script/`; C# live probes live in `script/probes/`.
+Generated outputs, tool downloads and build intermediates are ignored; tool source and manifests,
+third-party runtime DLLs, vendored sources and their licenses are versioned.

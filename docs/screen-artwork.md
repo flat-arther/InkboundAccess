@@ -37,7 +37,7 @@ payloads; image-bundle freshness and final runtime masking remain unverified.
 The [Aspect Selection audit](aspect-selection.md#appearance-and-artwork) covers eight banner
 crops and five visible backgrounds. It also documents the separately captured 3D previews.
 
-[screen-artwork-files.csv](screen-artwork-files.csv) lists 5,256 extracted image
+[screen-artwork-files.csv](data/screen-artwork-files.csv) lists 5,256 extracted image
 files, grouped by source folder. This is a discovery inventory, not a list of
 5,256 screen illustrations. It deliberately includes model textures and effects
 for later triage. Its rows retain their initial unreviewed status; binding review

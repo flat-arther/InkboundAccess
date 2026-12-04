@@ -199,7 +199,7 @@ supported geometry still gate the shared threat collection; temporary visual ani
 
 ## Telegraph coverage audit (2026-11-08)
 
-`scripts/audit-telegraphs.ps1` reads all 113 extracted AI behavior definitions and resolves their
+`script/audit-telegraphs.ps1` reads all 113 extracted AI behavior definitions and resolves their
 references against 729 ability definitions, including spawn, phase and opportunity branches.
 The current inventory contains 617 ability references across 112 behaviors and 251 distinct abilities.
 `-AsJson` includes each reference's branch path for follow-up. These are configuration candidates,
@@ -254,7 +254,7 @@ Coverage after the follow-up implementation above:
   with the same character-sized geometric footprint; temporary invulnerability cannot make
   an overlapping marked zone announce clear ground.
 
-`tests/Hazards/test-telegraphs.ps1` checks the installed mod with actual native world objects,
+`script/test-hazards-telegraphs.ps1` checks the installed mod with actual native world objects,
 without launching the game. Checks cover charge blocking, the arena fence, retargeting,
 invulnerable blockers, ordinary lines, full-circle geometry, all three regular presentation flags,
 despawn exclusion, team action filters, aura lifetime/radius/applicability and triggered status
@@ -413,7 +413,7 @@ through `Ticker`.
 
 ## Verification
 
-`scripts/probes/VerifyIncomingThreats.cs` uses copied worlds to verify direct/zone/status
+`script/probes/VerifyIncomingThreats.cs` uses copied worlds to verify direct/zone/status
 attribution, separate HP/shield losses, dodged and other-target exclusions, lethal final stats,
 localization and the three input bindings. It does not cast or advance a live turn.
 
@@ -430,7 +430,7 @@ membership against native targeting for circles, lines, cones, rings, dynamic ph
 status filters, targeting-radius boundaries, overlapping hazards and direct-target changes.
 Check aura activation/unlock and helpful/harmful classification separately.
 
-Then build/install with `scripts/deploy.ps1` and verify real encounters through the hidden debug
+Then build/install with `deploy.ps1` and verify real encounters through the hidden debug
 bridge: moving into/out of telegraphs, gunk growth, retarget-on-hit, killing the source, enemy
 movement, blight's inner boundary, turn transitions and overlapping effects. Verify stale
 forecasts are withheld, speech settles once, menus/focus loss suspend automatic output, and

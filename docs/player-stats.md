@@ -42,7 +42,7 @@ Implementation: `src/Screens/StatDetailsScreen.cs`, with tick/shutdown in
 
 ## Verification
 
-`scripts/test-pause.ps1` includes this adapter in declared Harmony target/injection,
+`script/test-pause.ps1` includes this adapter in declared Harmony target/injection,
 localization and installed DLL checks. Build/install results are recorded in the
 development log. Live
 opening speech, focus restoration and stat changes still require in-game verification.

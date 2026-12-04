@@ -98,11 +98,11 @@ unlock-availability icon is outside this quest/dialogue adapter.
 
 `dotnet run --project tests/Scanner/ScannerChecks.csproj --no-restore` checks category navigation,
 localization, all 64 marker-priority combinations, progress capping, completion blockers, hidden
-objective/count handling and existing scanner/navigation helpers. `scripts/test-party.ps1` audits
+objective/count handling and existing scanner/navigation helpers. `script/test-party.ps1` audits
 party Harmony targets, quest localization and the installed DLL. Runtime focus, quest transitions,
 redirected marker navigation and O speech require in-game verification; see the devlog for actual work.
 
-`scripts/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
+`script/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
 copied pooled-event lifetime, clears, redirected destinations, despawn removal, foreign-player
 isolation and world-context invalidation in a loaded world. Synthetic events are not queued and
 the original marker projection is restored. See [performance](performance.md) for measurements.

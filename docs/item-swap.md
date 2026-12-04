@@ -1,6 +1,6 @@
 # Vestige replacement, extraction and consumable replacement
 
-Focused item details use [custom review buffers](item-buffers.md) with the existing
+Focused item details use [custom review buffers](buffers.md) with the existing
 Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -82,7 +82,7 @@ closes invalidate old callbacks. World commands
 are blocked while the item swap is visible, including its opening period. Native pooled callback
 components are not retained; read-only services are captured independently.
 
-`scripts/probes/VerifyUpgradeDraft.cs` includes isolated game-thread fixtures for both modes,
+`script/probes/VerifyUpgradeDraft.cs` includes isolated game-thread fixtures for both modes,
 incoming labels and structure, descriptions and sets, incoming activation safety, equipped set input bubbling, native button
 submission, disabled/stale choices, opening/lock gates, cancellation, and inventory refresh.
 It also covers the modification tree without incoming cards, initial eligibility, set-row native

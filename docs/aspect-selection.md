@@ -1,6 +1,6 @@
 # Aspect selection
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Native opening and closing fades are disabled; scene loading and data initialization still complete normally.
@@ -46,7 +46,7 @@ checked a second time against the saved views. The eight banner crops match thei
 colors in the live canvas, and the five background images are described from their visible area
 between the side panels. Shared backgrounds use the same localized text.
 
-Local evidence is in `.local-tools/appearance-captures/`. The `aspects.tsv` lists each aspect GUID,
+Local evidence is in `tools/local/appearance-captures/`. The `aspects.tsv` lists each aspect GUID,
 banner address and background address. The `aspect-*.png` files show the rotatable preview,
 `screen-*.png` show the native canvas, and `source-banner-*.png` show the matching atlas crops.
 

@@ -1,5 +1,5 @@
 # Builds and installs Inkbound Access, including BepInEx and its required runtime libraries.
-# Usage: .\deploy.ps1 [-GameDir <path>] [-Configuration Debug|Release] [-NoRestore]
+# Usage: .\deploy.ps1 [-GameDir <path>] [-Configuration Debug|Release] [-NoRestore] [-ModuleOnly]
 [CmdletBinding()]
 param(
     [ValidateNotNullOrEmpty()]
@@ -8,13 +8,15 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Debug',
 
-    [switch]$NoRestore
+    [switch]$NoRestore,
+
+    [switch]$ModuleOnly
 )
 
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    if (Get-Process -Name Inkbound -ErrorAction SilentlyContinue) {
+    if (-not $ModuleOnly -and (Get-Process -Name Inkbound -ErrorAction SilentlyContinue)) {
         throw 'Close Inkbound before deploying; installation replaces files used by the game.'
     }
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -57,12 +59,12 @@ try {
         $config -match '(?im)^\s*dll_search_path_override\s*=\s*BepInEx[\\/]UnstrippedLibs\s*$'
     if ($missing.Count -gt 0 -or -not $configured) {
         Write-Host 'Installing BepInEx and the required unstripped Unity libraries...'
-        & (Join-Path $PSScriptRoot 'scripts\install-bepinex.ps1') -GameDir $effectiveGameDir
+        & (Join-Path $PSScriptRoot 'script\install-bepinex.ps1') -GameDir $effectiveGameDir
     } else {
         Write-Host 'BepInEx and the required runtime libraries are already installed.'
     }
 
-    & (Join-Path $PSScriptRoot 'scripts\deploy.ps1') -GameDir $effectiveGameDir -Configuration $Configuration -NoRestore:$NoRestore
+    & (Join-Path $PSScriptRoot 'script\build.ps1') -GameDir $effectiveGameDir -Configuration $Configuration -NoRestore:$NoRestore -ModuleOnly:$ModuleOnly
     Write-Host 'Deployment complete. Launch Inkbound through Steam.'
 } finally {
     Pop-Location

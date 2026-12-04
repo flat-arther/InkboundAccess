@@ -18,9 +18,9 @@ augment's gameplay effect.
 | Distinct large status-effect fallback images | 37 |
 | Distinct helper icon references | 42 |
 
-The [definition inventory](augment-artwork-inventory.csv) records every augment's
+The [definition inventory](data/augment-artwork-inventory.csv) records every augment's
 native English name and name key, effect/helper IDs, helper icon, large fallback
-image and localized description key. The [link inventory](augment-artwork-links.csv)
+image and localized description key. The [link inventory](data/augment-artwork-links.csv)
 records every `MainUpgrades` and `BonusUpgrades` reference on every ability
 definition, including non-player definitions. Player scope follows the existing
 Logbook/starter/ascension [binding inventory](binding-artwork.md).
@@ -59,7 +59,7 @@ the subject from the augment's name or copy its gameplay effect into the art tex
 All 168 player binding/ascension large crops were compared with the existing
 descriptions in seven sheets of 24 images, displayed at their native 256-pixel
 size. Subject, pose, colors and distinguishing motifs were checked. No wording
-corrections were identified. The [visual audit](augment-artwork-audit.csv) records
+corrections were identified. The [visual audit](data/augment-artwork-audit.csv) records
 each crop, SHA-256 hash, description, review date and sheet. All fallback and helper
 images belong to the already reviewed binding catalog; no new image prose or
 duplicate localization strings were needed. Normal/large pair review is recorded
@@ -72,7 +72,7 @@ identities use the localized unavailable message.
 
 ## Accessible review
 
-Augment [item buffers](item-buffers.md) attach the artwork to the first entry,
+Augment [item buffers](buffers.md) attach the artwork to the first entry,
 alongside rarity when supplied. Existing Alt review controls apply; no controls
 were added or rebound. Accessible tooltips continue to omit artwork.
 
@@ -86,13 +86,13 @@ native visuals, focus, root lifetime, draft eligibility or animation callbacks.
 
 ## Regeneration and verification
 
-Run `scripts/inventory-augment-artwork.ps1` from the repository root. It writes
-`links.csv`, `inventory.csv` and `sprites.json` under `.local-tools/augment-artwork/`.
+Run `script/inventory-augment-artwork.ps1` from the repository root. It writes
+`links.csv`, `inventory.csv` and `sprites.json` under `tools/local/augment-artwork/`.
 It reads every augment definition and all main/bonus links and fails on missing
 player descriptions, names, helper images or fallback descriptions. Copying these
 generated files to the documented inventory/map is a separate reviewed step.
 
-`scripts/test-augment-artwork.ps1` regenerates and compares those records, checks
+`script/test-augment-artwork.ps1` regenerates and compares those records, checks
 the visual audit and all 352 crop hashes, validates installed localized text and
 the installed sprite map, compares the relevant installed definition payloads,
 and exercises the installed resolver for pending, assigned, ascended and unknown
@@ -101,7 +101,7 @@ The completed checks verified 1,348 installed binding/augment/effect/helper
 payloads and passed 708 augment lookup checks, 64 item-buffer checks and 14
 binding-artwork checks.
 
-Build/install completed directly with `scripts/deploy.ps1 -NoRestore`, with zero
+Build/install completed directly with `deploy.ps1 -NoRestore`, with zero
 warnings or errors. No game was launched and no desktop input was sent. Final
 Unity masking, live navigation and image-bundle freshness remain unverified;
 matching definition payloads do not establish image-bundle freshness.

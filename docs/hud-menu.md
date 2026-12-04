@@ -31,6 +31,6 @@ The list and buttons remain mounted across native updates. Only changed visibili
 state or status is refreshed, without announcing background changes or taking focus.
 Native visual replacement/destruction invalidates the corresponding button references.
 
-`scripts/test-hud.ps1` audits native patch declarations, compiled list types/button order and
+`script/test-hud.ps1` audits native patch declarations, compiled list types/button order and
 initialization after Party, localization and the installed DLL/locale. Live menu transactions
 and status timing require gameplay verification.

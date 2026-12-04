@@ -1,6 +1,6 @@
 # Conversations and quests
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an

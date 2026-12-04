@@ -1,6 +1,6 @@
 # Equipment HUD
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -15,7 +15,7 @@ Content follows the native hand's changed-content `UpdatePile`, inventory `SetIt
 and world/locale events. The every-frame `UpdateAbilities` wrapper schedules no accessible work.
 The root and surviving rows stay mounted; focus is captured/restored only when slot identities
 or detail children change. Live input/transaction locks still govern activation. The two-call
-`scripts/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
+`script/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
 one refresh repairs current text without replacing controls or capturing/moving focus.
 
 The tree has three initially collapsed categories followed by a trinket leaf, in this order:
@@ -95,7 +95,7 @@ In-game dialogs/settings retain their own higher roots and own focus while open.
 
 ## Verification
 
-`scripts/probes/VerifyEquipmentHud.cs` exercises isolated native visual/model fixtures: Game View
+`script/probes/VerifyEquipmentHud.cs` exercises isolated native visual/model fixtures: Game View
 menu/world/transition/exit/remount lifecycle, slot counts and Tab navigation, binding row/number
 selection, augment activation bubbling, consumable rows/6/7, native select/hover cue calls, silent
 focus return, Delete drop, directional swaps and moved-item focus, stable expansion, and stale

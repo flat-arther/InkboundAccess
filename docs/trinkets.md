@@ -1,6 +1,6 @@
 # Trinkets
 
-Focused item details use [custom review buffers](item-buffers.md) with the existing
+Focused item details use [custom review buffers](buffers.md) with the existing
 Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 The [artwork catalog](trinket-artwork.md) supplies descriptions for all 21 native
 trinkets using their inspected large icons.
@@ -68,7 +68,7 @@ required. `ShouldIncrementRunCounterPlayerRecords` excludes hub/intro worlds.
 A missing notice can therefore mean prerequisites are incomplete or
 the quest has already been accepted; check the Logbook's quest state.
 
-`scripts/probes/InspectTrinketAccess.cs` reads native unlock/acceptance flags,
+`script/probes/InspectTrinketAccess.cs` reads native unlock/acceptance flags,
 sentinel quest subobjective progress, current-world interactables and their
 scanner visibility without changing state. Prefer this live check over assuming
 that an asset-defined notice is available in the player's current world.
@@ -237,12 +237,12 @@ so it does not expose these filtering edge cases through accessible controls.
 
 ## Verification
 
-Direct deployment passed with zero warnings/errors. `scripts/test-trinkets.ps1`
+Direct deployment passed with zero warnings/errors. `script/test-trinkets.ps1`
 audits declared Harmony targets/injections, localization and installed file hashes.
 The text formatter suite passed 4,892 regressions plus native-corpus wording checks
 on 5,444 entries across five locales, including preserved TMP breaks.
 
-In a muted hidden Steam session, `scripts/probes/VerifyTrinkets.cs` passed 242
+In a muted hidden Steam session, `script/probes/VerifyTrinkets.cs` passed 242
 checks across all 21 native entries and recorded 35 native sound events. It checks
 ordered membership, labels/helpers, native page synchronization, shortcuts through
 shared input dispatch, disabled Unlock, category sounds, initial focus, moved-leaf

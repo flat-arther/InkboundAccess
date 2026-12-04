@@ -1,6 +1,6 @@
 # Run results
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Native opening and closing fades are disabled; scene loading and data initialization still complete normally.
@@ -71,8 +71,8 @@ root and native readiness before invoking game handlers.
 Repeated result Set updates retain their mounted panels, trees and action
 controls while refreshing content and restoring focus/expansion. See [UI refresh](ui-refresh.md).
 
-`scripts/deploy.ps1 -NoRestore` builds and installs directly into the game.
-`scripts/test-endrun.ps1` checks declared Harmony targets, overloads and injected parameter
+`deploy.ps1 -NoRestore` builds and installs directly into the game.
+`script/test-endrun.ps1` checks declared Harmony targets, overloads and injected parameter
 names/types against installed game metadata, plus the adapter's localization keys, without
 launching Unity. It does not test runtime focus, speech or native transactions.
 

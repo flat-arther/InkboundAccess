@@ -42,7 +42,7 @@ paths; these markers do not make assumptions about those effects.
 
 ## Verification
 
-`tests/Hazards/test-telegraphs.ps1` exercises installed production code with isolated native worlds,
+`script/test-hazards-telegraphs.ps1` exercises installed production code with isolated native worlds,
 including current-arena filtering, hidden initial waves, suspension/death/despawn, marker geometry,
 stable labels, materialization, zero totals, final summary placement and combat completion.
 Combat transition tests check overlapping non-danger zones,

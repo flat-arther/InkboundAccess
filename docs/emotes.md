@@ -36,6 +36,6 @@ rechecks current assignment, native slot availability and the active root. Focus
 hover/tooltip callbacks and cues. Native Clear/destruction closes the accessible list.
 
 See [Cosmetics](cosmetics.md) for assignments. The shared handler replaces the former
-run-results-only tree adapter. `scripts/test-hud.ps1` checks declared patches, list root type,
+run-results-only tree adapter. `script/test-hud.ps1` checks declared patches, list root type,
 the actual remappable F3 definition and emote slot naming without launching the game. Native
 playback, close/open transitions and audible output remain live verification tasks.

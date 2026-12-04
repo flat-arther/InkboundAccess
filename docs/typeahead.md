@@ -61,6 +61,6 @@ non-focusable groups but only returns focusable labelled controls, respecting lo
 their own candidates and text. Grid and DataTable implement their reference-specific providers.
 Candidates are collected from current widgets for every operation rather than retained after refresh.
 
-Run `scripts/test-typeahead.ps1` for matcher, Unicode, ranking, provider and lifecycle checks.
-`scripts/probes/VerifyTypeahead.cs` verifies the installed UI on the game thread in a muted
+Run `script/test-typeahead.ps1` for matcher, Unicode, ranking, provider and lifecycle checks.
+`script/probes/VerifyTypeahead.cs` verifies the installed UI on the game thread in a muted
 development session without desktop input.

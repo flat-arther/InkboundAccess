@@ -44,7 +44,7 @@ Events or repeat it with the tracked-quests binding (O by default).
 
 Typing in the topic tree searches category and topic titles. The text field and any sound previews follow the
 last topic you focused. A different topic starts the text at the top and supplies its own sounds.
-The [review section length](ui-settings.md) sets the target. The reader keeps complete sentences together,
+The [review section length](mod-settings.md) sets the target. The reader keeps complete sentences together,
 including sentences longer than the target. Copy preserves the article's authored line breaks.
 Moving focus to a preview leaves it silent until you activate it. Help also works from the main
 menu. If the game's text isn't available yet, tutorial titles and names use fallbacks and native
@@ -108,5 +108,5 @@ When adding an `InputBinding`:
 
 ## Verification
 
-`scripts/test-input-help.ps1` checks the installed DLL without the game. It covers collection order,
+`script/test-input-help.ps1` checks the installed DLL without the game. It covers collection order,
 availability, running input bindings, returning focus and unfinished state, owners and key conflicts.

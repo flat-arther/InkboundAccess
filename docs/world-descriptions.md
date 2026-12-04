@@ -1,7 +1,7 @@
 # World descriptions
 
 Descriptions of how objects and rooms look in the game world. Text follows the
-[world description rules](world-description-rules.md).
+[world description rules](world-descriptions.md).
 
 ## Controls
 
@@ -47,22 +47,22 @@ angles per item covered 122 headwear, 34 outfit and 158 weapon definitions. Weap
 include the worn view and a separate pass of the attached weapon with the rest of the model hidden.
 The 312 descriptions exclude the starter body placeholder, which has no visible outfit, and one
 weapon placeholder with no wearable asset. Local evidence and stable IDs are in
-`.local-tools/appearance-captures/worn/` and `.local-tools/appearance-captures/worn-weapons/`.
+`tools/local/appearance-captures/worn/` and `tools/local/appearance-captures/worn-weapons/`.
 
 The headwear and face paint audit checked 16 eye designs on each of four pieces: the Gourmet's
 Toque, Valkyrie's Helm, Scribe's Stealth Mask and Skullcap. A review of the previous cyan cross
 captures verified recognizable crosses with 15 additional pieces. Local renders and the pilot's
-ID mapping are in `.local-tools/appearance-captures/headwear-paint/`. Custom placement, mirrored
+ID mapping are in `tools/local/appearance-captures/headwear-paint/`. Custom placement, mirrored
 designs, overlapping layers and other unchecked combinations keep the headwear description.
 
 On December 2, 2026, a separate accuracy pass compared all 312 descriptions against the
 saved views. Seventy-two items received enlarged angle checks. The pass revised 9 headwear,
 7 outfit and 16 weapon descriptions and confirmed the two placeholder exclusions. The
-[item-by-item audit](worn-cosmetic-description-audit.csv) records the evidence, earlier wording
+[item-by-item audit](data/worn-cosmetic-description-audit.csv) records the evidence, earlier wording
 and corrections. Its `player_readout` column records each item's standalone phrasing. The audit
 used saved renders and covered one compatible aspect per item.
 
-The [cosmetic effect audit](cosmetic-effect-description-audit.csv) covers all 16 Head Effects,
+The [cosmetic effect audit](data/cosmetic-effect-description-audit.csv) covers all 16 Head Effects,
 9 Back Effects, 20 Trails and 24 Kwills, including unowned cosmetics. It records text keys and
 local renders. Head Effects, Back Effects and Kwills were captured on an offline world model.
 The Trail captures used the native running preview and checked additional angles and animation
@@ -85,8 +85,8 @@ show what players meet.
 
 `src/Exploration/WorldDescriptions.cs` looks up current game data on each request and keeps no
 native objects. Hazards, auras and combat areas have no descriptions.
-`scripts/test-world-descriptions.ps1` checks mappings, text and coverage records offline.
-[world-descriptions.csv](world-descriptions.csv) records the evidence and review for each identity.
+`script/test-world-descriptions.ps1` checks mappings, text and coverage records offline.
+[world-descriptions.csv](data/world-descriptions.csv) records the evidence and review for each identity.
 Its `status` values are:
 
 - `described`: checked twice and mapped.
@@ -103,20 +103,20 @@ There is no text for individual boss phases or object states yet, so shared text
 
 ## Capture process
 
-Use a separate profile from [tutorial testing](tutorial-testing.md), offline, hidden and muted. Never
-use a normal save or cheats. Images go in the gitignored `.local-tools/world-captures/`.
+Use a separate profile from [tutorial testing](tutorials.md), offline, hidden and muted. Never
+use a normal save or cheats. Images go in the gitignored `tools/local/world-captures/`.
 
 1. At the main menu, add the game's `EventLoadScene` for the lighting scene and wait for it to load.
    Then do the same for the room. Direct `SceneManager` loads don't work, because the game unloads
-   scenes it didn't register. `scripts/capture-rooms.ps1 -Lighting <scene> -Rooms id1,id2` does this
+   scenes it didn't register. `script/capture-rooms.ps1 -Lighting <scene> -Rooms id1,id2` does this
    for a batch. It saves a wide view and a grid of gameplay views of each room, then unloads the room.
-   Run `scripts/check-room-scenery.ps1 -Rooms id1,id2` at the main menu too (see Room scenery).
+   Run `script/check-room-scenery.ps1 -Rooms id1,id2` at the main menu too (see Room scenery).
    If it lists animators, capture the room again with `-HideAnimated` before calling anything fixed.
-2. For single shots, run `scripts/capture-world.ps1` with `name,x,y,z,yaw,pitch,distance,fov` shots.
+2. For single shots, run `script/capture-world.ps1` with `name,x,y,z,yaw,pitch,distance,fov` shots.
    The gameplay view is yaw 45, pitch 45, distance 37 and field of view 20. Take a wider view and
    close views too.
    Frame shots from chunk bounds, because backdrop meshes are far larger. Long shots fade into fog.
-3. Run `scripts/capture-models.ps1` with `name=address` pairs for models. Each sheet shows the front,
+3. Run `script/capture-models.ps1` with `name=address` pairs for models. Each sheet shows the front,
    one side, the back and the gameplay angle. It turns scripts off on the temporary copy and poses each
    animator in its shortest-named idle clip. Check the reported poses, since some models have none.
    These sheets have no post-processing. Their lighting comes from the loaded scene and isn't
@@ -413,3 +413,63 @@ so **none of the 220 new mappings have been tested on a live object**.
    two combat rooms and a room used in several stages.
 2. Continue with enemies and characters, then rooms one stage at a time, then other objects.
 3. Compare rooms from each stage with normal play, and capture models that need their room.
+
+## World description rules
+
+Rules for describing objects and rooms in the game world. [World descriptions](world-descriptions.md)
+covers the feature, capture process and coverage. Card and menu artwork follows
+[Screen artwork](screen-artwork.md).
+
+### Evidence
+
+- Write only from saved captures of the running game. Use extracted files to find and list
+  subjects, never as evidence of how something looks.
+- Every claim needs a capture that clearly shows it. Use a close capture for small details.
+- Recapture anything dark, hidden, cropped or too small. Check that the camera moved. If it still
+  isn't clear, leave it out and record the gap.
+- A blank capture, a highlight mesh or a default rig pose isn't evidence of an object's look.
+- A model captured alone shows only what its prefab contains. Check materials, equipment, effects
+  and phases set by game code in place before describing them.
+- Make a second pass over every description against its saved images. Record the images and result.
+- A direct scene load shows built-in scenery. Mark rooms unconfirmed until checked in normal play.
+
+### Content
+
+- Describe appearance, not meaning. Leave out purpose, ownership, lore and mechanics. Don't repeat
+  the game's text or the object's name unless it is needed to make sense.
+- Invent nothing and soften nothing. Describe gore plainly.
+- Start with what identifies the subject. Give striking details and summarize the ordinary ones.
+  Use concrete nouns, shapes, colors and materials that are clearly visible.
+- Quote readable lettering exactly, without translating it. Don't guess what glyphs mean.
+- Don't give compass directions or distances. Use relative placement only.
+- Don't imply a way through without checking navigation data. Say when something striking is out
+  of reach.
+
+### Rooms
+
+- Include only fixed scenery. Leave out characters, loot, interactables, socket contents, route
+  choices, bridges, exits and anything else that can change.
+- Leave out lighting, and colors it changes, unless each stage has its own version. The same room
+  can appear under different lighting.
+- Don't call the surface around rooms water unless that is confirmed. Check its object and material.
+  Leave it out, or say "liquid" when the layout needs it.
+- Don't give rooms new names. Rooms share text only when captures show that they match.
+- Describe each disconnected part of a room separately. The Atheneum and narrative area share one.
+
+### Objects and characters
+
+- Give enemies and characters their own descriptions, based on their lasting look. Leave out the
+  captured pose, animation, highlights, status effects and other temporary states.
+- For lasting changes such as boss phases, choose a version from live game state. The fallback must
+  be true of every version.
+- Player appearance text uses current world customization and the hairstyle and face paint
+  captures from [Appearance](appearance.md). Check headwear before describing hair and face paint.
+- Objects sharing a model can share text. Use a data ID override when they look different.
+- A dropped item's description covers what is on the ground, not its card artwork.
+
+### Style
+
+- Use complete sentences, present tense, third person and American spelling. Give each sentence one
+  idea, and end it with a period.
+- Avoid dashes, parentheses, semicolons, ellipses and slashes. Don't mention a viewer, camera or image.
+- Use one to three sentences for objects, up to four for bosses, and two to five for rooms.

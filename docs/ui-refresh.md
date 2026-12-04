@@ -155,7 +155,7 @@ from UI availability: they neither snapshot predicates nor periodically rebuild 
 
 ## Verification
 
-`scripts/test-ui-refresh.ps1` compiles and runs managed checks against the installed widget
+`script/test-ui-refresh.ps1` compiles and runs managed checks against the installed widget
 implementation without Unity, input, or speech. It covers root/container retention, stable-key and
 positional restoration, nested tree focus, modal/sibling focus protection, and dialog button refresh
 and reordering. Continuous modal refresh checks capture speech log output without initializing
@@ -164,16 +164,16 @@ screen timing or audible output.
 
 The same checks cover silent background updates before repeated dialog openings, live hidden and
 disabled predicates without a refresh, input-time focus repair, preservation of pending speech,
-coalescing native updates and shutdown cleanup. `scripts/test-screen-updates.ps1` validates every
+coalescing native updates and shutdown cleanup. `script/test-screen-updates.ps1` validates every
 configured native refresh method and lifecycle target against the installed game, verifies callback
 methods in the mod and checks the installed DLL. This validates binding coverage, not runtime
 Harmony execution or audible output.
 
-`scripts/probes/VerifyUpgradeDraft.cs` additionally includes isolated Unity fixtures for repeated draft
+`script/probes/VerifyUpgradeDraft.cs` additionally includes isolated Unity fixtures for repeated draft
 Set updates, replacement inventory refresh, temporary invisibility, stale callbacks and closing.
 These fixtures require a live development session. The development log records what actually ran.
 
-`scripts/test-ui-transitions-live.ps1` requires an authorized hidden development game at Game View
+`script/test-ui-transitions-live.ps1` requires an authorized hidden development game at Game View
 with default menu hotkeys and English speech. It checks simplified-tree Left speech and three
 open/close cycles for Emotes, Mod Settings, Chat, Events and Cosmetic Vault, including enabled
 Game View readouts and unchanged reported focus. It also checks the remembered settings row

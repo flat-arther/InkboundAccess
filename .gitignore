@@ -4,7 +4,10 @@ obj/
 *.user
 GamePath.user.props
 decompiled/
-.local-tools/
+tools/local/
+tools/AssetRipper/
+tools/downloads/
+script/local/
 
 # Local credentials and scratch output
 .env

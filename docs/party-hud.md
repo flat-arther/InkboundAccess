@@ -3,7 +3,7 @@
 See [Player visibility](player-visibility.md) for the native distinction between
 nearby Atheneum players, loaded party members and roster-only identities, including aspects.
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -124,7 +124,7 @@ do not speak or interrupt. Lifecycle work runs through Ticker and leaves startup
 
 ## Verification
 
-`scripts/test-party.ps1` checks declared Harmony targets, injected parameters, localization
+`script/test-party.ps1` checks declared Harmony targets, injected parameters, localization
 and the directly installed DLL without launching the game. It does not verify runtime focus,
 native menu transitions, multiplayer refresh or actual invitations/matchmaking. See the devlog
 for the verification performed in this change.

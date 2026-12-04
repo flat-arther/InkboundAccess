@@ -34,8 +34,8 @@ Clear and editor events schedule updates; shutdown releases the UI. No pooled ca
 announce successful delivery merely because the native form closes: sending is
 asynchronous and the native service owns the result.
 
-`scripts/test-pause.ps1` audits declared Harmony targets/injections, localization and
-the installed DLL. `scripts/test-feedback.ps1` exercises installed editing, Enter
+`script/test-pause.ps1` audits declared Harmony targets/injections, localization and
+the installed DLL. `script/test-feedback.ps1` exercises installed editing, Enter
 repeat/release handling, character limits, whitespace rejection and focus/lifecycle
 behavior without Unity, speech, desktop input or feedback submission. Live screenshot
 timing, F8/native transitions, replay toggling, desync cancellation, delivery and

@@ -127,7 +127,7 @@ Tick/shutdown run through `Core/Ticker.cs`; plugin startup order is unchanged.
 
 ## Verification
 
-`scripts/test-chat.ps1` checks declared Harmony targets/parameters, localization and the installed
+`script/test-chat.ps1` checks declared Harmony targets/parameters, localization and the installed
 DLL, then runs `tests/UI/ChatChecks.cs` against that installed assembly without launching Unity.
 The managed checks exercise category exclusion (including the NPC/upgrade alias), opening chords,
 panel order, explicit-commit policy, draft retention on focus changes, actionable rows, bounded

@@ -82,7 +82,7 @@ selection and modal focus. Balance/ownership updates refresh labels and availabi
 Native scene destruction clears cached references. Preview updates never open another native
 layer while a different accessible modal owns focus. No pooled Components are retained.
 
-`scripts/test-hud.ps1` audits native patches, layout types, localization and installation; exercises
+`script/test-hud.ps1` audits native patches, layout types, localization and installation; exercises
 the real F4 binding; and runs `tests/UI/StoreChecks.cs` against the installed managed catalogue
 rules and store row. Checks cover labels, affordability/readiness combinations, native prices,
 type/aspect intersections, bundles, changed quotes, disabled-bundle inspection and modal focus.

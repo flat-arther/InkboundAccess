@@ -13,7 +13,7 @@ community [InkboundModEnabler compatibility fix](https://github.com/Inkbound-Mod
 the community plugin itself is not installed. Reflection is necessary for internal Mono BCL types absent
 from the .NET Framework reference assemblies.
 
-For a startup stall, use the debug bridge with `scripts/probes/InspectStartup.cs` to inspect authentication,
+For a startup stall, use the debug bridge with `script/probes/InspectStartup.cs` to inspect authentication,
 WebSocket availability and the actual TLS provider. Also read the game's `logfile.log` next to `Player.log`;
 its loading waits and WebSocket errors are not all forwarded to BepInEx.
 

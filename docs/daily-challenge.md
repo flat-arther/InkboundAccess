@@ -1,6 +1,6 @@
 # Daily Challenge Details
 
-Focused item details use [custom review buffers](item-buffers.md) with the existing
+Focused item details use [custom review buffers](buffers.md) with the existing
 Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 
 Interact with **Daily Challenge Details** in the hub to open this panel. It previews

@@ -1,5 +1,5 @@
 /* Offline rendering: no output device, desktop interaction or audible playback. */
-#include "../../native/miniaudio/Bridge.c"
+#include "../../src/Audio/Native/Bridge.c"
 #include <stdio.h>
 
 int main(void)
