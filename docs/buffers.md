@@ -158,8 +158,16 @@ The complete cycle follows this order, omitting unavailable sources:
    names, formatted descriptions and supplemental keyword explanations, including keys omitted
    from the ordinary Player status list. Visible ranked/daily modifiers follow.
    Kwillings/Glyphs are personal and appear in Player instead. Hidden modifiers are excluded. Challenge helpers take precedence
-   over difficulty helpers as in the native tooltip. Values refresh on review; background
+   over difficulty helpers as in the native tooltip. Shared challenge/difficulty helpers
+   and active stage modifiers are listed once per native helper GUID, retaining the
+   first row's stable ID; distinct helpers are preserved even if their wording matches.
+   Values refresh on review; background
    changes do not speak. Alt+0 selects this buffer directly.
+
+   On 2026-12-05, verified the duplicated Vestige Shuffle readout came from the same
+   helper in the challenge rules and an active stage modifier. After build/install
+   and hotloading generation 10, live shared run entries and the Party tree each
+   contained exactly one Vestige Shuffle row. All 127 buffer checks passed.
 6. Chat: retained communication history, oldest first, matching the Chat panel's show/hide
    checkboxes and saved category output settings. Dynamic ping readouts remain live. It is
    available outside gameplay and says `No messages` when empty or fully hidden. Alt+Minus

@@ -36,7 +36,9 @@ and invitation controls, with one read-only row per entry in the
 [Run details buffer](buffers.md), in the same order and with the same complete readout. Both
 views use the same live data, including location/room, encounters, difficulty/challenge information,
 modifiers and keys when applicable. Personal Kwillings/Glyphs belong to the Player buffer
-and member summaries. During a run, Run details also includes Shared lives remaining,
+and member summaries. Modifiers shared between challenge rules and active stage
+modifiers appear once per native helper GUID in both views. During a run, Run details
+also includes Shared lives remaining,
 read live from the same native pool as the review buffer, including zero. It keeps
 the stable `lives` row as the value changes. Rows refresh in place and retain focus as values
 change. Use the existing Right/Left and Up/Down Party controls to expand and browse the category.

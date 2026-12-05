@@ -468,12 +468,14 @@ namespace InkboundAccess.Buffers
             UnitEntityLocalizationContext unitContext;
             using (UnitEntityLocalizationContext.GetFromPool(Player, Player, DamagePreviewType.None, library, world, out unitContext))
             {
-                AddRunHud(lines, world, unitContext);
+                var helperIds = new HashSet<string>();
+                AddRunHud(lines, world, unitContext, helperIds);
                 var ids = new HashSet<string>();
                 if (generation.GetIsRankedRun()) ids.UnionWith(generation.GetStageMutatorsGuids());
                 if (generation.GetIsDailyChallenge()) ids.UnionWith(generation.GetDailyChallengeMutatorGuids());
                 foreach (var id in ids)
-                    if (library.TryGetData<Data.StageMutatorData>(id, out var modifier, false) && !modifier.IsHiddenFromUI)
+                    if (library.TryGetData<Data.StageMutatorData>(id, out var modifier, false) && !modifier.IsHiddenFromUI
+                        && helperIds.Add(modifier.HelperData.Guid))
                         lines.Add(("modifier:" + id, Message.Join("\n", Message.Raw(GameText.Key(modifier.NameKey)),
                             Message.Raw(GameText.Format(modifier.HelperData.DescriptionKey, unitContext))).Resolve()));
             }
@@ -482,7 +484,8 @@ namespace InkboundAccess.Buffers
 
         internal static string SharedLives(UnitCombatDB.IReadonly units) => Loc.T("buffers.shared_lives", new { count = units.GetLifePoints() });
 
-        private static void AddRunHud(List<(string Id, string Text)> lines, WorldState.IReadonly world, ILocalizationParameterContext context)
+        private static void AddRunHud(List<(string Id, string Text)> lines, WorldState.IReadonly world,
+            ILocalizationParameterContext context, HashSet<string> helperIds)
         {
             var app = WorldModel.Application;
             var library = app.AssetLibrary;
@@ -517,8 +520,9 @@ namespace InkboundAccess.Buffers
                 }
                 // The native tooltip uses challenge helpers instead of difficulty helpers when present.
                 foreach (var helper in challenge?.HelperDatas ?? (ranked ? difficulty?.HelperDatas : null) ?? Array.Empty<Data.HelperData>())
-                    lines.Add(("helper:" + helper.Guid, Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)),
-                        Message.Raw(GameText.Format(helper.DescriptionKey, context))).Resolve()));
+                    if (helperIds.Add(helper.Guid))
+                        lines.Add(("helper:" + helper.Guid, Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)),
+                            Message.Raw(GameText.Format(helper.DescriptionKey, context))).Resolve()));
             }
             if (generation.GetIsDailyChallenge())
             {

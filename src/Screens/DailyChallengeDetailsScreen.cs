@@ -82,6 +82,8 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.Of(_visual.titleLabelLocEvent)),
                 Layer = 70, TrapInput = true, Hidden = new Dynamic<bool>(() => !Ready),
             };
+            _details = _root.Add(new Tree("daily-challenge:details")
+            { Label = new Dynamic<string>(() => Loc.T("run_config.details")) });
             var keys = new[] { "UI_Logbook_Leaderboard_SoloParty", "UI_Logbook_Leaderboard_TwoPlayers",
                 "UI_Logbook_Leaderboard_ThreePlayers", "UI_Logbook_Leaderboard_FourPlayers" };
             _players = _root.Add(new Dropdown("daily-challenge:players", keys.Select((key, index) =>
@@ -94,8 +96,6 @@ namespace InkboundAccess.Screens
                 ValueSetter = value => SelectPlayers((int)value),
             });
             _players.SetValue(_playerCount, silent: true);
-            _details = _root.Add(new Tree("daily-challenge:details")
-            { Label = new Dynamic<string>(() => Loc.T("run_config.details")) });
             _root.Add(new Button("daily-challenge:leaderboard", Leaderboard)
             {
                 Label = new Dynamic<string>(() => GameText.Label(_visual.leaderboardButton)),
@@ -110,7 +110,7 @@ namespace InkboundAccess.Screens
             });
             SyncDetails();
             ScreenLifecycle.Track(visual, _root);
-            UIManager.Instance.Add(_root, focusTarget: _players);
+            UIManager.Instance.Add(_root, focusTarget: _details);
         }
 
         private static void SyncDetails()

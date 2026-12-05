@@ -57,15 +57,20 @@ static class Program
 
     static void CheckSceneCleanup()
     {
-        var include = typeof(ScreenSceneCleanup).GetMethod("IncludeDailyChallenge", BindingFlags.NonPublic | BindingFlags.Static);
+        var include = typeof(ScreenSceneCleanup).GetMethod("IncludeMissingWorldScreens", BindingFlags.NonPublic | BindingFlags.Static);
         var cleanup = typeof(ScreenSceneCleanup).GetMethod("BeforeOwnSceneCleanup", BindingFlags.NonPublic | BindingFlags.Static);
-        WorldScreen.OwnSceneWorldScreens.Add(ScreenName.Logbook);
-        include.Invoke(null, null);
-        cleanup.Invoke(null, null);
-        Check(WorldScreen.OwnSceneWorldScreens.Count == 2
-            && WorldScreen.OwnSceneWorldScreens[0] == ScreenName.Logbook
-            && WorldScreen.OwnSceneWorldScreens[1] == ScreenName.DailyChallengeDetails,
-            "World teardown and own-scene cleanup must include Daily Challenge exactly once and retain native owners");
+        foreach (var hook in new[] { include, cleanup })
+        {
+            WorldScreen.OwnSceneWorldScreens.Clear();
+            WorldScreen.OwnSceneWorldScreens.Add(ScreenName.Logbook);
+            hook.Invoke(null, null);
+            hook.Invoke(null, null);
+            Check(WorldScreen.OwnSceneWorldScreens.Count == 3
+                && WorldScreen.OwnSceneWorldScreens[0] == ScreenName.Logbook
+                && WorldScreen.OwnSceneWorldScreens[1] == ScreenName.DailyChallengeDetails
+                && WorldScreen.OwnSceneWorldScreens[2] == ScreenName.RunDetails,
+                "Each world cleanup path must include Daily Challenge and Dive Rank exactly once and retain native owners: " + hook.Name);
+        }
         var unload = typeof(ScreenSceneCleanup).GetMethod("Unload", BindingFlags.NonPublic | BindingFlags.Static);
         var app = new FakeApp();
         InkboundAccess.Exploration.WorldModel.Application = app;
@@ -76,6 +81,7 @@ static class Program
             ("Trinkets", ScreenName.Trinkets), ("ClassSelect", ScreenName.ClassSelect),
             ("CharacterCustomization", ScreenName.CharacterCustomization), ("EndRun", ScreenName.EndRun),
             ("DailyChallengeDetails", ScreenName.DailyChallengeDetails),
+            ("RunDetails", ScreenName.RunDetails),
             ("LevelPassStore", ScreenName.LevelPassStore) })
         {
             app.Scenes.Loaded.Add(pair.Item1);
@@ -131,7 +137,7 @@ namespace InkboundAccess
 namespace ShinyShoe
 {
     public enum ScreenName { Logbook, Cosmetics, LevelPassStore, Store, StoreBuyItem, Loading, World, GeneralDialog,
-        LevelPassStoreDecoration, Trinkets, ClassSelect, CharacterCustomization, EndRun, DailyChallengeDetails }
+        LevelPassStoreDecoration, Trinkets, ClassSelect, CharacterCustomization, EndRun, DailyChallengeDetails, RunDetails }
     public class WorldScreen
     {
         public static readonly List<ScreenName> OwnSceneWorldScreens = new List<ScreenName>();

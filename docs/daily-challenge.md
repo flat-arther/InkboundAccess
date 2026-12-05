@@ -6,7 +6,8 @@ Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 Interact with **Daily Challenge Details** in the hub to open this panel. It previews
 the daily challenge; there is no Start or Apply action here.
 
-The panel contains Player count, a Details tree and Leaderboard, in that order. Escape closes it.
+The panel contains the Details tree, Player count and Leaderboard, in that order.
+Initial focus lands on the tree's first information leaf. Escape closes it.
 Player count offers Solo, two, three and four players, initially matching the party.
 Selecting a count previews its daily setup without changing party membership or run
 configuration. All players can use this preview selector.
@@ -40,7 +41,7 @@ Scene unload waits for native screen destruction, as with other separately loade
 
 ## Controls
 
-- Tab / Shift+Tab: move between Player count, Details and Leaderboard.
+- Tab / Shift+Tab: move between Details, Player count and Leaderboard.
 - Enter / Space on Player count: open its dropdown; Up / Down browse options and
   Enter selects one. Browsing alone does not change the preview.
 - Up / Down in Details: read visible tree rows.
@@ -52,7 +53,13 @@ Scene unload waits for native screen destruction, as with other separately loade
 - Escape: use the native close action. Escape closes an open dropdown first.
 
 The handler primes the dropdown and details before mounting, with initial focus on
-Player count. It uses native callbacks and buttons, without synthetic desktop input.
+the tree. It uses native callbacks and buttons, without synthetic desktop input.
+
+The matching-layout update only changed the tree/dropdown order and initial focus;
+the existing tree content, review behavior, loading and native actions are unchanged.
+Built/installed with zero warnings/errors and passed all 12 installed Daily Challenge
+checks. After hotloading generation 7, live inspection confirmed the order is tree,
+Player count, Leaderboard and first focus lands on the general information leaf.
 
 ## Verification
 
