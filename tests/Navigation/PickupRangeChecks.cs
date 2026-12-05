@@ -52,5 +52,21 @@ static partial class TravelChecks
         typeof(PickupData).GetField("interactionDistanceOverride", Members).SetValue(data, new FixWrapper(.5f));
         Check(Range(.3) && !Range(1), "Pickup approach honors a stricter per-object range override");
         Check(Range(0), "Orb and cultivated-plant center destinations remain in range");
+
+        var movement = method.DeclaringType;
+        var selection = movement.GetField("_target", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = selection.GetValue(null);
+        var itemType = mod.GetType("InkboundAccess.Exploration.ScanItem", true);
+        var item = Activator.CreateInstance(itemType, true);
+        itemType.GetField("Id").SetValue(item, target.Handle);
+        try
+        {
+            selection.SetValue(null, item);
+            var reached = movement.GetMethod("ReachedTarget", BindingFlags.Static | BindingFlags.NonPublic);
+            bool Reached(double x) => (bool)reached.Invoke(null, new object[] { comps, null, V(x, 0) });
+            Check(!Reached(.52), "Arrival tolerance cannot finish 2cm outside pickup activation range");
+            Check(Reached(.49), "Finishing the last 3cm enters pickup activation range");
+        }
+        finally { selection.SetValue(null, previous); }
     }
 }

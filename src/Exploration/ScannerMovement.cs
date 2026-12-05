@@ -191,6 +191,11 @@ namespace InkboundAccess.Exploration
             => !_requireClearArrival || !ThreatZones.DangerAt(comps.worldStateRo,
                 comps.network.LocalEntityHandleInWorld, position);
 
+        private static bool ReachedTarget(RunSimSystem.Components comps, TravelNavigation navigation, FixVec2 current)
+            => _target == null || (_target.IsZone
+                ? navigation.InZone(new EntityHandle(_target.Id), current)
+                : ObjectRange(comps, new EntityHandle(_target.Id), current));
+
         private static FixVec2 RouteDirection(RunSimSystem.Components comps)
         {
             var player = comps.network.LocalEntityHandleInWorld;
@@ -234,6 +239,9 @@ namespace InkboundAccess.Exploration
                 }
                 while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .035f.ToFix())
                 {
+                    // A nearby approach can lie just across an interaction/zone boundary.
+                    // Keep moving to it instead of declaring a blocked route while outside.
+                    if (_waypoint == Path.Count - 1 && !ReachedTarget(comps, navigation, current)) break;
                     if (_waypoint == Path.Count - 1 && !CanArrive(comps, current))
                     {
                         // Finish the last centimeters instead of stopping inside an overlapping danger zone.
@@ -246,14 +254,10 @@ namespace InkboundAccess.Exploration
                 }
                 if (_waypoint == Path.Count)
                 {
-                    if (_target != null && _target.IsZone && !navigation.InZone(new EntityHandle(_target.Id), current))
-                    { Fail("nav.blocked"); return FixVec2.Zero; }
-                    if (_target != null && !_target.IsZone && !ObjectRange(comps, new EntityHandle(_target.Id), current))
-                    { Fail("nav.blocked"); return FixVec2.Zero; }
                     Complete(); return FixVec2.Zero;
                 }
                 float distance = (Path[_waypoint] - current).GetMagnitude().ToFloat();
-                if (_waypoint != before || distance < _bestDistance - .04f)
+                if (_waypoint != before || distance < _bestDistance - .005f)
                 { _bestDistance = distance; _lastProgressTime = Time.unscaledTime; }
                 var forward = Path[_waypoint] - current;
                 var probe = current + forward.Normalize() * FixMath.Min(forward.GetMagnitude(), 2f.ToFix());

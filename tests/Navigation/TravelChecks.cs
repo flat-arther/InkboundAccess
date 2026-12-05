@@ -160,6 +160,29 @@ static partial class TravelChecks
         Check(route.Count > 1 && route[route.Count - 1] == V(0, 3), "Search selects a reachable alternative approach");
         route = Search(V(0, 0), new List<FixVec2> { V(5, 5) }, p => p.GetMagnitude() < Fix.One, (a, b) => b.GetMagnitude() < Fix.One);
         Check(route.Count == 0, "Unreachable destination is not reported as arrival");
+
+        int links = 0;
+        bool LongFloor(FixVec2 p) => p.X >= F(-5) && p.X <= F(101) && p.Y >= F(-3) && p.Y <= F(3)
+            && (Math.Abs(p.X.ToFloat()) >= .5 || p.Y >= F(1.5));
+        bool LongLink(FixVec2 a, FixVec2 b)
+        {
+            links++;
+            // Exact intersection with the blocked strip, including long shortcut edges.
+            if (!LongFloor(a) || !LongFloor(b)) return false;
+            if (a.X > b.X) { var swap = a; a = b; b = swap; }
+            if (a.X == b.X) return true;
+            foreach (var x in new[] { F(-.5), F(.5) })
+                if (a.X < x && b.X > x && (a + (b - a) * ((x - a.X) / (b.X - a.X))).Y < F(1.5)) return false;
+            return true;
+        }
+        route = Search(V(-4, 0), new List<FixVec2> { V(100, 0) }, LongFloor, LongLink);
+        Check(route.Count > 1 && route[route.Count - 1] == V(100, 0), "Distant destination is reached after a short wall detour");
+        int searchLinks = links;
+        valid = true;
+        for (int i = 1; i < route.Count; i++) valid &= LongLink(route[i - 1], route[i]);
+        Check(valid, "Long search shortcuts cannot cut through the wall");
+        Check(searchLinks < 2000, "Distant detour avoids thousands of grid connection queries");
+        Console.WriteLine("Distant detour connection queries: " + searchLinks);
         Check(body.Position == V(-4, 0) && body.LinearVelocity == FixVec2.Zero, "Planning preserves the actual player body and velocity");
         ((IDisposable)scope).Dispose();
         NativeMeshes(gameDir, world, player, type);

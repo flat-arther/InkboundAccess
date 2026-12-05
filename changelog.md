@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed automatic travel to reduce search work on distant routes and use clear corridors sooner.
 - Changed Daily Challenge Details to a review tree before Player count, with paired aspect/trinket loadouts, expandable passives and starter bindings, modifier details, and one Books entry containing the books and villain. General information and the XP/scoring notice share one entry.
 - Changed Dive Rank to a Current configuration tree before the Rank and Challenge dropdowns, with grouped modifiers and a combined challenge/rank/reward summary. Dropdown tooltips explain maximum rank, challenge rewards and party-leader restrictions; non-leaders can read the disabled controls.
 - Changed modifier tooltips and run introductions to include native modifier names when available.
@@ -34,6 +35,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.
 - Fixed Dive Rank and Daily Challenge Details failing to reopen after an AFK or lobby disconnect and resume.
 - Fixed duplicate modifiers in the Run details buffer and Party tree, and the repeated title row in the run introduction.
 - Fixed repeated aspects disappearing from Daily Challenge previews.

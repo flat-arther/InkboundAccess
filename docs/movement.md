@@ -288,7 +288,7 @@ covering hazards with current damage for attacks; Shift+Z gives every covering z
 inspection checks four times per second for changing threats during the player's turn; enemy-turn
 transitions pause zone reads. Scanner entries remain unchanged.
 
-## Automatic travel implementation (2026-11-11)
+## Automatic travel implementation
 
 The investigation found that the old follower made one query on the starting mesh, aimed at
 exact corners without recovery, and completed object travel as soon as click-interaction range
@@ -302,7 +302,13 @@ shapes and filters, shared with hazard navigation; they permit moving away from 
 contact but reject crossing an obstacle. Native paths are retained when all segments are valid.
 Otherwise an incremental eight-neighbor search connects clear points across meshes and around
 colliders, using a 0.25m lattice, at most 64 expansions or approximately 4ms per update and 20,000
-expansions overall. Very narrow or long detours can still exceed this resolution or budget.
+expansions overall. Its priority weights remaining distance by 1.1 to favor progress over nearly
+equal alternatives; routes are not guaranteed shortest. Every 16 expansions it also tests a
+direct connection to the nearest goal, avoiding grid exploration along a clear remaining corridor.
+Connections whose endpoints share a mesh first try one native raycast over the entire segment.
+Blocked rays and cross-mesh connections retain the seam sampling fallback; all travel connections
+still require the full character-radius collision sweep. Very narrow or long detours can still
+exceed the grid resolution or search budget; search failure is not proof that no walking route exists.
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
@@ -317,10 +323,15 @@ teleports and area/player resets discard this zone intent. No controls were adde
 Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. Clear-destination danger
 checks remain in force. The follower looks ahead up to 2m only along validated clear corridors,
 checks actual distance progress toward its waypoint, and permits two replans for blocked or
-stalled movement. Native input, collision resolution, movement circles, arena fences, targeting
-and modal locks remain authoritative. Routes can cross hazards; this is not safe-route planning.
+stalled movement. Progress uses a 0.005m threshold so braking near a waypoint does not need a
+further 0.04m of movement to reset the stall timer. Final object/zone approaches only finish
+within the ordinary arrival tolerance when the current position also meets native interaction
+range or zone ownership. Otherwise travel continues through the last centimeters rather than
+immediately reporting a blocked route. Native input, collision resolution, movement circles,
+arena fences, targeting and modal locks remain authoritative. Routes can cross hazards;
+this is not safe-route planning.
 
-Verification: direct build/install succeeded without warnings/errors. The 42 installed travel
+Initial verification (2026-11-11): direct build/install succeeded without warnings/errors. The 42 installed travel
 checks cover simulated narrow passages, native circle/polygon clearance, cardinal sweeps, object
 approaches, bounded searches, alternate/unreachable goals and unchanged player state. They also
 load the installed navigation engine and log-bridge tile asset into two independent test meshes,
@@ -330,3 +341,11 @@ distances, rejecting the wider generic proximity allowance. The 16 existing haza
 checks passed. No game
 launch or desktop input was used; real encounter layouts, live follower timing and networked
 movement still need in-game verification after the user hands over control.
+
+Verification on 2026-12-05: Debug module build/install passed with no warnings or errors;
+66 installed travel checks and 28 hazard-navigation checks passed. Added pickup/zone boundary
+regressions with approaches 2-3cm away, and a 104m synthetic route with a short wall detour.
+The latter used 380 connection queries, below its 2,000-query regression limit, with every
+result segment checked against the wall. Existing native mesh/seam, collision, cursor and
+unreachable-goal checks also passed. No game session was launched or driven; the reported
+specific short route and live long-route timing remain unverified.

@@ -67,6 +67,25 @@ static partial class TravelChecks
         adapter.GetMethod("ZonePoints", Members).Invoke(scope, new object[] { new EntityHandle(51), new FixVec2(first.Bounds.max.X - F(.6), center.Z), zones });
         Check(zones.Count > 0 && zones.TrueForAll(p => navigation.TryGetNavMeshInstanceWithPointInBounds(p, out var owner) && owner == new EntityHandle(51)),
             "Passage destinations enter the requested native zone beyond overlapping mesh bounds");
+        var movement = adapter.Assembly.GetType("InkboundAccess.Exploration.ScannerMovement", true);
+        var selection = movement.GetField("_target", BindingFlags.Static | BindingFlags.NonPublic);
+        var oldTarget = selection.GetValue(null);
+        var itemType = adapter.Assembly.GetType("InkboundAccess.Exploration.ScanItem", true);
+        var item = Activator.CreateInstance(itemType, true);
+        itemType.GetField("Id").SetValue(item, 51);
+        itemType.GetField("IsZone").SetValue(item, true);
+        try
+        {
+            selection.SetValue(null, item);
+            var reached = movement.GetMethod("ReachedTarget", BindingFlags.Static | BindingFlags.NonPublic);
+            var beforeBoundary = new FixVec2(first.Bounds.max.X - F(.01), center.Z);
+            var afterBoundary = new FixVec2(first.Bounds.max.X + F(.01), center.Z);
+            Check(!(bool)reached.Invoke(null, new object[] { null, scope, beforeBoundary }),
+                "Arrival tolerance cannot finish 2cm before entry into the requested zone");
+            Check((bool)reached.Invoke(null, new object[] { null, scope, afterBoundary }),
+                "Crossing the last 2cm reaches the requested native zone");
+        }
+        finally { selection.SetValue(null, oldTarget); }
         var oldPosition = world.GetWorldBoardDBRo().GetEntityPosition(player);
         var position = a;
         for (int step = 0; step < 20 && (b - position).GetMagnitude() > F(.03); step++)

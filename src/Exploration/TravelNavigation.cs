@@ -72,6 +72,15 @@ namespace InkboundAccess.Exploration
             if (!OnMesh(a) || !OnMesh(b)) return false;
             if (_navigation is WorldStateNavigation)
             {
+                // Most links stay on one mesh. Its native raycast checks the entire
+                // segment at once; sampling is only needed when crossing mesh seams.
+                if (Locate(a, out var startQuery) && Locate(b, out var endQuery)
+                    && startQuery.NavMeshId == endQuery.NavMeshId)
+                {
+                    var direct = new DtRaycastResult();
+                    startQuery.Raycast(NavQuerySettings.Default, a.ToFixVec3(), b.ToFixVec3(), ref direct);
+                    if (!direct.Hit) return true;
+                }
                 // A query cannot see another room's mesh. Split at short intervals and switch
                 // queries at seams. Never infer walkability from overlapping mesh rectangles.
                 int steps = Math.Max(1, (int)Math.Ceiling((b - a).GetMagnitude().ToFloat() / .05f));
