@@ -65,6 +65,15 @@ Host/native changes still require a restart. Failed initialization attempts reco
 module. Module status reports the generation, installed/loaded timestamps and Harmony patch counts.
 Mono retains older assemblies until exit. REPL state resets after a module generation changes.
 
+Module-only builds rebuild the host compatibility probe with the installed host's informational
+version and Git revision in SourceLink. This keeps unrelated repository commits from changing
+the host DLL hash through version/PDB metadata. Full deployments use the current build's provenance.
+The exact DLL hash comparison still rejects actual host source, configuration or dependency changes;
+module-only deployment never replaces the installed host. Run
+`script/test-host-compatibility.ps1` to check real direct-to-game deployments across a simulated
+commit change and confirm that a host assembly identity change is rejected. It restores the normal
+installed module afterward and does not reload or drive the running game.
+
 ## Query native state
 
 `POST /eval` accepts plain C# source, compiled inside the host by Roslyn and executed on Unity's thread.

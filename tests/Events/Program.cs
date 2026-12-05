@@ -627,6 +627,16 @@ internal static class Program
         Check(reward.Text == "Reward claimed\n100 Vault Dust" && reward.Category == LogCategory.Progression
             && reward.People == LogPeople.Self, "Timed rewards preserve title and description under Progression");
         Check(notifications.Flush().Count == 0, "Timed reward entries do not replay on later flushes");
+        notifications.Add(new LogFact { Kind = "notification", Effect = "Vestige unlocked: Example vestige",
+            Detail = "Vestige effect\nKeyword explanation", Category = LogCategory.Progression });
+        notifications.Add(new LogFact { Kind = "notification", Effect = "Cosmetic unlocked: Example cosmetic",
+            Detail = "Cosmetic description\nArtwork description", Category = LogCategory.Progression });
+        rows = notifications.Flush();
+        Check(rows.Count == 2 && rows[0].Detail == "Vestige effect\nKeyword explanation"
+            && rows[1].Detail == "Cosmetic description\nArtwork description",
+            "Unlock history retains vestige and cosmetic descriptions for Events UI rows");
+        Check(rows[0].Text == "Vestige unlocked: Example vestige" && rows[1].Text == "Cosmetic unlocked: Example cosmetic",
+            "Unlock automatic readouts remain short while history carries separate descriptions");
         var turns = new TurnAnnouncementState();
         Check(!turns.PlayerTurnReady("arena:5"), "Forecast waits for real turn announcement");
         Check(turns.StartPlayer("arena:5") && !turns.PlayerTurnReady("arena:5"), "Turn setup announces the number without enabling the forecast");

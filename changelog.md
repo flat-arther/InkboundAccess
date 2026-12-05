@@ -31,6 +31,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed unlock dialogs to use the unlock heading as their title and the item name as a row with its description. Unlock announcements read the heading before the name, and vestige/cosmetic Events entries include item descriptions.
+- Fixed notifications becoming silent after live updates.
 - Fixed non-Solo Daily Challenge leaderboard links remaining on Loading.
 - Fixed a delay the first time Glossary opens, while keeping the full existing catalogue available to typeahead.
 - Fixed the run-results summary splitting the journey sentence before the area name.

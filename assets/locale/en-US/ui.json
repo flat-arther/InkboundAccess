@@ -54,6 +54,7 @@
   "log.stat_gain": "Gained {amount} {effect}.",
   "log.stat_loss": "Lost {amount} {effect}.",
   "notification.dismiss": "Dismiss",
+  "notification.unlock": "{heading}: {name}",
   "notification.quest_progress": "Quest progress:\n{text}",
   "log.currency_gain": "{target} gained {amount} {effect}. Balance: {balance}.",
   "log.currency_gains": "{target} gained {amounts}. Balance: {balances}.",

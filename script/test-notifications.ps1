@@ -22,9 +22,11 @@ try {
         $type = $game.MainModule.GetType('ShinyShoe.' + $name)
         $fields = if ($name -eq 'NotificationScreenVisual') {
             @('notifInfosTop', 'notifInfosBottom', 'videoPlayerHelperTop', 'videoPlayerHelperBottom', 'xpLabelLocEvent',
-              'toastPrimaryLabel', 'toastSecondaryLabel', 'unlockTypeLabel', 'unlockItemNameLabel')
+              'toastPrimaryLabel', 'toastSecondaryLabel', 'unlockTypeLabel', 'unlockItemNameLabel',
+              'notifCoroutineTop', 'notifCoroutineBottom', 'isVideoPlayingOrPausedTop', 'isVideoPlayingOrPausedBottom')
         } else {
-            @('videoPlayerHelper', 'canSkipCurrentNotification', 'skipCurrentNotification', 'confirmButton', 'titleLocEvent', 'descriptionLocEvent')
+            @('videoPlayerHelper', 'canSkipCurrentNotification', 'skipCurrentNotification', 'confirmButton', 'titleLocEvent', 'descriptionLocEvent',
+              'notifQueue', 'notifCoroutine')
         }
         foreach ($field in $fields) {
             if (@($type.Fields | Where-Object Name -CEQ $field).Count -ne 1) { throw "Missing native field: $name.$field" }

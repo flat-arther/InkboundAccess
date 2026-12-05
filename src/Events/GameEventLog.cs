@@ -107,12 +107,12 @@ namespace InkboundAccess.Events
             Journal.ClearTurnStartCharges();
         }
 
-        internal static void Notification(string text, LogCategory category, LogPeople people = LogPeople.Self)
+        internal static void Notification(string text, LogCategory category, LogPeople people = LogPeople.Self, string detail = null)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             // Preserve presentation order across combat batches and concurrent banner lanes.
             Flush();
-            Add(new LogFact { Kind = "notification", Effect = text, Category = category, People = people });
+            Add(new LogFact { Kind = "notification", Effect = text, Category = category, People = people, Detail = detail });
             Flush();
         }
 

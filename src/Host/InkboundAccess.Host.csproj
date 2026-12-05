@@ -5,6 +5,39 @@
     <RootNamespace>InkboundAccess</RootNamespace>
     <DefineConstants>$(DefineConstants);INKBOUND_HOST</DefineConstants>
   </PropertyGroup>
+  <UsingTask TaskName="ReadInstalledHostVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Path ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Output="true" />
+      <Revision ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Version = System.Diagnostics.FileVersionInfo.GetVersionInfo(Path).ProductVersion;
+        var suffix = Version.LastIndexOf('+');
+        Revision = suffix >= 0 ? Version.Substring(suffix + 1) : "";
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <!-- Rebuild the compatibility probe with the installed host's provenance. A module-only
+       commit changes neither its version nor SourceLink/PDB identity. The exact DLL hash
+       guard still detects host source, configuration and dependency changes. -->
+  <Target Name="PreserveInstalledHostVersion" BeforeTargets="GetAssemblyVersion;GenerateSourceLinkFile"
+          DependsOnTargets="InitializeSourceControlInformation"
+          Condition="'$(ModuleOnly)' == 'true' and Exists('$(GameDir)\BepInEx\plugins\InkboundAccess\InkboundAccess.Host.dll')">
+    <ReadInstalledHostVersion Path="$(GameDir)\BepInEx\plugins\InkboundAccess\InkboundAccess.Host.dll">
+      <Output TaskParameter="Version" PropertyName="InformationalVersion" />
+      <Output TaskParameter="Revision" PropertyName="InstalledHostRevision" />
+    </ReadInstalledHostVersion>
+    <PropertyGroup>
+      <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+      <SourceRevisionId>$(InstalledHostRevision)</SourceRevisionId>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(InstalledHostRevision)' != ''">
+      <SourceRoot Update="@(SourceRoot)" RevisionId="$(InstalledHostRevision)"
+                  Condition="'%(SourceRoot.ContainingRoot)' == '' and '%(SourceRoot.SourceControl)' == 'git'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <PackageReference Include="System.Runtime.InteropServices.RuntimeInformation" Version="4.3.0" />
     <PackageReference Include="System.ValueTuple" Version="4.5.0" GeneratePathProperty="true" />

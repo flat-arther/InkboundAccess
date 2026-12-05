@@ -36,7 +36,10 @@ namespace InkboundAccess.Diagnostics
         }
 
         private static Tuple<ClientApplicationState, string, string> CaptureFocus(ClientApplicationState app, UIManager manager)
-            => Tuple.Create(app, manager.ActiveRoot?.Id, manager.FocusedWidget?.EffectiveFocusKey);
+        {
+            UIAdapter.NotificationScreens.ValidateReload(app);
+            return Tuple.Create(app, manager.ActiveRoot?.Id, manager.FocusedWidget?.EffectiveFocusKey);
+        }
 
         internal static void Restore(object state)
         {
@@ -71,6 +74,12 @@ namespace InkboundAccess.Diagnostics
             if (!(screen.GetVisual() is BaseScreenVisual visual) || visual == null) return;
             switch (visual)
             {
+                case NotificationScreenVisual notifications:
+                    UIAdapter.NotificationScreens.RestoreAfterReload(notifications);
+                    break;
+                case UnlockNotificationScreenVisual unlocks:
+                    UIAdapter.NotificationScreens.RestoreAfterReload(unlocks);
+                    break;
                 case MainMenuScreenVisual main:
                     UIAdapter.MainMenuScreen.RestoreAfterReload(main);
                     break;
