@@ -17,6 +17,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Collection to Glossary, with one tree for bindings, their ascensions and augments, vestiges, consumables and status/mechanic keywords. Vestiges and consumables group by rarity; Aspect and Only Mastered filters follow the tree.
+- Combined Quests and Milestones into one tab and moved Records into Progression. Milestones use a list with the shared XP reward in its label and a following sort dropdown for default order or progress in either direction.
+- Changed Victory Board rewards to an ordered list with claim status, required objective progress and item descriptions. The following objectives tree summarizes completed objectives and the next reward.
+- Changed leaderboard failures to hide the table and show Retry, with the failure text in its tooltip.
 - Changed development builds so live assistance can connect during play without restarting the game or using a special launch.
 - Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
@@ -27,6 +31,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed non-Solo Daily Challenge leaderboard links remaining on Loading.
+- Fixed a delay the first time Glossary opens, while keeping the full existing catalogue available to typeahead.
 - Fixed the run-results summary splitting the journey sentence before the area name.
 - Fixed hazard sounds starting during turn setup. They now wait until the player turn is ready for actions.
 - Fixed Alt+Up/Down switching from the selected enemy to an aura after loading combat. Review keys stay in the selected buffer; scanner and cursor actions select their own buffers immediately.

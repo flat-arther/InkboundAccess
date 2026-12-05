@@ -174,6 +174,7 @@ namespace InkboundAccess.UI
 
         internal void Attach(Widget widget)
         {
+            widget.ClearDetachedIds();
             var mounted = new List<Widget>();
             foreach (var node in widget.Walk())
             {
@@ -364,7 +365,7 @@ namespace InkboundAccess.UI
                 if (existing.Parent != null) throw new InvalidOperationException($"ID {root.Id} already belongs to a child");
                 return existing;
             }
-            Widget.ValidateTree(root, _widgetsById.ToDictionary(p => p.Key, p => p.Value));
+            Widget.ValidateTree(root, _widgetsById);
             root.GetLayer();
             var oldTop = GetTop();
             Batch(() =>

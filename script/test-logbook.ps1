@@ -12,7 +12,9 @@ try {
     $checks = 0
     $adapter = $mod.MainModule.GetType('InkboundAccess.Screens.LogbookScreen')
     if (!$adapter) { throw 'Build the Logbook handler first.' }
-    foreach ($patch in $adapter.Methods) {
+    $catalog = $mod.MainModule.GetType('InkboundAccess.Screens.KeywordCatalog')
+    if (!$catalog) { throw 'Build the keyword catalogue first.' }
+    foreach ($patch in @($adapter.Methods) + @($catalog.Methods)) {
         foreach ($attribute in @($patch.CustomAttributes | Where-Object { $_.AttributeType.Name -eq 'HarmonyPatch' })) {
             $arguments = $attribute.ConstructorArguments
             $type = $game.MainModule.GetType($arguments[0].Value.FullName)

@@ -250,16 +250,18 @@ namespace InkboundAccess.UI
 
         // Tree mutation. Whole detached trees are validated before an attached hierarchy changes.
 
-        internal static Dictionary<string, Widget> ValidateTree(Widget root, Dictionary<string, Widget> occupied)
+        internal static Dictionary<string, Widget> ValidateTree(Widget root, IReadOnlyDictionary<string, Widget> occupied,
+            HashSet<Widget> excluding = null, Dictionary<string, Widget> incoming = null)
         {
-            var ids = new Dictionary<string, Widget>();
+            var ids = incoming ?? new Dictionary<string, Widget>();
             void Visit(Widget node, Widget parent)
             {
                 if (node.Destroyed || node.Destroying || node.Unmounting)
                     throw new InvalidOperationException($"Cannot attach destroyed widget {node.Id}");
                 if (node.Manager != null || node.Parent != parent)
                     throw new InvalidOperationException($"Widget {node.Id} is already attached");
-                if (ids.ContainsKey(node.Id) || (occupied != null && occupied.ContainsKey(node.Id)))
+                if (ids.ContainsKey(node.Id) || (occupied != null && occupied.TryGetValue(node.Id, out var existing)
+                    && (excluding == null || !excluding.Contains(existing))))
                     throw new InvalidOperationException($"Duplicate widget ID: {node.Id}");
                 ids[node.Id] = node;
                 foreach (var child in node._children) Visit(child, node);
@@ -268,22 +270,24 @@ namespace InkboundAccess.UI
             return ids;
         }
 
-        private Dictionary<string, Widget> OccupiedIds(HashSet<Widget> excluding = null)
+        // Mounted widgets use the manager's live registry. A detached root keeps its own registry
+        // until mounting; additions/removals maintain it without rescanning the growing tree.
+        private Dictionary<string, Widget> _detachedIds;
+
+        internal void ClearDetachedIds() => _detachedIds = null;
+
+        private IReadOnlyDictionary<string, Widget> OccupiedIds()
         {
-            var occupied = new Dictionary<string, Widget>();
-            foreach (var node in Root.Walk())
-                if (excluding == null || !excluding.Contains(node)) occupied[node.Id] = node;
-            if (Manager != null)
-                foreach (var pair in Manager.WidgetsById)
-                    if (excluding == null || !excluding.Contains(pair.Value)) occupied[pair.Key] = pair.Value;
-            return occupied;
+            if (Manager != null) return Manager.WidgetsById;
+            var root = Root;
+            return root._detachedIds ?? (root._detachedIds = root.Walk().ToDictionary(node => node.Id));
         }
 
-        private void CheckChild(Widget child)
+        private Dictionary<string, Widget> CheckChild(Widget child)
         {
             CheckAlive();
             if (child == this || IsDescendantOf(child)) throw new InvalidOperationException("Cyclic widget tree");
-            ValidateTree(child, OccupiedIds());
+            return ValidateTree(child, OccupiedIds());
         }
 
         /// <summary>Runs inside a manager batch when mounted, so focus repair and speech coalesce.</summary>
@@ -295,14 +299,18 @@ namespace InkboundAccess.UI
 
         public T AddChild<T>(T child, int index = -1) where T : Widget
         {
-            CheckChild(child);
+            var incoming = CheckChild(child);
             if (index < 0) index = _children.Count;
             if (index > _children.Count) throw new ArgumentOutOfRangeException(nameof(index));
             var manager = Manager;
+            var detached = manager == null ? Root._detachedIds : null;
             Mutate(() =>
             {
                 _children.Insert(index, child);
                 child.Parent = this;
+                child.ClearDetachedIds();
+                if (detached != null)
+                    foreach (var pair in incoming) detached.Add(pair.Key, pair.Value);
                 manager?.Attach(child);
                 Emit(_childAdded, new ChildEvent { Child = child, Index = index });
                 manager?.Changed(ChangeKind.Children, this);
@@ -315,9 +323,9 @@ namespace InkboundAccess.UI
             var list = children.ToList();
             // Validate the combined result first, so a bad later child cannot half-attach.
             var occupied = OccupiedIds();
+            var incoming = new Dictionary<string, Widget>();
             foreach (var child in list)
-                foreach (var pair in ValidateTree(child, occupied))
-                    occupied[pair.Key] = pair.Value;
+                ValidateTree(child, occupied, incoming: incoming);
             Mutate(() =>
             {
                 foreach (var child in list) AddChild(child);
@@ -331,11 +339,15 @@ namespace InkboundAccess.UI
             int index = child == null ? -1 : _children.IndexOf(child);
             if (index < 0) return null;
             var manager = Manager;
+            var detached = manager == null ? Root._detachedIds : null;
             Mutate(() =>
             {
                 _children.RemoveAt(index);
+                if (detached != null)
+                    foreach (var node in child.Walk()) detached.Remove(node.Id);
                 manager?.Detach(child);
                 child.Parent = null;
+                child.ClearDetachedIds();
                 Emit(_childRemoved, new ChildEvent { Child = child, Index = index });
                 manager?.Changed(ChangeKind.Children, this);
                 if (destroy) child.Destroy();
@@ -378,10 +390,10 @@ namespace InkboundAccess.UI
         {
             var list = children.ToList();
             var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
-            var occupied = OccupiedIds(oldNodes);
+            var occupied = OccupiedIds();
+            var incoming = new Dictionary<string, Widget>();
             foreach (var child in list)
-                foreach (var pair in ValidateTree(child, occupied))
-                    occupied[pair.Key] = pair.Value;
+                ValidateTree(child, occupied, oldNodes, incoming);
             var manager = Manager;
             var capture = manager?.CaptureFocus(this);
             // Remembered descent is keyed, so it survives the rebuild: an equivalent replacement

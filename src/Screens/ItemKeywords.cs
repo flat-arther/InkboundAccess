@@ -34,6 +34,27 @@ namespace InkboundAccess.Screens
         internal static Entry Stat(Data.StatData data) => data == null ? null :
             new Entry { Id = "stat:" + data.Guid, NameKey = data.NameKey, DescriptionKey = data.DescriptionKey, Stat = data, IsBasic = true };
 
+        internal static void Clear()
+        {
+            _assets = null; _language = null;
+            Keys.Clear(); Ids.Clear(); Names.Clear();
+        }
+
+        /// <summary>Definitions reachable from the game's registered keyword replacements.</summary>
+        internal static IReadOnlyList<Entry> Glossary(AssetLibrary assets, IEnumerable<string> replacementKeys)
+        {
+            Index(assets);
+            var roots = replacementKeys.SelectMany(key => Keys.TryGetValue(key, out var entry)
+                ? new[] { entry }.Concat(References(key, assets)) : References(key, assets));
+            return Ordered(roots, entry => References(entry.DescriptionKey, assets))
+                .Where(entry => entry.Binding == null && entry.Set == null && !entry.IsSetTier
+                    && !string.IsNullOrWhiteSpace(GameText.Key(entry.NameKey))
+                    && !string.IsNullOrWhiteSpace(GameText.Key(entry.DescriptionKey)))
+                .GroupBy(entry => GameText.Key(entry.NameKey), StringComparer.CurrentCultureIgnoreCase)
+                .Select(group => group.OrderByDescending(entry => entry.Stat != null).ThenByDescending(entry => entry.IsStatusEffect).First())
+                .OrderBy(entry => GameText.Key(entry.NameKey), StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+
         private static void Index(AssetLibrary assets)
         {
             if (ReferenceEquals(_assets, assets) && _language == InkboundAccess.Localization.LocalizationManager.Language) return;

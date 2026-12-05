@@ -29,6 +29,8 @@ namespace InkboundAccess.Screens
         private static Panel _root;
         private static TabControl _tabs;
         private static readonly Dictionary<NativeTab, TabPage> Pages = new Dictionary<NativeTab, TabPage>();
+        private static readonly NativeTab[] TabOrder = { NativeTab.Quests, NativeTab.Season, NativeTab.Collection,
+            NativeTab.VictoryBoard, NativeTab.Leaderboard };
         private static readonly HashSet<NativeTab> Dirty = new HashSet<NativeTab>();
         private static readonly List<Action> SyncFilters = new List<Action>();
         private static ReadContext _context;
@@ -86,7 +88,8 @@ namespace InkboundAccess.Screens
             if (UIManager.Instance == null) return;
             _screen = screen;
             _visual = visual;
-            _selectedTab = visual.currentTab;
+            PrimeLeaderboardFilters();
+            _selectedTab = PageTab(visual.currentTab);
             if (screen.openParams?.QuestData != null) _selectedTab = NativeTab.Quests;
             else if (screen.FromEndRunFlow && comps.worldGenerationDbRo.GetIsDailyChallenge() && !visual.isOfflineMode)
                 _selectedTab = NativeTab.Leaderboard;
@@ -103,26 +106,27 @@ namespace InkboundAccess.Screens
             };
             _tabs = _root.Add(new TabControl("logbook:tabs") {
                 Hidden = new Dynamic<bool>(() => !_presented && !Ready) });
-            foreach (NativeTab tab in Enum.GetValues(typeof(NativeTab)))
+            foreach (NativeTab tab in TabOrder)
             {
-                if (tab == NativeTab.NONE) continue;
                 var native = TabButton(tab);
                 var page = _tabs.AddPage(new TabPage("logbook:" + tab)
                 {
-                    Label = new Dynamic<string>(() => GameText.Label(native)),
+                    Label = new Dynamic<string>(() => TabLabel(tab)),
                     Hidden = new Dynamic<bool>(() => tab == NativeTab.Leaderboard && _visual.isOfflineMode),
-                }, new Dynamic<string>(() => Message.Join("\n", new[] { GameText.Label(native), Attention(tab) ? T("attention") : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve()));
+                }, new Dynamic<string>(() => Message.Join("\n", new[] { TabLabel(tab), Attention(tab) ? T("attention") : "" }.Select(part => Message.Raw(part)).ToArray()).Resolve()));
                 Pages.Add(tab, page);
                 var stripTab = _tabs.GetTab(_tabs.PageCount - 1);
                 stripTab.Enabled = new Dynamic<bool>(() => Ready && (tab != NativeTab.Leaderboard || native.State != GameUIButton.StateType.Disabled));
                 stripTab.SetFocusSound(() => native.PlayHoverAudio());
                 MarkDirty(tab);
             }
+            MarkDirty(NativeTab.Milestones);
+            MarkDirty(NativeTab.Superlatives);
             // Prime the native initial page before mounting or announcing the UI.
             _tabs.OnSelectionChanged.Subscribe(e =>
             {
                 if (_building) return;
-                Guard(() => SelectTab((NativeTab)(e.Index + 1)));
+                Guard(() => SelectTab(TabOrder[e.Index]));
             });
             SettingsControls.BindClose(_root, () => Guard(Close));
             _root.BindGameAction("OpenLogbook", e => { e.Prevent(); Guard(Close); }, "logbook.close");
@@ -134,13 +138,18 @@ namespace InkboundAccess.Screens
         {
             if (_selectedTab == NativeTab.Leaderboard) _visual.InitializeLeaderboardEntries();
             _building = true;
-            try { _tabs.SetActivePage((int)_selectedTab - 1, focus: false); }
+            try { _tabs.SetActivePage(PageIndex(_selectedTab), focus: false); }
             finally { _building = false; }
             BuildPage(_selectedTab);
             _presented = true;
             ScreenLifecycle.Track(_visual, _root);
-            UIManager.Instance.Add(_root, focusKey: _selectedTab == NativeTab.Quests
-                ? QuestFocusKey(Pages[NativeTab.Quests]) : null);
+            string focusKey = _selectedTab == NativeTab.Quests ? QuestFocusKey(Pages[NativeTab.Quests]) : null;
+            if (focusKey == null && _screen.openParams?.InitialTab == NativeTab.Milestones)
+                focusKey = (Pages[NativeTab.Quests].GetChildById("logbook:milestones:list")
+                    ?? Pages[NativeTab.Quests].GetChildById("logbook:milestones:unavailable"))?.EffectiveFocusKey;
+            else if (focusKey == null && _screen.openParams?.InitialTab == NativeTab.Superlatives)
+                focusKey = "logbook:statistics:tree";
+            UIManager.Instance.Add(_root, focusKey: focusKey);
             ScreenOpening.Mark(ScreenName.Logbook, "accessible focus");
         }
 
@@ -157,6 +166,12 @@ namespace InkboundAccess.Screens
                 default: return _visual.superlativesButton;
             }
         }
+
+        private static NativeTab PageTab(NativeTab tab) => tab == NativeTab.Milestones ? NativeTab.Quests
+            : tab == NativeTab.Superlatives ? NativeTab.Season : tab;
+        private static int PageIndex(NativeTab tab) => Array.IndexOf(TabOrder, PageTab(tab));
+        private static string TabLabel(NativeTab tab) => tab == NativeTab.Quests ? T("quests_and_milestones")
+            : tab == NativeTab.Collection ? T("glossary") : GameText.Label(TabButton(tab));
 
         private static bool Attention(NativeTab tab) => _visual != null &&
             (tab == NativeTab.Quests ? _visual.showQuestsGleam : tab == NativeTab.Season ? _visual.showSeasonGleam
@@ -177,9 +192,10 @@ namespace InkboundAccess.Screens
             BuildPage(tab);
         }
 
-        private static void PrepareNativePage()
+        private static void PrepareNativePage(NativeTab? contentTab = null)
         {
-            if (_visual.currentTab != _selectedTab) _visual.SetNextTab(_selectedTab);
+            var tab = contentTab ?? _selectedTab;
+            if (_visual.currentTab != tab) _visual.SetNextTab(tab);
         }
 
         private static bool NativeButtonReady(GameUIButton button)
@@ -192,24 +208,38 @@ namespace InkboundAccess.Screens
             return button.gameObject.activeSelf && button.Button.interactable && button.State == GameUIButton.StateType.Enabled;
         }
 
-        private static void BuildPage(NativeTab tab)
+        private static void BuildPage(NativeTab nativeTab)
         {
-            if (_building || !Pages.TryGetValue(tab, out var page) || !Dirty.Remove(tab)) return;
+            var tab = PageTab(nativeTab);
+            if (_building || !Pages.TryGetValue(tab, out var page)) return;
+            var extra = tab == NativeTab.Quests ? NativeTab.Milestones : tab == NativeTab.Season ? NativeTab.Superlatives : NativeTab.NONE;
+            bool contentDirty = Dirty.Remove(tab);
+            bool extraDirty = extra != NativeTab.NONE && Dirty.Remove(extra);
+            if (!contentDirty && !extraDirty) return;
             _building = true;
             try
             {
                 switch (tab)
                 {
-                    case NativeTab.Quests: BuildQuests(page); break;
-                    case NativeTab.Season: BuildSeason(page); break;
-                    case NativeTab.Milestones: BuildMilestones(page); break;
+                    case NativeTab.Quests:
+                        if (contentDirty) BuildQuests(page);
+                        if (extraDirty) BuildMilestones(page);
+                        break;
+                    case NativeTab.Season:
+                        if (contentDirty) BuildSeason(page);
+                        if (extraDirty) BuildStatistics(page);
+                        break;
                     case NativeTab.Collection: BuildCollection(page); break;
                     case NativeTab.VictoryBoard: BuildVictory(page); break;
                     case NativeTab.Leaderboard: BuildLeaderboard(page); break;
-                    case NativeTab.Superlatives: BuildStatistics(page); break;
                 }
             }
-            catch { MarkDirty(tab); throw; }
+            catch
+            {
+                if (contentDirty) MarkDirty(tab);
+                if (extraDirty) MarkDirty(extra);
+                throw;
+            }
             finally { _building = false; }
         }
 
@@ -220,6 +250,30 @@ namespace InkboundAccess.Screens
             foreach (var item in items.SelectMany(i => i.Walk()).OfType<TreeItem>())
                 if (expanded.Contains(item.Id)) item.Expand(silent: true, skipAnnouncement: true);
             parent.ReplaceChildren(items);
+        }
+
+        // Refresh one part of a shared page without removing its other mounted controls.
+        private static void ReplaceSection(Container parent, int index, int count, IEnumerable<Widget> children)
+        {
+            var old = parent.Children.Skip(index).Take(count).ToArray();
+            var oldNodes = old.SelectMany(child => child.Walk()).ToArray();
+            var expanded = new HashSet<string>(oldNodes.OfType<TreeItem>().Where(item => item.Expanded).Select(item => item.Id));
+            var remembered = oldNodes.Where(item => item.LastFocusedKey != null)
+                .ToDictionary(item => item.EffectiveFocusKey, item => item.LastFocusedKey);
+            var items = children.ToArray();
+            foreach (var item in items.SelectMany(child => child.Walk()).OfType<TreeItem>())
+                if (expanded.Contains(item.Id)) item.Expand(silent: true, skipAnnouncement: true);
+            var manager = parent.Manager;
+            var capture = manager?.CaptureFocus(parent);
+            void Update()
+            {
+                foreach (var child in old) parent.RemoveChild(child, destroy: true);
+                foreach (var child in items) parent.AddChild(child, index++);
+                foreach (var item in items.SelectMany(child => child.Walk()))
+                    if (remembered.TryGetValue(item.EffectiveFocusKey, out var key)) item.LastFocusedKey = key;
+                if (capture != null) manager.RestoreFocus(parent, capture);
+            }
+            if (manager != null) manager.Batch(Update); else Update();
         }
 
         private static TreeItem Node(Container parent, string id, string label, string description = "") =>
@@ -238,9 +292,11 @@ namespace InkboundAccess.Screens
             };
         }
 
-        private static void Focus(Widget widget, Action action) => widget.OnFocus.Subscribe(e =>
+        private static void Focus(Widget widget, Action action, NativeTab? contentTab = null) => widget.OnFocus.Subscribe(e =>
         { if (e.When == EventWhen.Before && e.Direction == FocusDirection.Enter && !_building && Ready)
-            Guard(() => { PrepareNativePage(); action(); }); });
+            Guard(() => { PrepareNativePage(contentTab); action(); }); });
+
+        private static void Focus(Widget widget, NativeTab contentTab) => Focus(widget, () => { }, contentTab);
 
         private static void Activate(TreeItem item, Action action, Func<bool> available)
         {
@@ -281,15 +337,15 @@ namespace InkboundAccess.Screens
             // Reward cinematics own visual tabs, but must not move accessible selection/focus.
             // Rejoin the player's selected page when the cinematic finishes.
             if (_animationWasPlaying && !animating) _visual.SetNextTab(_selectedTab);
-            else if (!animating) _selectedTab = _visual.currentTab;
+            else if (!animating) _selectedTab = PageTab(_visual.currentTab);
             _animationWasPlaying = animating;
             if (Ready)
             {
                 if (!_presented) Present();
-                if (_tabs.ActiveIndex != (int)_selectedTab - 1)
+                if (_tabs.ActiveIndex != PageIndex(_selectedTab))
                 {
                     _building = true;
-                    try { _tabs.SetActivePage((int)_selectedTab - 1, focus: false); }
+                    try { _tabs.SetActivePage(PageIndex(_selectedTab), focus: false); }
                     finally { _building = false; }
                 }
                 BuildPage(_selectedTab);
@@ -307,6 +363,11 @@ namespace InkboundAccess.Screens
             _pending = false; _building = false; _presented = false; _tracking = null; _claimRefocus = null;
             _animationWasPlaying = false; _selectedTab = NativeTab.NONE;
             Pages.Clear(); Dirty.Clear(); SyncFilters.Clear();
+            CollectionBranches.Clear();
+            _collectionKeywordRevision = -1; _collectionLanguage = null;
+            _collectionPreviewing = false; _collectionOvertRefresh = false;
+            _victoryRewards = Array.Empty<VictoryReward>();
+            _milestoneRows = Array.Empty<MilestoneRow>(); _milestoneSort = 0;
             ClearLeaderboard();
         }
 
@@ -347,6 +408,8 @@ namespace InkboundAccess.Screens
             {
                 MarkDirty(pair.Key);
             }
+            MarkDirty(NativeTab.Milestones);
+            MarkDirty(NativeTab.Superlatives);
         });
     }
 }

@@ -45,6 +45,7 @@ namespace InkboundAccess.Diagnostics
             var gameState = app.GetGameFsmRo().GetGameState();
             WorldModel.Application = app;
             UIAdapter.GameText.Localization = app.GetLocalizationRo();
+            UIAdapter.KeywordCatalog.Restore(app);
             var manager = UIManager.Instance;
             manager.Batch(() =>
             {

@@ -104,6 +104,23 @@ This follows the template's `CaptureFocusKey`/`RestoreFocus` in
 Inkbound's corresponding implementation is `src/UI/UIManager.cs`. Keep this policy in `AGENTS.md`
 for future screen work.
 
+## Widget identity validation
+
+Mounted mutations validate incoming IDs directly against `UIManager.WidgetsById`, without copying
+that registry or scanning existing roots. Detached roots maintain a separate ID dictionary,
+updated as children are added, removed or reparented; mounting retires it in favor of the manager's
+registry. Validation still walks the incoming subtree, rejects destroyed/owned widgets and cycles,
+and detects duplicate IDs both within that subtree and across the target namespace.
+
+Bulk additions validate every incoming subtree before attaching any. Replacements exclude only
+the outgoing widget instances when checking existing IDs, so removed IDs can be reused while
+conflicts elsewhere still fail before any children are removed. The manager registry continues
+to follow actual attach/detach lifecycle changes. This does not alter focus or navigation policy.
+
+`script/test-ui-refresh.ps1` includes duplicate, atomic bulk-add/replacement, detach, reparent and
+remount checks in its installed-widget suite. `script/test-typeahead.ps1` independently covers
+matching, ranking, provider traversal and search lifecycle behavior.
+
 ## Screen audit (2026-11-15)
 
 | Screens | Refresh behavior |

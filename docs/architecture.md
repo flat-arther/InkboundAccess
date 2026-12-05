@@ -53,7 +53,8 @@
     `InputEvent`s and handles repeats. Game actions (`RegisterGameAction`) are remappable through
     `BepInEx/config/InkboundAccess/InputBindings.json`.
   - `UI/`: port of the Dos2Access UI manager. `UIManager` keeps a layered queue of root widgets, the focus path,
-    input dispatch along it and focus announcements; `Widget` and `Widgets/` (lists, panels, dialogs, menus,
+    input dispatch along it and focus announcements; mounted widgets validate IDs against its live registry,
+    while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists, panels, dialogs, menus,
     dropdowns, trees, tabs, grids, tables, sliders).
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
     `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game
@@ -152,8 +153,11 @@
     `PauseScreen` presents the Resume-first action list and network/build text; `CodeRedeemScreen`
     adapts the native redemption field and dialog actions. Escape bubbles from gameplay to the
     Game View panel when not aiming. See [Pause](pause-menu.md).
-    `LogbookScreen` and its partial files adapt the seven native tabs with trees, tables and flat lists.
+    `LogbookScreen` and its partial files combine seven native pages into five accessible tabs
+    with trees, tables and flat lists. Quests includes Milestones; Progression includes Records.
     Accessible focus drives native paging; leaderboard requests use guarded continuous results.
+    `KeywordCatalog` prepares and caches native keyword identities/names on localization/resource
+    readiness events, before the Logbook is visited; row construction remains unchanged.
     See [Logbook](logbook.md).
     `StatDetailsScreen` adapts native player stats into an expanded category tree,
     with live formatted values and native tooltip explanations. F2 opens it through

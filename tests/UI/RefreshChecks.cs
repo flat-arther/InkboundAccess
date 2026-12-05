@@ -96,7 +96,82 @@ public static class RefreshChecks
         WithTestLog(CheckConversationEnter);
         WithTestLog(CheckContainerAvailability);
         WithTestLog(CheckOvertRefreshSpeech);
+        CheckWidgetIdentity();
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckWidgetIdentity()
+    {
+        void Reject(Action action, string message)
+        {
+            bool rejected = false;
+            try { action(); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected, message);
+        }
+        var root = new Panel("ids:root");
+        var branch = root.Add(new Panel("ids:branch"));
+        var leaf = branch.Add(new Button("ids:leaf"));
+        Reject(() => root.Add(new Button(leaf.Id)), "Detached root accepted a duplicate descendant ID");
+        var valid = new Button("ids:valid");
+        Reject(() => root.AddChildren(new Widget[] { valid, new Button(leaf.Id) }), "Bulk add accepted a later duplicate");
+        Check(valid.Parent == null && root.Children.Count == 1, "Rejected bulk add partially attached its children");
+        Reject(() => root.AddChildren(new Widget[] { new Button("ids:repeat"), new Button("ids:repeat") }),
+            "Bulk add accepted duplicate IDs between incoming siblings");
+        Reject(() => root.Add(root), "Detached cached registry accepted a cycle");
+        Reject(() => branch.Add(leaf), "Detached cached registry accepted an already-parented widget");
+        branch.RemoveChild(leaf);
+        var reused = root.Add(new Button(leaf.Id));
+        Reject(() => root.Add(branch), "Cached detached tree accepted an already-parented branch");
+        root.RemoveChild(branch);
+        // Mutating a former child must use its new detached namespace, not its old root's cache.
+        branch.Add(new Button(reused.Id));
+        Reject(() => root.Add(branch), "Detached reparent ignored a duplicate introduced after removal");
+        branch.RemoveChild(reused.Id, destroy: true);
+        branch.Add(leaf);
+        root.RemoveChild(reused, destroy: true);
+        root.Add(branch);
+        Reject(() => root.Add(new Button(leaf.Id)), "Reparented subtree was absent from detached ID registry");
+        var replacement = new Button(leaf.Id);
+        branch.ReplaceChildren(new[] { replacement });
+        Check(leaf.Destroyed && replacement.Parent == branch, "Detached replacement could not reuse removed IDs");
+        Reject(() => branch.ReplaceChildren(new[] { new Button(root.Id) }), "Detached replacement reused a surviving ancestor ID");
+        Check(branch.Children[0] == replacement && !replacement.Destroyed, "Failed detached replacement mutated existing children");
+
+        var manager = new UIManager();
+        manager.Add(root, focus: false, announce: false);
+        var other = new Panel("ids:other");
+        other.Add(new Button("ids:other-leaf"));
+        manager.Add(other, focus: false, announce: false);
+        Reject(() => branch.Add(new Button("ids:other-leaf")), "Mounted add ignored IDs in another root");
+        Reject(() => branch.ReplaceChildren(new[] { new Button("ids:other-leaf") }), "Mounted replacement ignored another root");
+        Check(manager.WidgetsById[replacement.Id] == replacement && !replacement.Destroyed,
+            "Rejected mounted replacement changed the registry or existing control");
+        var newLeaf = new Button(replacement.Id);
+        branch.ReplaceChildren(new[] { newLeaf });
+        Check(manager.WidgetsById[newLeaf.Id] == newLeaf && replacement.Destroyed,
+            "Mounted replacement did not update registry for reused ID");
+        Reject(() => branch.AddChildren(new Widget[] { new Button("ids:one"), new Button("ids:one") }),
+            "Mounted bulk add accepted duplicate incoming IDs");
+        Check(!manager.WidgetsById.ContainsKey("ids:one"), "Failed mounted bulk add partially updated registry");
+        branch.RemoveChild(newLeaf);
+        Check(!manager.WidgetsById.ContainsKey(newLeaf.Id), "Detached leaf remained in manager registry");
+        other.Add(newLeaf);
+        Check(manager.WidgetsById[newLeaf.Id] == newLeaf, "Reparented mounted leaf was not registered");
+        manager.Remove(root.Id, destroy: false, announce: false);
+        root.Add(new Button("ids:other-leaf")); // This root is detached and has its own namespace again.
+        Reject(() => manager.Add(root, focus: false, announce: false), "Mount ignored conflict introduced after detaching root");
+        Check(root.Manager == null, "Rejected mount partially attached root");
+        root.RemoveChild("ids:other-leaf", destroy: true);
+        manager.Add(root, focus: false, announce: false);
+        Check(root.Manager == manager && manager.WidgetsById[root.Id] == root, "Detached root failed to remount after removing conflict");
+        manager.Remove(root.Id, destroy: false, announce: false);
+        var afterRemount = root.Add(new Button("ids:after-remount"));
+        Reject(() => branch.Add(new Button(afterRemount.Id)), "Detached registry reused stale contents after remount");
+        var dead = new Button("ids:dead"); dead.Destroy();
+        Reject(() => root.Add(dead), "ID validation accepted a destroyed widget");
+        root.Destroy();
+        manager.Destroy();
     }
 
     private static void CheckConversationEnter()

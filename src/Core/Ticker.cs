@@ -76,6 +76,7 @@ namespace InkboundAccess
             Run(Screens.LoadingNotice.Shutdown, "loading-notice-shutdown");
             Run(Screens.FeedbackScreen.Shutdown, "feedback-shutdown");
             Run(Screens.LogbookScreen.Shutdown, "logbook-shutdown");
+            Run(Screens.KeywordCatalog.Shutdown, "keyword-catalog-shutdown");
             Run(Screens.StatDetailsScreen.Shutdown, "stats-shutdown");
             Run(Screens.TrinketsScreen.Shutdown, "trinkets-shutdown");
             Run(Screens.PartyMenus.Shutdown, "party-menus-shutdown");

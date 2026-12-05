@@ -30,7 +30,8 @@ panel. Native destruction removes the accessible panel and clears its retained d
   Enter selects one. Browsing alone does not change the preview.
 - Up / Down in Details: read the text rows.
 - Enter / Space on Leaderboard: use the native action to close this panel and open
-  the Logbook leaderboard for the selected player count.
+  the Logbook leaderboard for the selected player count. The Logbook primes its filters
+  before its initial request, so non-Solo responses pass the same stale-response guards.
 - Escape: use the native close action. Escape closes an open dropdown first.
 
 The handler primes the dropdown and details before mounting, with initial focus on
@@ -40,5 +41,12 @@ Player count. It uses native callbacks and buttons, without synthetic desktop in
 
 Direct build/install, declared Harmony target and parameter checks, localization checks,
 installed production loading/focus/lifecycle checks and shared UI focus checks are run
-without launching the game. Actual hub opening, daily variants, speech and the native
-leaderboard transition still require live verification.
+without launching the game.
+
+On 2026-12-05, background live testing in the existing hub session selected all four counts
+through the Details dropdown and invoked its native leaderboard handler. Every real backend
+request completed with matching requested/current filters and no error: Solo returned six rows,
+two players one row, and three/four players empty results. The session returned to Game View.
+The module build/install passed with zero warnings/errors, alongside nine Daily Challenge and
+72 Logbook checks. This check used the local testing interface without desktop input; it does
+not substitute for a physical keyboard or screen-reader listening check.
