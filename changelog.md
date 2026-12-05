@@ -17,6 +17,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Daily Challenge Details to a review tree with paired aspect/trinket loadouts, expandable passives and starter bindings, modifier details, and one Books entry containing the books and villain. General information and the XP/scoring notice share one entry.
 - Changed Collection to Glossary, with one tree for bindings, their ascensions and augments, vestiges, consumables and status/mechanic keywords. Vestiges and consumables group by rarity; Aspect and Only Mastered filters follow the tree.
 - Combined Quests and Milestones into one tab and moved Records into Progression. Milestones use a list with the shared XP reward in its label and a following sort dropdown for default order or progress in either direction.
 - Changed Victory Board rewards to an ordered list with claim status, required objective progress and item descriptions. The following objectives tree summarizes completed objectives and the next reward.
@@ -31,6 +32,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Daily Challenge Details failing to reopen after a lobby disconnect and resume.
+- Fixed repeated aspects disappearing from Daily Challenge previews.
 - Fixed unlock dialogs to use the unlock heading as their title and the item name as a row with its description. Unlock announcements read the heading before the name, and vestige/cosmetic Events entries include item descriptions.
 - Fixed notifications becoming silent after live updates.
 - Fixed non-Solo Daily Challenge leaderboard links remaining on Loading.

@@ -57,6 +57,15 @@ static class Program
 
     static void CheckSceneCleanup()
     {
+        var include = typeof(ScreenSceneCleanup).GetMethod("IncludeDailyChallenge", BindingFlags.NonPublic | BindingFlags.Static);
+        var cleanup = typeof(ScreenSceneCleanup).GetMethod("BeforeOwnSceneCleanup", BindingFlags.NonPublic | BindingFlags.Static);
+        WorldScreen.OwnSceneWorldScreens.Add(ScreenName.Logbook);
+        include.Invoke(null, null);
+        cleanup.Invoke(null, null);
+        Check(WorldScreen.OwnSceneWorldScreens.Count == 2
+            && WorldScreen.OwnSceneWorldScreens[0] == ScreenName.Logbook
+            && WorldScreen.OwnSceneWorldScreens[1] == ScreenName.DailyChallengeDetails,
+            "World teardown and own-scene cleanup must include Daily Challenge exactly once and retain native owners");
         var unload = typeof(ScreenSceneCleanup).GetMethod("Unload", BindingFlags.NonPublic | BindingFlags.Static);
         var app = new FakeApp();
         InkboundAccess.Exploration.WorldModel.Application = app;
@@ -66,6 +75,7 @@ static class Program
             ("Logbook", ScreenName.Logbook), ("Cosmetics", ScreenName.Cosmetics),
             ("Trinkets", ScreenName.Trinkets), ("ClassSelect", ScreenName.ClassSelect),
             ("CharacterCustomization", ScreenName.CharacterCustomization), ("EndRun", ScreenName.EndRun),
+            ("DailyChallengeDetails", ScreenName.DailyChallengeDetails),
             ("LevelPassStore", ScreenName.LevelPassStore) })
         {
             app.Scenes.Loaded.Add(pair.Item1);
@@ -121,7 +131,11 @@ namespace InkboundAccess
 namespace ShinyShoe
 {
     public enum ScreenName { Logbook, Cosmetics, LevelPassStore, Store, StoreBuyItem, Loading, World, GeneralDialog,
-        LevelPassStoreDecoration, Trinkets, ClassSelect, CharacterCustomization, EndRun }
+        LevelPassStoreDecoration, Trinkets, ClassSelect, CharacterCustomization, EndRun, DailyChallengeDetails }
+    public class WorldScreen
+    {
+        public static readonly List<ScreenName> OwnSceneWorldScreens = new List<ScreenName>();
+    }
     public class LoadingScreen { public enum State { Hidden, FadingInToShow, FullyShowing, FadingOutFromShowing } }
     public class LoadingScreenVisual { public LoadingScreen.State Phase; public LoadingScreen.State GetState() => Phase; }
     public class WorkQueue { public bool Pending; public bool HasAnyTask() => Pending; public bool IsEmpty() => !Pending; }

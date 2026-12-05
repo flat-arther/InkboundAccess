@@ -19,11 +19,19 @@ namespace InkboundAccess.Screens
         private static DailyChallengeDetailsScreenVisual _visual;
         private static Panel _root;
         private static Dropdown _players;
-        private static ListWidget _details;
+        private static Tree _details;
         private static int _playerCount;
-        private static bool _pending, _dirty, _closing;
-        private static readonly List<(string Id, string Text)> Rows = new List<(string, string)>();
-        private static readonly Dictionary<string, ShinyShoe.Ares.SharedSOs.TrinketData> Trinkets = new Dictionary<string, ShinyShoe.Ares.SharedSOs.TrinketData>();
+        private static bool _pending, _dirty, _closing, _overt;
+        private sealed class Detail
+        {
+            internal string Id, Text, Description;
+            internal readonly List<Detail> Children = new List<Detail>();
+            internal ShinyShoe.Ares.SharedSOs.TrinketData Trinket;
+            internal ShinyShoe.Ares.SharedSOs.AbilityData Binding;
+            internal Detail(string id, string text, string description = "")
+            { Id = id; Text = text; Description = description; }
+        }
+        private static readonly List<Detail> Rows = new List<Detail>();
         private static EntityHandle _owner;
 
         private static void Guard(Action action)
@@ -48,13 +56,9 @@ namespace InkboundAccess.Screens
 
         private static void BeginLoading()
         {
-            _pending = true;
-            UIManager.Instance.Batch(() =>
-            {
-
-                _details.ReplaceChildren(new[] { new StaticText(_details.Id + ":loading")
-                { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) } });
-            });
+            _pending = _overt = true;
+            // Keep the mounted rows and their expansion paths while the native request finishes.
+            _details.Refresh();
         }
 
         private static void Close() => Guard(() =>
@@ -90,7 +94,7 @@ namespace InkboundAccess.Screens
                 ValueSetter = value => SelectPlayers((int)value),
             });
             _players.SetValue(_playerCount, silent: true);
-            _details = _root.Add(new ListWidget("daily-challenge:details")
+            _details = _root.Add(new Tree("daily-challenge:details")
             { Label = new Dynamic<string>(() => Loc.T("run_config.details")) });
             _root.Add(new Button("daily-challenge:leaderboard", Leaderboard)
             {
@@ -111,22 +115,47 @@ namespace InkboundAccess.Screens
 
         private static void SyncDetails()
         {
-            var wanted = Rows.Select(row => _details.Id + ":" + row.Id).ToArray();
-            bool changed = !_details.Children.Select(row => row.Id).SequenceEqual(wanted);
-            var focus = changed ? UIManager.Instance.CaptureFocus(_details) : null;
-            for (int i = 0; i < Rows.Count; i++)
+            var manager = UIManager.Instance;
+            var focus = manager.CaptureFocus(_details);
+            var loading = _details.Children.FirstOrDefault(row => row.Id == _details.Id + ":loading");
+            if (loading == null) loading = _details.Add(new TreeItem(_details.Id + ":loading")
             {
-                var row = _details.Children.FirstOrDefault(widget => widget.Id == wanted[i]);
-                if (row == null) row = _details.Add(new StaticText(wanted[i]));
-                row.Label = Rows[i].Text;
-                string key = Rows[i].Id;
-                if (Trinkets.ContainsKey(key)) ItemBufferSources.Trinket(row, () => Trinkets.TryGetValue(key, out var trinket) ? trinket : null, () => _owner);
-                if (row.IndexInParent != i) _details.ReorderChild(row, i);
+                Label = new Dynamic<string>(() => Loc.T("logbook.loading")),
+                Hidden = new Dynamic<bool>(() => !_pending),
+            });
+            SyncRows(_details, Rows);
+            if (loading.IndexInParent != 0) _details.ReorderChild(loading, 0);
+            manager.RestoreFocus(_details, focus, announce: _overt);
+            _dirty = _overt = false;
+        }
+
+        private static void SyncRows(Container parent, IReadOnlyList<Detail> data)
+        {
+            var wanted = new HashSet<string>();
+            for (int i = 0; i < data.Count; i++)
+            {
+                var detail = data[i];
+                string id = parent.Id + ":" + detail.Id;
+                wanted.Add(id);
+                var row = parent.Children.FirstOrDefault(widget => widget.Id == id) as TreeItem;
+                if (row == null) row = parent.Add(new TreeItem(id));
+                row.Label = detail.Text;
+                row.Description = detail.Description;
+                row.Hidden = new Dynamic<bool>(() => _pending);
+                if (detail.Trinket != null)
+                    ItemBufferSources.Trinket(row, () => detail.Trinket, () => _owner);
+                if (detail.Binding != null)
+                {
+                    BindingArtwork.Bind(row, () => detail.Binding, owner: () => _owner);
+                    row.UnbindGameAction("PingEquipment");
+                }
+                SyncRows(row, detail.Children);
+                int position = i + (parent == _details ? 1 : 0);
+                if (row.IndexInParent != position) parent.ReorderChild(row, position);
             }
-            foreach (var row in _details.GetChildren())
-                if (!wanted.Any(id => id == row.Id)) { _details.Remove(row, destroy: true); }
-            if (focus != null) UIManager.Instance.RestoreFocus(_details, focus, announce: false);
-            _dirty = false;
+            foreach (var row in parent.GetChildren())
+                if (!wanted.Contains(row.Id) && row.Id != _details.Id + ":loading")
+                    parent.Remove(row, destroy: true);
         }
 
         internal static void Tick()
@@ -144,8 +173,8 @@ namespace InkboundAccess.Screens
         {
             if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null; _visual = null; _players = null; _details = null;
-            _playerCount = 0; _pending = _dirty = _closing = false; Rows.Clear();
-            Trinkets.Clear(); _owner = EntityHandle.InvalidEntity;
+            _playerCount = 0; _pending = _dirty = _closing = _overt = false; Rows.Clear();
+            _owner = EntityHandle.InvalidEntity;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(DailyChallengeDetailsScreenVisual), nameof(DailyChallengeDetailsScreenVisual.SetDailyChallenge))]
@@ -156,33 +185,69 @@ namespace InkboundAccess.Screens
             _visual = __instance;
             if (_closing) return;
             _playerCount = playerCount; _pending = false; Rows.Clear();
-            Trinkets.Clear(); _owner = entityHandle;
+            _owner = entityHandle;
             var app = WorldModel.Application;
             GameText.Localization = app.GetLocalizationRo();
-            void Add(string id, string text) { if (!string.IsNullOrWhiteSpace(text)) Rows.Add((id, text)); }
-            Add("description", GameText.Of(__instance.descriptionLabelLocEvent));
-            if (__instance.unscoredRt.gameObject.activeSelf) Add("unscored", GameText.Of(__instance.unscoredLabel));
-            if (__instance.boostedRt.gameObject.activeSelf) Add("boosted", GameText.Of(__instance.boostedLabel));
-            foreach (var aspect in dailyChallengeWrapper.CharacterClasses)
-                Add("aspect:" + aspect.Guid, Loc.T("daily_challenge.aspect", new { name = GameText.Key(aspect.NameKey),
-                    description = GameText.Format(aspect.DescriptionKey, null) }));
-            foreach (var trinket in dailyChallengeWrapper.Trinkets)
+            void Add(string id, string text) { if (!string.IsNullOrWhiteSpace(text)) Rows.Add(new Detail(id, text)); }
+            Add("description", Message.Join("\n",
+                Message.Raw(GameText.Of(__instance.descriptionLabelLocEvent)),
+                Message.Raw(__instance.unscoredRt.gameObject.activeSelf ? GameText.Of(__instance.unscoredLabel) : ""),
+                Message.Raw(__instance.boostedRt.gameObject.activeSelf ? GameText.Of(__instance.boostedLabel) : "")).Resolve());
+            var world = app.WorldClient.GetWorldStateRo();
+            var active = world.GetWorldGenerationDBRo().GetActiveDailyChallenge(playerCount);
+            var loadouts = new Detail("loadouts", Loc.T("daily_challenge.loadouts"));
+            // Resolve authored slots independently: wrappers filter missing data, which can shift pairs.
+            if (active != null)
             {
-                Trinkets["trinket:" + trinket.Guid] = trinket;
-                // StaticText folds the shared item tooltip into this label; do not embed a second copy.
-                Add("trinket:" + trinket.Guid, Loc.T("daily_challenge.trinket", new { name = GameText.Key(trinket.NameKey), description = "" }));
+                var aspects = active.GetCharacterClassGuids();
+                var trinkets = active.GetTrinketGuids();
+                for (int i = 0; i < aspects.Count; i++)
+                {
+                    if (!app.AssetLibrary.TryGetData<ShinyShoe.Ares.SharedSOs.CharacterClassData>(aspects[i], out var aspect)) continue;
+                    ShinyShoe.Ares.SharedSOs.TrinketData trinket = null;
+                    if (i < trinkets.Count && !string.IsNullOrEmpty(trinkets[i]))
+                        app.AssetLibrary.TryGetData(trinkets[i], out trinket);
+                    if (trinket != null && trinket.IsWorkInProgress) trinket = null;
+                    string name = GameText.Key(aspect.NameKey);
+                    var item = new Detail("slot:" + i + ":" + aspect.Guid,
+                        trinket == null ? Loc.T("daily_challenge.aspect", new { name, description = "" })
+                            : Loc.T("daily_challenge.loadout", new { aspect = name, trinket = GameText.Key(trinket.NameKey) }),
+                        GameText.Format(aspect.DescriptionKey, null));
+                    string passive = AspectPresentation.Passive(aspect, entityHandle, world, app.AssetLibrary, out var passiveName);
+                    if (!string.IsNullOrEmpty(passiveName)) item.Children.Add(new Detail("passive", passiveName, passive));
+                    for (int j = 0; j < aspect.StarterAbilities.Count; j++)
+                    {
+                        var ability = aspect.StarterAbilities[j];
+                        if (ability == null) continue;
+                        item.Children.Add(new Detail("binding:" + j + ":" + ability.Guid, GameText.Key(ability.NameKey),
+                            AspectPresentation.Ability(ability, entityHandle, world, app.GetLocalizationRo(), app.AssetLibrary))
+                        { Binding = ability });
+                    }
+                    if (trinket != null) item.Children.Add(new Detail("trinket:" + trinket.Guid,
+                        Loc.T("daily_challenge.trinket", new { name = GameText.Key(trinket.NameKey), description = "" }))
+                    { Trinket = trinket });
+                    loadouts.Children.Add(item);
+                }
             }
+            Rows.Add(loadouts);
+            var modifiers = new Detail("modifiers", Loc.T("daily_challenge.modifiers"),
+                Message.Join("\n", dailyChallengeWrapper.StageMutators.Select(m => Message.Raw(GameText.Key(m.NameKey))).ToArray()).Resolve());
+            var mutatorContext = new GenericLocalizationContext(entityHandle, DamagePreviewType.StageMutator, world, app.AssetLibrary);
+            for (int i = 0; i < dailyChallengeWrapper.StageMutators.Count; i++)
+            {
+                var mutator = dailyChallengeWrapper.StageMutators[i];
+                modifiers.Children.Add(new Detail("modifier:" + i + ":" + mutator.Guid, GameText.Key(mutator.NameKey),
+                    GameText.Format(mutator.HelperData.DescriptionKey, mutatorContext)));
+            }
+            Rows.Add(modifiers);
+            var books = new List<Message>();
             for (int i = 0; i < dailyChallengeWrapper.StageBooks.Count; i++)
-                Add("book:" + i, Loc.T("daily_challenge.book", new { number = i + 1,
-                    name = GameText.Key(dailyChallengeWrapper.StageBooks[i].TargetStage.NameKey) }));
+                books.Add(Message.Raw(Loc.T("daily_challenge.book", new { number = i + 1,
+                    name = GameText.Key(dailyChallengeWrapper.StageBooks[i].TargetStage.NameKey) })));
             var villain = dailyChallengeWrapper.VillainData;
-            Add("villain", Loc.T("daily_challenge.villain", new { name = GameText.Key(villain.NameKey),
-                description = GameText.Format(villain.DescriptionKey, null) }));
-            var mutatorContext = new GenericLocalizationContext(entityHandle, DamagePreviewType.StageMutator,
-                app.WorldClient.GetWorldStateRo(), app.AssetLibrary);
-            foreach (var mutator in dailyChallengeWrapper.StageMutators)
-                Add("mutator:" + mutator.Guid, Loc.T("daily_challenge.modifier", new { name = GameText.Key(mutator.NameKey),
-                    description = GameText.Format(mutator.HelperData.DescriptionKey, mutatorContext) }));
+            if (villain != null) books.Add(Message.Raw(Loc.T("daily_challenge.villain", new { name = GameText.Key(villain.NameKey),
+                description = GameText.Format(villain.DescriptionKey, null) })));
+            Rows.Add(new Detail("books", Loc.T("daily_challenge.books"), Message.Join("\n", books.ToArray()).Resolve()));
             _dirty = true;
         });
 
@@ -194,7 +259,7 @@ namespace InkboundAccess.Screens
             if (_visual == null) _visual = visual;
             if (_visual != visual || _closing || (!_pending && _playerCount != 0)) return;
             _playerCount = playerCount; _pending = false;
-            Rows.Clear(); Rows.Add(("unavailable", Loc.T("daily_challenge.unavailable"))); _dirty = true;
+            Rows.Clear(); Rows.Add(new Detail("unavailable", Loc.T("daily_challenge.unavailable"))); _dirty = true;
             ScreenLifecycle.Schedule(Tick);
         });
 

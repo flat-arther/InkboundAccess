@@ -134,8 +134,10 @@
     with once-only intro bookkeeping. See [run-start summary](run-start.md).
     `RunConfigScreen` adapts Inkwell Dive Rank with leader-only Rank/Challenge dropdowns
     and one shared live read-only Details list. See [run configuration](run-config.md).
-    `DailyChallengeDetailsScreen` presents the daily player-count preview, one Details
-    list and native Leaderboard/Close actions. See [daily challenges](daily-challenge.md).
+    `DailyChallengeDetailsScreen` presents the daily player-count preview, a read-only Details
+    tree of paired loadouts, modifiers and books, and native Leaderboard/Close actions.
+    `AspectPresentation` shares passive and starter-binding text with aspect selection.
+    See [daily challenges](daily-challenge.md).
     `HudMenu` follows Party with native menu buttons, Chat, Events and the always-present final
     End turn status/button. `EmoteScreen` shares a direct list between gameplay/results;
     `CosmeticsScreen` supplies category trees of native slot dropdowns; `StoreScreen` adapts the
