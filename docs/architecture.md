@@ -85,10 +85,10 @@
     last, with fixed Alt number-row selection independent of availability. Other sources include
     Interface, focused items and individual hazards. Scanner/cursor actions and UI focus events select sources;
     see [review buffers](buffers.md).
-    `ReviewBuffer` exposes a zero-based default position (negative indices count from the end),
-    position memory by default and optional stable line keys. `BufferCollection` owns per-key
-    positions across source reconstruction and focus changes. Chat/Events opt into last-entry
-    defaults and stable-ID memory; other sources start at the first entry and remember their positions too.
+    `ReviewBuffer` supplies current lines. `BufferCollection` tracks the active line index,
+    resets ordinary buffers to the first entry on selection, and lets the first vertical gesture after
+    automatic selection read that entry before advancing. Manual selection reads it immediately.
+    Chat and Events retain per-key positions and stable line identities, starting at the newest entry.
   - `Screens/`: one class per game screen that builds widgets from game state. `GameViewScreen` is the
     bottom root during gameplay, detached outside the native World state and its transitions.
     `ModTutorialScreen` adapts native events/state into the pure `Tutorials/LessonProgress`

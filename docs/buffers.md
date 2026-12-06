@@ -14,7 +14,7 @@ Cycling discovers adjacent sources until it finds a nonempty buffer. Unrelated `
 callbacks, including hazard damage estimates and history text, are skipped.
 Each operation keeps its own consistent snapshot; no availability or text snapshot survives
 into the next operation. Filtering, empty/failing-source fallback, duplicate-key ownership and
-remembered line identities use the same shared navigation rules.
+line navigation uses the same shared navigation rules.
 
 Navigation-subject discovery is shared within a synchronous buffer read. Selection events,
 focus selection and explicit review gestures use `GameBufferSources.BeginRead()`;
@@ -33,7 +33,7 @@ that existing cost remains when those providers are consulted.
 
 | Control | Action |
 | --- | --- |
-| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and starting or remembered entry |
+| Alt+Left / Alt+Right | Previous/next buffer, wrapping; read its name and first or remembered history entry |
 | Alt+Up / Alt+Down | Previous/next line, holding at either end |
 | Alt+Home / Alt+End | First/last line |
 | Alt+1 | Select Player |
@@ -47,12 +47,12 @@ that existing cost remains when those providers are consulted.
 These are global UI manager gestures, including inside dialogs and text fields that trap input.
 They currently use fixed chords, like other manager gestures, rather than game action remapping.
 Shared dispatch handles speech silencing on the initial press; repeat readouts queue normally.
-Direct selection acts once per press and reads the buffer name and starting or remembered entry. Missing fixed
+Direct selection acts once per press and reads the buffer name and first entry (remembered entry for Chat/Events). Missing fixed
 sources do not shift shortcuts: for example Alt+2 says `No active scanner buffer` when Scanner
 is unavailable. Missing middle entries say `No active buffer 4` (or the requested number).
 An unavailable shortcut preserves the current review selection. More than six other buffers
 remain reachable through Alt+Left/Right.
-With no current buffer, any review key enters the preferred available buffer at its starting or remembered entry.
+With no current buffer, any review key enters the preferred available buffer at its first entry, or remembered entry for Chat/Events.
 If the selected buffer disappears, the next review key enters the preferred remaining buffer.
 Empty buffers are excluded from selection and cycling, including entries containing only blank
 text or rich-text markup. With none available, review announces No buffers. Content is filtered
@@ -64,6 +64,14 @@ available outside gameplay. It retains short session history and supplies **No e
 or fully filtered. Ctrl+L opens its separate panel with descriptions and filter checkboxes; those
 expanded descriptions do not enter the Events buffer.
 
+Buffers other than Chat and Events reset to their first entry when selected.
+Alt+Left/Right and direct shortcuts read that entry immediately; the next Alt+Down
+advances to the second entry. Automatic selection (for example selecting an enemy
+with dot or focusing a control) is silent: the first Alt+Down or Alt+Up reads the
+first entry without advancing. Subsequent presses navigate normally. Alt+Home/End
+still select the first/last entry immediately. These buffers do not retain a position
+when switching away and returning or reselecting the same subject.
+
 Chat and Events start at the bottom (newest entry) on first use and independently remember
 your position for the current UI-manager session. Cycling, direct shortcuts and changes of
 UI focus retain that position. New messages do not move it; Alt+End reaches the newest entry
@@ -71,12 +79,6 @@ and Alt+Home reaches the oldest. Stable entry IDs preserve your place when earli
 are filtered or evicted, even when a ping's live location text changes. If the selected entry
 itself disappears, the saved line index is clamped to the retained history. Empty-history
 placeholders remain readable without replacing your saved position.
-
-Other buffers start at the first entry on first use and remember their line independently for
-each subject. Switching away and returning, including through a direct shortcut, restores that
-subject's position. A subject with no saved position starts at its default entry. Each source can
-override its default position or opt out of memory. Memory clears when the UI manager shuts down
-or its collection is reset.
 
 ## Sources and cycle order
 
@@ -97,7 +99,8 @@ None does not inherit the equipped slot's artwork.
 Interface supplies the focused widget's label, value and description, skipping blank fields.
 Each field is one review entry and can contain the source's existing newlines. It uses `GetInfo()`
 so duplicate descriptions are suppressed as in normal widget speech. The gameplay View itself
-and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer at its starting or remembered entry;
+and its scanner/navigation children have no Interface buffer. Focus changes silently select the preferred buffer
+at its first entry, or its starting/remembered entry for Chat and Events;
 they do not add a buffer announcement to normal focus speech. Refreshing the same
 focused control, including replacement by an equivalent focus key within the same
 root, preserves the selected buffer and line so Alt navigation can continue.
@@ -137,8 +140,8 @@ The complete cycle follows this order, omitting unavailable sources:
    Movement committed by a binding reduces the current radius, without shrinking the maximum. God mode
    reads unlimited. Outside combat movement is unrestricted, so the combat meter is omitted.
 2. Scanner: the scanner-selected object, re-resolved by stable ID against current visible
-   scanner state. The first entry is the object's name, followed by description, health/shield
-   and visible effects/mechanics where applicable. **No distance, direction, list position or
+   scanner state. The title identifies the object; entries supply description, health/shield
+   and visible effects/mechanics where applicable, without an extra object-name entry. **No distance, direction, list position or
    interaction state is added.** Scanner browsing includes its own concise description between
    distance/direction and list position.
 3. Navigation cursor: the object under the navigation cursor, with the same object information
@@ -181,7 +184,7 @@ World item descriptions use the native equipment localization context before ent
 object buffer, resolving action values such as consumable shield amounts. Pickups and totems
 use their corresponding native contexts. The shared scanner description uses the same formatted
 text; raw action parameters are not read as item descriptions.
-Invulnerable enemies expose their name, `invulnerable` and their world description, without HP, shielding, statuses
+Invulnerable enemies expose `invulnerable` and their world description, without HP, shielding, statuses
 or attack details, including bosses. Normal entries return when invulnerability clears.
 Both object buffers otherwise include the currently exposed enemy attack. Enemy entry one groups HP and
 shield; entry two remains one complete upcoming-attack readout. Direct attacks lead with

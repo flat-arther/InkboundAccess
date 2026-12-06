@@ -29,12 +29,13 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
 - Changed the Party tree so Run details appears first, before party members.
-- Changed review buffers to remember your line for each subject when you switch away and return, including through direct shortcuts.
+- Changed review buffers to reset to the first entry when selected, except Chat and Events, which keep your place. After automatic selection, the first Alt+Up or Alt+Down reads the first entry; manual selection reads it immediately.
 - Changed background processing so menus, event logging and positional sounds require less work each frame.
 - Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ### Fixed
 
+- Fixed Scanner and Navigation cursor buffers repeating the object name as an extra entry before its details.
 - Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.
 - Fixed Dive Rank and Daily Challenge Details failing to reopen after an AFK or lobby disconnect and resume.
 - Fixed duplicate modifiers in the Run details buffer and Party tree, and the repeated title row in the run introduction.

@@ -179,7 +179,7 @@ namespace InkboundAccess.Buffers
             if (item.HazardKey != null) return HazardBuffers.ObjectLines(item);
             var world = World;
             var handle = new EntityHandle(item.Id);
-            var lines = new List<string> { item.Name };
+            var lines = new List<string>();
             bool equipment = false;
             var loot = world.GetLootDBRo();
             var assets = WorldModel.Application.AssetLibrary;
@@ -199,7 +199,7 @@ namespace InkboundAccess.Buffers
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
             if (enemy && InvulnerableEnemy(handle, world))
             {
-                var immune = new List<string> { item.Name, Loc.T("preview.immune") };
+                var immune = new List<string> { Loc.T("preview.immune") };
                 AddDescription(item, immune);
                 return immune;
             }

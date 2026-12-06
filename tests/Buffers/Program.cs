@@ -22,7 +22,8 @@ internal static class Program
         var live = new List<ReviewBuffer> { ui };
         using var source = buffers.Register(() => live, 1);
         buffers.AutoSelect();
-        Check(buffers.Run(BufferCommand.NextLine).Text == "50", "Silent selection starts on first line");
+        Check(buffers.Run(BufferCommand.NextLine).Text == "Volume", "First gesture after silent selection reads first line");
+        Check(buffers.Run(BufferCommand.NextLine).Text == "50", "Next gesture advances normally");
         Check(buffers.Run(BufferCommand.CurrentLine).Text == "50", "Sharing reads current entry without advancing");
         lines = new[] { "Volume", "60", "Master volume" };
         Check(buffers.Run(BufferCommand.CurrentLine).Text == "60", "Current entry reads refreshed text at the same position");
@@ -53,7 +54,7 @@ internal static class Program
         Check(buffers.Run(BufferCommand.Previous).Label == "One", "Reverse wrap skips empty buffers");
         buffers.Run(BufferCommand.NextLine);
         buffers.Run(BufferCommand.Next);
-        Check(buffers.Run(BufferCommand.Next).Text == "Second", "Reentry restores each subject's line");
+        Check(buffers.Run(BufferCommand.Next).Text == "First", "Reentry resets each subject to its first line");
         extra.Clear();
         read = buffers.Run(BufferCommand.NextLine);
         Check(read.Label == "Interface" && read.IncludeLabel && read.Text == "Volume", "Vanished source falls back");
@@ -97,7 +98,7 @@ internal static class Program
         using (buffers.Register(() => new[] { preferred }, 50))
         {
             buffers.AutoSelect("preferred");
-            Check(buffers.Run(BufferCommand.NextLine).Text == "Detail", "Cursor context can select its buffer silently");
+            Check(buffers.Run(BufferCommand.NextLine).Text == "Target", "Cursor context can select its buffer silently");
             buffers.AutoSelect("missing");
             Check(buffers.Run(BufferCommand.FirstLine).Label == "Recovered", "Missing preferred key falls back to priority");
         }
@@ -161,11 +162,12 @@ internal static class Program
         scanner.Add(Named("Scanner"));
         Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Appearing Scanner occupies its fixed shortcut");
         shortcuts.Run(BufferCommand.NextLine);
-        Check(shortcuts.SelectShortcut(1).Text == "Scanner second", "Direct selection restores its line");
+        Check(shortcuts.SelectShortcut(1).Text == "Scanner first", "Direct selection resets its line");
         scanner.Clear(); player.Clear(); cursor.Clear();
         Check(shortcuts.SelectShortcut(0) == null && shortcuts.SelectShortcut(1) == null && shortcuts.SelectShortcut(2) == null,
             "All absent fixed sources remain absent while other buffers are active");
         CheckPositions();
+        CheckHistoryPositions();
         CheckSelectionEvents();
         CheckSelectiveReading();
         CheckSourceDiscovery();
@@ -178,7 +180,7 @@ internal static class Program
         string enemy = "enemy1";
         bool aura = false;
         string hp = "450 HP";
-        review.Register(() => new[] { new ReviewBuffer(enemy, enemy, () => new[] { enemy, hp, "Attack" }) },
+        review.Register(() => new[] { new ReviewBuffer(enemy, enemy, () => new[] { hp, "Attack" }) },
             2, BufferSlot.Scanner);
         review.Register(() => aura ? new[] { new ReviewBuffer("aura", "Aura", () => new[] { "Circle", "3 damage" }) }
             : Array.Empty<ReviewBuffer>(), 3, BufferSlot.NavigationCursor);
@@ -191,17 +193,17 @@ internal static class Program
         hp = "400 HP";
         Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "Selected contents remain live without a selection event");
         review.AutoSelect("aura"); // The player intentionally uses the cursor.
-        Check(review.Run(BufferCommand.NextLine).Text == "3 damage", "Intentional navigation selects cursor content");
+        Check(review.Run(BufferCommand.NextLine).Text == "Circle", "Intentional navigation reads first cursor entry");
         review.AutoSelect(enemy);
-        Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "Returning to the same enemy restores its line");
+        Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "Returning to the same enemy resets to health");
         enemy = "enemy2";
         review.AutoSelect(enemy);
-        Check(review.Run(BufferCommand.CurrentLine).Text == "enemy2", "A new scanner subject starts at its first line");
+        Check(review.Run(BufferCommand.CurrentLine).Text == "400 HP", "A new scanner subject starts at its first line");
         review.SelectShortcut(2);
-        Check(review.Run(BufferCommand.CurrentLine).Text == "3 damage", "Manual cursor selection restores its independent position");
+        Check(review.Run(BufferCommand.CurrentLine).Text == "Circle", "Manual cursor selection starts on its first entry");
         aura = false;
         read = review.Run(BufferCommand.NextLine);
-        Check(read.IncludeLabel && read.Label == "enemy2" && read.Text == "enemy2",
+        Check(read.IncludeLabel && read.Label == "enemy2" && read.Text == "400 HP",
             "A disappeared selection announces fallback without skipping its starting entry");
     }
 
@@ -262,24 +264,23 @@ internal static class Program
     private static void CheckSelectiveReading()
     {
         var reads = new int[4];
-        var keysRead = new int[4];
         var live = new[] { "Player", "Scanner", "Hazard", "Chat" };
         ReviewBuffer Buffer(int index) => new ReviewBuffer("selective:" + index, live[index], () =>
         {
             reads[index]++;
             return new[] { live[index], "Detail" };
-        }, getLineKeys: () => { keysRead[index]++; return new[] { "name", "detail" }; });
+        });
         var review = new BufferCollection();
         review.Register(() => new[] { Buffer(0) }, 6, BufferSlot.Player);
         review.Register(() => new[] { Buffer(1) }, 2, BufferSlot.Scanner);
         review.Register(() => new[] { Buffer(2) }, 4);
         review.Register(() => new[] { Buffer(3) }, 15, BufferSlot.Chat);
         review.AutoSelect();
-        Check(reads.SequenceEqual(new[] { 0, 1, 0, 0 }) && keysRead.SequenceEqual(reads),
+        Check(reads.SequenceEqual(new[] { 0, 1, 0, 0 }),
             "Automatic selection renders only its highest-priority available buffer");
-        Array.Clear(reads, 0, reads.Length); Array.Clear(keysRead, 0, keysRead.Length);
+        Array.Clear(reads, 0, reads.Length);
         review.SelectShortcut(0);
-        Check(reads.SequenceEqual(new[] { 1, 0, 0, 0 }) && keysRead.SequenceEqual(reads),
+        Check(reads.SequenceEqual(new[] { 1, 0, 0, 0 }),
             "A direct shortcut does not render unrelated world, hazard or history text");
         Array.Clear(reads, 0, reads.Length);
         live[0] = "Updated player";
@@ -321,6 +322,41 @@ internal static class Program
     }
 
     private static void CheckPositions()
+    {
+        var review = new BufferCollection();
+        var lines = new List<string> { "Health", "Attack", "Effect" };
+        review.Register(() => new[] { new ReviewBuffer("enemy", "Enemy", () => lines.ToArray()) }, 1, BufferSlot.Scanner);
+        review.Register(() => new[] { new ReviewBuffer("chat", "Chat", () => new[] { "Oldest", "Newest" }, defaultPosition: -1, rememberPosition: true) }, 2, BufferSlot.Chat);
+        foreach (var first in new[] { BufferCommand.NextLine, BufferCommand.PreviousLine })
+        {
+            review.AutoSelect("enemy");
+            var read = review.Run(first);
+            Check(read.Text == "Health" && !read.IncludeLabel, "Either first vertical gesture reads first entry after auto focus");
+            Check(review.Run(BufferCommand.NextLine).Text == "Attack", "Second vertical gesture advances");
+            review.AutoSelect("enemy");
+            Check(review.Run(first).Text == "Health", "Auto reselecting the same subject resets pending first entry");
+        }
+        review.AutoSelect("enemy");
+        Check(review.Run(BufferCommand.LastLine).Text == "Effect", "End works immediately after auto focus");
+        Check(review.Run(BufferCommand.PreviousLine).Text == "Attack", "End consumes automatic entry state");
+        review.AutoSelect("enemy");
+        Check(review.SelectShortcut(1).Text == "Health", "Manual shortcut replaces automatic entry state");
+        Check(review.Run(BufferCommand.NextLine).Text == "Attack", "Manual focus already selects first entry");
+        Check(review.SelectShortcut(1).Text == "Health", "Repeated manual selection resets first entry");
+        review.Run(BufferCommand.LastLine);
+        Check(review.Run(BufferCommand.Next).Text == "Newest", "Chat retains newest-entry default");
+        review.Run(BufferCommand.LastLine);
+        Check(review.Run(BufferCommand.Previous).Text == "Health", "Cycling back resets first entry");
+        Check(review.Run(BufferCommand.NextLine).Text == "Attack", "Cycle selection already selects first entry");
+        lines.RemoveAt(2); lines.RemoveAt(1);
+        Check(review.Run(BufferCommand.CurrentLine).Text == "Health", "Live shrink clamps current index");
+        review.AutoSelect("enemy");
+        Check(review.SelectShortcut(11) == null, "Unavailable manual selection preserves automatic state");
+        Check(review.Run(BufferCommand.NextLine).Text == "Health", "Failed shortcut leaves first entry pending");
+        review.Reset();
+        Check(review.Run(BufferCommand.NextLine).Text == "Health", "No selection enters first item without skipping");
+    }
+    private static void CheckHistoryPositions()
     {
         var review = new BufferCollection();
         var chat = new List<(string Key, string Text)> { ("a", "A"), ("b", "B"), ("c", "C") };
