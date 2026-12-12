@@ -104,8 +104,12 @@ internal static class Program
         Check(locale["tutorial.hazard.off"].Contains("{hazardToggle}"), "Disabled hazard audio explains how to turn it on");
         // Remappable keys must come from live bindings.
         foreach (var pair in locale)
-            Check(!Regex.IsMatch(pair.Value, @"\b(WASD|Backspace|Page ?Up|Page ?Down|Ctrl\+Space|Ctrl\+F\d|Shift\+[A-Z]\b|Alt\+[A-Z]\b)"),
+        {
+            // Appearance uses the shared slider's fixed page steps, not game actions.
+            string text = pair.Key == "tutorial.text.appearance" ? pair.Value.Replace("Page Up and Page Down", "") : pair.Value;
+            Check(!Regex.IsMatch(text, @"\b(WASD|Backspace|Page ?Up|Page ?Down|Ctrl\+Space|Ctrl\+F\d|Shift\+[A-Z]\b|Alt\+[A-Z]\b)"),
                 "No hard-coded remappable key: " + pair.Key);
+        }
         foreach (var pair in locale)
             Check(!Regex.IsMatch(pair.Value, "telegraph", RegexOptions.IgnoreCase), "Current terminology: " + pair.Key);
         foreach (var pair in all.Where(x => x.Key.StartsWith("tutorial.text.") || x.Key.StartsWith("tutorial.hazard.")

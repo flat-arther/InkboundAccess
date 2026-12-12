@@ -18,6 +18,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Revised the English tutorials for navigation, combat, equipment, appearance and quest tracking. Scanner tips now explain how Shift reverses quick review, and Multiplayer shows how to scan party members with Comma.
 - Changed Player Stats and Key bindings to open directly as trees and Audio glossary as a list. Ctrl+H now uses the same Key bindings title as Ctrl+M.
 - Changed how you open Help and Mod Settings. Ctrl+M replaces F11 and F12 with a menu that announces the mod name and version. It includes Settings, Help, Audio glossary, Key bindings and Discord. Key bindings lists commands for the original screen, just like Ctrl+H.
 - Changed automatic travel to reduce search work on distant routes and use clear corridors sooner.
