@@ -19,7 +19,7 @@ include those zones. Friendly auras and pending spawn markers are informational,
 
 ## Modes and controls
 
-F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
+Ctrl+M > Settings > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
 guidance dropdowns. Outside offers Directional pulse, Four tones and Off; inside offers
 Nearest clear point, Four-area sweep and Off. Nearest clear point is the fresh default.
 Saved Pulse selections retain Four-area sweep; legacy inside Four tones selections fall back to Nearest clear point.
@@ -30,8 +30,8 @@ directional guidance and inside-bed volumes are separate. Settings apply immedia
 existing saved range and volume preferences take precedence over new defaults.
 
 Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
-Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
-No new shortcut is introduced. The F12 Audio glossary previews the outside tones, the bed and
+Rebind through Ctrl+M > Settings > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
+No new shortcut is introduced. The Ctrl+M Audio glossary previews the outside tones, the bed and
 both pointer variants with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
@@ -121,7 +121,7 @@ it does not include direct attacks, team-wide effects, future status ticks or hy
 
 ## Transitions and suspension
 
-F12 > Audio cues > Hazard audio > Stacked hazard sounds is on by default. Each included hazard
+Ctrl+M > Settings > Audio cues > Hazard audio > Stacked hazard sounds is on by default. Each included hazard
 entered queues the existing `HazardEnter` sound; each hazard left queues `HazardLeave`. Sounds are
 centered and spaced at least 100 ms apart, waiting for the previous cue to finish (the original
 files last about 150 ms at base pitch). Pitch follows the overlap count after each note, rising two semitones per

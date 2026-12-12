@@ -75,7 +75,7 @@
     copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
     filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
     `EventTypes` supplies the shared category catalog. `EventDelivery` combines category and
-    participant output levels; `EventOutputControls` builds F12 delivery dropdowns. The Events
+    participant output levels; `EventOutputControls` builds mod settings delivery dropdowns. The Events
     panel uses independent checkboxes backed by session-only `EventViewFilters`. Log-only delivery
     does not enter automatic speech.
     `ChatNotices` routes native party level-ups, friendship increases, modifier activation and
@@ -98,12 +98,12 @@
     `TutorialExplanations` owns the once-only tutorials, their acknowledgements and pending queue.
     `Tutorials/TutorialCatalog` defines their current IDs and priority. `TutorialText` supplies
     all tutorial text with current bindings. `CombatTutorials` checks for standing in ground hazards and
-    ready critical charges. `HelpScreen` is F11 Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
+    ready critical charges. `HelpScreen` is Ctrl+M > Help, and `InputHelpScreen` handles Ctrl+H and Shift+F1,
     using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorials.md).
-    `ModSettingsScreen` supplies the global F12 panel: one tree of feature-owned config values and
-    a separate Tab sequence of glossary/reset actions. It also supplies gameplay chord capture.
+    `ModMenuScreen` opens the Ctrl+M list with Settings, Help, Audio glossary, Key bindings and Discord.
+    `ModSettingsScreen` builds the settings tree, reset action, audio previews and gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
     rewards requiring confirmation using shared dialogs; see [Notifications](notifications.md).
     `EquipmentHud` adds the binding/consumable/vestige/trinket tree alongside the gameplay View and owns
@@ -172,7 +172,7 @@
     actions, including F8 and desync reporting. See [Feedback](feedback.md).
     `ChatScreen` supplies the communication panel, native Local/Party sending, copied history,
     sender actions and six session history checkboxes. Its `ChatSettings` partial owns saved
-    history/speech levels exposed in F12, Announcements > Chat. `ChatPartyEvents` records copied
+    history/speech levels exposed in Ctrl+M > Settings, Announcements > Chat. `ChatPartyEvents` records copied
     roster changes and authoritative current-world party connection changes as mod-only System entries.
     Events settings appear
     alongside them under Announcements > Events. See [Chat](chat.md).

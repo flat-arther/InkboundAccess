@@ -63,13 +63,23 @@ public static class InkboundQuery
         string previousFocus = M.FocusedWidget.Id;
         try
         {
-            Invoke(typeof(ModInput), "InjectTransition", Key.F12, true);
-            Check(M.Get("modsettings") != null, "F12 opens on key-down before release");
-            Invoke(typeof(ModInput), "InjectTransition", Key.F12, false);
-            Tick();
+            TapChord(new InputBinding { Key = Key.M, Ctrl = true });
+            Check(M.FocusedWidget.Id == "modmenu:settings", "Ctrl+M opens on Settings");
+            Click("modmenu:glossary");
+            Check(M.ActiveRoot.Id == "modsettings:glossary:panel", "Glossary opens separately");
+            Check(Widget<ListWidget>("modsettings:glossary:list").Children.All(w => w.GetLabel().Length > 0 && w.GetDescription().Length > 0), "Glossary labels and explanations");
+            Tap(Key.Enter); Tap(Key.Escape);
+            Check(M.Get("modsettings:glossary:panel") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
+
+            Click("modmenu:bindings");
+            Check(M.ActiveRoot.Id == "inputhelp", "Key bindings opens input help");
+            Tap(Key.Escape);
+            Check(M.FocusedWidget.Id == previousFocus, "Input help returns to the original control");
+            TapChord(new InputBinding { Key = Key.M, Ctrl = true });
+            Click("modmenu:settings");
             var root = M.Get("modsettings");
             Check(root is Panel, "Settings panel");
-            Check(root.Children.Count == 4 && root.Children[0] is Tree, "One tree and three separate action buttons");
+            Check(root.Children.Count == 2 && root.Children[0] is Tree && string.IsNullOrEmpty(root.Children[0].GetLabel()), "Unlabelled tree and Reset");
             Check(M.Get("modsettings:tree:sonar") == null && M.Get("modsettings:tree:audio:sonar")?.Parent == M.Get("modsettings:tree:audio"), "Object sonar is inside Audio cues");
             Check(M.Get("modsettings:tree").Children.All(w => w.GetDescription().Length > 0), "Every top-level category has a description");
             Check(M.Get("modsettings:tree:audio").Children.OfType<TreeItem>().All(w => w.GetDescription().Length > 0), "Audio subcategories have descriptions");
@@ -104,8 +114,8 @@ public static class InkboundQuery
             Check(M.Get("modsettings:value:Events log:AutomaticSpeech") == null, "No redundant automatic-speech switch");
             int unmounts = 0;
             root.OnUnmounted.Subscribe(e => unmounts++);
-            Tap(Key.F12);
-            Check(M.Get("modsettings") == root, "F12 must not duplicate the panel");
+            TapChord(new InputBinding { Key = Key.M, Ctrl = true });
+            Check(M.Get("modsettings") == root, "Ctrl+M must not duplicate the panel");
             Check(M.FocusedWidget.Id == "modsettings:tree:audio", "Initial focus on first category");
             Tap(Key.RightArrow); Tap(Key.RightArrow);
             Check(M.FocusedWidget is Slider, "Tree enters real slider");
@@ -113,21 +123,14 @@ public static class InkboundQuery
             var originalMaster = master.GetRawValue();
             master.SetValue(originalMaster == 100 ? 99 : originalMaster + 1);
             Check(Math.Abs(config[new ConfigDefinition("Mod audio", "MasterVolume")].BoxedValue is float n ? n * 100 - master.GetRawValue() : 999) < .01, "Slider persists same setting");
-            Tap(Key.Tab); Check(M.FocusedWidget.Id == "modsettings:glossary", "Tab leaves tree for glossary");
             Tap(Key.Tab); Check(M.FocusedWidget.Id == "modsettings:reset", "Tab to Reset");
             Check(M.Get("modsettings:close") == null, "No redundant Close control");
             Click("modsettings:reset");
             Check(M.ActiveRoot.Id == "modsettings:dialog", "Reset requires confirmation");
-            Check(M.ActiveRoot.GetLabel() == "Reset mod settings" && M.Get("modsettings:dialog:explanation").GetLabel().Contains("Controls category"), "Reset title and explanation are separate");
+            Check(M.ActiveRoot.GetLabel() == "Reset mod settings" && M.Get("modsettings:dialog:explanation").GetLabel().Contains("Keyboard bindings are kept"), "Reset title and explanation are separate");
             Tap(Key.Escape);
             Check(M.FocusedWidget.Id == "modsettings:reset" && Math.Abs(master.GetRawValue() - originalMaster) > .5, "Cancel preserves settings and focus");
             master.SetValue(originalMaster);
-            Click("modsettings:glossary");
-            Check(M.ActiveRoot.Id == "modsettings:glossary:panel", "Glossary opens separately");
-            Check(Widget<ListWidget>("modsettings:glossary:list").Children.All(w => w.GetLabel().Length > 0 && w.GetDescription().Length > 0), "Glossary labels and explanations");
-            Tap(Key.Enter); Tap(Key.Escape);
-            Check(M.Get("modsettings:glossary:panel") == null && M.FocusedWidget.Id == "modsettings:glossary", "Glossary closes and returns focus");
-
             var speechGroup = Widget<TreeItem>("modsettings:tree:speech");
             speechGroup.Expand(silent: true);
             Focus("modsettings:speech:output");
@@ -182,9 +185,9 @@ public static class InkboundQuery
             bindingGroup.Expand(silent: true);
             Click(bindingGroup.Id + ":change");
             Check(M.ActiveRoot.Id == "modsettings:capture", "Binding capture");
-            Tap(Key.F12);
+            TapChord(new InputBinding { Key = Key.M, Ctrl = true });
             Check(M.ActiveRoot.Id == "modsettings:capture" && M.FocusedWidget.GetDescription().Contains("reserved"), "Reserved global chord stays in capture");
-            var conflict = ModInput.GetGameBindings().First(b => b.Id != definition.Id && b.Key != Key.Escape && b.Key != Key.F12);
+            var conflict = ModInput.GetGameBindings().First(b => b.Id != definition.Id && b.Key != Key.Escape);
             TapChord(conflict);
             Check(M.ActiveRoot.Id == "modsettings:capture" && M.FocusedWidget.GetDescription().Contains("Already bound"), "Conflicting chord rejected");
             Tap(Key.Escape); Check(M.FocusedWidget.Id == bindingGroup.Id + ":change", "Cancel binding capture");
@@ -216,13 +219,15 @@ public static class InkboundQuery
             Check(Math.Abs(master.GetRawValue() - 100) < .01, "Confirmed reset applies defaults");
             Check(File.ReadAllText(path) == beforeResetBindings, "Settings reset keeps keyboard bindings");
             Check(M.FocusedWidget.Id == "modsettings:reset", "Confirmed reset returns to its button");
-            Click("modsettings:glossary");
-            string glossaryFocus = M.FocusedWidget.Id;
+            Click("modsettings:reset");
+            string dialogFocus = M.FocusedWidget.Id;
             Speech.GetField("_availabilityDirty", Static).SetValue(null, 1);
             Invoke(Speech, "Tick"); Tick();
-            Check(M.FocusedWidget.Id == glossaryFocus && M.ActiveRoot.Id == "modsettings:glossary:panel", "Background speech refresh never steals modal focus");
+            Check(M.FocusedWidget.Id == dialogFocus && M.ActiveRoot.Id == "modsettings:dialog", "Background speech refresh never steals modal focus");
             Tap(Key.Escape);
             Check(M.Get("modsettings") == root && unmounts == 0, "Changes never remount panel");
+            Tap(Key.Escape);
+            Check(M.FocusedWidget.Id == "modmenu:settings", "Return to Settings");
             Tap(Key.Escape);
             Check(M.Get("modsettings") == null && M.FocusedWidget.Id == previousFocus, "Close restores previous screen focus");
             return new Dictionary<string, object> { ["checks"] = Checks, ["sapi"] = sapi, ["result"] = "PASS" };
@@ -233,6 +238,8 @@ public static class InkboundQuery
             Invoke(Speech, "SetOutput", originalOutput);
             Invoke(Speech, "ApplyParameters");
             if (M.Get("modsettings") != null) Invoke(Settings, "Close");
+            Invoke(Settings, "CloseGlossary");
+            if (M.Get("modmenu") != null) M.Remove("modmenu", destroy: true);
             if (bindings == null) { if (File.Exists(path)) File.Delete(path); }
             else File.WriteAllText(path, bindings);
             ModInput.LoadGameBindings();

@@ -45,8 +45,8 @@ public static class InkboundQuery
         Panel fixture = null; Slider master = null; double originalMaster = 0;
         try
         {
-            Send(Key.F12); var root = M.Get("modsettings"); var tree = (Tree)M.Get("modsettings:tree");
-            Check(root != null && tree != null, "Real F12 settings mounted");
+            Settings.GetMethod("Open", Static).Invoke(null, null); Frame(); var root = M.Get("modsettings"); var tree = (Tree)M.Get("modsettings:tree");
+            Check(root != null && tree != null, "Real mod settings mounted");
             int unmounts = 0; root.OnUnmounted.Subscribe(e => unmounts++);
             Focus(tree.Children.First()); Type("obj son");
             Check(M.FocusedWidget.Id == "modsettings:tree:audio:sonar", "Abbreviated multi-word search selects real Object sonar category");

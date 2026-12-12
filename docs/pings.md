@@ -55,7 +55,7 @@ pinged in the world. Other object pings expose their copied scanner details.
 Native object/item pings retain their copied custom review buffers. Description expansion
 affects accessible history and announcements; native multiplayer payloads remain unchanged.
 
-Pings obey F12 > Announcements > Chat > Pings (Disabled, History only, History and speech).
+Pings obey Ctrl+M > Settings > Announcements > Chat > Pings (Disabled, History only, History and speech).
 The native local-input echo records immediately; its authoritative replay does not add another
 entry. Remote delivery accepts party members. Native text-only ping entries are excluded from the
 accessible history to avoid duplicating these richer entries; native visual chat remains unchanged.

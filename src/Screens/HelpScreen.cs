@@ -13,10 +13,10 @@ using InputBinding = InkboundAccess.Input.InputBinding;
 
 namespace InkboundAccess.Screens
 {
-    // F11 or the Help button in Mod Settings. Reading a tutorial here doesn't mark it as read.
+    // Reading a tutorial here doesn't mark it as read.
     internal static class HelpScreen
     {
-        private static readonly string[] FixedKeys = { "Help.Open", "InputHelp.List", "InputHelp.Focus" };
+        private static readonly string[] FixedKeys = { "ModMenu.Open", "InputHelp.List", "InputHelp.Focus" };
         private static Panel _root;
         private static Widget _owner;
         private static string _lastTopicId;
@@ -25,12 +25,6 @@ namespace InkboundAccess.Screens
         internal static void Initialize()
         {
             var manager = UIManager.Instance;
-            manager.BindGesture(new InputBinding
-            {
-                Id = "Help.Open", Key = Key.F11, Phase = InputPhase.Press, AllowRepeat = false,
-                Description = "help.open",
-                Action = e => { e.Prevent(); if (_root != null && manager.ActiveRoot == _root) Close(); else Open(); },
-            });
             InputHelpScreen.Initialize();
             manager.OnQueueChanged.Subscribe(e => { if (_root != null) ScreenLifecycle.Schedule(CloseOrphan); });
             manager.OnFocusChanged.Subscribe(e =>

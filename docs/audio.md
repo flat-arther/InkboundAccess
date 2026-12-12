@@ -9,7 +9,7 @@ two cursor object-boundary cues, three binding-range cues, twelve object/sonar c
 two paper-and-ink chat cues, and `ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
 played at -9 dB. `UIManager` plays it for every container navigation wrap
 (menus, lists, tab strips, tables and type-to-find results); the scanner plays it when item,
-category, subcategory or direct-review cycling wraps. The F12 glossary describes their actual
+category, subcategory or direct-review cycling wraps. The Ctrl+M audio glossary describes their actual
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
 also removes the retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
@@ -25,7 +25,7 @@ The paper layer uses quiet, darker filtered noise with slow swells to keep it be
 Player chat, including your own native send echo and shared focus/buffer text, plays the matching channel cue.
 NPC, system, ping and gameplay messages do not.
 Both cues use the shared `ui` tag; deployment removes their former `chat/` copies.
-F12 > Audio cues > Chat provides independent Local and Party volume sliders with previews;
+Ctrl+M > Settings > Audio cues > Chat provides independent Local and Party volume sliders with previews;
 zero mutes a cue. Chat speech/history preferences
 are independent, and master mod audio volume still applies.
 Inside guidance uses directional exit pulses.

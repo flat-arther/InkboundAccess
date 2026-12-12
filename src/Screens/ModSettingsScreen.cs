@@ -45,9 +45,7 @@ namespace InkboundAccess.Screens
                 new ConfigDescription("Master volume of mod audio cues, independent of game audio and speech.", new AcceptableValueRange<float>(0, 1)));
             ApplyMaster();
             _master.SettingChanged += (s, e) => ApplyMaster();
-            UIManager.Instance.BindGesture(new InputBinding { Id = "ModSettings.Open", Key = Key.F12, Phase = InputPhase.Press,
-                Description = "modsettings.open", AllowRepeat = false,
-                Action = e => { e.Prevent(); Open(); } });
+            ModMenuScreen.Initialize();
             HelpScreen.Initialize();
         }
 
@@ -63,7 +61,7 @@ namespace InkboundAccess.Screens
             _owner = HelpOverlay.Owner(manager);
             _root = new Panel("modsettings") { Label = L("title"), TrapInput = true,
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
-            _tree = _root.Add(new Tree("modsettings:tree") { Label = L("title"), ConsumeNavigationAtBoundary = true });
+            _tree = _root.Add(new Tree("modsettings:tree") { ConsumeNavigationAtBoundary = true });
             Exposed.Clear();
             var audio = Group(_tree, "audio");
             AddEntry(audio, _master);
@@ -83,9 +81,6 @@ namespace InkboundAccess.Screens
             Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
             ScreenReader.SettingsChanged += speechChanged;
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
-            // Each button is a Tab stop. This row can grow without changing tree navigation.
-            _root.Add(new Button("modsettings:glossary", OpenGlossary) { Label = L("glossary") });
-            _root.Add(new Button("modsettings:help", HelpScreen.Open) { Label = new Dynamic<string>(() => Loc.T("help.title")) });
             _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", "reset_confirm", Reset)) { Label = L("reset") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
@@ -319,9 +314,8 @@ namespace InkboundAccess.Screens
             SoundPreview.Stop();
             manager.Batch(() =>
             {
-                if (_glossary?.Manager == manager) manager.Remove(_glossary.Id, destroy: true, announce: false);
                 if (_transient?.Manager == manager) manager.Remove(_transient.Id, destroy: true, announce: false);
-                _glossary = null; _transient = null;
+                _transient = null;
                 manager.Remove(_root.Id, destroy: true);
             });
             _root = null; _tree = null; _speech = null; _output = null; _owner = null;
@@ -370,16 +364,16 @@ namespace InkboundAccess.Screens
         private static void Preview(string cue, float volume)
         {
             if (cue == "silent") SoundPreview.Stop();
-            else SoundPreview.Play(.65f, () => _root?.Manager != null
-                && (UIManager.Instance.ActiveRoot == _root || _glossary?.Manager != null),
+            else SoundPreview.Play(.65f, () => UIManager.Instance.ActiveRoot is Widget active
+                && (active == _root || active == _glossary),
                 new PreviewTone { Cue = cue, Volume = volume });
         }
 
-        private static void OpenGlossary()
+        internal static void OpenGlossary()
         {
             if (_glossary?.Manager != null) return;
             var manager = UIManager.Instance;
-            _glossary = new Panel("modsettings:glossary:panel") { Label = L("glossary"), Layer = _root.GetLayer() + 1, TrapInput = true };
+            _glossary = new Panel("modsettings:glossary:panel") { Label = L("glossary"), Layer = manager.ActiveRoot.GetLayer() + 1, TrapInput = true };
             var sounds = _glossary.Add(new ListWidget("modsettings:glossary:list") { Label = L("glossary"), ConsumeNavigationAtBoundary = true });
             foreach (var sound in AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First()))
             {
@@ -387,14 +381,17 @@ namespace InkboundAccess.Screens
                 sounds.Add(new Button("modsettings:glossary:" + sound.Id, () => Preview(cue.Id, 1)) {
                     Label = new Dynamic<string>(() => Loc.T(cue.Name)), Description = new Dynamic<string>(() => Loc.T(cue.Description)) });
             }
-            void Dismiss()
-            {
-                SoundPreview.Stop();
-                manager.Batch(() => { manager.Remove(_glossary.Id, destroy: true); _glossary = null; });
-            }
+            _glossary.Own(SoundPreview.Stop);
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
-                Description = "modsettings.close", Action = e => { e.Prevent(); Dismiss(); } });
+                Description = "modmenu.close_glossary", Action = e => { e.Prevent(); CloseGlossary(); } });
             manager.Add(_glossary, focusTarget: sounds);
+        }
+
+        internal static void CloseGlossary()
+        {
+            if (_glossary == null) return;
+            _glossary.Manager?.Remove(_glossary.Id, destroy: true);
+            _glossary = null;
         }
 
         private static void BuildControls(Container parent)

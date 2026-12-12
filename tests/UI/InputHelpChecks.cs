@@ -412,10 +412,26 @@ public static class InputHelpChecks
         var manager = new UIManager();
         var screen = Mod.GetType("InkboundAccess.Screens.HelpScreen");
         Call(screen, "Initialize");
+        Call(Mod.GetType("InkboundAccess.Screens.ModMenuScreen"), "Initialize");
         var owner = new Panel("reader-owner");
         var underlying = owner.Add(new Button("reader-owner:button"));
         manager.Add(owner, announce: false);
         Press(manager, Key.F11);
+        Press(manager, Key.F12);
+        Check(manager.FocusedWidget == underlying, "Former shortcuts leave focus alone");
+        Press(manager, Key.M, ctrl: true);
+        var menu = manager.Get("modmenu");
+        Check(menu is ListWidget && menu.GetLabel() == Plugin.Name + " " + Plugin.Version
+            && menu.Children.All(w => w is Button && w.GetLabel().Length > 0)
+            && menu.Children.Select(w => w.Id).SequenceEqual(new[] { "modmenu:settings", "modmenu:help",
+                "modmenu:glossary", "modmenu:bindings", "modmenu:discord" }), "Versioned menu and five actions");
+        Check(manager.FocusedWidget == menu.Children[0], "Settings first");
+        Press(manager, Key.M, ctrl: true);
+        Check(manager.ActiveRoot == menu, "No duplicate menu");
+        Press(manager, Key.DownArrow);
+        var helpButton = menu.Children[1];
+        Check(manager.FocusedWidget == helpButton, "Down reaches Help");
+        Press(manager, Key.Enter);
         var welcome = manager.Get("help:tutorial:welcome");
         var topics = (Tree)manager.Get("help:tree");
         var body = (EditBox)manager.Get("help:body");
@@ -513,19 +529,37 @@ public static class InputHelpChecks
         var lastArticleId = manager.FocusedWidget.Id;
         Press(manager, Key.Tab);
         Press(manager, Key.Escape);
-        Check(manager.Get("help") == null && manager.FocusedWidget == underlying, "Escape closes Help from the reader and restores focus");
-        Press(manager, Key.F11);
+        Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Escape closes Help from the reader and restores focus");
+        Press(manager, Key.Enter);
         Check(manager.FocusedWidget.Id == lastArticleId && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
             "Reopening Help goes directly to the last article after closing it from the reader");
         Focus(manager, manager.Get("help:tutorial:Walk"));
         Focus(manager, manager.Get("help:tutorials"));
-        Press(manager, Key.F11);
-        Press(manager, Key.F11);
+        Press(manager, Key.Escape);
+        Press(manager, Key.Enter);
         Check(manager.FocusedWidget.Id == "help:tutorial:Walk" && ((TreeItem)manager.Get("help:tutorials")).Expanded
             && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
             "The last topic survives visiting a category and reopening expands both tutorial ancestors");
-        Press(manager, Key.F11);
-        Check(manager.Get("help") == null && manager.FocusedWidget == underlying, "F11 also closes Help and restores focus");
+        Press(manager, Key.Escape);
+        Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Help returns to its button");
+        Press(manager, Key.DownArrow);
+        Press(manager, Key.Enter);
+        Check(manager.ActiveRoot.Id == "modsettings:glossary:panel", "Glossary opens without settings");
+        Press(manager, Key.Escape);
+        Check(manager.FocusedWidget == menu.Children[2], "Glossary returns to its button");
+        Press(manager, Key.Escape);
+        Check(manager.FocusedWidget == underlying, "Menu restores previous focus");
+        int runs = 0;
+        underlying.Bind(new InputBinding { Id = "ContextCheck", Key = Key.F9, Description = "Context command",
+            Action = e => { e.Prevent(); runs++; } });
+        Press(manager, Key.M, ctrl: true);
+        Focus(manager, manager.Get("modmenu:bindings"));
+        Press(manager, Key.Enter);
+        Check(manager.ActiveRoot == ListRoot(manager) && manager.Get("modmenu") == null
+            && manager.Get("modsettings") == null, "Key bindings opens input help for the original screen");
+        Row(manager, "Context command");
+        Press(manager, Key.Enter);
+        Check(runs == 1 && manager.FocusedWidget == underlying, "Menu input help runs the original control's command");
         manager.Remove(owner.Id, destroy: true, announce: false);
     }
 
@@ -547,11 +581,11 @@ public static class InputHelpChecks
             Check(Loc.Has("action.table." + id), "Table action has a name: " + id);
 
         var manager = new UIManager();
-        manager.BindGesture(new InputBinding { Id = "Help.Open", Key = Key.F11, Description = "help.open", Action = e => { } });
+        Call(Mod.GetType("InkboundAccess.Screens.ModMenuScreen"), "Initialize");
         var screen = Mod.GetType("InkboundAccess.Screens.HelpScreen");
-        ModInput.RegisterGameAction(new InputBinding { Id = "ConflictCheck", Key = Key.F10, AlternateKey = Key.F11, Description = "stats.open", Action = e => { } });
+        ModInput.RegisterGameAction(new InputBinding { Id = "ConflictCheck", Key = Key.M, Ctrl = true, Description = "stats.open", Action = e => { } });
         string conflict = (string)Call(screen, "Conflicts", manager);
-        Check(conflict.Contains("F11") && conflict.Contains(Loc.T("help.open")) && conflict.Contains(Loc.T("stats.open")),
+        Check(conflict.Contains("Control+M") && conflict.Contains(Loc.T("modmenu.open")) && conflict.Contains(Loc.T("stats.open")),
             "A conflict in either slot names the key, its new use and the action: " + conflict);
         ModInput.UnregisterGameAction("ConflictCheck");
         Check(string.IsNullOrEmpty((string)Call(screen, "Conflicts", manager)), "Nothing is reported without a conflict");

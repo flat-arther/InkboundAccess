@@ -25,7 +25,7 @@ public static class InkboundQuery
         const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
         var close = settings.GetMethod("Close", flags);
-        var inject = typeof(ModInput).GetMethod("InjectTransition", flags);
+        var open = settings.GetMethod("Open", flags);
         var manager = UIManager.Instance;
         if (!(bool)typeof(Plugin).Assembly.GetType("InkboundAccess.Diagnostics.DebugTestMute").GetField("Muted", flags).GetValue(null))
             throw new Exception("Use a muted development session");
@@ -51,12 +51,11 @@ public static class InkboundQuery
                 Times.Clear(); Counts.Clear();
                 manager.BeginTick();
                 var watch = Stopwatch.StartNew();
-                inject.Invoke(null, new object[] { Key.F12, true });
+                open.Invoke(null, null);
                 double dispatch = watch.Elapsed.TotalMilliseconds;
                 bool mounted = manager.Get("modsettings") != null;
                 manager.EndTick();
                 double settled = watch.Elapsed.TotalMilliseconds;
-                inject.Invoke(null, new object[] { Key.F12, false });
                 samples.Add(new Dictionary<string, object> { ["profiled"] = i >= 4, ["dispatchMs"] = dispatch, ["settledMs"] = settled, ["mounted"] = mounted,
                     ["times"] = new Dictionary<string, double>(Times), ["counts"] = new Dictionary<string, int>(Counts) });
                 close.Invoke(null, null); manager.BeginTick(); manager.EndTick();

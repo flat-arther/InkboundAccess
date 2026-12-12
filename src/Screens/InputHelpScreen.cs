@@ -42,6 +42,13 @@ namespace InkboundAccess.Screens
         {
             var manager = UIManager.Instance;
             if (_root != null && manager.ActiveRoot == _root) { Close(); return; }
+            Show();
+        }
+
+        internal static void Show()
+        {
+            var manager = UIManager.Instance;
+            if (_root != null && manager.ActiveRoot == _root) { manager.Refocus(); return; }
             // The list describes one moment, so a covered list is replaced.
             manager.Batch(() => { Close(); Open(manager); });
         }

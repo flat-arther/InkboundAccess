@@ -24,7 +24,7 @@ future activations are not inferred. Harmful zones precede helpful ones.
 Bearings increase clockwise from north 0 degrees; circles, rings and auras omit them. Spawn
 markers have footprint details but no affected-unit claim. No coverage says No active zones.
 This explicit read does not move the cursor or consume automatic transitions. While aiming,
-the same action retains the binding preview. Rebind it through F12 > Controls.
+the same action retains the binding preview. Rebind it through Ctrl+M > Settings > Controls.
 
 The prologue's first fight explains Movement and its anchor right after the introduction to
 combat. It doesn't restrict movement or require a movement exercise. See [Tutorials](tutorials.md).
@@ -52,7 +52,7 @@ Regular arrow movement stops at native navigation walls and floor edges, in both
 mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
 Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
-F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
 Shift+P switches between grid and polar aiming without moving the cursor. Grid is the default;
 the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
@@ -64,7 +64,7 @@ polar arrow repeats steps after the normal half-second input delay, at most once
 per direction.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
 origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
-active binding's range by default. F12 > Navigation > Binding range lock, saved as
+active binding's range by default. Ctrl+M > Settings > Navigation > Binding range lock, saved as
 `Navigation.BindingRangeLock`, is off by default; enabling it clamps grid and polar arrows to
 the active range, including minimum placement distance where applicable. While aiming,
 crossing the binding's area edge plays InBinding/OutOfBinding, and the next position readout says
@@ -115,7 +115,7 @@ intent outside aiming. It does not expand information. Z reads hazards or the zo
 Regular movement and polling announce changes only.
 
 K and automatic cursor distance/direction readouts use the character as origin outside aiming.
-F12 > Navigation > Use casting point for cursor distance is on by default
+Ctrl+M > Settings > Navigation > Use casting point for cursor distance is on by default
 (`Navigation.UseCastingOriginForCursorDistance`): while aiming, these readouts use the current
 native casting point, including the Shardglobe. Turning it off measures from the character instead.
 A missing casting point falls back to the character. This preference controls readouts; polar
@@ -191,7 +191,7 @@ entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor ou
 active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
 world client and does not edit position or refund committed movement itself.
 
-The camera starts by following the character. F12 > Navigation > Follow cursor while aiming is off
+The camera starts by following the character. Ctrl+M > Settings > Navigation > Follow cursor while aiming is off
 by default (`Navigation.FollowCursorWhileAiming`). When enabled and aiming, the camera automatically follows
 the cursor; completing or canceling the aim restores the previous follow choice. Shift+C overrides
 follow for the current aim without changing that previous choice. Turning the setting off leaves

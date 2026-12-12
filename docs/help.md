@@ -2,20 +2,24 @@
 
 | Key | Action |
 | --- | --- |
-| F11 | Open Help, or close it when it's the active screen |
+| Ctrl+M | Open the accessibility menu, then choose Help for topics and tutorials |
 | Ctrl+H | List the input bindings you can use now, or close the list when it's the active screen |
 | Shift+F1 | Read the focused control's input bindings |
 
-These keys work everywhere, including dialogs and text fields, except while F12 is capturing a new
-key. They are fixed, like F12, and can't be assigned to actions.
+These keys work everywhere, including dialogs and text fields, except while Settings > Controls is capturing a new
+key. They are fixed and can't be assigned to actions.
 
 Opening and browsing Help or the input binding list doesn't move the character or cancel aiming. Unfinished text, open
 dropdowns and searches are kept. Opening either one stops held walking and cursor keys and automatic
 travel. It also clears a harm warning, so the player must confirm again.
 
+Choose **Key bindings** in the Ctrl+M menu to open the same input help as Ctrl+H.
+The menu closes first so the list reflects the original screen and focused control.
+To change a shortcut, use Ctrl+M > Settings > Controls.
+
 ## Help
 
-Help is also available from the Help button in [Mod Settings](mod-settings.md). Its categories are
+Choose Help from the [accessibility menu](mod-settings.md). Its categories are
 **Interface and settings**, **World navigation**, **Combat**, **Audio**, **Runs and equipment**,
 **Multiplayer**, and **Tutorials**. The categories start collapsed the first time you open Help.
 Reopening Help during the same game session focuses the last topic you visited and opens its branch.
@@ -40,7 +44,7 @@ Events or repeat it with the tracked-quests binding (O by default).
 | Text field | Tab | Go to the sound previews when available, otherwise return to the topics |
 | Sound previews | Up/Down, then Enter or Space | Choose and play a sound |
 | Sound previews | Shift+Tab | Return to the text at the same reading position |
-| Help | Escape or F11 | Close Help (Escape first clears a topic search) |
+| Help | Escape | Close Help (Escape first clears a topic search) |
 
 Typing in the topic tree searches category and topic titles. The text field and any sound previews follow the
 last topic you focused. A different topic starts the text at the top and supplies its own sounds.
@@ -85,7 +89,7 @@ when none of these has any.
 ## Implementation
 
 - `UI/InputHelp.cs` collects input bindings in `UIManager.Dispatch` order without running them.
-- `Screens/InputHelpScreen.cs` handles Ctrl+H and Shift+F1. `Screens/HelpScreen.cs` is F11 Help and
+- `Screens/InputHelpScreen.cs` handles Ctrl+H and Shift+F1. `Screens/HelpScreen.cs` is Ctrl+M > Help and
   checks for key conflicts. `Screens/HelpOverlay.cs` has their shared layer and owner rules.
 - `Screens/HelpGuide.cs` supplies the reference categories and topics. Help uses one read-only `EditBox`, with a
   separate list for topic sound previews. Changing topics updates the field and

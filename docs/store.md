@@ -75,7 +75,7 @@ checkbox callback.
 | Escape in confirmation | Cancel and restore the store selection |
 | Escape in the store, or Close | Close the preview and store through native handlers |
 
-Object sonar modes are configured through F12; its former Ctrl+F4 toggle is retired.
+Object sonar modes are configured through Ctrl+M > Settings; its former Ctrl+F4 toggle is retired.
 Roots, filters, set branches and surviving item/content rows remain mounted. Reconciliation uses
 stable set/item GUID paths and scoped silent focus restoration, preserving surviving expansion,
 selection and modal focus. Balance/ownership updates refresh labels and availability in place.

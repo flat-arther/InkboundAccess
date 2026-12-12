@@ -4,10 +4,10 @@ During combat, the scanner and navigation cursor only report objects whose world
 inside or on the current combat fence. Exploration objects become available again when combat ends.
 
 Scanner distances, compass directions, nearest-first ordering and "here" checks use the character
-as their origin by default, independently of camera follow. F12 > Navigation > Use cursor for scanner
+as their origin by default, independently of camera follow. Ctrl+M > Settings > Navigation > Use cursor for scanner
 distance switches the origin to the navigation cursor. Zone boundary destinations use the selected
 origin too. K reads the cursor's distance/direction from the character, or from the current
-casting point while aiming when F12 > Navigation > Use casting point for cursor distance is enabled
+casting point while aiming when Ctrl+M > Settings > Navigation > Use casting point for cursor distance is enabled
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
 
@@ -15,9 +15,9 @@ End or apostrophe (`'`) reads the selected scanner item's distance and direction
 configured origin. Shift+End or Shift+apostrophe reads it from the other origin: your character
 when cursor distances are enabled, or the cursor when they are disabled. This does not change
 the setting, selection or cursor position. Footprint coverage and zone boundary destinations
-are recalculated from the readout's origin. Both actions can be rebound under F12 > Controls.
+are recalculated from the readout's origin. Both actions can be rebound under Ctrl+M > Settings > Controls.
 
-F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 Page-key item, category and subcategory browsing and quick review keys place the navigation cursor
 on the selected object or zone, using the same placement and inspection as Home. While aiming,
 selected units receive aim tracking. Empty groups leave the navigation cursor in place.
@@ -129,7 +129,7 @@ tracking. Browsing another object replaces the target. Tracking uses the extra t
 looping is on, or the category sound when looping is off, with distance-responsive timing. With
 tracking and looping off, the focus-cue preference controls a single category sound. The initial
 focus sound also serves as the first tracking pulse; it is not played twice. There are no separate
-tracking keys. F12 > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
+tracking keys. Ctrl+M > Settings > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
 profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
@@ -196,7 +196,7 @@ baseline; regular movement and polling announce changes only. K repeats position
 | X | `ScannerDescribeTarget` | Describe how the selected object looks |
 | Ctrl+K | `ScannerPosition` | Read character position relative to the area's coordinate origin |
 
-Rebind either slot immediately in F12, Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`
+Rebind either slot immediately in Ctrl+M > Settings > Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`
 and restart. Existing `ScannerJumpToTarget` overrides migrate to Binding 2, preserving old Slash remaps.
 For example: `{"GameActions":{"ScannerNextItem":{"Key":"F6"}}}`.
 Bindings apply through Game View; menus with their own focus take precedence. Empty ordinary categories are skipped.
@@ -225,7 +225,7 @@ uses the same edge distance. The cursor, Home and walking still target an object
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-With F12 > Navigation > Relative coordinates at its Grid aiming only default, scanner positions use
+With Ctrl+M > Settings > Navigation > Relative coordinates at its Grid aiming only default, scanner positions use
 signed X, Y coordinates such as “-4, 5.3” while grid aiming, matching the cursor. Always also uses
 coordinates outside grid aiming. Coordinates are in meters, with up to one decimal place and zero
 spoken for either axis as needed (for example, “0, 5”). If both axes round to zero, the position

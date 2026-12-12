@@ -9,14 +9,15 @@ Player-facing changes to Inkbound Access are recorded here, following
 ### Added
 
 - Added Shift+F2 to read the current focus path, Shift+F3 to send the focused control's label, value and description to Party chat, and Shift+F4 to send the current review buffer entry. Sharing works from menus, including Logbook, Settings and Pause, while chat is connected.
-- Added distinct soft paper-and-ink sounds for Local and Party player messages, including your own, with separate volume sliders and previews in F12 under Audio cues > Chat. NPC, system, ping and gameplay messages do not play these sounds.
+- Added distinct soft paper-and-ink sounds for Local and Party player messages, including your own, with separate volume sliders and previews in Ctrl+M > Settings > Audio cues > Chat. NPC, system, ping and gameplay messages do not play these sounds.
 - Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
-- Added player reference articles to F11 Help, including an Audio category with playable wall tone, sonar, and hazard examples.
+- Added player reference articles to Help, including an Audio category with playable wall tone, sonar, and hazard examples.
 - Added undo, redo, cut, and Windows clipboard shortcuts to editable text fields. Ctrl+Up and Ctrl+Down move by paragraph in multiline fields.
 - Added Windows IME composition in editable fields and typeahead search. Committing a candidate applies the full text, and cancelling composition keeps any existing search.
 
 ### Changed
 
+- Changed how you open Help and Mod Settings. Ctrl+M replaces F11 and F12 with a menu that announces the mod name and version. It includes Settings, Help, Audio glossary, Key bindings and Discord. Key bindings lists commands for the original screen, just like Ctrl+H.
 - Changed automatic travel to reduce search work on distant routes and use clear corridors sooner.
 - Changed Daily Challenge Details to a review tree before Player count, with paired aspect/trinket loadouts, expandable passives and starter bindings, modifier details, and one Books entry containing the books and villain. General information and the XP/scoring notice share one entry.
 - Changed Dive Rank to a Current configuration tree before the Rank and Challenge dropdowns, with grouped modifiers and a combined challenge/rank/reward summary. Dropdown tooltips explain maximum rank, challenge rewards and party-leader restrictions; non-leaders can read the disabled controls.
@@ -31,7 +32,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed the Party tree so Run details appears first, before party members.
 - Changed review buffers to reset to the first entry when selected, except Chat and Events, which keep your place. After automatic selection, the first Alt+Up or Alt+Down reads the first entry; manual selection reads it immediately.
 - Changed background processing so menus, event logging and positional sounds require less work each frame.
-- Changed F11 Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
+- Changed Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ### Fixed
 

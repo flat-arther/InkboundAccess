@@ -423,9 +423,9 @@ public static class ChatChecks
             var settingsTree = new Tree("chat-test-settings");
             settingsScreen.GetMethod("BuildAnnouncements", Static).Invoke(null, new object[] { settingsTree });
             Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
-                && settingsTree.Children[1].Id.EndsWith(":chat"), "F12 groups Events before Chat");
+                && settingsTree.Children[1].Id.EndsWith(":chat"), "Mod Settings groups Events before Chat");
             var chatSettings = (Container)settingsTree.Children[1];
-            Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "F12 exposes six chat dropdowns");
+            Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "Mod Settings exposes six chat dropdowns");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
             var audioSettings = new Tree("chat-test-audio");
             foreach (var pair in loaded.Where(pair => pair.Key.Section == "Chat audio"))
@@ -447,7 +447,7 @@ public static class ChatChecks
             Check(input.Buffer == "Unsent draft" && root.Children[0] == input && root.Children[1] == channel, "History refresh recreated unrelated controls");
             shared.ValueSetter(Mode("HistoryOnly"));
             Check(!localFilter.ValueGetter() && (bool)Get("_dirty"), "Speech setting leaves history checkbox unchanged");
-            Check(!(bool)Call("Spoken", Category("Local")), "F12 changes speech independently");
+            Check(!(bool)Call("Spoken", Category("Local")), "Mod Settings changes speech independently");
             localFilter.ValueSetter(true);
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(history.Children.Count == 6 && manager.FocusedWidget == localFilter, "Re-enabling filter did not restore retained history");

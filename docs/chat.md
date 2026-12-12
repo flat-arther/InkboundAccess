@@ -2,7 +2,7 @@
 
 Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
 Party uses a page turn and two warm descending drops. Your own messages also play the cue,
-including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. F12 > Audio cues >
+including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. Ctrl+M > Settings > Audio cues >
 Chat has separate volume sliders with previews; zero mutes that channel's cue. Sounds are
 independent of chat history filters and speech output choices and follow master mod audio volume.
 
@@ -73,7 +73,7 @@ for J, Shift+J, Alt+J and the cross-screen Ctrl+Enter item control. Ping descrip
 of the message, so incoming speech and Chat buffer review include the item details.
 The panel's Filters list has one checkbox per category. These session-only choices show or
 hide retained history, survive closing/reopening Chat, and do not change automatic speech.
-Each category also has saved Disabled, History only and History and speech choices in F12 under
+Each category also has saved Disabled, History only and History and speech choices in Ctrl+M > Settings under
 Announcements > Chat. Disabled hides matching messages and suppresses incoming speech;
 History only keeps them for manual review; History and speech also announces new messages,
 including the local player's native send echo, without interruption. Voiced NPC conversation
@@ -131,7 +131,7 @@ Tick/shutdown run through `Core/Ticker.cs`; plugin startup order is unchanged.
 DLL, then runs `tests/UI/ChatChecks.cs` against that installed assembly without launching Unity.
 The managed checks exercise category exclusion (including the NPC/upgrade alias), opening chords,
 panel order, explicit-commit policy, draft retention on focus changes, actionable rows, bounded
-history, output levels and persistence, shared F12 settings/reset registration, independent history checkboxes,
+history, output levels and persistence, shared mod settings/reset registration, independent history checkboxes,
 filter reconciliation, surviving widgets, eviction fallback and modal focus protection. Notice
 checks cover Events categories/participants, nested identities, native wording, local level-up
 echo suppression and preservation of communication notices and player-authored text.

@@ -18,7 +18,7 @@ decisions: direct and area attacks, and ground hazards.
 - Teach walking first, using the target's updated position. Automatic travel is only an alternative.
 - Item and screen tutorials cover only input bindings players wouldn't guess. Ctrl+H lists the rest.
 - Rebindable keys come from current bindings. Only fixed keys, such as Tab, Alt+arrows,
-  Ctrl+L, Ctrl+H, Shift+F1, F11 and F12, are written directly.
+  Ctrl+L, Ctrl+H, Shift+F1 and Ctrl+M, are written directly.
 - Read the current code before changing a tutorial. Older tutorials, docs and locale keys may
   describe controls that have changed.
 
@@ -29,7 +29,7 @@ Tab stops, lists and trees, activation, and how to find commands, tutorials, and
 Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to
 the menu. The dismissal is saved once for the installation, across all characters.
 
-The welcome is the first entry under Tutorials in F11 Help. **Tabs** and **Tables** are
+The welcome is the first entry under Tutorials in Ctrl+M > Help. **Tabs** and **Tables** are
 available in Help under **Screens and items**.
 
 ## Guided prologue
@@ -127,7 +127,7 @@ then west. Each direction gets 0.8 seconds for wall tones and sizzles, or 0.5 se
 previews stop after 1.5 seconds.
 
 In tutorial dialogs, Up and Down reach these buttons like any other row. Enter or Space plays the
-sound without pressing Continue. In F11 Help, Tab from the topic text to Sound previews, use Up and
+sound without pressing Continue. In Ctrl+M > Help, Tab from the topic text to Sound previews, use Up and
 Down to choose a sound, and press Enter or Space to play it. Directional previews match the
 direction and pitch used in play. Sonar previews play in the center at normal pitch. Previews follow their volume settings but are never
 quieter than 20%, before the master volume. They play even if wall tones are off. A preview also stops
@@ -150,7 +150,7 @@ itself. For example, see the immediate activation warning in [Item swaps](item-s
 
 ## Reading tutorials again
 
-F11 opens [Help](help.md). The Tutorials branch lists every tutorial from the start. Focus one and
+Ctrl+M > Help opens [Help](help.md). The Tutorials branch lists every tutorial from the start. Focus one and
 press Enter or Tab to read its text. The welcome and any contextual tutorial still appear
 automatically at their usual times if you read them in Help.
 

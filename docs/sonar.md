@@ -1,7 +1,7 @@
 # Object sonar
 
 Object sonar has three independent behaviors: one-time scanner focus cues, looping nearby
-objects, and tracking of the scanner-focused object. Configure them in F12 > Audio cues > Object sonar.
+objects, and tracking of the scanner-focused object. Configure them in Ctrl+M > Settings > Audio cues > Object sonar.
 
 ## Controls and playback
 
@@ -60,7 +60,7 @@ Loop detection range does not limit scanner tracking or focus cues.
 
 All three behaviors off silences a category; Sound: Silent also silences it. Enemies appears
 only under Global and Inside combat. The retired Ctrl+F3/Ctrl+F4 sonar toggles remain inert;
-use F12 to configure tracking on scanner focus.
+use Ctrl+M > Settings to configure tracking on scanner focus.
 
 ## Categories and sounds
 

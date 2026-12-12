@@ -1,22 +1,31 @@
 # Mod settings
 
+Press **Ctrl+M** in menus or gameplay to open the accessibility menu. Its list announces the
+mod name and installed version. Up and Down browse the following buttons. Enter or Space activates
+one. Escape closes the menu or returns from Settings, Help or Audio glossary to its button.
+
+- **Settings** opens Mod Settings on Audio cues.
+- **[Help](help.md)** opens the topic reader and tutorials.
+- **Audio glossary** lists sounds to preview.
+- **Key bindings** closes the menu and opens [input help](help.md) for the original screen, just like Ctrl+H. To rebind keys, use Settings > Controls.
+- **Discord** opens [the community invite](https://discord.gg/3wrEKr75xA) in your browser.
+
+Ctrl+M acts on initial key-down and never duplicates the menu.
+
 Audio cues > Chat provides independent Local and Party player-message volumes, including
 your own messages. Adjusting a slider previews its paper-and-ink cue; zero mutes it. Reset
 settings restores both volumes to 100%. Master mod volume also applies. These volumes are
 independent of Announcements > Chat speech/history choices.
 
-F12 opens Mod Settings over the current accessible UI, in menus or gameplay. Pressing it again
-does not create another panel. F12 executes on initial key-down, without waiting for release.
 Binding and sonar category subtrees are assembled before attachment to avoid repeatedly validating
-the entire settings tree for each child control. `script/probes/MeasureModSettings.cs` measures injected F12 dispatch
+the entire settings tree for each child control. `script/probes/MeasureModSettings.cs` measures the Settings action
 through panel readiness in a muted dev session, with separate unprofiled and instrumented samples;
 it does not measure physical keyboard or screen-reader audio latency.
 Escape first clears an active search, then cancels an open dropdown or closes the panel and
 restores the previous focus. Settings do not dismiss native dialogs or bypass gameplay locks.
 
-The panel contains one treeview followed by three buttons: Audio glossary, [Help](help.md) and Reset settings.
-Tab/Shift+Tab move between the tree and these buttons. Additional actions can be added after the
-tree without changing its navigation. Categories begin collapsed. Up/Down browse visible rows;
+The panel contains one unlabeled tree and a Reset settings button. Tab and Shift+Tab move
+between them. Categories begin collapsed when entering through Settings. Up/Down browse visible rows;
 Right expands or enters a category, Left collapses or goes to its parent, and Enter toggles a
 category. Home/End move within the current level; Ctrl+Home/End move to the tree's endpoints.
 
@@ -168,7 +177,7 @@ implementation; native audio remains muted.
 
 ## UI settings
 
-F12 opens Mod Settings. Its UI category ports the applicable announcement and navigation preferences
+The Mod Settings panel’s UI category ports the applicable announcement and navigation preferences
 from the Civ accessibility template. All controls use the existing shared widget system and take
 effect immediately, including in already-mounted interfaces. All settings appear directly under UI;
 there are no separate Announcements or Navigation subcategories. Only Roles expands to further

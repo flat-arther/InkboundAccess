@@ -88,7 +88,7 @@ it, and it only shows where the moved totem's aura will sit. It reads as the tot
 shield.
 
 K and automatic cursor distance/direction readouts use the current casting point by default,
-including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
+including the Shardglobe. Ctrl+M > Settings > Navigation > Use casting point for cursor distance switches these
 measurements to the character when turned off. Polar controls and native cast validation still
 use the actual casting point. Scanner distances and directions use the character by default;
 Navigation > Use cursor for scanner distance switches them to the cursor.
@@ -103,7 +103,7 @@ Shift reduces polar steps to 5 degrees and 0.5 metres; Ctrl+Shift reduces them t
 and 0.1 metres (polar only). Grid steps are 0.5 metres,
 or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
 Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
-range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
+range by default. Ctrl+M > Settings > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
 default) restricts grid and polar arrow adjustments to the active binding's range, including
 minimum placement distance where applicable; native unlimited targeting remains unrestricted.
 Leaving the binding's area plays OutOfBinding and returning plays InBinding, measured from the
@@ -151,7 +151,7 @@ compass direction and angle after rotation, or both coordinates when both were a
 Target and damage feedback still follows.
 The first binding preview, scanner placement, and K read both coordinates; polar distance is
 measured from the casting origin. Grid aiming reads signed X, Y coordinates in meters by default.
-Set F12 > Navigation > Relative coordinates to Off for straight-line distance and compass direction
+Set Ctrl+M > Settings > Navigation > Relative coordinates to Off for straight-line distance and compass direction
 during grid aiming, or Always to also use coordinates for other relative positions. The polar aiming
 cursor reads distance and angle. Shorten directions controls abbreviations in compass readouts.
 
