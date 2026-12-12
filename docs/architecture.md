@@ -73,7 +73,7 @@
   - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
     `GameEventLog` separately captures the native ordered queue before presentation scheduling; `EventJournal` aggregates
     copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
-    filters; the Events review buffer uses only short entries. See [Events log](events-log.md).
+    filters. The Events buffer and panel independently include or omit descriptions. See [Events log](events-log.md).
     `EventTypes` supplies the shared category catalog. `EventDelivery` combines category and
     participant output levels; `EventOutputControls` builds mod settings delivery dropdowns. The Events
     panel uses independent checkboxes backed by session-only `EventViewFilters`. Log-only delivery

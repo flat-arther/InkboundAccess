@@ -91,6 +91,8 @@ namespace InkboundAccess.Screens
         private static void BuildAnnouncements(Container announcements)
         {
             var events = Group(announcements, "events");
+            AddEntry(events, GameEventLog.PanelDetails);
+            AddEntry(events, GameEventLog.BufferDetails);
             foreach (var entry in GameEventLog.OutputSettings) AddEntry(events, entry);
             var chat = Group(announcements, "chat");
             foreach (var entry in ChatScreen.OutputSettings)

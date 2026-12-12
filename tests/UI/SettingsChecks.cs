@@ -585,6 +585,10 @@ public static class SettingsChecks
         Check(Category("Combat").BoxedValue.ToString() == "LogAndSpeech"
             && Person("Enemies").BoxedValue.ToString() == "LogAndSpeech", "Current event delivery defaults to log and speech");
         Check(!config.Any(p => p.Key.Section == "Events log migration"), "Current settings do not register migration flags");
+        var panelKey = new ConfigDefinition("Events log", "PanelDetails");
+        var bufferKey = new ConfigDefinition("Events log", "BufferDetails");
+        Check((bool)config[panelKey].BoxedValue && (bool)config[bufferKey].BoxedValue, "Both review surfaces include details by default");
+        config[panelKey].BoxedValue = false;
         Set(Category("Combat"), "LogOnly");
         Set(Category("Actions"), "Disabled");
         var entryType = typeof(Plugin).Assembly.GetType("InkboundAccess.Events.LogEntry");
@@ -618,6 +622,7 @@ public static class SettingsChecks
         config.Save();
         var loaded = new ConfigFile(prefix + ".cfg", false);
         Call(log, "InitializeSettings", loaded);
+        Check(!(bool)loaded[panelKey].BoxedValue && (bool)loaded[bufferKey].BoxedValue, "Independent detail settings survive reload");
         Check(loaded[new ConfigDefinition("Events log categories", "Combat")].BoxedValue.ToString() == "LogAndSpeech"
             && loaded[new ConfigDefinition("Events log categories", "Actions")].BoxedValue.ToString() == "Disabled", "Saved delivery modes survive restart");
         Check(loaded.Count(p => p.Key.Section == "Events log categories") == 10
@@ -638,10 +643,27 @@ public static class SettingsChecks
         }
         try
         {
-            history.Add(Row(500, "Combat", "Recorded combat")); history.Add(Row(501, "Actions", "Recorded action"));
+            var combat = Row(500, "Combat", "Recorded combat");
+            entryType.GetField("Detail", fields).SetValue(combat, "Description");
+            history.Add(combat); history.Add(Row(501, "Actions", "Recorded action"));
             Call(screen, "Open");
             var eventRoot = manager.Get("events");
             var actionRow = manager.Get("events:entry:501");
+            var widget = manager.Get("events:entry:500");
+            var buffer = ((System.Collections.Generic.IEnumerable<InkboundAccess.Buffers.ReviewBuffer>)Call(log, "Buffers")).Single();
+            foreach (bool panel in new[] { false, true })
+            foreach (bool details in new[] { true, false })
+            {
+                loaded[panelKey].BoxedValue = panel;
+                loaded[bufferKey].BoxedValue = details;
+                const string expanded = "Recorded combat\nDescription";
+                Check(widget.GetLabel() == (panel ? expanded : "Recorded combat")
+                    && buffer.GetLines().Single() == (details ? expanded : "Recorded combat"),
+                    "Panel and buffer follow independent detail settings");
+                Check(buffer.GetLineKeys().Single() == "500" && manager.Get("events:entry:500") == widget
+                    && actionRow.GetLabel() == "Recorded action" && (string)entryType.GetField("Text", fields).GetValue(combat) == "Recorded combat",
+                    "Review settings preserve identity, plain rows and announcement text");
+            }
             var checkbox = (Checkbox)manager.Get("events:filter:Combat");
             Check(checkbox.IsChecked && manager.Get("events:filter:Currency") is Checkbox,
                 "Event review exposes type checkboxes rather than delivery dropdowns");

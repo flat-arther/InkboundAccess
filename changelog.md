@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added separate settings under Announcements > Events for reading descriptions in the Events panel and review buffer. Both are on by default. Automatic announcements still read only the event label.
 - Added announcements when a link opens in the browser or Steam overlay, including both Discord buttons and the main menu DLC button.
 - Added Shift+F2 to read the current focus path, Shift+F3 to send the focused control's label, value and description to Party chat, and Shift+F4 to send the current review buffer entry. Sharing works from menus, including Logbook, Settings and Pause, while chat is connected.
 - Added distinct soft paper-and-ink sounds for Local and Party player messages, including your own, with separate volume sliders and previews in Ctrl+M > Settings > Audio cues > Chat. NPC, system, ping and gameplay messages do not play these sounds.

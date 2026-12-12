@@ -23,6 +23,8 @@ namespace InkboundAccess.Events
         internal static readonly EventJournal Journal = new EventJournal();
         private static readonly Dictionary<LogCategory, ConfigEntry<EventOutput>> Categories = new Dictionary<LogCategory, ConfigEntry<EventOutput>>();
         private static readonly Dictionary<LogPeople, ConfigEntry<EventOutput>> People = new Dictionary<LogPeople, ConfigEntry<EventOutput>>();
+        internal static ConfigEntry<bool> PanelDetails { get; private set; }
+        internal static ConfigEntry<bool> BufferDetails { get; private set; }
         internal static int SettingsRevision { get; private set; }
         internal static IEnumerable<ConfigEntry<EventOutput>> OutputSettings => Categories.Values.Concat(People.Values);
         private static float _lastEvent;
@@ -47,6 +49,8 @@ namespace InkboundAccess.Events
             try
             {
                 config.SaveOnConfigSet = false;
+                PanelDetails = config.Bind("Events log", "PanelDetails", true, "Include descriptions in the Events panel.");
+                BufferDetails = config.Bind("Events log", "BufferDetails", true, "Include descriptions in the Events review buffer.");
                 Categories.Clear(); People.Clear();
                 foreach (var category in EventTypes.All)
                 {
@@ -75,7 +79,8 @@ namespace InkboundAccess.Events
         {
             yield return new ReviewBuffer("events", Loc.T("log.title"), () =>
             {
-                var lines = Journal.Entries.Where(Visible).Select(e => e.Text).ToArray();
+                bool details = BufferDetails.Value;
+                var lines = Journal.Entries.Where(Visible).Select(e => e.Review(details)).ToArray();
                 return lines.Length == 0 ? new[] { Loc.T("log.empty") } : lines;
             }, defaultPosition: -1, rememberPosition: true,
                 getLineKeys: () => Journal.Entries.Where(Visible).Select(entry => entry.Id.ToString()).ToArray());

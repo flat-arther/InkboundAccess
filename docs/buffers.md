@@ -60,9 +60,10 @@ and snapshotted once per collection, so availability and the spoken entry use th
 
 Run details, Chat and Events always occupy the final three positions when available, in that order.
 The permanent [Events log](events-log.md) source is last in the cycle and is also
-available outside gameplay. It retains short session history and supplies **No events** when empty
-or fully filtered. Ctrl+L opens its separate panel with descriptions and filter checkboxes; those
-expanded descriptions do not enter the Events buffer.
+available outside gameplay. It retains session history and supplies **No events** when empty
+or fully filtered. By default, each entry reads its label followed by its description.
+Settings > Announcements > Events has separate detail checkboxes for the buffer and Ctrl+L panel.
+Changing either keeps your place. Automatic announcements read only the label.
 
 Buffers other than Chat and Events reset to their first entry when selected.
 Alt+Left/Right and direct shortcuts read that entry immediately; the next Alt+Down
@@ -175,7 +176,7 @@ The complete cycle follows this order, omitting unavailable sources:
    checkboxes and saved category output settings. Dynamic ping readouts remain live. It is
    available outside gameplay and says `No messages` when empty or fully hidden. Alt+Minus
    selects it without opening Chat or moving accessible focus.
-7. Events: the short session event history described above. Alt+Equals selects it directly.
+7. Events: the session event history described above. Alt+Equals selects it directly.
 
 Movement appears only in Player, with no movement-cost entries in either cursor buffer.
 Both object buffers end with the [world description](world-descriptions.md) of how the object looks,

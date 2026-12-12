@@ -8,7 +8,7 @@ pinning, replacement or retention. Tutorial text is not copied into Events; rere
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
-The Events log keeps the latest 1,000 short event entries for the current game process. It stays
+The Events log keeps the latest 1,000 event entries for the current game process. It stays
 available across combat, menus and scene changes. Restarting the game starts a new history.
 Nothing is written into the game's chat and collection is independent of native chat filters.
 Alt+Equals selects the Events review buffer directly without opening the panel. Alt+Up/Down
@@ -52,16 +52,20 @@ entries append without moving focus. Filters retain their own focus when the vis
 The usual shared widget transparency defaults remain in force.
 
 The permanent **Events log** review buffer follows the other gameplay buffers in the Alt+Left/Right
-cycle, and remains available outside gameplay. Alt+Up/Down and Alt+Home/End review its short entries.
+cycle, and remains available outside gameplay. Alt+Up/Down and Alt+Home/End review its entries.
 With no matching history it contains **No events**. Reviewing never issues game commands.
 
-The panel appends the game-provided descriptions of referenced bindings, vestiges, consumables,
+Under Ctrl+M > Settings > Announcements > Events, **Include details in the Events panel**
+and **Include details in the Events buffer** are both on by default. Each controls whether
+that view reads the description immediately after the label. Changes apply to retained
+entries without moving focus or the buffer position. Automatic speech reads only the label.
+
+Both views can include the game-provided descriptions of referenced bindings, vestiges, consumables,
 statuses and their additional keyword helpers. Binding descriptions use the current binding instance
 when available. Descriptions are resolved and copied at collection time, so later item removal or
 enemy death does not invalidate history. Consumed equipment without an entity uses the native unit
 localization context for action, damage, proc and equipment-stat parameters. A failed description
-is marked unavailable without dropping the event. The Events buffer and automatic event speech
-contain only short messages. The normal Interface buffer can still review the focused panel row.
+is marked unavailable without dropping the event. The normal Interface buffer can still review the focused panel row.
 
 ## Included events
 
@@ -159,7 +163,7 @@ keeps the hazard name in reactive damage announcements such as “Blight Pool de
 to FlatArther.”
 
 Short event messages use past-tense sentences (except the requested immunity state wording), spaces within sentences, and localized lists with
-commas and "and". This is the user's exception to the general newline composition rule. Panel-only
+commas and "and". This is the user's exception to the general newline composition rule. Event
 descriptions and keyword explanations remain separated with newlines.
 Object names use the shared [object identities](object-names.md) across all readouts.
 Per-kind numbers persist through combat cleanup and reset at combat end; retained

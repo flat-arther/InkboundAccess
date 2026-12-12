@@ -263,11 +263,16 @@ public static class InkboundProbe
             Check(manager.ActiveRoot.Id == "events", "Ctrl+L pushes Events panel");
             var list = (ListWidget)manager.Get("events:list");
             Check(manager.FocusedWidget == list.Children.Last(), "Panel starts at latest event");
-            Check(list.Children[0].GetLabel().Contains("Binding description"), "Only panel row appends details");
+            string Review(string setting)
+            {
+                var option = Log.GetProperty(setting, S).GetValue(null);
+                return (bool)option.GetType().GetProperty("Value").GetValue(option) ? Text(0) + "\n" + Detail(0) : Text(0);
+            }
+            Check(list.Children[0].GetLabel() == Review("PanelDetails"), "Panel respects event details preference");
             var buffers = (IEnumerable)Log.GetMethod("Buffers", S).Invoke(null, null);
             var buffer = buffers.Cast<object>().Single();
             var lines = (IReadOnlyList<string>)buffer.GetType().GetProperty("GetLines").GetValue(buffer, null).GetType().GetMethod("Invoke").Invoke(buffer.GetType().GetProperty("GetLines").GetValue(buffer, null), null);
-            Check(!lines[0].Contains("description"), "Permanent Events buffer stays concise");
+            Check(lines[0] == Review("BufferDetails"), "Buffer respects event details preference");
             var selected = manager.FocusedWidget;
             Hit(Enemy, Alex, ability, 5); Hit(Enemy, Sam, ability, 5); Flush(); Screen.GetMethod("Tick", S).Invoke(null, null);
             Check(manager.FocusedWidget == selected, "Incoming events never steal review focus");

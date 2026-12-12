@@ -28,6 +28,15 @@ namespace InkboundAccess.Events
     {
         internal long Id;
         internal string Text, Detail;
+        // History entries are immutable once published. Reuse the expanded text
+        // when the buffer enumerates history on each navigation gesture.
+        private string _expanded;
+        internal string Review(bool details)
+        {
+            if (!details || string.IsNullOrEmpty(Detail) || Detail == Text) return Text;
+            return _expanded ??= Message.Join("\n", Message.Raw(Text), Message.Raw(Detail)).Resolve();
+        }
+
         internal LogCategory Category;
         internal LogPeople People;
         internal bool Instruction;

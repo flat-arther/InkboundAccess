@@ -95,7 +95,9 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   straight-line distance and compass direction. Shorten directions is on by default and uses
   abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
   The polar aiming cursor uses distance and angle with the chosen direction labels.
-- Announcements > Events: each event type and participant has a dropdown with Disabled, Log only and
+- Announcements > Events has separate checkboxes for including details in the Ctrl+L panel
+  and the Events review buffer. Both default to on. Automatic announcements read only the label.
+  Each event type and participant has a dropdown with Disabled, Log only and
   Log and speech. Disabled excludes it from the Events review buffer and automatic speech;
   Log only keeps it in the buffer; Log and speech also reads new matching events. Category
   and participant preferences both apply. The Events panel uses the same type labels with separate
