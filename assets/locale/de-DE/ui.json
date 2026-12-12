@@ -1,7 +1,8 @@
 {
   "modmenu.title": "{name} {version}",
   "modmenu.settings": "Einstellungen",
-  "modmenu.bindings": "Tastenbelegung",
+  "links.browser": "Wird im Browser geöffnet",
+  "links.steam_overlay": "Wird im Steam-Overlay geöffnet",
   "modmenu.open": "Barrierefreiheitsmenü öffnen",
   "modmenu.close": "Barrierefreiheitsmenü schließen",
   "modmenu.close_glossary": "Audioglossar schließen",

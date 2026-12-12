@@ -12,6 +12,10 @@ one. Escape closes the menu or returns from Settings, Help or Audio glossary to 
 
 Ctrl+M acts on initial key-down and never duplicates the menu.
 
+Both Discord buttons and the game verification link announce “Opening in browser” when
+they hand the link to the browser. The main menu DLC button announces “Opening in Steam
+overlay” when Steam handles the link and “Opening in browser” otherwise.
+
 Audio cues > Chat provides independent Local and Party player-message volumes, including
 your own messages. Adjusting a slider previews its paper-and-ink cue; zero mutes it. Reset
 settings restores both volumes to 100%. Master mod volume also applies. These volumes are

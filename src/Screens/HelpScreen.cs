@@ -40,7 +40,8 @@ namespace InkboundAccess.Screens
             var manager = UIManager.Instance;
             if (_root != null) { HelpOverlay.BringToFront(manager, _root); return; }
             _owner = HelpOverlay.Owner(manager);
-            _root = HelpOverlay.Create(manager, "help", "help.title");
+            _root = new Panel("help");
+            HelpOverlay.Configure(manager, _root, "help.title");
             BuildTopics(_root);
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "help.close", Action = e => { e.Prevent(); Close(); } });

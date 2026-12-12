@@ -66,13 +66,13 @@ public static class InkboundQuery
             TapChord(new InputBinding { Key = Key.M, Ctrl = true });
             Check(M.FocusedWidget.Id == "modmenu:settings", "Ctrl+M opens on Settings");
             Click("modmenu:glossary");
-            Check(M.ActiveRoot.Id == "modsettings:glossary:panel", "Glossary opens separately");
+            Check(M.ActiveRoot == Widget<ListWidget>("modsettings:glossary:list"), "Glossary opens separately");
             Check(Widget<ListWidget>("modsettings:glossary:list").Children.All(w => w.GetLabel().Length > 0 && w.GetDescription().Length > 0), "Glossary labels and explanations");
             Tap(Key.Enter); Tap(Key.Escape);
-            Check(M.Get("modsettings:glossary:panel") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
+            Check(M.Get("modsettings:glossary:list") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
 
             Click("modmenu:bindings");
-            Check(M.ActiveRoot.Id == "inputhelp", "Key bindings opens input help");
+            Check(M.ActiveRoot is Tree && M.ActiveRoot.Id == "inputhelp", "Key bindings opens input help");
             Tap(Key.Escape);
             Check(M.FocusedWidget.Id == previousFocus, "Input help returns to the original control");
             TapChord(new InputBinding { Key = Key.M, Ctrl = true });

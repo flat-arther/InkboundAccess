@@ -8,7 +8,7 @@ F2 opens the native Stat Details panel from gameplay or Equipment focus. The
 chord closes the panel. Opening submits the native menu button, preserving its
 locks, tutorial restrictions, sound and screen toggle behavior.
 
-The accessible panel contains a category tree followed by Close. Core (five rows),
+The accessible screen opens directly on the Stats tree. Core (five rows),
 Attack (five), Defense (two) and Effect Power (six) follow native asset order and
 start expanded. Category and stat names use game localization. Each stat reads
 the native formatted functional value; its description supplies the native

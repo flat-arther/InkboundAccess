@@ -412,7 +412,7 @@
   "help.group.screens": "Écrans et objets",
   "help.group.multiplayer": "Multijoueur",
   "help.key_conflict": "{key} est maintenant utilisé pour : {help}\nCela ne fonctionne plus pour : {action}\nChoisissez une autre touche pour cette action dans les Paramètres du mod, sous Contrôles",
-  "inputhelp.title": "Raccourcis de touches",
+  "inputhelp.title": "Raccourcis clavier",
   "inputhelp.open": "Lister les raccourcis utilisables maintenant",
   "inputhelp.close": "Fermer les raccourcis de touches",
   "inputhelp.read_focus": "Lire les raccourcis du contrôle ciblé",

@@ -412,7 +412,7 @@
   "help.group.screens": "Screens and items",
   "help.group.multiplayer": "Multiplayer",
   "help.key_conflict": "{key} is now used for: {help}\nIt no longer works for: {action}\nChoose another key for this action in Mod Settings, under Controls",
-  "inputhelp.title": "Input bindings",
+  "inputhelp.title": "Key bindings",
   "inputhelp.open": "List input bindings you can use now",
   "inputhelp.close": "Close input bindings",
   "inputhelp.read_focus": "Read input bindings for the focused control",

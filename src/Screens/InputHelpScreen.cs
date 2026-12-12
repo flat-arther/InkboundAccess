@@ -14,7 +14,7 @@ namespace InkboundAccess.Screens
     // Ctrl+H lists every input binding that works now. Shift+F1 reads the focused control's.
     internal static class InputHelpScreen
     {
-        private static Panel _root;
+        private static Tree _root;
         private static Widget _owner;
 
         internal static void Initialize()
@@ -60,11 +60,11 @@ namespace InkboundAccess.Screens
             var view = GameViewOf(focus);
             var sections = Sections(InputHelp.Collect(manager), focus);
             _owner = manager.ActiveRoot;
-            _root = HelpOverlay.Create(manager, "inputhelp", "inputhelp.title");
-            var tree = _root.Add(new Tree("inputhelp:tree"));
+            _root = new Tree("inputhelp");
+            HelpOverlay.Configure(manager, _root, "inputhelp.title");
             for (int i = 0; i < sections.Count; i++)
             {
-                var section = tree.Add(new TreeItem("inputhelp:" + i) { Label = sections[i].Title });
+                var section = _root.Add(new TreeItem("inputhelp:" + i) { Label = sections[i].Title });
                 foreach (var entry in sections[i].Entries)
                 {
                     var row = section.Add(new TreeItem(section.Id + ":" + section.Children.Count) { Label = Describe(entry) });
@@ -75,10 +75,10 @@ namespace InkboundAccess.Screens
                     });
                 }
             }
-            if (sections.Count == 0) tree.Add(new TreeItem("inputhelp:none") { Label = Loc.T("no_bindings") });
+            if (sections.Count == 0) _root.Add(new TreeItem("inputhelp:none") { Label = Loc.T("no_bindings") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "inputhelp.close", Action = e => { e.Prevent(); Close(); } });
-            var first = (TreeItem)tree.Children[0];
+            var first = (TreeItem)_root.Children[0];
             first.Expand(silent: true);
             manager.Add(_root, focusTarget: first);
         }

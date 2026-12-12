@@ -412,7 +412,7 @@
   "help.group.screens": "Bildschirme und Gegenstände",
   "help.group.multiplayer": "Mehrspieler",
   "help.key_conflict": "{key} wird jetzt verwendet für: {help}\nEs funktioniert nicht mehr für: {action}\nWähle eine andere Taste für diese Aktion in den Mod-Einstellungen unter Steuerung",
-  "inputhelp.title": "Eingabebelegungen",
+  "inputhelp.title": "Tastenbelegung",
   "inputhelp.open": "Derzeit nutzbare Eingabebelegungen auflisten",
   "inputhelp.close": "Eingabebelegungen schließen",
   "inputhelp.read_focus": "Eingabebelegungen für das fokussierte Element vorlesen",

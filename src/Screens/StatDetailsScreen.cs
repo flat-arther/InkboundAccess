@@ -24,7 +24,7 @@ namespace InkboundAccess.Screens
         private static NativeScreen _screen;
         private static StatDetailsScreenVisual _visual;
         private static MenuBarScreenVisual _menu;
-        private static Panel _root;
+        private static Tree _root;
         private static bool _pending;
 
         internal static bool BlocksWorldInput => _screen != null && _screen.IsOpen()
@@ -83,17 +83,16 @@ namespace InkboundAccess.Screens
             _screen = screen;
             _visual = visual;
             GameText.Localization = comps.localizationRo;
-            _root = new Panel("stats")
+            _root = new Tree("stats")
             {
                 Layer = 50, Label = new Dynamic<string>(() => GameText.UI("UI_StatDetailsScreen_Stats")),
                 Hidden = new Dynamic<bool>(() => !Ready),
             };
-            var tree = _root.Add(new Tree("stats:tree"));
             foreach (var nativeCategory in visual.prefabPoolingHelper.GetCategoryInstancesRo())
             {
                 var categoryData = nativeCategory.StatCategoryEntryData;
                 if (categoryData == null || categoryData.OnlyShowInHud) continue;
-                var category = tree.Add(new TreeItem("stats:category:" + categoryData.CategoryName)
+                var category = _root.Add(new TreeItem("stats:category:" + categoryData.CategoryName)
                 {
                     Label = new Dynamic<string>(() => TextUtil.StripRichText(categoryData.CategoryDisplayNameLocString.GetLocalizedString())),
                     Hidden = new Dynamic<bool>(() => nativeCategory == null || !nativeCategory.gameObject.activeSelf),

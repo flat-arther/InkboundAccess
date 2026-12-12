@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added announcements when a link opens in the browser or Steam overlay, including both Discord buttons and the main menu DLC button.
 - Added Shift+F2 to read the current focus path, Shift+F3 to send the focused control's label, value and description to Party chat, and Shift+F4 to send the current review buffer entry. Sharing works from menus, including Logbook, Settings and Pause, while chat is connected.
 - Added distinct soft paper-and-ink sounds for Local and Party player messages, including your own, with separate volume sliders and previews in Ctrl+M > Settings > Audio cues > Chat. NPC, system, ping and gameplay messages do not play these sounds.
 - Added French (`fr-FR`), German (`de-DE`), Japanese (`ja-JP`), and Simplified Chinese (`zh-CN`) translations for all mod-authored menus, readouts, tutorials, audio descriptions, and artwork/appearance descriptions, following the game's selected language.
@@ -17,6 +18,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Player Stats and Key bindings to open directly as trees and Audio glossary as a list. Ctrl+H now uses the same Key bindings title as Ctrl+M.
 - Changed how you open Help and Mod Settings. Ctrl+M replaces F11 and F12 with a menu that announces the mod name and version. It includes Settings, Help, Audio glossary, Key bindings and Discord. Key bindings lists commands for the original screen, just like Ctrl+H.
 - Changed automatic travel to reduce search work on distant routes and use clear corridors sooner.
 - Changed Daily Challenge Details to a review tree before Player count, with paired aspect/trinket loadouts, expandable passives and starter bindings, modifier details, and one Books entry containing the books and villain. General information and the XP/scoring notice share one entry.
@@ -36,6 +38,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed repeated titles in Select Trinket, Audio glossary and the Friends tab in Party Invites.
 - Fixed extra speech when conversations open. The list fills in without announcing Waiting, and voiced lines focus Advance silently.
 - Fixed Scanner and Navigation cursor buffers repeating the object name as an extra entry before its details.
 - Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.

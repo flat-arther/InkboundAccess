@@ -3,7 +3,7 @@
 | Key | Action |
 | --- | --- |
 | Ctrl+M | Open the accessibility menu, then choose Help for topics and tutorials |
-| Ctrl+H | List the input bindings you can use now, or close the list when it's the active screen |
+| Ctrl+H | Open Key bindings for the current screen or close it if already active |
 | Shift+F1 | Read the focused control's input bindings |
 
 These keys work everywhere, including dialogs and text fields, except while Settings > Controls is capturing a new

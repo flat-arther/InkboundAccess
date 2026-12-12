@@ -67,6 +67,7 @@ public static class InkboundQuery
             Check(entries.Count == 21, "Native catalogue changed");
             var tree = (Tree)manager.Get("trinkets:all");
             Check(root.Children.Select(w => w.Id).SequenceEqual(new[] { "trinkets:all", "trinkets:favorites" }), "Wrong focus order/filter or Close remains");
+            Check(root.GetLabel().Length > 0 && !tree.GetLabel().Contains(root.GetLabel()), "Repeated trinket title");
             Check(tree.GetLabel().Contains(oldCurrency.ToString()) && tree.GetLabel().Contains("Trinket"), "Balance/help label missing");
             foreach (var entry in entries)
             {

@@ -23,7 +23,8 @@ namespace InkboundAccess.Screens
     {
         private static ConfigFile _config;
         private static ConfigEntry<float> _master;
-        private static Panel _root, _glossary, _transient;
+        private static Panel _root, _transient;
+        private static ListWidget _glossary;
         private static Tree _tree;
         private static TreeItem _speech;
         private static Dropdown _output;
@@ -373,18 +374,21 @@ namespace InkboundAccess.Screens
         {
             if (_glossary?.Manager != null) return;
             var manager = UIManager.Instance;
-            _glossary = new Panel("modsettings:glossary:panel") { Label = L("glossary"), Layer = manager.ActiveRoot.GetLayer() + 1, TrapInput = true };
-            var sounds = _glossary.Add(new ListWidget("modsettings:glossary:list") { Label = L("glossary"), ConsumeNavigationAtBoundary = true });
+            _glossary = new ListWidget("modsettings:glossary:list")
+            {
+                Label = L("glossary"), Layer = manager.ActiveRoot.GetLayer() + 1,
+                TrapInput = true, ConsumeNavigationAtBoundary = true,
+            };
             foreach (var sound in AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First()))
             {
                 var cue = sound;
-                sounds.Add(new Button("modsettings:glossary:" + sound.Id, () => Preview(cue.Id, 1)) {
+                _glossary.Add(new Button("modsettings:glossary:" + sound.Id, () => Preview(cue.Id, 1)) {
                     Label = new Dynamic<string>(() => Loc.T(cue.Name)), Description = new Dynamic<string>(() => Loc.T(cue.Description)) });
             }
             _glossary.Own(SoundPreview.Stop);
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modmenu.close_glossary", Action = e => { e.Prevent(); CloseGlossary(); } });
-            manager.Add(_glossary, focusTarget: sounds);
+            manager.Add(_glossary);
         }
 
         internal static void CloseGlossary()

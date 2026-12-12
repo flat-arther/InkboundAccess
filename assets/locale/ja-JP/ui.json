@@ -1,7 +1,8 @@
 {
   "modmenu.title": "{name} {version}",
   "modmenu.settings": "設定",
-  "modmenu.bindings": "キー割り当て",
+  "links.browser": "ブラウザで開きます",
+  "links.steam_overlay": "Steamオーバーレイで開きます",
   "modmenu.open": "アクセシビリティメニューを開く",
   "modmenu.close": "アクセシビリティメニューを閉じる",
   "modmenu.close_glossary": "オーディオ用語集を閉じる",

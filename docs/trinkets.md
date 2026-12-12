@@ -136,7 +136,7 @@ also preserves supplementary flavor text when supplied by native trinket data.
 ## Accessible handler
 
 `src/Screens/TrinketsScreen.cs` adapts the native screen with shared widgets.
-Focus order:
+The panel announces Select Trinket once. Focus moves between two controls.
 
 1. Main trinket tree. Its label
    includes the current Trinket Keys balance (as "N Trinket Keys"; the native

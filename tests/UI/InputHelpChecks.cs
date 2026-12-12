@@ -84,8 +84,35 @@ public static class InputHelpChecks
         Returning(manager);
         Owners(manager);
         TopicReader();
+        LinkFeedback();
         Text(repository);
         return "PASS: " + checks + " input help, topic reader, activation and focus return checks; no Unity or speech.";
+    }
+
+    // Inspect the installed game's actual link branches without opening an external window.
+    static void LinkFeedback()
+    {
+        var links = Mod.GetType("InkboundAccess.Screens.ExternalLinks");
+        var targets = ((IEnumerable<MethodBase>)Call(links, "TargetMethods")).ToArray();
+        Check(targets.Length == 3, "Discord, DLC and verification callbacks");
+        var read = System.Type.GetType("HarmonyLib.PatchProcessor, 0Harmony", true).GetMethod("GetOriginalInstructions",
+            new[] { typeof(MethodBase), typeof(System.Reflection.Emit.ILGenerator) });
+        foreach (var target in targets)
+        {
+            var original = (IList)read.Invoke(null, new object[] { target, null });
+            var code = ((IEnumerable)Call(links, "AfterOpen", original)).Cast<object>().ToArray();
+            var calls = code.Select(i => Get(i, "operand") as MethodInfo).ToArray();
+            bool dlc = target.DeclaringType.DeclaringType == typeof(ShinyShoe.MainMenuScreen);
+            Check(code.Length == original.Count + (dlc ? 2 : 1), "One announcement per link branch in " + target);
+            void Verify(string open, string feedback)
+            {
+                int index = Array.FindIndex(calls, m => m?.Name == open);
+                Check(index >= 0 && calls[index + 1]?.DeclaringType == links && calls[index + 1].Name == feedback,
+                    open + " immediately followed by " + feedback);
+            }
+            Verify("OpenURL", "AnnounceBrowser");
+            if (dlc) Verify("OpenWebOverlay", "AnnounceOverlay");
+        }
     }
 
     static void Collection()
@@ -252,7 +279,9 @@ public static class InputHelpChecks
         Focus(manager, button);
 
         Press(manager, Key.H, ctrl: true);
-        Check(manager.ActiveRoot == ListRoot(manager) && ListRoot(manager) != null, "Ctrl+H opens the list");
+        Check(manager.ActiveRoot == ListRoot(manager) && manager.ActiveRoot is Tree
+            && manager.ActiveRoot.GetLabel() == Loc.T("inputhelp.title") && manager.ActiveRoot.TrapInput,
+            "Ctrl+H opens the named tree as an overlay");
         Check(manager.FocusedWidget is TreeItem first && first.Expanded && first.GetLabel() == "Button", "The focused control comes first, expanded");
         var titles = manager.FocusedWidget.Parent.Children.Select(c => c.GetLabel()).ToArray();
         Check(titles.Last() == Loc.T("inputhelp.navigation") && Array.IndexOf(titles, Loc.T("inputhelp.everywhere")) == titles.Length - 2,
@@ -382,7 +411,8 @@ public static class InputHelpChecks
         root.Add(new Button("owner:button") { Label = "Button" });
         root.Layer = float.NegativeInfinity;
         manager.Add(root, announce: false);
-        var help = (Panel)Call(Overlay, "Create", manager, "help-check", "help.title");
+        var help = new Panel("help-check");
+        Call(Overlay, "Configure", manager, help, "help.title");
         help.Add(new Button("help-check:button") { Label = "Help button" });
         manager.Add(help, announce: false);
         Check(help.GetLayer() == 0 && help.TrapInput && manager.ActiveRoot == help, "Help opens above the game view and traps input");
@@ -426,6 +456,8 @@ public static class InputHelpChecks
             && menu.Children.Select(w => w.Id).SequenceEqual(new[] { "modmenu:settings", "modmenu:help",
                 "modmenu:glossary", "modmenu:bindings", "modmenu:discord" }), "Versioned menu and five actions");
         Check(manager.FocusedWidget == menu.Children[0], "Settings first");
+        Check(manager.Get("modmenu:bindings").GetLabel() == "Key bindings" && Loc.T("inputhelp.title") == "Key bindings",
+            "Menu and Ctrl+H share the Key bindings title");
         Press(manager, Key.M, ctrl: true);
         Check(manager.ActiveRoot == menu, "No duplicate menu");
         Press(manager, Key.DownArrow);
@@ -544,7 +576,9 @@ public static class InputHelpChecks
         Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Help returns to its button");
         Press(manager, Key.DownArrow);
         Press(manager, Key.Enter);
-        Check(manager.ActiveRoot.Id == "modsettings:glossary:panel", "Glossary opens without settings");
+        Check(manager.ActiveRoot is ListWidget && manager.ActiveRoot.GetLabel() == Loc.T("modsettings.glossary")
+            && manager.ActiveRoot.TrapInput && manager.FocusedWidget == manager.ActiveRoot.Children[0],
+            "Glossary opens as a named list focused on the first sound");
         Press(manager, Key.Escape);
         Check(manager.FocusedWidget == menu.Children[2], "Glossary returns to its button");
         Press(manager, Key.Escape);

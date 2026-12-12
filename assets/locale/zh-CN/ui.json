@@ -1,7 +1,8 @@
 {
   "modmenu.title": "{name} {version}",
   "modmenu.settings": "设置",
-  "modmenu.bindings": "按键绑定",
+  "links.browser": "正在浏览器中打开",
+  "links.steam_overlay": "正在 Steam 叠加界面中打开",
   "modmenu.open": "打开无障碍菜单",
   "modmenu.close": "关闭无障碍菜单",
   "modmenu.close_glossary": "关闭音效词汇表",

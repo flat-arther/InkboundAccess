@@ -1,7 +1,8 @@
 {
   "modmenu.title": "{name} {version}",
   "modmenu.settings": "Paramètres",
-  "modmenu.bindings": "Raccourcis clavier",
+  "links.browser": "Ouverture dans le navigateur",
+  "links.steam_overlay": "Ouverture dans l’overlay Steam",
   "modmenu.open": "Ouvrir le menu d’accessibilité",
   "modmenu.close": "Fermer le menu d’accessibilité",
   "modmenu.close_glossary": "Fermer le glossaire audio",

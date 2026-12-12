@@ -36,13 +36,13 @@ namespace InkboundAccess.Screens
             Add("settings", "modmenu.settings", ModSettingsScreen.Open);
             Add("help", "help.title", HelpScreen.Open);
             Add("glossary", "modsettings.glossary", ModSettingsScreen.OpenGlossary);
-            Add("bindings", "modmenu.bindings", () =>
+            Add("bindings", "inputhelp.title", () =>
             {
                 // Restore the original input context before collecting its available commands.
                 manager.Remove(menu.Id, destroy: true, announce: false);
                 InputHelpScreen.Show();
             });
-            Add("discord", "main_menu.discord", () => UnityEngine.Application.OpenURL("https://discord.gg/3wrEKr75xA"));
+            Add("discord", "main_menu.discord", () => ExternalLinks.OpenBrowser("https://discord.gg/3wrEKr75xA"));
             menu.Bind(new InputBinding
             {
                 Id = "Close", Key = Key.Escape, AllowRepeat = false, Description = "modmenu.close",

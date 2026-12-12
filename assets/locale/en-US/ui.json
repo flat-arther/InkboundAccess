@@ -1,7 +1,8 @@
 {
   "modmenu.title": "{name} {version}",
   "modmenu.settings": "Settings",
-  "modmenu.bindings": "Key bindings",
+  "links.browser": "Opening in browser",
+  "links.steam_overlay": "Opening in Steam overlay",
   "modmenu.open": "Open the accessibility menu",
   "modmenu.close": "Close the accessibility menu",
   "modmenu.close_glossary": "Close the audio glossary",
