@@ -219,7 +219,6 @@
   "log.vote_choice": "{player}が{name}を選択しました。",
   "vote.chosen_by": "{name}、{players}が選択",
   "vote.canceled": "選択がキャンセルされました。",
-  "conversation.waiting": "待機中",
   "conversation.line": "{speaker}: {text}",
   "conversation.advance": "次へ",
   "conversation.accept": "クエストを受注",

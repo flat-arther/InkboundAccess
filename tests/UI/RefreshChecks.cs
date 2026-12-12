@@ -194,6 +194,26 @@ public static class RefreshChecks
         list.Hidden = false;
         var line = (StaticText)stateType.GetField("Line").GetValue(state);
         var title = (StaticText)stateType.GetField("Title").GetValue(state);
+        var manager = new UIManager();
+        var dazzle = typeof(ShinyShoe.NpcDialogueScreenVisual).GetField("isDazzle", fields);
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", fields);
+        void Page(bool loading, bool voiced, ShinyShoe.NpcDialogueType type)
+        {
+            dazzle.SetValue(visual, loading);
+            stateType.GetField("Waiting").SetValue(state, loading);
+            stateType.GetField("Voiced").SetValue(state, voiced);
+            stateType.GetField("Type").SetValue(state, type);
+            stateType.GetField("Dirty").SetValue(state, true);
+            announcement.SetValue(manager, null);
+            adapter.GetMethod("FocusPage", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { manager, state });
+        }
+        // Native button visibility calls into Unity, unavailable in this managed fixture.
+        foreach (var child in list.Children)
+            if (child is Button) child.Hidden = true;
+        Page(true, false, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == list && list.GetVisibleChildren().Count == 0,
+            "Loading conversation exposed a placeholder or action");
         foreach (var child in list.Children)
         {
             child.Hidden = false;
@@ -215,10 +235,15 @@ public static class RefreshChecks
                 e.Prevent();
             });
         }
-        var manager = new UIManager();
-        manager.PrepareFocus(list, title.EffectiveFocusKey);
-        manager.Add(list, announce: false, focusTarget: title);
-        Check(manager.FocusedWidget == title, "Conversation did not initially focus the requested quest-name row");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) == null, "Voiced conversation announced Advance after loading");
+        Page(false, false, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == line && announcement.GetValue(manager) != null,
+            "Unvoiced conversation did not announce its line");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcQuestStart);
+        Check(manager.FocusedWidget == title && announcement.GetValue(manager) != null,
+            "Conversation did not announce the quest-name row");
         void Send(InputPhase phase, bool repeat = false)
         {
             var input = new InputEvent();

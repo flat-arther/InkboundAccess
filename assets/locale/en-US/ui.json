@@ -231,7 +231,6 @@
   "log.vote_choice": "{player} chose {name}.",
   "vote.chosen_by": "{name}, chosen by {players}",
   "vote.canceled": "Choice canceled.",
-  "conversation.waiting": "Waiting",
   "conversation.line": "{speaker}: {text}",
   "conversation.advance": "Advance",
   "conversation.accept": "Accept quest",

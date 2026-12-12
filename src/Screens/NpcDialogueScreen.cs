@@ -53,6 +53,7 @@ namespace InkboundAccess.Screens
             state.Line = state.List.Add(new StaticText(id + ":line")
             {
                 Label = new Dynamic<string>(() => Line(visual)),
+                Hidden = new Dynamic<bool>(() => visual.isDazzle),
             });
             state.Title = state.List.Add(new StaticText(id + ":title")
             {
@@ -111,7 +112,6 @@ namespace InkboundAccess.Screens
 
         private static string Line(NpcDialogueScreenVisual visual)
         {
-            if (visual.isDazzle) return Loc.T("conversation.waiting");
             string text = GameText.Of(Quest(visual) ? visual.questBodyLabelLocEvent : visual.dialogueBodyLabelLocEvent);
             string speaker = GameText.Of(visual.speakerTitleLabelLocEvent);
             return speaker == "" || text == "" ? text : Loc.T("conversation.line", new { speaker, text });
@@ -169,28 +169,33 @@ namespace InkboundAccess.Screens
             if (!state.Dirty && state.Usable == usable) return;
             if (state.List == null) Build(visual, state);
             state.Usable = usable;
-            Widget target = visual.isDazzle ? state.Line : Quest(visual) ? state.Title :
+            FocusPage(manager, state);
+            state.Dirty = false;
+        }
+
+        private static void FocusPage(UIManager manager, Conversation state)
+        {
+            // The spinner has no content. Keep the modal list in place until Set supplies a page.
+            Widget target = state.Waiting ? (Widget)state.List : state.Type.IsQuest() ? state.Title :
                 state.Voiced ? (Widget)state.Advance : state.Line;
             manager.Batch(() =>
             {
                 if (state.List.Manager == null)
                 {
                     manager.PrepareFocus(state.List, target.EffectiveFocusKey);
-                    manager.Add(state.List, focusTarget: target);
+                    manager.Add(state.List, announce: target != state.Advance, focusTarget: target);
                 }
                 else if (state.Dirty)
                 {
                     if (manager.GetTop() == state.List)
                     {
-                        // New text/pages intentionally reread a focused text row. An already-focused
-                        // Advance stays silent while the actor speaks.
-                        if (target.HasFocus && target != state.Advance) manager.Refocus(target);
-                        else target.Focus();
+                        // Read new text even on the same row. Leave the actor's voice unobstructed.
+                        if (!target.HasFocus) target.Focus(announce: target != state.Advance);
+                        else if (target == state.Line || target == state.Title) manager.Refocus(target);
                     }
                     else manager.PrepareFocus(state.List, target.EffectiveFocusKey);
                 }
             });
-            state.Dirty = false;
         }
 
         private static void Close(NpcDialogueScreenVisual visual)

@@ -35,6 +35,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed extra speech when conversations open. The list fills in without announcing Waiting, and voiced lines focus Advance silently.
 - Fixed Scanner and Navigation cursor buffers repeating the object name as an extra entry before its details.
 - Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.
 - Fixed Dive Rank and Daily Challenge Details failing to reopen after an AFK or lobby disconnect and resume.

@@ -219,7 +219,6 @@
   "log.vote_choice": "{player} wählte {name}.",
   "vote.chosen_by": "{name}, gewählt von {players}",
   "vote.canceled": "Auswahl abgebrochen.",
-  "conversation.waiting": "Wartet",
   "conversation.line": "{speaker}: {text}",
   "conversation.advance": "Weiter",
   "conversation.accept": "Quest annehmen",

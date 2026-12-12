@@ -15,16 +15,18 @@ Decorative line breaks within action captions are read as spaces, so Turn In has
 Use Up/Down to review every row, including the action. Enter bubbles from any text or reward row
 to the list's binding and presses the current action button. A focused button handles Enter/Space
 itself; one initial press activates once, and holding Enter does not advance additional pages.
-Waiting and native transaction/modal locks prevent activation; voice playback does not.
+While the game loads a conversation, only the list is available. Its rows appear in place when
+the page arrives. Loading and native transaction or modal locks prevent activation. Voice playback
+does not.
 Escape does not dismiss a conversation.
 
-Voiced ordinary lines focus Advance; unvoiced lines focus the text for reading. Quest pages focus
+Voiced ordinary lines focus Advance silently. Unvoiced lines focus the text for reading. Quest pages focus
 the quest name, leaving the speaker/line immediately above it for review without reading over the
 actor. The quest-name row also reads the native Logbook quest-set description, falling back to
 the individual quest's Logbook description when the set has none. Name and description remain
 one reviewable row, separated by a newline. The intended row is prepared before the list mounts.
 New pages select their intended row; refreshing the same page retains focus. A new unvoiced line is announced even if its text row
-already has focus, while an already-focused Advance stays silent for voiced lines.
+already has focus, and navigating to Advance manually still reads the button.
 Updates underneath another modal prepare the new page's remembered focus without taking focus.
 The same root and rows remain mounted across dialogue/quest transitions; closure lets the UI
 manager restore the underlying screen's remembered focus and announce once.
