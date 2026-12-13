@@ -89,6 +89,12 @@ internal static class Program
         foreach (string key in new[] { "off", "outside.Tones", "outside.Pulse", "inside.Nearest", "inside.Pulse", "inside.commit",
             "bed", "bed_sizzles", "transitions.stacked", "transitions.combined", "notes" })
             Check(locale.ContainsKey("tutorial.hazard." + key), "Hazard audio row exists: " + key);
+        Check(locale["tutorial.text.Equipment"].Contains("{readBinding}")
+            && locale["tutorial.text.Equipment"].Contains("{readLastBinding}"),
+            "Using Bindings explains the configured description shortcuts");
+        Check(locale["tutorial.text.managingitems"].Contains("{readConsumable}")
+            && locale["tutorial.text.managingitems"].Contains("{readSecondConsumable}"),
+            "Managing items explains both configured consumable description shortcuts");
         Check(locale["tutorial.walltones"].Contains("{wallToggle}"), "Moving explains wall tones and how to turn them off");
         string sounds = File.ReadAllText("src/Exploration/HazardAudioSystem.cs") + File.ReadAllText("src/Exploration/WallToneSystem.cs")
             + File.ReadAllText("src/Exploration/SonarSystem.cs");

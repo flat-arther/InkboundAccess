@@ -68,7 +68,7 @@ Scanner browsing and the review buffer describe native timing, effect and curren
 Target status and caster unlock gates are checked. Unfiltered team targeting says "Cannot evade
 by moving"; closest/farthest/random and other filtered selection says "Target selection may vary".
 These statements describe native targeting, not a guarantee of damage through immunity or later
-action-graph conditions. I/Alt+I report simulated damage in a separate Team-wide attacks group.
+action-graph conditions. I/Shift+I report simulated damage in a separate Team-wide attacks group.
 
 During the player turn a newly applicable next-turn team effect announces its source, effect,
 timing, eligible targets and positive conditional damage estimate with a centered two-note cue.
@@ -88,7 +88,7 @@ dies; an actual removed totem or disabled/locked aura disappears on refresh.
 
 Hostile visible status additions from native cast simulation now join damage in Enter confirmation,
 with their source and stack count. They do not also appear as outgoing binding recipients.
-End-turn simulation includes the same status consequences in I/Alt+I. Repeated records group by
+End-turn simulation includes the same status consequences in I/Shift+I. Repeated records group by
 source/status; self effects, other targets and hidden notification statuses are excluded from this
 warning path. Helpful/self outcomes retain their existing outgoing readouts. A trigger that creates
 a persistent bomb or pool is picked up through that new entity's ordinary intent.
@@ -105,14 +105,14 @@ Initial source investigation and first incoming-damage implementation on 2026-10
 
 Incoming reinforcement markers are informational spawn zones, separate from damaging telegraphs.
 They appear under Combat and hazards / Incoming spawns, and use B/Shift+B and cursor-zone inspection.
-They have no Events log entries. I/Alt+I end with the current pending-spawn count, including zero.
+They have no Events log entries. I/Shift+I end with the current pending-spawn count, including zero.
 See [Incoming enemy spawns](incoming-spawns.md) for native lifetime, footprint and controls.
 
 ## Incoming damage readouts
 
 At the start of each player turn, Events announces the native turn counter (one-based).
 The separate incoming forecast then groups predicted damage into direct attacks, area attacks
-and other damage such as status effects. I/Alt+I never repeat the turn number; T reads it on demand.
+and other damage such as status effects. I/Shift+I never repeat the turn number; T reads it on demand.
 Each nonempty group lists source names and combined damage. The summary ends with total nonzero
 losses, for example "-5 shielding. -6 health", and a lethal warning when applicable. Zero-loss
 fields, empty groups, source counts and remaining-stat totals are omitted. There is no separate
@@ -121,11 +121,11 @@ invented round counter.
 | Key | Action ID | Behavior |
 | --- | --- | --- |
 | I | `IncomingSummary` | Request a fresh current-position end-turn forecast |
-| Alt+I | `IncomingDetails` | Grouped per-source damage, with short shapes for area attacks |
+| Shift+I | `IncomingDetails` | Grouped per-source damage, with short shapes for area attacks |
 | T | `ReadTurn` | Read turn number and active players, or Enemies' turn |
 | Ctrl+Space | `WorldEndTurn` | Native End turn / Resume turn flow, including the Will warning |
 
-Alt+I groups damage by source entity and ability/status identity, then reads each contribution:
+Shift+I groups damage by source entity and ability/status identity, then reads each contribution:
 "Direct attacks: Enemy 1 for 10 damage, Enemy 2 for 5 damage. Area attacks: Cone from Enemy 3
 for 8 damage." It does not repeat the summary, shield/health totals, shape dimensions or missed
 attack intents. Native damage-type names follow the numbers when available, using the same
@@ -144,7 +144,7 @@ Outgoing binding previews remain separate.
 Direct-attack estimates in enemy buffers, cursor readouts and native attack descriptions
 include the same party-size and rank/challenge multiplier as combat resolution. The correction
 runs before native rounding and damage reductions. Direct-attack damage does not scale with
-distance; distance affects reach. These estimates still inspect current state: I/Alt+I simulate
+distance; distance affects reach. These estimates still inspect current state: I/Shift+I simulate
 the turn, so earlier attacks, status changes and other turn effects can change the final result.
 
 A native cone with a 360-degree width and no inner exclusion is announced as Aura by all shape
@@ -241,7 +241,7 @@ Coverage after the follow-up implementation above:
 
 - TeamImmediate includes real attacks such as Inkpot's countdown, Inkball, and several arena attacks.
   These have team-wide entries and a separate warning, without a fabricated local boundary or
-  escape-direction sound. Native source details and I/Alt+I expose their consequences.
+  escape-direction sound. Native source details and I/Shift+I expose their consequences.
 - Totem auras now have scanner boundaries and opposing-team hazard audio, sharing native
   activation/team/unlock checks with cursor inspection and review buffers.
 - Status ticks, retaliation and other triggered actions without a persistent area intent cannot be
@@ -307,13 +307,13 @@ shape and damage; staying inside is silent unless damage changes (including scal
 Banded circles read the current band number and estimated damage at the settled cursor. Shift+Space
 at the character and Shift+Z at the cursor find the nearest reachable drop in hazard layers and
 include the current band and total number of bands.
-Detailed geometry and Alt+I use the same "Banded circle" name.
+Detailed geometry and Shift+I use the same "Banded circle" name.
 All these names and dimension templates come from `Combat/ZoneShapeText.cs`, also used by binding,
 scanner, hazard-buffer and enemy-attack readouts. Dynamic arena percentages are resolved through
 native world geometry before being described as meters.
 Leaving one overlapping zone announces its source/shape followed by “out” while another remains. Entering clear
 ground within the native arena fence says "Clear ground"; outside the fence it
-does not. This describes the character's targeting footprint placed at the cursor, while I/Alt+I
+does not. This describes the character's targeting footprint placed at the cursor, while I/Shift+I
 forecast the character's current position.
 Direct attacks, other damage sources and enemy movement can still produce incoming damage.
 Combat blight uses its native ring membership. The scanner, cursor and hazard buffer use the

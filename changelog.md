@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Shift+1 through Shift+5 to read binding descriptions and Shift+6 and Shift+7 to read consumable descriptions without changing your selection or aim. Using Bindings and Managing Items explain these shortcuts.
 - Added separate settings under Announcements > Events for reading descriptions in the Events panel and review buffer. Both are on by default. Automatic announcements still read only the event label.
 - Added announcements when a link opens in the browser or Steam overlay, including both Discord buttons and the main menu DLC button.
 - Added Shift+F2 to read the current focus path, Shift+F3 to send the focused control's label, value and description to Party chat, and Shift+F4 to send the current review buffer entry. Sharing works from menus, including Logbook, Settings and Pause, while chat is connected.
@@ -19,6 +20,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed the default shortcut for detailed incoming damage from Alt+I to Shift+I. Press I for the summary.
 - Changed damage announcements and Events entries to group hits from one attack or status tick. Binding damage comes first, followed by triggered effects and transfer totals. Matching damage shares a list of targets.
 - Revised the English tutorials for navigation, combat, equipment, appearance and quest tracking. Scanner tips now explain how Shift reverses quick review, and Multiplayer shows how to scan party members with Comma.
 - Changed Player Stats and Key bindings to open directly as trees and Audio glossary as a list. Ctrl+H now uses the same Key bindings title as Ctrl+M.

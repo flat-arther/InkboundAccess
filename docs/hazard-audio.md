@@ -232,7 +232,7 @@ Target-limited charges still resolve blockers at current world positions, rather
 every possible player location. Fixed-point rounding can differ slightly at exact boundaries.
 
 Outside all marked zones does not mean no incoming damage: direct attacks, status effects and
-future phases remain separate. Use Z/Shift+Z for cursor details and I/Alt+I for the native incoming forecast.
+future phases remain separate. Use Z/Shift+Z for cursor details and I/Shift+I for the native incoming forecast.
 See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage details.
 
 ## Verification

@@ -205,7 +205,8 @@ See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
 1–5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
-(`UseConsumable1` / `UseConsumable2`). Tree rows activate on Enter/Space; consumable slots use
+(`UseConsumable1` / `UseConsumable2`). Shift+1 through Shift+7 read the corresponding slot
+without changing focus or selection. Tree rows activate on Enter/Space; consumable slots use
 Shift+Up/Down to exchange adjacent occupied slots. Delete drops the focused consumable or vestige
 when the game allows it.
 

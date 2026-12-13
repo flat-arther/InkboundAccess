@@ -9,7 +9,7 @@ Turn, player, equipment and scanner inspection do not require that execution loc
 | --- | --- | --- |
 | T | `ReadTurn` | Current native turn number, then names of players still taking their turn in your arena; during the enemy phase, the number followed by Enemies' turn |
 | Ctrl+Space | `WorldEndTurn` | Activate the native End turn / Resume turn toggle |
-| I / Alt+I | `IncomingSummary` / `IncomingDetails` | Incoming forecast without repeating the turn number |
+| I / Shift+I | `IncomingSummary` / `IncomingDetails` | Incoming forecast without repeating the turn number |
 
 T is a current-state read, not a new Events entry. Ended, dead, permanently dead and other-arena
 party members are omitted. Intermediate phase transitions read Turn changing; no active players

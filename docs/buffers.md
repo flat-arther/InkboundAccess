@@ -205,7 +205,7 @@ includes the same conditional phase HP thresholds shown by its native progress U
 current native readouts, not a generated enemy guide or hidden future AI behavior.
 
 Equipment retains its navigable tree; its focused item details use the custom
-buffers above. There is no turn-forecast buffer; existing I/Alt+I controls are unchanged.
+buffers above. There is no turn-forecast buffer; existing I/Shift+I controls are unchanged.
 
 ## Hazard layout
 
@@ -266,7 +266,7 @@ Selection is event-driven. Scanner actions select Scanner immediately, including
 same object or using scanner-follow mode. Deliberate cursor steps, scanner jumps, cursor reset,
 explicit cursor inspection with K, and native binding activation select Navigation cursor.
 UI focus changes select the focused control's preferred source; equivalent focus restoration
-preserves the selected buffer and line. Incoming-damage readouts (I/Alt+I), automatic forecasts,
+preserves the selected buffer and line. Incoming-damage readouts (I/Shift+I), automatic forecasts,
 position/preview delivery and other status announcements do not move focus or select a buffer.
 
 There is no buffer-selection ticker or context check before line review. Alt+Up/Down, Home/End

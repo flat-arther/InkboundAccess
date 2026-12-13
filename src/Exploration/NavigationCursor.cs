@@ -243,7 +243,7 @@ namespace InkboundAccess.Exploration
                 });
             }
             Bind("IncomingSummary", Key.I, () => IncomingThreats.Request(false), available: () => InCombat);
-            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), alt: true, available: () => InCombat);
+            Bind("IncomingDetails", Key.I, () => IncomingThreats.Request(true), shift: true, available: () => InCombat);
             Bind("ReadTurn", Key.T, TurnStatus.Read);
             Bind("ReadZoneDescription", Key.X, () =>
             {

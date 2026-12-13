@@ -52,7 +52,7 @@ tracked quests, whatever those settings are. "Prologue complete" has no header.
 6. **Movement:** how much is left, the movement anchor and what commits movement. There is no
    exercise. Continue leads straight to the next lesson.
 7. **Finding an enemy:** scanning an enemy completes it.
-8. **Using Bindings:** effects, Will costs and cooldowns. Selecting a binding and starting to aim
+8. **Using Bindings:** Shift+1 through Shift+5 for descriptions, effects, Will costs and cooldowns. Selecting a binding and starting to aim
    completes it.
 9. **Aiming:** moving the aim, previewing, invalid targets, warnings, using and canceling. A
    confirmed binding use completes it, even if it happens during an earlier lesson.
@@ -84,7 +84,7 @@ can open from the post-run Logbook.
 
 | ID | Shown when |
 | --- | --- |
-| `managingitems` | A consumable or vestige that can be dropped is focused in Equipment |
+| `managingitems` | A consumable or vestige that can be dropped is focused in Equipment. Covers Shift+6 and Shift+7 for consumable descriptions. |
 | `managingtrinkets` | A trinket that can be added to or removed from favorites is focused |
 | `appearance` | Focus first enters Appearance |
 | `trackingquests` | A quest that can be tracked or untracked is focused in the Logbook |

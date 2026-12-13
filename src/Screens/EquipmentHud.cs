@@ -74,6 +74,15 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < 7; i++)
             {
                 int slot = i;
+                string readId = i < 5 ? "ReadBinding" + (i + 1) : "ReadConsumable" + (i - 4);
+                ModInput.RegisterGameAction(new InputBinding
+                {
+                    Id = readId, Key = (Key)((int)Key.Digit1 + i), Shift = true, AllowRepeat = false,
+                    Description = "hud.action." + readId,
+                    When = e => CanAct,
+                    Available = () => CanAct,
+                    Action = e => { e.Prevent(); Guard(() => ScreenReader.Say(DescribeSlot(slot))); },
+                });
                 ModInput.RegisterGameAction(new InputBinding
                 {
                     Id = i < 5 ? "AimAbility" + (i + 1) : "UseConsumable" + (i - 4),
@@ -89,6 +98,30 @@ namespace InkboundAccess.Screens
                     },
                 });
             }
+        }
+
+        private static string DescribeSlot(int slot)
+        {
+            bool binding = slot < 5;
+            int index = binding ? slot : slot - 5;
+            string id = binding ? "equipment:binding:" + index : "equipment:consumable:" + index;
+            string identity = binding ? BindingIdentity(index) : ItemIdentity(Consumable(index));
+            if (_player != Player.Handle || !Identities.TryGetValue(id, out var previous) || previous != identity) return "";
+            if (identity == "") return Loc.T("preview.empty");
+            var row = (binding ? _bindings : _consumables).Children.FirstOrDefault(child => child.Id == id);
+            if (row == null) return "";
+            var description = Message.Raw(row.GetDescription());
+            if (binding)
+                return Message.Join("\n", Message.Raw(BindingName(Binding(index))), description).Resolve();
+            var item = Consumable(index);
+            return Message.Join("\n", Message.Raw(GameText.Key(item.ItemData.NameKey)),
+                Message.Raw(Rarity(item.rarityVisualData, item.ItemData.Rarity)), description).Resolve();
+        }
+
+        private static string BindingName(AbilityUI ui)
+        {
+            bool critical = World.GetAbilityDBRo().TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged;
+            return GameText.BindingName(GameText.Key(ui.AbilityData.NameKey), critical);
         }
 
         private static AbilityUI Binding(int slot) => _bindingHand == null ? null
@@ -370,9 +403,7 @@ namespace InkboundAccess.Screens
             var world = World;
             var abilities = world.GetAbilityDBRo();
             var data = ui.AbilityData;
-            bool critical = abilities.TryGetAbilityInUseWillCrit(Player, ui.AbilityHandle, out var charged) && charged;
-            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1,
-                name = GameText.BindingName(GameText.Key(data.NameKey), critical) });
+            row.Label = Loc.T("hud.binding_slot", new { slot = slot + 1, name = BindingName(ui) });
             var parts = new List<Message>();
             int will = data.GetUnadjustedCostForResource(ResourceType.ManaPoints);
             foreach (var cost in UnitResourceDBHelper.GetAbilityAdjustedResourceCosts(data, Player, world.GetUnitCombatDBRo(), abilities))

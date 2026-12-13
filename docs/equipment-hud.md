@@ -43,6 +43,8 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
 | Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
+| Shift+1 through Shift+5 | Read the binding name and description without selecting it (`ReadBinding1` through `ReadBinding5`) |
+| Shift+6 / Shift+7 | Read the consumable name and description without selecting it (`ReadConsumable1` / `ReadConsumable2`) |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
 | 6 / 7 in gameplay | Select consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
 | Enter in gameplay with a consumable selected | Use it (`WorldConfirm`) |

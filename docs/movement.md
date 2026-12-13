@@ -175,7 +175,7 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Shift+R | `ReadMovementAnchor` | Read distance and direction from the character to the saved combat movement origin |
 | Alt+R | `ReturnMovementAnchor` | Execute the native return-to-origin command during your active turn, preserving movement/modal locks |
 | I | `IncomingSummary` | Read the current incoming-damage forecast |
-| Alt+I | `IncomingDetails` | Read grouped per-source damage, with short area shapes |
+| Shift+I | `IncomingDetails` | Read grouped per-source damage, with short area shapes |
 
 Room and passage zones also participate in cursor zone announcements and Z outside combat. They use the native
 current navigation room query, independent of object hover. Passage labels point toward the other

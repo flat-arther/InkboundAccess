@@ -301,7 +301,7 @@ claiming a safe boundary. Incoming spawns have a separate subcategory with one i
 per revealed reinforcement marker. Labels stay generic and stable; distance and Home use the pending
 enemy's native footprint edge around its intended position. B/Shift+B includes team effects, auras
 and incoming spawns. See [Incoming enemy spawns](incoming-spawns.md). These entries apply during
-the player turn and do not enter the interaction or object-hover lists. I and Alt+I provide the aggregate forecast and source details;
+the player turn and do not enter the interaction or object-hover lists. I and Shift+I provide the aggregate forecast and source details;
 see [telegraphs-hazards.md](telegraphs-hazards.md).
 
 Interactable visibility also checks NPC hiding/dismissal states and the optional body object's active state.

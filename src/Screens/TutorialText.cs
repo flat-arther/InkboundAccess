@@ -133,6 +133,8 @@ namespace InkboundAccess.Screens
             cursorPosition = Binding("CursorReadPosition"), listener = Binding("ListenerToggle"),
             confirm = Binding("WorldConfirm"), cancel = Binding("WorldCancel"), end = Binding("WorldEndTurn"),
             modeToggle = Binding("CursorModeToggle"),
+            readBinding = Binding("ReadBinding1"), readLastBinding = Binding("ReadBinding5"),
+            readConsumable = Binding("ReadConsumable1"), readSecondConsumable = Binding("ReadConsumable2"),
             binding = Binding("AimAbility1"), lastBinding = Binding("AimAbility5"),
             consumable = Binding("UseConsumable1"), secondConsumable = Binding("UseConsumable2"),
             preview = Binding("BindingReadPreview"), previewDetails = Binding("BindingReadDetailedPreview"),
