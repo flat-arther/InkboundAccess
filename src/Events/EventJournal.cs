@@ -17,7 +17,8 @@ namespace InkboundAccess.Events
         internal bool Critical, Counter;
         internal int PreviousStacks, NewStacks;
         internal int[] ReadUnits;
-        internal string Cause;
+        internal string Cause, Resolution;
+        internal bool Transfer;
         internal bool AdditiveDamage;
         internal bool ScopedBarrier;
         internal LogCategory Category;
@@ -176,6 +177,8 @@ namespace InkboundAccess.Events
         {
             if (ReferenceEquals(a, b)) return true;
             if (a.Kind != b.Kind || a.Category != b.Category) return false;
+            if (a.Kind == "damage" && (a.Resolution != null || b.Resolution != null))
+                return a.Resolution == b.Resolution;
             if (a.Cause != b.Cause) return false;
             if (a.Kind == "death") return true;
             if (a.Kind == "critical_charge") return a.TargetId == b.TargetId && a.People == b.People;
@@ -224,31 +227,7 @@ namespace InkboundAccess.Events
                     amounts = Message.Localized(Loc.Table, "log.list_pair", new { head = amounts[0], tail = amounts[1] }),
                     balances = Message.Localized(Loc.Table, "log.list_pair", new { head = balances[0], tail = balances[1] }) });
             }
-            if (f.Kind == "damage")
-            {
-                // Repeated hits of this effect sum per target; different effects and criticals stay separate.
-                var targets = facts.GroupBy(x => x.TargetId).Select(g => new { Name = g.First().Target, Amount = g.Sum(x => x.Amount),
-                    Shield = g.Sum(x => x.ShieldLoss), Health = g.Sum(x => x.HealthLoss) }).ToArray();
-                // Unshown overkill/health differences must not split otherwise equal damage.
-                var amounts = targets.GroupBy(t => new { t.Amount, t.Shield, Health = t.Shield > 0 ? t.Health : 0 }).Select(g =>
-                {
-                    var names = g.Select(t => Message.Raw(t.Name)).ToArray();
-                    var namesText = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
-                        names.Length == 2 ? "log.list_pair" : "log.list_last", new
-                        { head = Message.Join(", ", names.Take(names.Length - 1).ToArray()), tail = names.Last() });
-                    string key = string.IsNullOrWhiteSpace(f.DamageType)
-                        ? (f.Critical ? "log.critical_damage_targets" : "log.damage_targets")
-                        : (f.Critical ? "log.typed_critical_damage_targets" : "log.typed_damage_targets");
-                    var damage = Message.Localized(Loc.Table, key, new
-                    { amount = g.Key.Amount, type = f.DamageType, targets = namesText });
-                    return g.Key.Shield > 0 ? Message.Localized(Loc.Table, "log.damage_with_shield", new
-                    { damage, losses = Loc.T("log.damage_split", new { health = g.Key.Health, shield = g.Key.Shield }) }) : damage;
-                }).ToArray();
-                var results = amounts.Length < 2 ? Message.Join("", amounts) : Message.Localized(Loc.Table,
-                    amounts.Length == 2 ? "log.list_pair" : "log.list_last", new
-                    { head = Message.Join(", ", amounts.Take(amounts.Length - 1).ToArray()), tail = amounts.Last() });
-                return Loc.T("log.damage", new { source = f.Source, results });
-            }
+            if (f.Kind == "damage") return DamageSummary.Format(facts);
             if (f.Kind == "gain" || f.Kind == "loss")
             {
                 var subjects = facts.GroupBy(x => x.TargetId).ToArray();

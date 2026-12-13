@@ -155,11 +155,89 @@ internal static class Program
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Add(Hit(3, "Enemy 2", 8));
         rows = journal.Flush();
 
-        Check(rows.Count == 1 && rows[0].Text.Contains("5 damage to Enemy 1") && rows[0].Text.Contains("8 damage to Enemy 2"), "Unequal damage preserves amounts");
+        Check(rows.Count == 1 && rows[0].Text.Contains("5 damage to Enemy 1") && rows[0].Text.Contains("8 to Enemy 2"), "Unequal damage preserves amounts");
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Add(Hit(2, "Enemy 1", 7));
         Check(journal.Flush().Single().Text.Contains("12 damage"), "Repeated hits sum per target");
         journal.Add(Hit(2, "Enemy 1", 5)); journal.Add(Hit(2, "Enemy 1", 7, "Burn")); journal.Add(Hit(2, "Enemy 1", 3, critical: true));
         Check(journal.Flush().Count == 3, "Separate effects and critical hits retain attribution");
+        LogFact Component(int id, int amount, string effect = null, string resolution = "attack")
+        {
+            var fact = Hit(id, "Enemy " + id, amount, effect ?? "binding");
+            fact.DamageType = effect == null ? "Magic Binding" : "Magic";
+            fact.Effect = effect;
+            fact.Source = effect ?? "Alex";
+            fact.Detail = effect ?? "Binding";
+            fact.Resolution = resolution;
+            journal.Add(fact);
+            return fact;
+        }
+        Component(1, 100); Component(1, 200); Component(2, 300);
+        Component(2, 200, "Frostbite"); Component(1, 200, "Frostbite");
+        var shared = journal.Flush().Single();
+        Check(shared.Text == "Alex dealt 300 Magic Binding damage and 200 Magic Frostbite damage to Enemy 1 and Enemy 2."
+            && shared.Detail == "Binding\nFrostbite", "Shared recipient sets combine across reverse order and retain details");
+        Component(1, 300); Component(1, 200, "Frostbite"); Component(2, 300); Component(2, 150, "Frostbite");
+        Check(journal.Flush().Single().Text == "Alex dealt 300 Magic Binding damage to Enemy 1 and Enemy 2.\n" +
+            "200 Magic Frostbite damage to Enemy 1 and 150 to Enemy 2.", "Shared binding and unequal proc amounts");
+        Component(1, 300); Component(1, 200, "Frostbite"); Component(2, 300);
+        Check(journal.Flush().Single().Text == "Alex dealt 300 Magic Binding damage to Enemy 1 and Enemy 2.\n" +
+            "200 Magic Frostbite damage to Enemy 1.", "Partial recipient set stays explicit");
+        Component(1, 300); Component(1, 200).Critical = true;
+        Check(journal.Flush().Single().Text == "Alex dealt 300 Magic Binding damage and 200 critical Magic Binding damage to Enemy 1.",
+            "Critical and ordinary components stay distinct in one attack");
+        Component(1, 300); Component(1, 300, resolution: "next");
+        Check(journal.Flush().Count == 2, "Two casts in one batch do not merge");
+        Component(1, 300); Component(2, 300);
+        var transfer = Component(2, 300, "Leviathan");
+        transfer.DamageType = null; transfer.Transfer = true;
+        Check(journal.Flush().Single().Text.EndsWith("\nLeviathan transferred 300 damage to Enemy 2."),
+            "Direct and transferred damage on one target stay separate");
+        Component(1, 300); var protectedHit = Component(2, 300);
+        protectedHit.ShieldLoss = 100; protectedHit.HealthLoss = 200;
+        Check(journal.Flush().Single().Text == "Alex dealt 300 Magic Binding damage to Enemy 1 and 300 to Enemy 2 (100 shield and 200 health lost).",
+            "Only the absorbing target reports shield loss");
+        foreach (int changed in new[] { 2, 3, 4 })
+        {
+            var slasher = Component(2, 44); slasher.Target = "Inkling Slasher 2"; slasher.Cause = "attack";
+            var bomb = Component(3, 31); bomb.Target = "Bombbit"; bomb.Cause = "attack";
+            journal.Add(new LogFact { Kind = "order_barrier", TargetId = changed,
+                ScopedBarrier = true, ReadUnits = Array.Empty<int>() });
+            var proc = Component(2, 70, "Frostbite"); proc.Target = slasher.Target;
+            proc.Cause = "attack/frost"; proc.ReadUnits = new[] { 1, 2, 4 };
+            Check(journal.Flush().Single().Text == "Alex dealt 44 Magic Binding damage to Inkling Slasher 2 and 31 to Bombbit.\n" +
+                "70 Magic Frostbite damage to Inkling Slasher 2.", "Silent state changes preserve Thread's full damage breakdown");
+        }
+        const string four = "Alex dealt 44 Magic Binding damage to Enemy 1, Enemy 2, Enemy 3, and Enemy 4.\n";
+        for (int id = 1; id <= 4; id++) Component(id, 44);
+        Component(1, 70, "Frostbite"); Component(2, 50, "Frostbite");
+        Check(journal.Flush().Single().Text == four + "70 Magic Frostbite damage to Enemy 1 and 50 to Enemy 2.",
+            "Only two of four targets take Frostbite");
+        for (int id = 1; id <= 4; id++)
+        {
+            Component(id, 44);
+            Component(id, id <= 2 ? 70 : 50, "Frostbite");
+        }
+        Check(journal.Flush().Single().Text == four +
+            "70 Magic Frostbite damage to Enemy 1 and Enemy 2, and 50 to Enemy 3 and Enemy 4.",
+            "Each Frostbite amount names its pair of recipients");
+        for (int id = 1; id <= 4; id++)
+        {
+            Component(id, id <= 2 ? 44 : 31);
+            Component(id, id % 2 == 1 ? 70 : 50, "Frostbite");
+        }
+        Check(journal.Flush().Single().Text == "Alex dealt 44 Magic Binding damage to Enemy 1 and Enemy 2, and 31 to Enemy 3 and Enemy 4.\n" +
+            "70 Magic Frostbite damage to Enemy 1 and Enemy 3, and 50 to Enemy 2 and Enemy 4.",
+            "Crossed recipient sets retain one line per source");
+        Component(1, 70, "Frostbite"); Component(2, 70, "Frostbite"); Component(1, 44);
+        Check(journal.Flush().Single().Text == "Alex dealt 44 Magic Binding damage to Enemy 1.\n" +
+            "70 Magic Frostbite damage to Enemy 1 and Enemy 2.", "Binding leads even when the effect hits more targets first");
+        Component(1, 44); Component(2, 31); Component(1, 70, "Frostbite"); Component(2, 50, "Frostbite");
+        Check(journal.Flush().Single().Text == "Alex dealt 44 Magic Binding damage to Enemy 1 and 31 to Enemy 2.\n" +
+            "70 Magic Frostbite damage to Enemy 1 and 50 to Enemy 2.", "Matching subsets never split either source");
+        Component(2, 44);
+        journal.Add(new LogFact { Kind = "immune", TargetId = 2, Target = "Enemy 2", ReadUnits = new[] { 2 } });
+        Component(2, 70, "Frostbite");
+        Check(journal.Flush().Count == 3, "Visible immunity still separates dependent outcomes");
         var shield = Hit(2, "Enemy 1", 5); shield.ShieldLoss = 3; shield.HealthLoss = 2;
         journal.Add(shield);
         Check(journal.Flush().Single().Text.Contains("3 shield and 2 health lost"), "Damage preserves shield and health losses");

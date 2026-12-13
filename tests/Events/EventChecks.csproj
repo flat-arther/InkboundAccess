@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../src/Events/EventJournal.cs" Link="EventJournal.cs" />
+    <Compile Include="../../src/Events/DamageSummary.cs" Link="DamageSummary.cs" />
     <Compile Include="../../src/Events/EventOutput.cs" Link="EventOutput.cs" />
     <Compile Include="../../src/Events/EventOrder.cs" Link="EventOrder.cs" />
     <Compile Include="../../src/Events/EventTypes.cs" Link="EventTypes.cs" />

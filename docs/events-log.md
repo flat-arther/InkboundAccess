@@ -128,19 +128,31 @@ is marked unavailable without dropping the event. The normal Interface buffer ca
   Sea Breach cost popups are not logged separately: their HP cost uses the existing damage
   path and their Kwilling cost uses the currency path, avoiding duplicate announcements.
 
-Equal damage from one source/effect groups targets without the word "each". Unshown differences
-in health removed by lethal hits do not split otherwise equal damage. Unequal amounts and displayed
-shield/health splits remain explicit. Within a resolution, matching outcomes from independent
-target chains can group across other event kinds. Critical hits and different effects remain separate.
-The journal preserves order when outcomes affect the same unit, or when one changes a participant
-read by the other's native action context. Known sibling damage branches of the same initiating
-action can also group on a shared recipient when both hits are additive health damage. Their causes
-remain separate: binding transfers share one stage, while on-hit transfers share a later stage.
-Ancestor/child damage, unknown causes, shield absorption and damage reaching a literal or percentage
-HP floor do not receive this relaxation. Healing, stat changes and native AI/interactability
-transitions add silent boundaries, including changes whose visible notification is suppressed.
-A caster reward, shield consumption, status change or immunity transition therefore retains its
-relationship to affected later outcomes.
+One damage entry covers the initiating attack or status tick and its triggered damage.
+`Events/DamageSummary.cs` sums repeated hits per recipient, effect, damage type and critical
+state. It groups matching amounts and displayed shield/health losses, ignoring unspoken
+overkill differences. Binding damage comes first, triggered effects and equipment follow,
+and transferred damage comes last. Each source keeps its amounts on one line with its
+label on the first amount. Sources share a recipient list only when each has a single
+amount and displayed loss breakdown across the exact same targets. Speech, the panel
+and the review buffer use the same summary.
+
+```text
+Alex dealt 300 Magic Binding damage to Ink Slapper 1 and Ink Slapper 2.
+200 Magic Frostbite damage to Ink Slapper 1 and 150 to Ink Slapper 2.
+Leviathan transferred 950 damage to Argolath.
+```
+
+The native LinkHealth status (`1gB9yUTj`) identifies Leviathan transfers. Sum actual transfer
+events per recipient independently of direct damage, including when a tentacle reaches its HP
+floor. Reflected hits on the attacker start a separate summary. Stack consumption by an
+effect whose damage is already selected follows the summary, allowing repeated hits and
+queued transfers to stay together. Silent AI, stat, healing and interactability markers do
+not split damage already attributed to one resolution. Visible outcomes such as healing,
+immunity and caster rewards still constrain dependent hits. For example, when a Bombbit
+reaches its HP floor during Thread, the two binding amounts stay together and the queued
+Frostbite on the Slasher follows on a separate line in that entry.
+
 Status changes on one target combine, and multiple targets with
 the same resulting effect/amount set share one sentence. Stack counts remain per target rather than
 being summed across targets. An opposite status change is an aggregation barrier, preserving sequences
@@ -156,7 +168,7 @@ paths differ. Cause stages remain separate on the same recipient. Silent per-uni
 healing and interactability boundaries constrain status grouping only when the affected unit
 is the recipient or one of the action's read participants. Independent silent boundaries can
 precede the grouped statuses; real healing, damage, opposite changes and unknown dependencies
-still preserve their order. Damage aggregation retains its global boundary rules.
+still preserve their order.
 
 Damage attributed to an unnamed internal status uses the native source unit's name. This
 keeps the hazard name in reactive damage announcements such as “Blight Pool dealt 2 damage
@@ -274,10 +286,13 @@ dependency rule covers damage, death, status, shield and immunity outcomes; ther
 
 `Events/EventCausality.cs` reconstructs cause paths from native damage, proc announcements, action
 begins and proc finishes. Per-unit/effect FIFO queues preserve the originating hit when several
-procs are queued before execution. Binding identity, source and critical state identify roots;
-native status IDs identify descendant branches. Missing provenance stays conservative. Commands,
-turns, stages, combat completion and new friendly binding uses reset transient provenance; healing
-and stat updates invalidate stale damage parents. This has no enemy- or effect-name special cases.
+procs are queued before execution. Each top-level ability play starts a new resolution.
+For turn effects, the game runs each enemy's start and end procs around its own actions.
+Match the same trigger, status, source and per-unit occurrence within the phase and pending
+queue. A later tick on the same unit starts a new group. Independent activations receive
+separate identities. Missing causes use conservative source/effect matching. Commands,
+phase changes, stages and combat completion reset transient provenance. Healing and stat
+updates invalidate stale damage parents.
 
 Status losses on dead enemies are excluded before collection. Inkbound removes temporary
 statuses from retained dead units during combat cleanup; these bookkeeping events do not
@@ -302,11 +317,13 @@ and friendly units retain the existing visibility rules. Death and damage events
   Unity and Harmony hooks are not running; immunity snapshot postfixes are called explicitly.
   The fixture fails on swallowed native graph errors/assertions as well as wrong outcomes.
   Its three-target case also saves `tests/Events/bin/native/argolath-multitarget-output.txt`.
-  This case asserts five separate grouped stages, with binding and Frostbite transfers kept apart.
+  This case checks one binding and Frostbite summary with six transfers totaled once,
+  followed by stack loss. Trace replays check repeated hits and separate casts. The native
+  Poison graph checks end-turn grouping across two recipients and a second tick replay.
   Native Spiked retaliation verifies incoming shield damage precedes retaliation and its transfer.
   `argolath-phase-boundary-output.txt` replays the native trace with a phase-state notification
-  inserted between targets, asserting separate summaries before/after that boundary; it does not
-  simulate a full native boss AI phase transition.
+  inserted between targets. It verifies identical damage and transfer totals across silent AI
+  changes. The two-target HP-floor fixture also checks binding amounts precede Frostbite.
 - `script/probes/VerifyEventLog.cs`: game-thread isolated world/widget fixtures, installed patch
   presence, use/result ordering, prediction/visibility gates, descriptions, Ctrl+L, filtering,
   chronological restoration, focus preservation and queued speech. Intercepts speech; sends no

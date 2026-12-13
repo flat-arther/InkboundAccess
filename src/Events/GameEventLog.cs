@@ -219,8 +219,6 @@ namespace InkboundAccess.Events
             switch (change)
             {
                 case WorldStateChangeAiStateChanged ai:
-                    // AI/phase changes may have no visible status message. They still
-                    // divide additive summaries so later damage cannot cross a threshold.
                     Barrier(ai.UnitHandle);
                     break;
                 case WorldStateChangeActionStackBegin _:
@@ -291,12 +289,19 @@ namespace InkboundAccess.Events
                         || !units.GetHasEntity(damage.SourceEntityHandle) || Ground(damage.UnitEntityHandle)) break;
                     var hit = Fact(damage.WasDodged ? "dodge" : "damage", LogCategory.Combat, damage.UnitEntityHandle, damage.SourceEntityHandle);
                     hit.Amount = damage.DamageAmount; hit.Critical = damage.IsCriticalHit;
-                    hit.Cause = Causes.Damage(damage);
                     hit.EffectId = damage.LootableData?.Guid ?? damage.StatusEffectData?.Guid ?? damage.AbilityData?.Guid ?? "";
-                    string statusName = damage.LootableData == null ? GameText.Key(damage.StatusEffectData?.NameKey) : null;
-                    if (!string.IsNullOrWhiteSpace(statusName)) hit.Source = statusName;
+                    Causes.DescribeDamage(hit, damage, GameText.Key((damage.LootableData as Data.EquipmentData)?.NameKey
+                        ?? damage.StatusEffectData?.NameKey));
                     if (damage.ActionData != null && ActionHelper.TryGetDamageTagName(damage.ActionData.GetActionTags(), _library.GetOrLoadGlobalGameData(), out var tag))
+                    {
                         hit.DamageType = GameText.Key(tag);
+                        if (!string.IsNullOrEmpty(hit.Effect))
+                        {
+                            // The native action tag includes Binding. Effects use the bare damage school.
+                            var school = damage.ActionData.GetActionTags().FirstOrDefault(t => t.NameKey == tag);
+                            hit.DamageType = GameIcons.DamageSchool(school?.Guid) ?? hit.DamageType;
+                        }
+                    }
                     hit.Detail = EffectDetails(damage.StatusEffectData, damage.AbilityData, damage.LootableData as Data.EquipmentData, damage.SourceEntityHandle, damage.UnitEntityHandle);
                     int hp = Math.Max(0, damage.PreviousHpEnergyShield.hp - damage.HpEnergyShield.hp);
                     hit.HealthLoss = hp;

@@ -10,9 +10,9 @@ namespace InkboundAccess.Events
     {
         internal static bool Depends(LogFact earlier, LogFact later)
         {
-            // Native per-unit bookkeeping is a global fence for damage, but
-            // independent status summaries may cross it. Retain the affected
-            // unit and action participants so real status dependencies survive.
+            // Silent bookkeeping cannot split the reported damage of one
+            // resolution. Visible outcomes remain separate dependency checks.
+            if (earlier.ScopedBarrier && later.Kind == "damage" && later.Resolution != null) return false;
             if (earlier.ScopedBarrier && IsStatus(later) || later.ScopedBarrier && IsStatus(earlier))
                 return earlier.ReadUnits == null || later.ReadUnits == null || Overlaps(earlier, later);
             if (earlier.ReadUnits == null || later.ReadUnits == null
@@ -49,6 +49,13 @@ namespace InkboundAccess.Events
             foreach (var fact in pending)
             {
                 if (compatible(fact) && !skipped.Any(previous => Depends(previous, fact))) selected.Add(fact);
+                // Spending a stack after its damage belongs after this summary.
+                // Keep it in the journal, but let subsequent hits and queued
+                // transfers of this same resolution join the damage already selected.
+                else if (fact.Kind == "loss" && fact.Cause != null && fact.ReadUnits != null
+                    && selected.Any(hit => hit.Kind == "damage" && hit.Resolution != null
+                        && hit.Cause == fact.Cause && hit.EffectId == fact.EffectId && hit.TargetId == fact.TargetId))
+                    continue;
                 else if (fact.ScopedBarrier && selected.Count > 0 && selected.All(IsStatus)
                     && !selected.Any(previous => Depends(previous, fact)))
                 {
