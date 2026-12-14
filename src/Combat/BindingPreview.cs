@@ -621,33 +621,68 @@ namespace InkboundAccess.Combat
             nativeIds.IntersectWith(ids);
             if (_immuneAim != null && _immuneAim.Matches(targeting, NavigationCursor.World)) ids.UnionWith(ImmuneTargets);
             if (available) foreach (int id in Simulation.Outcomes.Keys) ids.Add(id);
+            var world = NavigationCursor.World;
+            var board = world.GetWorldBoardDBRo();
+            var units = world.GetUnitCombatDBRo();
+            var player = NavigationCursor.Player;
+            var info = targeting.GetTargetInfo();
+            var impact = targeting.GetPointerPos();
+            int? primary = null;
+            if (targeting.TargetIsValid)
+            {
+                impact = TargetSelector.FindTargetPosition(player, info, impact, world, board, world.GetTotemDBRo());
+                // FindAndAddTargets merges the secondary area into the same set.
+                // Recover the unit it used as the centre before that expansion.
+                var mode = info.GetRangeMode();
+                if (mode == RangeMode.SelectUnit || mode == RangeMode.SkillShot
+                    || mode == RangeMode.Bounce_PlayerOnly || mode == RangeMode.Spread_PlayerOnly)
+                {
+                    var direct = new List<EntityHandle>();
+                    TargetSelector.Select(player, Team.Friendly, info, false, impact, world, direct);
+                    if (direct.Count > 0)
+                    {
+                        var hit = direct[0];
+                        primary = hit.Handle;
+                        impact = board.GetEntityPosition(hit);
+                    }
+                }
+            }
             var result = new List<PreviewReadout.Target>();
             foreach (var item in WorldModel.Collect(out var unused).OrderBy(i => i.Id))
             {
                 if (item.IsZone || item.In("combat.ground") || item.In("combat.blight")) continue;
                 if (!ids.Contains(item.Id)) continue;
-                AddTargetResult(result, item.Id, item.Name, available, detailed, nativeIds.Contains(item.Id), auraOnly.Contains(item.Id));
+                AddTargetResult(item.Id, item.Name);
             }
-            int local = NavigationCursor.Player.Handle;
+            int local = player.Handle;
             if (ids.Contains(local) && !result.Any(t => t.Id == local))
-                AddTargetResult(result, local, Loc.T("binding.you"), available, detailed, nativeIds.Contains(local), auraOnly.Contains(local));
+                AddTargetResult(local, Loc.T("binding.you"));
             return result;
-        }
 
-        private static void AddTargetResult(List<PreviewReadout.Target> targets, int id, string name,
-            bool available, bool detailed, bool nativeTarget, bool auraOnly)
-        {
-            var outcome = CurrentOutcome(id) ?? new Outcome();
-            if (available && outcome.Consequences.Count > 0)
+            void AddTargetResult(int id, string name)
             {
-                targets.Add(new PreviewReadout.Target { Id = id, Key = "reaction:" + id,
-                    Name = name, Membership = false, Priority = -1, Result = outcome.DescribeConsequences(detailed) });
-                if (!nativeTarget && !outcome.HasBindingEffect) return;
+                bool nativeTarget = nativeIds.Contains(id);
+                bool aura = auraOnly.Contains(id);
+                var outcome = CurrentOutcome(id) ?? new Outcome();
+                if (available && outcome.Consequences.Count > 0)
+                {
+                    result.Add(new PreviewReadout.Target { Id = id, Key = "reaction:" + id,
+                        Name = name, Membership = false, Priority = -1, Result = outcome.DescribeConsequences(detailed) });
+                    if (!nativeTarget && !outcome.HasBindingEffect) return;
+                }
+                if (available && primary.HasValue && id != primary && !aura && !outcome.Immune
+                    && !outcome.HasBindingEffect && !outcome.Kills && !outcome.Despawns && !outcome.ShieldChanged) return;
+                var target = new PreviewReadout.Target { Id = id, Name = name,
+                    Result = available || (outcome.Immune && ImmuneTargets.Contains(id))
+                        ? outcome.Describe(detailed, includeConsequences: false, empty: aura ? "preview.in_aura" : "preview.affects")
+                        : Loc.T(aura ? "preview.in_aura" : "preview.unavailable") };
+                var handle = new EntityHandle(id);
+                bool friendly = id == player.Handle || units.GetHasEntity(handle) && units.GetTeam(handle).HasFlag(Team.Friendly);
+                float distance = board.GetHasEntity(handle)
+                    ? (board.GetEntityPosition(handle) - impact).ToVector2().sqrMagnitude : float.MaxValue;
+                target.SetBindingOrder(id == primary, nativeTarget, friendly, outcome.Immune, distance);
+                result.Add(target);
             }
-            targets.Add(new PreviewReadout.Target { Id = id, Name = name, Priority = outcome.Immune ? 1 : 0,
-                Result = available || (outcome.Immune && ImmuneTargets.Contains(id))
-                    ? outcome.Describe(detailed, includeConsequences: false, empty: auraOnly ? "preview.in_aura" : "preview.affects")
-                    : Loc.T(auraOnly ? "preview.in_aura" : "preview.unavailable") });
         }
 
         private static string Targets(bool detailed) => Readout.Read(TargetResults(true), detailed);

@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added combat stat gains, Will and Movement changes, binding readiness, critical charges, displacement, pickups and summons to binding previews and Events where applicable. Stat gains name their source when available. Movement descriptions include the exact distance in meters.
 - Added distinct sonar sounds for Vestige drafts, individual Vestiges, Binding rewards, Glyph and Kwilling containers, Potion Supplies, potions, fishing spots, fish and combat pickups.
 
 - Added Shift+1 through Shift+5 to read binding descriptions and Shift+6 and Shift+7 to read consumable descriptions without changing your selection or aim. Using Bindings and Managing Items explain these shortcuts.
@@ -28,7 +29,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.
 
 - Changed the default shortcut for detailed incoming damage from Alt+I to Shift+I. Press I for the summary.
-- Changed damage announcements and Events entries to group hits from one attack or status tick. Binding damage comes first, followed by triggered effects and transfer totals. Matching damage shares a list of targets.
+- Changed Events to group damage, transfers, healing, status changes, pickup rewards and repeated stat gains. Summons share a list of names without coordinates.
+- Changed binding previews to read the primary target before nearby targets in distance order and report net stack changes. Enemy stat modifiers and bonuses already explained by a status stay silent.
 - Revised the English tutorials for navigation, combat, equipment, appearance and quest tracking. Scanner tips now explain how Shift reverses quick review, and Multiplayer shows how to scan party members with Comma.
 - Changed Player Stats and Key bindings to open directly as trees and Audio glossary as a list. Ctrl+H now uses the same Key bindings title as Ctrl+M.
 - Changed how you open Help and Mod Settings. Ctrl+M replaces F11 and F12 with a menu that announces the mod name and version. It includes Settings, Help, Audio glossary, Key bindings and Discord. Key bindings lists commands for the original screen, just like Ctrl+H.
@@ -50,6 +52,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed boss phase announcements that placed invulnerability before the triggering hit. Phase Shift now covers the matching invulnerability gain, and hits that do no damage stay silent.
+- Fixed binding previews that reported an ordinary critical roll as a chance to gain critical charge.
 - Fixed repeated titles in Select Trinket, Audio glossary and the Friends tab in Party Invites.
 - Fixed extra speech when conversations open. Waiting stays silent. If the opening line is voiced, Advance is announced once and stays silent on later voiced lines.
 - Fixed unnamed Daily Challenge selectors. The scanner reads the aspect and the paired trinket's name and effect.

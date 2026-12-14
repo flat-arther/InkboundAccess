@@ -25,7 +25,7 @@ public static class InkboundProbe
     static readonly Type Screen = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.EventLogScreen");
     static readonly List<string> Spoken = new List<string>();
     static int checks, stops;
-    static object journal;
+    static object journal, outcomes;
     static IList entries;
     static WorldState world;
     static AssetLibrary library;
@@ -75,6 +75,8 @@ public static class InkboundProbe
             var patchInfo = harmonyType.GetMethod("GetPatchInfo", S).Invoke(null, new object[] { typeof(EventOrchestrationSystem).GetMethod("ScheduleWorldStateChanges", S) });
             Check(patchInfo != null, "Native orchestrator patch installed");
             world = new WorldState(); library = new FixtureLibrary(); library.Initialize();
+            outcomes = Log.Assembly.GetType("InkboundAccess.Combat.CombatChanges").GetConstructors(I).Single()
+                .Invoke(new object[] { world, Alex, library, false });
             foreach (var entity in new[] { Alex, Sam, Enemy })
             {
                 world.GetUnitCombatDB().RegisterEntity(entity);
@@ -162,7 +164,7 @@ public static class InkboundProbe
             Check(entries.Count == count, "Rollback healing excluded");
             Capture(new WorldStateChangePredictionWrapper<WorldStateChangeHealUnit>(heal, PredictionFlowType.RealAfterPrediction));
             Capture(new WorldStateChangeUnitConsumedEquipment(Alex, potion)); Flush();
-            Check(Text(count) == "Alex used Potion." && Text(count + 1) == "Alex healed 6.", "Native consumption reordered before healing");
+            Check(Text(count) == "Alex used Potion." && Text(count + 1) == "Alex healed for 6.", "Native consumption reordered before healing");
             Check(Detail(count).Contains("Consumable description"), "Consumable description captured after item removal");
             Set(potion, "description", "fixture:consumable-param");
             Capture(new WorldStateChangeUnitConsumedEquipment(Alex, potion)); Flush();
@@ -172,7 +174,7 @@ public static class InkboundProbe
             Set(status, "visualizeInUILocation", VisualizeInUILocation.Default);
             count = entries.Count;
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Enemy, Team.Friendly, true, new Handle<StatusEffect>(1), status, 5, 5)); Flush();
-            Check(entries.Count == count + 1 && Text(count).Contains("+5 Burn"), "Visible native status logged");
+            Check(entries.Count == count + 1 && Text(count).Contains("5 Burn"), "Visible native status logged");
             Set(status, "hideNotification", true);
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Enemy, Team.Friendly, true, new Handle<StatusEffect>(1), status, 5, 10)); Flush();
             Check(entries.Count == count + 1, "Hidden notifications excluded");
@@ -200,7 +202,7 @@ public static class InkboundProbe
             Set(status, "hideNotification", true); Set(status, "visualizeInUILocation", VisualizeInUILocation.None);
             count = entries.Count;
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
-            Check(entries.Count == count + 1 && Text(count) == "Alex gained +5 Burn.", "Hidden local HUD counter gained with usual stack wording");
+            Check(entries.Count == count + 1 && Text(count) == "Alex gained 5 Burn.", "Hidden local HUD counter gained with usual stack wording");
             Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 2, 3)); Flush();
             Check(Text(entries.Count - 1) == "Alex lost 2 Burn.", "HUD counter partial loss");
             Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0)); Flush();
@@ -211,7 +213,7 @@ public static class InkboundProbe
             Check(entries.Count == count, "Native unchanged HUD counter recalculation is silent");
             Capture(new WorldStateChangeUnitRemoveStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 3, 0));
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Alex, Alex, Team.Friendly, true, new Handle<StatusEffect>(2), status, 4, 4)); Flush();
-            Check(entries.Count == count + 1 && Text(count) == "Alex gained +1 Burn.", "Native HUD counter recalculation reports its actual delta");
+            Check(entries.Count == count + 1 && Text(count) == "Alex gained 1 Burn.", "Native HUD counter recalculation reports its actual delta");
             count = entries.Count;
             Capture(new WorldStateChangeUnitAddStatusEffectStacks(Sam, Sam, Team.Friendly, true, new Handle<StatusEffect>(2), status, 5, 5)); Flush();
             Check(entries.Count == count, "Party icon does not expose hidden counter numeral");
@@ -325,7 +327,7 @@ public static class InkboundProbe
             }
     }
 
-    static void Capture(WorldStateChange change) => Log.GetMethod("Capture", S).Invoke(null, new object[] { change, Alex, GameText.Localization, world, library });
+    static void Capture(WorldStateChange change) => Log.GetMethod("Capture", S).Invoke(null, new object[] { change, Alex, GameText.Localization, world, library, outcomes });
     static void Flush() => Log.GetMethod("FlushCurrency", S).Invoke(null, null);
     static string Text(int index) => (string)entries[index].GetType().GetField("Text", I).GetValue(entries[index]);
     static string Detail(int index) => (string)entries[index].GetType().GetField("Detail", I).GetValue(entries[index]);

@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../../src/Combat/CombatOutcome.cs" Link="CombatOutcome.cs" />
+    <Compile Include="../../src/Buffers/BufferValues.cs" Link="BufferValues.cs" />
     <Compile Include="../../src/Events/EventJournal.cs" Link="EventJournal.cs" />
     <Compile Include="../../src/Events/DamageSummary.cs" Link="DamageSummary.cs" />
     <Compile Include="../../src/Events/EventOutput.cs" Link="EventOutput.cs" />

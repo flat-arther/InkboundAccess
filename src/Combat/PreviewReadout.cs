@@ -12,10 +12,17 @@ namespace InkboundAccess.Combat
         {
             internal int Id;
             internal int Priority;
+            internal float Distance;
             internal string Name, Result;
             internal string Key;
             internal bool Membership = true;
             internal string Identity => Key ?? Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            internal void SetBindingOrder(bool primary, bool direct, bool friendly, bool immune, float distance)
+            {
+                Priority = primary ? 0 : immune ? 3 : friendly ? 2 : direct ? 0 : 1;
+                Distance = primary ? -1 : distance;
+            }
         }
 
         private Dictionary<string, Target> _previous;
@@ -45,10 +52,10 @@ namespace InkboundAccess.Combat
             }
             var changed = targets.Where(t => repeat || _previous == null
                 || !_previous.TryGetValue(t.Identity, out var old) || old.Name != t.Name || old.Result != t.Result);
-            foreach (var group in changed.GroupBy(t => new { t.Result, t.Priority,
+            foreach (var group in changed.OrderBy(t => t.Distance).GroupBy(t => new { t.Result, t.Priority,
                 Entered = t.Membership && !repeat && _previous != null && !_previous.ContainsKey(t.Identity) })
                 .OrderByDescending(group => group.Key.Entered)
-                .ThenBy(group => group.Key.Entered ? 0 : group.Key.Priority))
+                .ThenBy(group => group.Key.Priority))
             {
                 _named.UnionWith(group.Select(t => t.Id));
                 var names = group.Select(t => Message.Raw(t.Name)).ToArray();

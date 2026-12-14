@@ -13,7 +13,7 @@ try {
     [void][IO.Directory]::CreateDirectory($output)
     $response = @('/target:exe', ('/out:"' + $output + '/PreviewChecks.dll"'))
     $response += Get-ChildItem "$($pack.FullName)/ref/net10.0" -Filter '*.dll' | ForEach-Object { '/reference:"' + $_.FullName + '"' }
-    $response += @('tests/Combat/PreviewChecks.cs', 'src/Combat/PreviewReadout.cs', 'src/Combat/PreviewOutcome.cs', 'src/Combat/HealthReadout.cs', 'src/Localization/Message.cs', 'src/Localization/Loc.cs')
+    $response += @('tests/Combat/PreviewChecks.cs', 'src/Combat/PreviewReadout.cs', 'src/Combat/PreviewOutcome.cs', 'src/Combat/HealthReadout.cs', 'src/Combat/CombatOutcome.cs', 'src/Buffers/BufferValues.cs', 'src/Localization/Message.cs', 'src/Localization/Loc.cs')
     $response | Set-Content -LiteralPath "$output/compile.rsp" -Encoding UTF8
     & dotnet "$($sdk.FullName)/Roslyn/bincore/csc.dll" /noconfig ('@' + $output + '/compile.rsp')
     if ($LASTEXITCODE -ne 0) { throw 'Preview check compilation failed' }

@@ -235,6 +235,54 @@ internal static class NativeCombatChecks
             causality.GetType().GetMethod("Reset", All).Invoke(causality, null);
             Check(causality.GetType().GetProperty("Current", All).GetValue(causality) == null,
                 "Resolution reset retires native action provenance");
+            string ResourceKey(EntityHandle recipient) => (string)causality.GetType().GetMethod("ResourceResolution", All)
+                .Invoke(causality, new object[] { recipient });
+            void ObservePickup(WorldStateChange change) => observe.Invoke(causality, new object[] { change });
+            ObservePickup(new WorldStateChangePickupActivated(a, b, new Data.PickupData()));
+            string willKey = ResourceKey(a);
+            ObservePickup(new WorldStateChangeUnitStatusEffectAction(a, owner, reactive, ProcType.OnHealthOrbPickedUp,
+                false, new Data.StatusEffectData.ProcEffect()));
+            var orbAction = ActionState.CreateForStatusEffect(owner, FixVec2.Zero, FixVec2.Zero, a, FixVec2.Zero,
+                action, statusState, reactive, null, null, "Power Orb movement");
+            ObservePickup(new WorldStateChangeActionBegin(action, orbAction));
+            Check(willKey != null && ResourceKey(a) == willKey && ResourceKey(owner) != willKey,
+                "Direct Will and triggered Movement share only the collector's pickup");
+            ObservePickup(new WorldStateChangeActionEnd(action));
+            ObservePickup(new WorldStateChangeActionStackEnd());
+            Check(ResourceKey(a) == null, "Pickup scope ends with the action stack");
+            ObservePickup(new WorldStateChangePickupActivated(a, b, new Data.PickupData()));
+            Check(ResourceKey(a) != willKey, "Successive pickups have independent resource totals");
+            string StatusKey() => (string)causality.GetType().GetProperty("StatusResolution", All).GetValue(causality);
+            // As in the Argolath fixture, skip the Unity-only animation helper.
+            var playMarker = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(WorldStateChangeUnitPlayAbility));
+            Set(playMarker, "<UnitEntityHandle>k__BackingField", owner);
+            void StartCast() => observe.Invoke(causality, new[] { playMarker });
+            causality.GetType().GetMethod("Reset", All).Invoke(causality, null);
+            StartCast();
+            var directKey = StatusKey();
+            observe.Invoke(causality, new object[] { new WorldStateChangeUnitStatusEffectAction(a, owner, reactive,
+                ProcType.OnHealthOrbPickedUp, false, new Data.StatusEffectData.ProcEffect()) });
+            observe.Invoke(causality, new object[] { new WorldStateChangeActionBegin(action, orbAction) });
+            Check(directKey != null && StatusKey() == directKey && ResourceKey(owner) != directKey,
+                "Standalone proc keeps its cause while its stacks join the active cast");
+            observe.Invoke(causality, new object[] { new WorldStateChangeActionEnd(action) });
+            StartCast();
+            Check(StatusKey() != directKey, "Repeated casts have independent status totals");
+            string StatKey() => (string)causality.GetType().GetProperty("StatResolution", All).GetValue(causality);
+            void ObserveStat(WorldStateChange change) => observe.Invoke(causality, new object[] { change });
+            ObserveStat(new WorldStateChangeAdvanceTurnPhase(a, TurnPhase.StartPlayerTurn));
+            ObserveStat(new WorldStateChangeActionStackBegin());
+            var startKey = StatKey();
+            ObserveStat(new WorldStateChangeActionStackEnd());
+            ObserveStat(new WorldStateChangeActionStackBegin());
+            Check(startKey != null && StatKey() == startKey, "Turn-start bonuses share a total across action stacks");
+            ObserveStat(new WorldStateChangeActionStackEnd());
+            ObserveStat(new WorldStateChangeAdvanceTurnPhase(a, TurnPhase.PlayerTurn));
+            Check(StatKey() == null, "Turn-start bonus scope ends at player control");
+            StartCast();
+            var bonusKey = StatKey();
+            StartCast();
+            Check(bonusKey != null && bonusKey != StatKey(), "Repeated casts keep separate stat totals");
             Console.WriteLine("PASS: " + checks + " native combat simulation checks");
         }
     }

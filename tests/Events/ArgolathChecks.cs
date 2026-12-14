@@ -265,6 +265,7 @@ internal static class ArgolathChecks
     {
         ShinyShoe.Log.AddProvider(new Logs());
         var strings = Map(Json.Parse(File.ReadAllText("assets/locale/en-US/ui.json")));
+        strings["preview.immune"] = Map(Json.Parse(File.ReadAllText("assets/locale/en-US/combat.json")))["preview.immune"];
         Message.LocalizationResolver = (table, key) => (string)strings[key];
         var library = new Library();
         var link = library.Named<Data.StatusEffectData>("LinkHealth_StatusEffect");
@@ -406,6 +407,16 @@ internal static class ArgolathChecks
         SnapshotImmunity(world, changes, tentacle, false);
         output.Add(""); output.Add("Native 1 HP immunity transition:");
         output.AddRange(Render(changes.WorldStateChangesListRo, owner, boss, link, frost));
+        // Replay the same native transition before the queued transfer, as can
+        // happen when multiple tentacles reach their health floor in one cast.
+        var delayed = changes.WorldStateChangesListRo.ToList();
+        var immunity = delayed.OfType<WorldStateChangeUnitInteractabilityStateChanged>().First(c => c.UnitHandle == tentacle);
+        delayed.Remove(immunity);
+        delayed.Insert(delayed.FindIndex(c => c is WorldStateChangeDamageUnit h && h.StatusEffectData == link), immunity);
+        SnapshotImmunity(world, changes, tentacle, false);
+        var delayedRows = Render(delayed, owner, boss, link, frost);
+        Check(delayedRows[0].Contains("Leviathan transferred 100 damage") &&
+            delayedRows.Any(row => row.Contains("gained invulnerable")), "Native link stays with its hit across immunity: " + string.Join(" | ", delayedRows));
         changes.Clear();
         var revivalState = ActionState.CreateForPassiveAction(boss, tentacle, null, FixVec2.Zero, revive, null, null, "isolated native revival");
         typeof(WorldEngine).GetMethod("ResolveAction", All).Invoke(engine, new object[] { revivalState, revive, world, changes });
@@ -414,7 +425,7 @@ internal static class ArgolathChecks
         SnapshotImmunity(world, changes, tentacle, true);
         output.Add(""); output.Add("Native revival transition:");
         output.AddRange(Render(changes.WorldStateChangesListRo, owner, boss, link, frost));
-        Check(output.Last() == "Ink Slapper 1 is no longer immune.", "Production transition reader and journal report immunity ending");
+        Check(output.Last() == "Ink Slapper 1 lost invulnerable.", "Production transition reader and journal report immunity ending");
         changes.Clear();
         world.GetStatusEffectDB().AddStatusEffect(owner, owner, EntityHandle.InvalidEntity, 4, 0,
             EntityHandle.InvalidEntity, spiked, true, out _, out _, out _);
@@ -466,7 +477,7 @@ internal static class ArgolathChecks
         var thread = Render(new[] { (WorldStateChange)play }.Concat(changes.WorldStateChangesListRo), owner, boss, link, frost);
         output.Add(""); output.Add("Queued Frostbite across another target reaching its HP floor:"); output.AddRange(thread);
         Check(thread[0].Contains("44 damage to Ink Slapper 4 and 31 to Ink Slapper 5.\n50 Frostbite damage to Ink Slapper 4.")
-            && thread.Any(line => line.Contains("is immune")), "A second unit reaching its HP floor preserves the first unit's queued Frostbite");
+            && thread.Any(line => line.Contains("gained invulnerable")), "A second unit reaching its HP floor preserves the first unit's queued Frostbite");
         Check(Logs.Errors == 0, "Native graphs completed without swallowed exceptions or assertions");
         string outputPath = "tests/Events/bin/native/argolath-output.txt";
         File.WriteAllLines(outputPath, output);

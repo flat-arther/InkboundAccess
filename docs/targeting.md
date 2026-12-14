@@ -182,9 +182,11 @@ Completed outcomes follow without repeating position. Automatic incoming forecas
 the pending cursor inspection. Stationary inspection checks every 150 ms; stationary hazard estimation
 retains its 250 ms limit. Menus and app focus loss suspend automatic feedback.
 
-Completed previews group targets with identical spoken outcomes.
-Retaliation comes first, ordinary binding outcomes next, and immune
-enemies last. For example:
+Completed previews announce retaliation first. The selected unit, initial bounce or spread
+target, or skill shot hit comes next, followed by other direct enemies, indirect recipients such as linked enemies,
+then yourself and allies. Immune bystanders come last. Within each group, targets are
+ordered by distance from impact, with entity ID breaking ties. Identical outcomes in
+the same group share one line. For example:
 
     You and Hamada: 4 retaliation damage from Razorshade Counter Stance
     Inkling 1: 12 damage and lethal
@@ -215,9 +217,29 @@ Subsequent completed previews announce changes only:
 
 Existing targets receive their complete new short outcome. There is no separate announcement for
 effects absent from that replacement preview. Guaranteed status changes include signed stack amounts:
-`+1 Threaded`, `+2 Burn`, `-1 Frostbite`. A loss reports the native number of stacks lost, even
-when other stacks remain; it never implies that the whole effect disappeared.
-target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
+`+1 Threaded`, `+2 Burn`, `-1 Frostbite`. Both short and detailed previews give the net
+guaranteed change per target and effect. Spending and replacing a Frostbite stack
+leaves its damage in the preview without a stack announcement. An unchanged Thread Count
+or Sentinel Drone alone adds no indirect recipient. Chance-based changes stay separate.
+Enemy previews keep named effects such as Phase Shift and omit their stat adjustments.
+Friendly stat adjustments, Will and Movement effects, cooldown changes and critical charges
+also appear on the affected unit. For example, Stimulate can read **+10 Omni Damage this
+turn**. A visible status covers its own stat adjustments. Mission Leader can read
+**shield 2, +1 Sentinel Drone, +1 Resistant, and +20 Omni Damage this turn**.
+Separate bonuses to the same stat remain audible. Each stat has its own place in
+the target's list, including its duration when known. Basic bindings with no cooldown
+do not announce readiness. Charge changes group matching bindings, as in **Zap and
+Bonk gain critical charge**. Only explicit charge effects appear. Automatic rolls after
+casting or coming off cooldown, casting costs and ordinary charge consumption stay silent.
+
+Displacement and object positions use the configured position readout. Pickups, totems
+and summons use native names. Summons omit positions and count repeated units of the
+same type without reserving scanner numbers. A swap is one result. The preview uses resolved positions
+and does not estimate a landing point for an action that supplied none. Eligible chance
+effects can also include stat adjustments, Will, Movement, cooldowns, critical charges
+and pickup creation. A possible pickup has no promised spawn position.
+
+Target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
 reads “No targets”. A new binding resets the summary.
 
 Damage sums non-dodged damage events per target; zero damage stays explicit. Status-only recipients use

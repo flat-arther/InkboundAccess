@@ -14,13 +14,21 @@ namespace InkboundAccess.Events
         internal string Kind, Source, Target, Effect, OtherEffect, EffectId, Detail, DamageType;
         internal int SourceId, TargetId, Amount, HealthLoss, ShieldLoss;
         internal long CurrencyAmount, Balance, StatDelta;
+        internal Combat.CombatOutcome Outcome;
         internal bool Critical, Counter;
         internal int PreviousStacks, NewStacks;
         internal int[] ReadUnits;
-        internal string Cause, Resolution;
+        internal string Cause, Resolution, Pickup;
         internal bool Transfer;
+        internal bool StartsBossPhase;
+        internal long HitId, TransferFrom;
         internal bool AdditiveDamage;
         internal bool ScopedBarrier;
+        internal bool IsImmunity => Kind == "immune" || Kind == "no_longer_immune";
+        internal bool IsResource => Outcome?.Kind == "will" || Outcome?.Kind == "movement";
+        internal bool IsDisplacement => Outcome?.Kind == "push" || Outcome?.Kind == "pull"
+            || Outcome?.Kind == "teleport" || Outcome?.Kind == "move";
+        internal string ResolutionKey => Resolution ?? (Cause == null ? null : EventOrder.Root(Cause));
         internal LogCategory Category;
         internal LogPeople People;
     }
@@ -53,6 +61,9 @@ namespace InkboundAccess.Events
         private long _nextId;
         internal int Revision { get; private set; }
         internal bool HasPending => _pending.Count > 0;
+        internal bool ReportsStatus(int target, Combat.CombatOutcome change)
+            => change.StatusId != null && _pending.Any(f => f.TargetId == target && f.EffectId == change.StatusId
+                && f.Kind == (change.StatusRemoved ? "loss" : "gain"));
         internal bool HasCurrencyGains => _currencyPending.Count > 0;
         internal void ReleaseCurrency(int? target = null)
         {
@@ -62,6 +73,7 @@ namespace InkboundAccess.Events
         }
         internal void Add(LogFact fact)
         {
+            if (fact.Kind == "damage" && fact.Amount == 0 && fact.HealthLoss == 0 && fact.ShieldLoss == 0) return;
             if (fact.Kind == "currency_gain") { _currencyPending.Add(fact); return; }
             // Finish this recipient's gains before spending. Other players can keep
             // collecting their own rewards, and later gains never net against this loss.
@@ -118,6 +130,8 @@ namespace InkboundAccess.Events
         private List<LogEntry> FlushCore(bool includeCurrency)
         {
             if (includeCurrency) ReleaseCurrency();
+            EventOrder.OrderBossTransitions(_pending);
+            EventOrder.OrderTurnBonuses(_pending);
             var result = new List<LogEntry>();
             while (_pending.Count > 0)
             {
@@ -129,15 +143,24 @@ namespace InkboundAccess.Events
                         .Where(f => f.Kind == first.Kind && f.TargetId == first.TargetId
                             && f.Category == first.Category && f.People == first.People).ToList();
                 }
+                else if (first.IsResource)
+                {
+                    var resolution = first.ResolutionKey;
+                    bool MatchesResource(LogFact f) => f.IsResource && f.TargetId == first.TargetId
+                        && f.Category == first.Category && f.People == first.People && f.ResolutionKey == resolution
+                        && Math.Sign(f.Outcome.Amount) == Math.Sign(first.Outcome.Amount);
+                    group = _pending.TakeWhile(f => MatchesResource(f) || (resolution != null && f.ScopedBarrier)
+                        || EventOrder.IndependentPickupReward(first, f)).Where(MatchesResource).ToList();
+                }
                 else if (first.Kind == "gain" || first.Kind == "loss")
                 {
-                    // Different recipients can reach equivalent status changes through
-                    // different proc paths. Keep cause stages within each recipient,
-                    // rather than requiring every recipient to share one path.
-                    var causes = _pending.Where(f => f.Kind == first.Kind).GroupBy(f => f.TargetId)
-                        .ToDictionary(g => g.Key, g => g.First().Cause);
+                    // Direct changes and triggered effects share an attack or tick.
+                    // Keep the full trigger paths on the facts for damage ordering.
+                    var resolutions = _pending.Where(f => f.Kind == first.Kind).GroupBy(f => f.TargetId)
+                        .ToDictionary(g => g.Key, g => g.First().ResolutionKey);
                     var candidates = EventOrder.Select(_pending, f => f.Kind == first.Kind
-                        && f.Cause == causes[f.TargetId]);
+                        && f.StartsBossPhase == first.StartsBossPhase
+                        && f.ResolutionKey == resolutions[f.TargetId]);
                     while (true)
                     {
                         var subjects = candidates.GroupBy(f => f.TargetId).ToArray();
@@ -156,6 +179,11 @@ namespace InkboundAccess.Events
                     group = EventOrder.Select(_pending, f => Compatible(first, f));
                 }
                 foreach (var fact in group) _pending.Remove(fact);
+                if (first.IsResource)
+                {
+                    var movement = group.Where(f => f.Outcome.Kind == "movement").Sum(f => f.Outcome.Amount);
+                    if (movement != 0) first.Detail = Combat.CombatOutcome.MovementDetail(movement);
+                }
                 var entry = new LogEntry { Id = ++_nextId, Text = Format(group),
                     Detail = Message.Join("\n", group.Select(f => f.Detail).Where(s => !string.IsNullOrWhiteSpace(s))
                         .Distinct().Select(s => Message.Raw(s)).ToArray()).Resolve(),
@@ -177,6 +205,20 @@ namespace InkboundAccess.Events
         {
             if (ReferenceEquals(a, b)) return true;
             if (a.Kind != b.Kind || a.Category != b.Category) return false;
+            if (a.IsImmunity) return a.ResolutionKey == b.ResolutionKey;
+            if (a.Kind == "heal" || a.Kind == "dodge")
+                return a.ResolutionKey == b.ResolutionKey && a.SourceId == b.SourceId && a.EffectId == b.EffectId;
+            if (a.IsDisplacement)
+                return a.Outcome.Kind == b.Outcome?.Kind && a.ResolutionKey == b.ResolutionKey;
+            if (a.Outcome?.Kind == "stat")
+                return a.TargetId == b.TargetId && a.People == b.People && a.Outcome.Matches(b.Outcome)
+                    && a.Outcome.StatSource == b.Outcome.StatSource
+                    && a.Resolution == b.Resolution && (a.Resolution != null || a.Cause == b.Cause);
+            if (a.Outcome?.Kind == "summoned")
+                return b.Outcome?.Kind == "summoned" && a.TargetId == b.TargetId && a.People == b.People
+                    && a.Resolution == b.Resolution && (a.Resolution != null || a.Cause == b.Cause);
+            if (a.Outcome != null) return a.TargetId == b.TargetId && a.People == b.People
+                && a.Cause == b.Cause && a.Outcome.Matches(b.Outcome);
             if (a.Kind == "damage" && (a.Resolution != null || b.Resolution != null))
                 return a.Resolution == b.Resolution;
             if (a.Cause != b.Cause) return false;
@@ -187,14 +229,29 @@ namespace InkboundAccess.Events
                 && a.DamageType == b.DamageType && a.Critical == b.Critical;
         }
 
-        private static string StatusSignature(IEnumerable<LogFact> facts) => string.Join("|", facts
-            .GroupBy(f => new { f.EffectId, Complete = f.Kind == "loss" && f.Amount == 0 })
-            .OrderBy(g => g.Key.EffectId, StringComparer.Ordinal).ThenBy(g => g.Key.Complete)
-            .Select(g => g.Key.EffectId + ":" + g.Key.Complete + ":" + g.Sum(f => f.Amount)));
+        // A final removal subsumes any earlier partial losses of the same effect.
+        private static IEnumerable<(string Id, string Effect, int Amount)> StatusTotals(IEnumerable<LogFact> facts)
+            => facts.GroupBy(f => f.EffectId).Select(g => (g.Key, g.First().Effect,
+                g.Any(f => f.Kind == "loss" && f.Amount == 0) ? 0 : g.Sum(f => f.Amount)));
+
+        private static string StatusSignature(IEnumerable<LogFact> facts) => string.Join("|", StatusTotals(facts)
+            .OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => s.Id + ":" + s.Amount));
 
         private static string Format(List<LogFact> facts)
         {
             var f = facts[0];
+            if (f.IsResource)
+            {
+                var will = Math.Abs(facts.Where(x => x.Outcome.Kind == "will").Sum(x => x.Outcome.Amount));
+                var movement = Math.Abs(facts.Where(x => x.Outcome.Kind == "movement").Sum(x => x.Outcome.Amount));
+                string resource = will == 0 ? "movement" : movement == 0 ? "will" : "resources";
+                return Loc.T("outcome.log." + resource + (f.Outcome.Amount < 0 ? "_loss" : "_gain"),
+                    new { target = f.Target, amount = will + movement, will, movement });
+            }
+            if (f.Kind == "heal" || f.Kind == "dodge" || f.IsDisplacement)
+                return FormatRecipients(facts);
+            if (f.Outcome != null) return Combat.CombatOutcome.Describe(facts.Select(x => x.Outcome).ToList(),
+                f.Target, f.People == LogPeople.Allies);
             if (f.Kind == "notification" || f.Kind == "instruction") return f.Effect;
             if (f.Kind == "order_barrier") return "";
             if (f.Kind == "shield") return Loc.T("log.shield", new { target = f.Target, amount = facts.Sum(x => x.Amount) });
@@ -235,23 +292,62 @@ namespace InkboundAccess.Events
                 var targets = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
                     names.Length == 2 ? "log.list_pair" : "log.list_last", new
                     { head = Message.Join(", ", names.Take(names.Length - 1).ToArray()), tail = names.Last() });
-                var effects = subjects.First().GroupBy(x => new { x.EffectId, Complete = x.Kind == "loss" && x.Amount == 0 })
-                    .Select(g => Message.Raw(g.Key.Complete ? g.First().Effect : Loc.T(f.Kind == "gain" ? "log.gained_stacks" : "log.stacks", new
-                    { amount = g.Sum(x => x.Amount), effect = g.First().Effect }))).ToArray();
+                var effects = StatusTotals(subjects.First())
+                    .Select(s => Message.Raw(f.Kind == "loss" && s.Amount == 0 ? s.Effect : Loc.T(f.Kind == "gain" ? "log.gained_stacks" : "log.stacks", new
+                    { amount = s.Amount, effect = s.Effect }))).ToArray();
                 var effectsText = effects.Length < 2 ? Message.Join("", effects) : Message.Localized(Loc.Table,
                     effects.Length == 2 ? "log.list_pair" : "log.list_last", new
                     { head = Message.Join(", ", effects.Take(effects.Length - 1).ToArray()), tail = effects.Last() });
                 return Loc.T("log." + f.Kind, new { target = targets, effects = effectsText });
             }
-            if (f.Kind == "death")
+            if (f.Kind == "death" || f.IsImmunity)
             {
                 var names = facts.GroupBy(x => x.TargetId).Select(g => Message.Raw(g.First().Target)).ToArray();
                 var targets = names.Length < 2 ? Message.Join("", names) : Message.Localized(Loc.Table,
                     names.Length == 2 ? "log.list_pair" : "log.list_last", new
                     { head = Message.Join(", ", names.Take(names.Length - 1).ToArray()), tail = names.Last() });
+                if (f.IsImmunity) return Loc.T(f.Kind == "immune" ? "log.gain" : "log.loss",
+                    new { target = targets, effects = Loc.T("preview.immune") });
                 return Loc.T("log.death", new { targets });
             }
             return Loc.T("log." + f.Kind, new { source = f.Source, target = f.Target, amount = f.Amount, effect = f.Effect, otherEffect = f.OtherEffect });
+        }
+
+        private static string FormatRecipients(List<LogFact> facts)
+        {
+            var first = facts[0];
+            var clauses = new List<Message>();
+            // Total each recipient first, then share a clause only for equal results.
+            var recipients = facts.GroupBy(f => f.TargetId).Select(g => new
+            {
+                g.First().Target, Position = g.First().Outcome?.Position,
+                Amount = first.Kind == "dodge" ? g.Count() : g.Sum(f => (long)f.Amount)
+            }).ToArray();
+            foreach (var result in recipients.GroupBy(r => new { r.Amount, r.Position }))
+            {
+                var names = result.Select(r => Message.Raw(r.Target)).ToArray();
+                var target = names.Length == 1 ? names[0] : Message.Localized(Loc.Table,
+                    names.Length == 2 ? "log.list_pair" : "log.list_last", new
+                    { head = Message.Join(", ", names.Take(names.Length - 1).ToArray()), tail = names.Last() });
+                if (names.Length == recipients.Length)
+                {
+                    if (first.Kind == "heal") return Loc.T("log.heal", new { target, amount = result.Key.Amount });
+                    if (first.Kind == "dodge" && result.Key.Amount == 1)
+                        return Loc.T("log.dodge", new { target, source = first.Source });
+                    if (first.IsDisplacement && names.Length == 1)
+                        return Combat.CombatOutcome.Describe(new List<Combat.CombatOutcome> { first.Outcome }, first.Target);
+                }
+                string key;
+                if (first.Kind == "heal") key = clauses.Count == 0 ? "heal_first" : "heal_more";
+                else if (first.Kind == "dodge") key = result.Key.Amount == 1 ? "dodge_once" : "dodge_multiple";
+                else key = first.Outcome.Kind + (names.Length > 1 && (first.Outcome.Kind == "push" || first.Outcome.Kind == "pull") ? "_plural" : "");
+                clauses.Add(Message.Localized(Loc.Table, "log.result." + key,
+                    new { target, source = first.Source, amount = result.Key.Amount, position = result.Key.Position }));
+            }
+            var results = clauses.Count == 1 ? clauses[0] : Message.Localized(Loc.Table,
+                clauses.Count == 2 ? "log.list_pair" : "log.list_last", new
+                { head = Message.Join(", ", clauses.Take(clauses.Count - 1).ToArray()), tail = clauses.Last() });
+            return Loc.T("log.result.sentence", new { results });
         }
     }
 }

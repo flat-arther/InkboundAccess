@@ -9,7 +9,6 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
 using Outcome = InkboundAccess.Combat.PreviewOutcome;
-using StatusOutcome = InkboundAccess.Combat.PreviewStatus;
 
 namespace InkboundAccess.Combat
 {
@@ -63,9 +62,16 @@ namespace InkboundAccess.Combat
                     Name = GameBufferSources.PartyName(recipient, comps.predictedWorldStateRo), Result = reaction.Describe() });
             }
             Warning = warningTargets.Count == 0 ? null : new PreviewReadout().Read(warningTargets, true);
+            var extras = new CombatChanges(comps.combatPrediction.SimulatedAbilityWorldStateCopy, local, comps.assetLibrary, true);
             foreach (var change in comps.combatPrediction.AbilitySimulatedWorldStateChanges.WorldStateChangesListRo)
             {
                 if (change is WorldStateChangeCombatFinishedStartSequence) break;
+                var extra = extras.Read(change, out var recipient);
+                if (extra != null && current.GetHasEntity(recipient))
+                {
+                    if (randomChanges.TryGetValue(change, out int probability)) extra.Chance = probability;
+                    Result(effects, recipient.Handle).Changes.Add(extra);
+                }
                 if (change is WorldStateChangeHealUnit heal)
                 {
                     var healing = Result(effects, heal.UnitEntityHandle.Handle);
@@ -99,12 +105,21 @@ namespace InkboundAccess.Combat
                 damage.TryGetValue(hit.TargetUnitHandle.Handle, out int amount);
                 damage[hit.TargetUnitHandle.Handle] = amount + Math.Max(0, hit.DamageAmount);
             }
+            foreach (var candidate in ChanceStatusPreview.OtherResults(comps.combatPrediction.SimulatedAbilityWorldStateCopy))
+            {
+                if (!current.GetHasEntity(new EntityHandle(candidate.Target))) continue;
+                var changes = Result(effects, candidate.Target).Changes;
+                var item = candidate.Result;
+                if (!changes.Any(c => c.Chance == item.Chance && c.Id == item.Id &&
+                    c.StatusId == item.StatusId && c.StatusRemoved == item.StatusRemoved &&
+                    (c.Kind == item.Kind || c.Kind == "created" && item.Kind == "create_chance"))) changes.Add(item);
+            }
             foreach (var candidate in ChanceStatusPreview.Read(comps.combatPrediction.SimulatedAbilityWorldStateCopy))
             {
                 if (ExternalPartyEffect(new EntityHandle(candidate.Target), new EntityHandle(candidate.Source), local,
                     comps.predictedWorldStateRo, comps.combatPrediction.SimulatedAbilityWorldStateCopy)) continue;
-                Result(effects, candidate.Target).Effects[candidate.Id + ":chance:" + candidate.Effect.Removed + ":" + candidate.Effect.Chance]
-                    = candidate.Effect;
+                var effect = candidate.Effect;
+                Result(effects, candidate.Target).AddStatus(candidate.Id, effect.Name, effect.Amount, effect.Removed, effect.Chance);
             }
             foreach (var handle in current.GetUnits())
             {
@@ -118,6 +133,8 @@ namespace InkboundAccess.Combat
                 damage.TryGetValue(handle.Handle, out int damageAmount);
                 bool hitTarget = damage.ContainsKey(handle.Handle);
                 effects.TryGetValue(handle.Handle, out var result);
+                // A temporary stack or an unchanged aspect counter leaves no recipient.
+                if (result != null && !result.HasBindingEffect && result.Consequences.Count == 0) result = null;
                 // Keep attributed reactions alongside actual self-healing/shield/status results.
                 if (handle == local && !hitTarget && result == null) continue;
                 if (before == after && !kills && !despawns && !hitTarget && result == null) continue;
@@ -166,14 +183,7 @@ namespace InkboundAccess.Combat
                 && GameBufferSources.AspectCounter(target, data, NavigationCursor.World, WorldModel.Application.AssetLibrary);
             if (!counter && (data.HideNotification || !GameBufferSources.StatusVisible(data.GetVisualizeInUILocation(),
                 units.GetTeam(target) == Team.Friendly, casterId == NavigationCursor.Player.Handle))) return;
-            var result = Result(results, targetId);
-            string key = chance < 100 ? data.Guid + ":chance:" + removed + ":" + chance : data.Guid + (removed ? ":loss" : ":gain");
-            if (!result.Effects.TryGetValue(key, out var effect))
-            {
-                effect = new StatusOutcome { Name = GameText.Key(data.NameKey), Removed = removed, Chance = chance };
-                result.Effects.Add(key, effect);
-            }
-            effect.Amount += amount;
+            Result(results, targetId).AddStatus(data.Guid, GameText.Key(data.NameKey), amount, removed, chance);
         }
 
     }

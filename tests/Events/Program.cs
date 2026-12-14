@@ -66,6 +66,164 @@ internal static class Program
         }).ToDictionary(entry => entry.Name, entry => entry.Value);
         Message.LocalizationResolver = (table, key) => locale[key];
         var journal = new EventJournal();
+        var supplemental = new EventJournal();
+        supplemental.Add(Status("gain", 1, "Sam", "Resistant", 1));
+        var resistGain = new CombatOutcome { Kind = "stat", Name = "Damage Resist", Amount = 25, StatusId = "Resistant" };
+        var resistLoss = new CombatOutcome { Kind = "stat", Name = "Damage Resist", Amount = -25, StatusId = "Resistant", StatusRemoved = true };
+        Check(supplemental.ReportsStatus(1, resistGain) && !supplemental.ReportsStatus(2, resistGain)
+            && !supplemental.ReportsStatus(1, resistLoss) && !supplemental.ReportsStatus(1, new CombatOutcome { StatusId = "Offensive Mode" }),
+            "Only a reported status on the matching recipient and direction covers a stat change");
+        supplemental.Flush();
+        Check(!supplemental.ReportsStatus(1, resistGain), "Earlier status entries cannot hide later stat adjustments");
+        supplemental.Add(Status("loss", 1, "Sam", "Resistant", 0));
+        Check(supplemental.ReportsStatus(1, resistLoss) && !supplemental.ReportsStatus(1, resistGain),
+            "A status removal covers the associated loss only");
+        supplemental.Flush();
+        void Record(CombatOutcome change, LogPeople people = LogPeople.Self)
+        {
+            supplemental.Add(new LogFact { Kind = "outcome", Target = "Sam", TargetId = 1, People = people,
+                Outcome = change });
+        }
+        Record(new CombatOutcome { Kind = "movement", Amount = -15 });
+        Record(new CombatOutcome { Kind = "movement", Amount = 10 });
+        var movement = supplemental.Flush();
+        Check(movement[0].Text == "Sam lost 15 Movement." && movement[0].Review(true) ==
+            "Sam lost 15 Movement.\n" + (1.5).ToString("0.#") + " meters", "Detailed Movement loss preserves exact tenths");
+        Check(movement[1].Review(true) == "Sam gained 10 Movement.\n1 meter", "Singular Movement gain distance");
+        Record(new CombatOutcome { Kind = "collected", Name = "Power Orb" });
+        supplemental.Add(new LogFact { Kind = "outcome", Target = "Sam", TargetId = 1, Resolution = "pickup:1",
+            Outcome = new CombatOutcome { Kind = "will", Amount = 1 } });
+        supplemental.Add(new LogFact { Kind = "order_barrier", ScopedBarrier = true, TargetId = 1 });
+        supplemental.Add(new LogFact { Kind = "outcome", Target = "Sam", TargetId = 1, Resolution = "pickup:1",
+            Cause = "proc:2", Outcome = new CombatOutcome { Kind = "movement", Amount = 10 } });
+        Check(supplemental.Flush().Select(e => e.Review(true)).SequenceEqual(new[] {
+            "Sam collected Power Orb.", "Sam gained 1 Will and 10 Movement.\n1 meter" }),
+            "Power Orb keeps collection separate and combines direct and triggered resources");
+        void OrbReward(string kind, long amount, string pickup = "pickup:3", int target = 1)
+            => supplemental.Add(new LogFact { Kind = "outcome", Target = target == 1 ? "FlatArther" : "Sam",
+                TargetId = target, ReadUnits = new[] { target }, Pickup = pickup, Resolution = pickup,
+                Category = kind == "stat" ? LogCategory.Effects : LogCategory.Resources,
+                Outcome = new CombatOutcome { Kind = kind, Name = kind == "stat" ? "Omni Damage" : "Mission Leader",
+                    Id = kind, Amount = amount } });
+        OrbReward("will", 1);
+        OrbReward("ready", 0);
+        OrbReward("movement", 10);
+        Check(supplemental.Flush().Select(e => e.Review(true)).SequenceEqual(new[] {
+            "FlatArther gained 1 Will and 10 Movement.\n1 meter", "Mission Leader ready." }),
+            "Readiness follows the collector's combined rewards exactly once");
+        foreach (var interrupted in new[] { "will", "stat" })
+        {
+            OrbReward(interrupted, 1);
+            OrbReward("cooldown", -1);
+            OrbReward("charge", 1);
+            OrbReward("ready", 0);
+            foreach (var kind in new[] { "shield", "heal", "critical_charge", "gain", "loss" })
+                supplemental.Add(new LogFact { Kind = kind, Target = "FlatArther", TargetId = 1,
+                    Pickup = "pickup:3", Effect = "Test", Amount = 1, ReadUnits = new[] { 1 } });
+            OrbReward(interrupted == "will" ? "stat" : "will", 5);
+            OrbReward(interrupted, 2);
+            var rewards = supplemental.Flush();
+            Check(rewards.Count == 10 && rewards[0].Text == (interrupted == "will"
+                ? "FlatArther gained 3 Will." : "FlatArther gained 3 Omni Damage."),
+                "Other pickup rewards stay visible without splitting " + interrupted + ": " + string.Join(" | ", rewards.Select(r => r.Text)));
+        }
+        OrbReward("will", 1);
+        OrbReward("will", 2, target: 2);
+        OrbReward("movement", 10);
+        OrbReward("movement", -5);
+        OrbReward("will", 1);
+        OrbReward("movement", 10, "pickup:4");
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 1 Will and 10 Movement.", "Sam gained 2 Will.", "FlatArther lost 5 Movement.",
+            "FlatArther gained 1 Will.", "FlatArther gained 10 Movement." }), "Pickup totals respect recipient, spending and next pickup");
+        OrbReward("will", 1);
+        OrbReward("ready", 0, "unrelated");
+        OrbReward("movement", 10);
+        Check(supplemental.Flush().Count == 3, "Unrelated readiness still separates rewards");
+        foreach (var sign in new[] { 1, -1 })
+        {
+            Record(new CombatOutcome { Kind = "movement", Amount = sign * 5 });
+            Record(new CombatOutcome { Kind = "will", Amount = sign });
+            Record(new CombatOutcome { Kind = "movement", Amount = sign * 15 });
+            Record(new CombatOutcome { Kind = "will", Amount = sign * 2 });
+        }
+        Check(supplemental.Flush().Select(e => e.Review(true)).SequenceEqual(new[] {
+            "Sam gained 3 Will and 20 Movement.\n2 meters", "Sam lost 3 Will and 20 Movement.\n2 meters" }),
+            "Resource totals keep opposing directions separate and convert the combined distance");
+        Record(new CombatOutcome { Kind = "stat", Name = "Omni Damage", Amount = 10, Duration = "turn" });
+        Check(supplemental.Flush().Single().Text == "Sam gained 10 Omni Damage this turn.", "Stimulate bonus");
+        void Omni(string action, string cause, string duration = "turn", int amount = 20, int target = 1, string source = null)
+            => supplemental.Add(new LogFact { Kind = "outcome", Category = LogCategory.Effects,
+                TargetId = target, Target = target == 1 ? "FlatArther" : "Sam", ReadUnits = new[] { target },
+                Cause = cause, Resolution = action, Outcome = new CombatOutcome { Kind = "stat",
+                    Id = "omni", Name = "Omni Damage", Amount = amount, Duration = duration, StatSource = source } });
+        Omni("turn-start:6", "brick", "combat", source: "Blessed Brickstones");
+        Omni("turn-start:6", "relic", source: "Unearthed Relic");
+        supplemental.Add(new LogFact { Kind = "shield", TargetId = 1, Target = "FlatArther", Amount = 1, ReadUnits = new[] { 1 } });
+        supplemental.Add(Status("gain", 1, "FlatArther", "Resistant", 1));
+        supplemental.Add(Status("gain", 9, "Argolath", "Shocked", 1));
+        Omni("turn-start:6", "relic", source: "Unearthed Relic");
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 20 Omni Damage this combat from Blessed Brickstones.",
+            "FlatArther gained 1 shield.", "FlatArther gained 1 Resistant.", "Argolath gained 1 Shocked.",
+            "FlatArther gained 40 Omni Damage this turn from Unearthed Relic." }), "Shield triggers precede the attributed turn bonus");
+        Omni("turn-start:7", "a", source: "First"); Omni("turn-start:7", "b", source: "Second");
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 20 Omni Damage this turn from First.",
+            "FlatArther gained 20 Omni Damage this turn from Second." }), "Distinct sources keep their own totals");
+        Omni("turn-start:8", "a", source: "First"); Omni("turn-start:8", "b");
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 20 Omni Damage this turn from First.", "FlatArther gained 20 Omni Damage this turn." }),
+            "Partial attribution cannot credit a single source with the entire bonus");
+        Omni("turn-start:9", "a"); supplemental.Add(Hit(2, "Enemy", 10)); Omni("turn-start:9", "b");
+        Check(supplemental.Flush().Count == 3, "A turn bonus cannot move past dependent damage");
+        Omni("turn-start:5", "tick:combat", "combat");
+        Omni("turn-start:5", "tick:first");
+        supplemental.Add(new LogFact { Kind = "order_barrier", ScopedBarrier = true, TargetId = 1 });
+        Omni("turn-start:5", "tick:second");
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 20 Omni Damage this combat.", "FlatArther gained 40 Omni Damage this turn." }),
+            "Turn-start bonuses from different effects sum by duration across internal bookkeeping");
+        Omni("cast:1", null); Omni("cast:1", "cast:1/proc");
+        Omni("cast:2", null); Omni("cast:2", "cast:2/proc", target: 2);
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "FlatArther gained 40 Omni Damage this turn.", "FlatArther gained 20 Omni Damage this turn.",
+            "Sam gained 20 Omni Damage this turn." }), "Stat totals respect cast and recipient");
+        Omni("cast:3", "a", null); Omni("cast:3", "b", null, -5); Omni("cast:3", "c", null);
+        Check(supplemental.Flush().Count == 3, "An opposite stat change separates gains");
+        Omni("cast:4", "a"); supplemental.Add(Hit(2, "Enemy", 10)); Omni("cast:4", "b");
+        Check(supplemental.Flush().Count == 3, "Stat totals cannot move a later bonus ahead of dependent damage");
+        Record(new CombatOutcome { Kind = "ready", Name = "Bonk" });
+        Record(new CombatOutcome { Kind = "ready", Name = "Zap" });
+        Check(supplemental.Flush().Single().Text == "Bonk and Zap ready.", "Grouped readiness");
+        Record(new CombatOutcome { Kind = "cooldown", Name = "Zap", Amount = -1 }, LogPeople.Allies);
+        Check(supplemental.Flush().Single().Text == "Sam's Zap cooldown decreased by 1.", "Explicit teammate cooldown");
+        Record(new CombatOutcome { Kind = "collected", Name = "Power Orb" });
+        Check(supplemental.Flush().Single().Text == "Sam collected Power Orb.", "Native pickup name");
+        for (int i = 0; i < 2; i++)
+            Record(new CombatOutcome { Kind = "created", Name = "Power Orb", Id = "orb", Position = "N 3" });
+        Check(supplemental.Flush().Single().Text == "Power Orb, 2 appeared.", "Grouped pickups keep the localized name once");
+        void Summon(string name, string id, string cast, int owner = 9)
+            => supplemental.Add(new LogFact { Kind = "outcome", Target = owner == 9 ? "Argolath" : "Other",
+                TargetId = owner, Resolution = cast, ReadUnits = new[] { owner },
+                Outcome = new CombatOutcome { Kind = "summoned", Name = name, Id = id, Position = "N 3" } });
+        Summon("Ink Slapper 5", "slapper", "phase2");
+        supplemental.Add(new LogFact { Kind = "order_barrier", ScopedBarrier = true, TargetId = 5 });
+        Summon("Ink Slapper 6", "slapper", "phase2");
+        Summon("Ink Slapper 7", "slapper", "phase2");
+        Summon("Ink Slapper 8", "slapper", "phase2");
+        Check(supplemental.Flush().Single().Text == "Argolath summoned Ink Slapper 5, Ink Slapper 6, Ink Slapper 7, and Ink Slapper 8.",
+            "One names-only summon list across silent setup changes");
+        Summon("Ink Slapper", "slapper", "a");
+        Summon("Inkling", "inkling", "a");
+        Summon("Ink Slapper 2", "slapper", "b");
+        Summon("Inkling 2", "inkling", "b", 10);
+        Check(supplemental.Flush().Select(e => e.Text).SequenceEqual(new[] { "Argolath summoned Ink Slapper and Inkling.",
+            "Argolath summoned Ink Slapper 2.", "Other summoned Inkling 2." }), "Summon lists respect cast and owner");
+        Record(new CombatOutcome { Kind = "stat", Id = "crit", Name = "Crit Chance", Percent = true, Amount = 10 });
+        Check(supplemental.Flush().Single().Text == "Sam gained 10% Crit Chance.", "Percentage stat");
+        Record(new CombatOutcome { Kind = "pull", Position = "2 east" });
+        Check(supplemental.Flush().Single().Text == "Sam was pulled 2 east.", "Keep configured position wording");
         Check(!journal.HasPending, "Idle journal has no immediate work");
         journal.Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, Effect = "Max HP",
             StatDelta = 5, People = LogPeople.Self });
@@ -238,6 +396,129 @@ internal static class Program
         journal.Add(new LogFact { Kind = "immune", TargetId = 2, Target = "Enemy 2", ReadUnits = new[] { 2 } });
         Component(2, 70, "Frostbite");
         Check(journal.Flush().Count == 3, "Visible immunity still separates dependent outcomes");
+        void SpendFrostbite(string cause)
+        {
+            var loss = Status("loss", 2, "Lusk the Blightbag", "Frostbite", 1);
+            loss.Cause = cause;
+            loss.Detail = "Frostbite details";
+            journal.Add(loss);
+        }
+        Component(2, 330, "Smiting Lightning").Target = "Lusk the Blightbag";
+        var drone = Component(2, 468, "Sentinel Drone");
+        drone.Target = "Lusk the Blightbag";
+        drone.DamageType = "Physical";
+        foreach (string cause in new[] { "attack/frost", "attack/drone/frost" })
+        {
+            var hit = Component(2, 264, "Frostbite");
+            hit.Target = "Lusk the Blightbag";
+            hit.Cause = cause;
+            SpendFrostbite(cause);
+        }
+        journal.Add(Status("loss", 1, "FlatArther", "Sentinel Drone", 0));
+        rows = journal.Flush();
+        Check(rows.Count == 3 && rows[0].Text.Contains("528 Magic Frostbite damage")
+            && rows[1].Text == "Lusk the Blightbag lost 2 Frostbite." && rows[1].Detail == "Frostbite details"
+            && rows[2].Text == "FlatArther lost Sentinel Drone.", "Zap and Sentinel Drone spend Frostbite together");
+        SpendFrostbite("attack/frost");
+        SpendFrostbite("another/drone/frost");
+        Check(journal.Flush().Count == 2, "Separate attacks retain separate stack losses");
+        SpendFrostbite("attack/frost");
+        journal.Add(Status("gain", 2, "Lusk the Blightbag", "Frostbite", 1));
+        SpendFrostbite("attack/drone/frost");
+        Check(journal.Flush().Count == 3, "Reapplication separates losses even within one attack");
+        // Zap applies Shocked to the primary target. Its discharge damages everyone
+        // else, and LinkHealth delivers the tentacle hits later in the same cast.
+        LogFact ZapHit(int target, int amount, string effect = null, int attached = 3)
+        {
+            var hit = Component(target, amount, effect);
+            hit.Cause = effect == null ? "attack" : "attack/" + effect;
+            hit.ReadUnits = new[] { 1, attached, target };
+            if (effect == "Shocked") hit.DamageType = null;
+            if (effect == "Leviathan") { hit.Transfer = true; hit.DamageType = null; }
+            if (effect == "Sentinel Drone") hit.DamageType = "Physical";
+            return hit;
+        }
+        ZapHit(3, 806);
+        var appliedShock = Status("gain", 3, "Enemy 3", "Shocked", 2);
+        appliedShock.Resolution = "attack";
+        journal.Add(appliedShock);
+        ZapHit(2, 242); ZapHit(9, 242);
+        foreach (int id in new[] { 3, 2 })
+        {
+            ZapHit(id, 161, "Smiting Lightning", id);
+            ZapHit(id, id == 3 ? 304 : 310, "Sentinel Drone", id);
+        }
+        foreach (int id in new[] { 9, 4, 2, 5 }) ZapHit(id, 604, "Shocked");
+        ZapHit(9, 2860, "Leviathan");
+        var discharged = Status("loss", 3, "Enemy 3", "Shocked", 0);
+        discharged.Cause = "attack/Shocked";
+        journal.Add(discharged);
+        ZapHit(9, 161, "Frostbite", 9);
+        ZapHit(9, 161, "Smiting Lightning", 9);
+        ZapHit(9, 316, "Sentinel Drone", 9);
+        ZapHit(9, 465, "Leviathan");
+        void SpendOnBoss(string cause)
+        {
+            var loss = Status("loss", 9, "Enemy 9", "Frostbite", 1);
+            loss.Cause = cause;
+            journal.Add(loss);
+        }
+        SpendOnBoss("attack/Frostbite");
+        ZapHit(9, 97, "Frostbite", 9);
+        ZapHit(9, 471, "Leviathan", 2);
+        SpendOnBoss("attack/drone/Frostbite");
+        rows = journal.Flush();
+        Check(rows.Count == 4 && rows[0].Text.Contains("258 Magic Frostbite damage")
+            && rows[0].Text.EndsWith("Leviathan transferred 3796 damage to Enemy 9.")
+            && rows[1].Text == "Enemy 3 gained 2 Shocked." && rows[2].Text == "Enemy 3 lost Shocked."
+            && rows[3].Text == "Enemy 9 lost 2 Frostbite.", "Zap resolution: " + string.Join(" | ", rows.Select(e => e.Text)));
+        ZapHit(3, 1663).HitId = 1;
+        ZapHit(9, 856, "Shocked");
+        ZapHit(2, 1712, "Shocked").HitId = 2;
+        foreach (int id in new[] { 4, 6, 7 }) ZapHit(id, 1284, "Shocked").HitId = id;
+        ZapHit(5, 216, "Shocked").HitId = 5;
+        ZapHit(9, 1713, "Leviathan").TransferFrom = 1;
+        journal.Add(discharged);
+        journal.Add(new LogFact { Kind = "immune", TargetId = 3, Target = "Enemy 3", ReadUnits = new[] { 9 } });
+        var might = Status("loss", 3, "Enemy 3", "Inky Might", 0);
+        might.ReadUnits = new[] { 9 };
+        journal.Add(might);
+        foreach (int id in new[] { 2, 4, 6, 7, 5 })
+            ZapHit(9, id == 2 ? 1712 : 1284, "Leviathan", id).TransferFrom = id;
+        rows = journal.Flush();
+        Check(rows.Count == 4 && rows[0].Text.Contains("856 Shocked damage to Enemy 9")
+            && rows[0].Text.EndsWith("Leviathan transferred 8561 damage to Enemy 9.")
+            && rows[1].Text == "Enemy 3 lost Shocked." && rows[2].Text == "Enemy 3 gained invulnerable."
+            && rows[3].Text == "Enemy 3 lost Inky Might.", "Queued transfers: " + string.Join(" | ", rows.Select(e => e.Text)));
+        foreach (var boundary in new[] { "recipient", "unknown hit", "different cast" })
+        {
+            ZapHit(3, 100).HitId = 10;
+            journal.Add(new LogFact { Kind = "immune", TargetId = boundary == "recipient" ? 9 : 3,
+                Target = "Enemy", ReadUnits = new[] { 9 } });
+            var linked = ZapHit(9, 100, "Leviathan");
+            linked.TransferFrom = boundary == "unknown hit" ? 11 : 10;
+            if (boundary == "different cast") linked.Resolution = "next";
+            Check(journal.Flush().Count == 3, "Transfer respects " + boundary);
+        }
+        ZapHit(3, 806);
+        ZapHit(9, 604, "Shocked");
+        journal.Add(discharged);
+        journal.Add(appliedShock);
+        ZapHit(3, 161, "Smiting Lightning");
+        rows = journal.Flush();
+        Check(rows.Count == 4 && rows[1].Text == "Enemy 3 lost Shocked."
+            && rows[2].Text == "Enemy 3 gained 2 Shocked.", "Reapplication fences damage even after a discharge");
+        ZapHit(9, 604, "Shocked", 2);
+        journal.Add(discharged);
+        ZapHit(3, 161, "Smiting Lightning");
+        Check(journal.Flush().Count == 3, "Another unit's Shocked discharge cannot absorb a loss");
+        ZapHit(9, 161, "Frostbite", 9);
+        SpendOnBoss("attack/drone/Frostbite");
+        ZapHit(9, 97, "Frostbite", 9);
+        SpendOnBoss("attack/Frostbite");
+        rows = journal.Flush();
+        Check(rows.Count == 2 && rows[0].Text.Contains("258 Magic damage") && rows[1].Text == "Enemy 9 lost 2 Frostbite.",
+            "Queued Frostbite losses may arrive in the opposite order from the hits");
         var shield = Hit(2, "Enemy 1", 5); shield.ShieldLoss = 3; shield.HealthLoss = 2;
         journal.Add(shield);
         Check(journal.Flush().Single().Text.Contains("3 shield and 2 health lost"), "Damage preserves shield and health losses");
@@ -246,7 +527,7 @@ internal static class Program
         journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Frostbite", EffectId = "frost", Amount = 4, Category = LogCategory.Effects });
         journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Effects });
         rows = journal.Flush();
-        Check(rows.Count == 2 && rows[0].Text.Contains("+5 Burn and +4 Frostbite"), "Status gains aggregate");
+        Check(rows.Count == 2 && rows[0].Text.Contains("5 Burn and 4 Frostbite"), "Status gains aggregate");
         Check(rows[1].Text.Contains("2 Burn"), "Gains and losses never net together");
         journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 0, Category = LogCategory.Effects });
         Check(journal.Flush().Single().Text == "Alex lost Burn.", "Complete removal omits zero stacks");
@@ -254,14 +535,14 @@ internal static class Program
         journal.Add(new LogFact { Kind = "loss", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 4, Category = LogCategory.Effects });
         journal.Add(new LogFact { Kind = "gain", Target = "Alex", TargetId = 1, Effect = "Burn", EffectId = "burn", Amount = 2, Category = LogCategory.Effects });
         rows = journal.Flush();
-        Check(rows.Count == 3 && rows[0].Text.Contains("+5 Burn") && rows[1].Text.Contains("4 Burn") && rows[2].Text.Contains("+2 Burn"), "Opposing status changes are chronological barriers");
+        Check(rows.Count == 3 && rows[0].Text.Contains("5 Burn") && rows[1].Text.Contains("4 Burn") && rows[2].Text.Contains("2 Burn"), "Opposing status changes are chronological barriers");
 
         foreach (int id in new[] { 2, 3, 4 }) journal.Add(new LogFact { Kind = "death", Target = "Enemy " + id, TargetId = id, Category = LogCategory.Combat });
         Check(journal.Flush().Single().Text == "Enemy 2, Enemy 3, and Enemy 4 died.", "Deaths group completely");
         journal.Add(new LogFact { Kind = "heal", SourceId = 1, Target = "Alex", Amount = 6, EffectId = "potion", Category = LogCategory.Combat });
         journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Potion", EffectId = "potion", Category = LogCategory.Actions });
         rows = journal.Flush();
-        Check(rows[0].Text == "Alex used Potion." && rows[1].Text == "Alex healed 6.", "Native consumption reordered ahead of its effects");
+        Check(rows[0].Text == "Alex used Potion." && rows[1].Text == "Alex healed for 6.", "Native consumption reordered ahead of its effects");
         journal.Add(new LogFact { Kind = "shield", SourceId = 1, Target = "Alex", Amount = 8, Category = LogCategory.Combat });
         journal.AddConsumable(new LogFact { Kind = "use", SourceId = 1, Source = "Alex", Effect = "Shield potion", EffectId = "shield-potion", Category = LogCategory.Actions });
         rows = journal.Flush();
@@ -295,10 +576,10 @@ internal static class Program
             "Inkling Jabber 1 and Inkling Jabber 2 died.",
             "Inkling Jabber 1 and Inkling Jabber 2 lost Threaded.",
             "FlatArther lost Controlled Weaving.",
-            "FlatArther gained +1 Controlled Weaving.",
+            "FlatArther gained 1 Controlled Weaving.",
             "FlatArther gained 4 Will.",
             "FlatArther lost Controlled Weaving.",
-            "FlatArther healed 2." };
+            "FlatArther healed for 2." };
         Check(rows.Select(e => e.Text).SequenceEqual(expected), "Exact player Stitch transcript uses natural past-tense sentences and correct grouping");
         Check(rows.All(e => !e.Text.Contains('\n')), "Short messages have no newline concatenation");
         var statusJournal = new EventJournal();
@@ -306,6 +587,44 @@ internal static class Program
             => new LogFact { Kind = kind, TargetId = target, Target = name, Amount = amount,
                 ReadUnits = reads, Category = LogCategory.Combat };
         var independent = new EventJournal();
+        void Batch(string kind, int id, string name, int amount = 0, string position = null, string cast = "cast", int source = 1)
+        {
+            var fact = Outcome(kind, id, name, amount, source);
+            fact.Source = "Boss"; fact.SourceId = source; fact.Resolution = cast;
+            if (position != null)
+            {
+                fact.Kind = "outcome";
+                fact.Outcome = new CombatOutcome { Kind = kind, Position = position };
+            }
+            independent.Add(fact);
+        }
+        Batch("heal", 2, "Hamada", 8); Batch("heal", 3, "FlatArther", 20); Batch("heal", 2, "Hamada", 12);
+        Check(independent.Flush().Single().Text == "Hamada and FlatArther healed for 20.", "Total first, then group equal heals");
+        Batch("heal", 2, "Hamada", 20); Batch("heal", 3, "FlatArther", 30); Batch("heal", 4, "Sam", 15);
+        Check(independent.Flush().Single().Text == "Hamada healed for 20, FlatArther for 30, and Sam for 15.",
+            "Different amounts share one healing verb");
+        Batch("heal", 2, "Hamada", 8); independent.Add(Hit(2, "Hamada", 3)); Batch("heal", 2, "Hamada", 12);
+        Check(independent.Flush().Count == 3, "Damage separates healing");
+        Batch("heal", 2, "Hamada", 8); Batch("heal", 2, "Hamada", 12, source: 3);
+        Batch("heal", 2, "Hamada", 12, cast: "another", source: 3);
+        Check(independent.Flush().Count == 3, "Healing requires the same source and cast");
+        Batch("dodge", 2, "Hamada"); Batch("dodge", 3, "FlatArther");
+        Check(independent.Flush().Single().Text == "Hamada and FlatArther dodged Boss's attack.", "Shared dodge");
+        Batch("dodge", 2, "Hamada"); Batch("dodge", 2, "Hamada"); Batch("dodge", 3, "Sam");
+        Check(independent.Flush().Single().Text == "Hamada dodged 2 attacks from Boss and Sam dodged Boss's attack.", "Dodge counts per recipient");
+        Batch("no_longer_immune", 2, "A");
+        independent.Add(new LogFact { Kind = "order_barrier", TargetId = 3, ScopedBarrier = true, ReadUnits = Array.Empty<int>() });
+        Batch("no_longer_immune", 3, "B");
+        Check(independent.Flush().Single().Text == "A and B lost invulnerable.", "Grouped native immunity losses");
+        Batch("push", 2, "A", position: "3 north"); Batch("push", 3, "B", position: "3 north");
+        Batch("push", 4, "C", position: "2 east");
+        Check(independent.Flush().Single().Text == "A and B were pushed 3 north and C was pushed 2 east.", "Push by position");
+        Batch("pull", 2, "A", position: "3 north"); Batch("pull", 3, "B", position: "3 north");
+        Check(independent.Flush().Single().Text == "A and B were pulled 3 north.", "Plural pull");
+        Batch("teleport", 2, "A", position: "N 2"); Batch("teleport", 3, "B", position: "E 4");
+        Batch("teleport", 2, "A", position: "W 1");
+        Check(independent.Flush().Select(e => e.Text).SequenceEqual(new[] {
+            "A teleported N 2 and B teleported E 4.", "A teleported W 1." }), "Distinct teleport directions and successive moves");
         LogFact CausedHit(int target, int amount, string effect, string cause, params int[] reads)
         {
             var fact = Hit(target, "Unit " + target, amount, effect);
@@ -376,7 +695,8 @@ internal static class Program
         independent.Add(Hit(3, "Enemy 2", 10));
         independent.Add(Outcome("immune", 3, "Enemy 2"));
         rows = independent.Flush();
-        Check(rows.Count == 3 && rows[0].Text.Contains("Enemy 1 and Enemy 2"), "Immunity on one target does not split independent target damage");
+        Check(rows.Count == 2 && rows[0].Text.Contains("Enemy 1 and Enemy 2")
+            && rows[1].Text == "Enemy 1 and Enemy 2 gained invulnerable.", "Immunity groups after independent damage");
         independent.Add(Hit(2, "Enemy 1", 10));
         independent.Add(Hit(2, "Enemy 1", 5, "Frostbite"));
         independent.Add(Hit(3, "Enemy 2", 10));
@@ -442,8 +762,8 @@ internal static class Program
         independent.Add(Status("gain", 3, "B", "Burn", 1));
         independent.Add(Status("gain", 3, "B", "Spiked", 1));
         rows = independent.Flush();
-        Check(rows.Select(e => e.Text).SequenceEqual(new[] { "A gained +1 Burn.", "C gained +1 Burn.",
-            "A gained +1 Spiked.", "B gained +1 Burn and +1 Spiked." }),
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] { "A gained 1 Burn.", "C gained 1 Burn.",
+            "A gained 1 Spiked.", "B gained 1 Burn and 1 Spiked." }),
             "Dependency pruning cannot attach an incomplete subject to another subject's full status set");
         var ordered = new EventJournal();
         ordered.Add(Hit(2, "Tentacle", 219));
@@ -473,7 +793,7 @@ internal static class Program
         rows = ordered.Flush();
         Check(rows.Select(e => e.Text).SequenceEqual(new[] {
             "Dummy 1, Dummy 2, and Dummy 3 lost Stunned.",
-            "Dummy 1, Dummy 2, and Dummy 3 gained +1 Stunned." }),
+            "Dummy 1, Dummy 2, and Dummy 3 gained 1 Stunned." }),
             "Per-dummy loss/reapplication groups across other dummies without netting Stunned");
         for (int dummy = 6; dummy >= 3; dummy--)
         {
@@ -491,7 +811,7 @@ internal static class Program
         rows = ordered.Flush();
         Check(rows.Select(e => e.Text).SequenceEqual(new[] {
             "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 lost Stunned.",
-            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 gained +1 Stunned." }),
+            "Dummy 6, Dummy 5, Dummy 4, and Dummy 3 gained 1 Stunned." }),
             "Per-recipient causes and native scoped bookkeeping retain grouped Stunned stages");
         foreach (string effectName in new[] { "Marked", "Dazed", "Dormant" })
         {
@@ -525,9 +845,72 @@ internal static class Program
         var firstStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
         firstStatusStage.Cause = "cast/onhit";
         var secondStatusStage = Status("gain", 2, "Dummy 2", "Poison", 1);
-        secondStatusStage.Cause = "cast/retaliation";
+        secondStatusStage.Cause = "reaction:cast/retaliation";
         ordered.Add(firstStatusStage); ordered.Add(secondStatusStage);
         Check(ordered.Flush().Count == 2, "Distinct causes on the same recipient retain separate status stages");
+        void TriggeredStatus(string kind, string effect, int amount, string path)
+        {
+            var change = Status(kind, 4, "Ink Slapper 4", effect, amount);
+            if (path == null) change.Resolution = "cast";
+            else change.Cause = "cast/" + path;
+            ordered.Add(change);
+        }
+        LogFact Bonus(int target, params int[] reads) => new LogFact { Kind = "outcome", TargetId = target,
+            Target = "FlatArther", ReadUnits = reads, Outcome = new CombatOutcome {
+                Kind = "stat", Amount = 10, Name = "Omni Damage", Duration = "turn" } };
+        foreach (var direction in new[] { "gain", "loss" })
+        {
+            TriggeredStatus(direction, "Frostbite", 1, null);
+            ordered.Add(Bonus(1, 1, 4));
+            var shock = Status(direction, 4, "Ink Slapper 4", "Shocked", 1);
+            shock.ReadUnits = new[] { 1, 4 };
+            shock.Cause = "cast/shock";
+            ordered.Add(shock);
+            rows = ordered.Flush();
+            Check(rows.Count == 2 && rows[0].Text.EndsWith("1 Frostbite and 1 Shocked.")
+                && rows[1].Text == "FlatArther gained 10 Omni Damage this turn.", "Stimulate " + direction);
+        }
+        var resistant = Status("gain", 1, "FlatArther", "Resistant", 1);
+        resistant.Resolution = "cast";
+        ordered.Add(resistant);
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 1, ScopedBarrier = true, ReadUnits = new[] { 1 } });
+        ordered.Add(Bonus(1, 1));
+        var droneGain = Status("gain", 1, "FlatArther", "Sentinel Drone", 1);
+        droneGain.Cause = "cast/drone";
+        ordered.Add(droneGain);
+        ordered.Add(Status("loss", 1, "FlatArther", "Sentinel Drone", 1));
+        rows = ordered.Flush();
+        Check(rows.Count == 3 && rows[0].Text == "FlatArther gained 1 Resistant and 1 Sentinel Drone."
+            && rows[2].Text == "FlatArther lost 1 Sentinel Drone.", "Self buffs group before actual stack use");
+        foreach (int recipient in new[] { 1, 3 })
+        {
+            var direct = Hit(4, "Slapper", 247);
+            direct.Cause = direct.Resolution = "cast";
+            ordered.Add(direct);
+            ordered.Add(Bonus(recipient, 1, 4));
+            var triggered = Hit(4, "Slapper", 402, "Drone");
+            triggered.Cause = "cast/drone";
+            triggered.Resolution = "cast";
+            ordered.Add(triggered);
+            Check(ordered.Flush().Count == (recipient == 1 ? 3 : 2), "Only an uninvolved ally's bonus can move past damage");
+        }
+        TriggeredStatus("gain", "Frostbite", 3, null);
+        TriggeredStatus("gain", "Shocked", 2, "shock");
+        TriggeredStatus("gain", "Frostbite", 2, "drone/frost");
+        TriggeredStatus("loss", "Frostbite", 1, "frost");
+        TriggeredStatus("loss", "Shocked", 0, "shock");
+        TriggeredStatus("loss", "Frostbite", 1, "drone/frost");
+        ordered.Add(Outcome("immune", 4, "Ink Slapper 4"));
+        rows = ordered.Flush();
+        Check(rows.Select(e => e.Text).SequenceEqual(new[] { "Ink Slapper 4 gained 5 Frostbite and 2 Shocked.",
+            "Ink Slapper 4 lost 2 Frostbite and Shocked.", "Ink Slapper 4 gained invulnerable." }),
+            "Direct and triggered gains and losses combine before immunity");
+        TriggeredStatus("loss", "Shocked", 0, "shock");
+        TriggeredStatus("loss", "Frostbite", 7, "frost");
+        Check(ordered.Flush().Single().Text == "Ink Slapper 4 lost Shocked and 7 Frostbite.", "Complete loss first");
+        TriggeredStatus("loss", "Frostbite", 1, "frost");
+        TriggeredStatus("loss", "Frostbite", 0, "drone/frost");
+        Check(ordered.Flush().Single().Text == "Ink Slapper 4 lost Frostbite.", "Final removal supersedes partial loss");
         ordered.Add(Status("loss", 6, "Dummy 6", "Stunned", 0));
         ordered.Add(Status("gain", 6, "Dummy 6", "Stunned", 1));
         ordered.Add(Status("loss", 5, "Dummy 5", "Stunned", 0));
@@ -550,7 +933,7 @@ internal static class Program
         ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 3));
         Check(ordered.Flush().Count == 0, "Unchanged counter refresh is silent and absent from history");
         ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 4));
-        Check(ordered.Flush().Single().Text == "FlatArther gained +1 Thread Count.", "Counter refresh reports only the gained stack");
+        Check(ordered.Flush().Single().Text == "FlatArther gained 1 Thread Count.", "Counter refresh reports only the gained stack");
         ordered.Add(Counter("loss", 3, 0)); ordered.Add(Counter("gain", 0, 2));
         Check(ordered.Flush().Single().Text == "FlatArther lost 1 Thread Count.", "Counter refresh reports only the lost stack");
         ordered.Add(Counter("loss", 3, 0));
@@ -558,18 +941,65 @@ internal static class Program
         ordered.Add(Counter("loss", 4, 3)); ordered.Add(Counter("gain", 3, 4));
         Check(ordered.Flush().Count == 2, "Ordinary partial counter consumption and gain remain separate");
         ordered.Add(new LogFact { Kind = "immune", Target = "Enemy 1", Category = LogCategory.Combat });
-        ordered.Add(Hit(2, "Enemy 1", 0));
+        ordered.Add(Hit(2, "Enemy 1", 10));
         ordered.Add(new LogFact { Kind = "no_longer_immune", Target = "Enemy 1", Category = LogCategory.Combat });
         rows = ordered.Flush();
-        Check(rows[0].Text == "Enemy 1 is immune." && rows[2].Text == "Enemy 1 is no longer immune.",
+        Check(rows[0].Text == "Enemy 1 gained invulnerable." && rows[2].Text == "Enemy 1 lost invulnerable.",
             "Immunity transitions use the requested wording in event order");
+        ordered.Add(Hit(2, "Boss", 0, "Frostbite"));
+        var dodged = Hit(2, "Boss", 0); dodged.Kind = "dodge"; ordered.Add(dodged);
+        var shieldOnly = Hit(2, "Boss", 0); shieldOnly.ShieldLoss = 3; ordered.Add(shieldOnly);
+        rows = ordered.Flush();
+        Check(rows.Count == 2 && rows[0].Text.Contains("dodged") && rows[1].Text.Contains("3"),
+            "Only zero hits without shield or health loss disappear");
+        const string bossName = "Argolath, Terror of the Inky Depths";
+        LogFact PhaseStatus(string kind, string name)
+        {
+            var f = Status(kind, 9, bossName, name, kind == "loss" ? 0 : 1);
+            f.Resolution = "stimulate";
+            f.ReadUnits = new[] { 1, 9 };
+            f.StartsBossPhase = name == "Phase Shift";
+            return f;
+        }
+        ordered.Add(new LogFact { Kind = "use", Source = "FlatArther", Target = "FlatArther", Effect = "Stimulate" });
+        var bindingHit = Hit(9, bossName, 277);
+        bindingHit.Source = "FlatArther"; bindingHit.DamageType = "Physical Binding";
+        bindingHit.Cause = bindingHit.Resolution = "stimulate";
+        ordered.Add(bindingHit);
+        ordered.Add(PhaseStatus("gain", "Frostbite"));
+        ordered.Add(PhaseStatus("gain", "Shocked"));
+        ordered.Add(PhaseStatus("loss", "Frostbite"));
+        ordered.Add(new LogFact { Kind = "order_barrier", TargetId = 9, ScopedBarrier = true, ReadUnits = Array.Empty<int>() });
+        ordered.Add(new LogFact { Kind = "immune", TargetId = 9, Target = bossName, ReadUnits = new[] { 9 } });
+        ordered.Add(PhaseStatus("gain", "Phase Shift"));
+        var droneHit = Hit(9, bossName, 113, "Sentinel Drone");
+        droneHit.Source = droneHit.Effect = "Sentinel Drone"; droneHit.DamageType = "Physical";
+        droneHit.Cause = "stimulate/drone"; droneHit.Resolution = "stimulate";
+        ordered.Add(droneHit);
+        ordered.Add(PhaseStatus("loss", "Shocked"));
+        ordered.Add(Hit(9, bossName, 0, "Frostbite"));
+        ordered.Add(Charge(1, "FlatArther", "Stimulate"));
+        rows = ordered.Flush();
+        Check(rows.Select(r => r.Text).SequenceEqual(new[] {
+            "FlatArther used Stimulate.",
+            "FlatArther dealt 277 Physical Binding damage and 113 Physical Sentinel Drone damage to " + bossName + ".",
+            bossName + " gained 1 Frostbite and 1 Shocked.",
+            bossName + " lost Frostbite and Shocked.",
+            bossName + " gained 1 Phase Shift.",
+            "Stimulate gained critical charge." }), "Phase threshold: " + string.Join(" | ", rows.Select(r => r.Text)));
+        ordered.Add(new LogFact { Kind = "immune", TargetId = 3, Target = "Slapper", ReadUnits = new[] { 3 } });
+        ordered.Add(PhaseStatus("gain", "Phase Shift"));
+        var nextCast = Hit(9, bossName, 40); nextCast.Resolution = "next cast"; ordered.Add(nextCast);
+        rows = ordered.Flush();
+        Check(rows.Count == 3 && rows[0].Text.Contains("invulnerable") && rows[1].Text.Contains("Phase Shift")
+            && rows[2].Text.Contains("40 damage"), "Other units and later casts keep their order");
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 5));
-        Check(statusJournal.Flush().Single().Text == "Alex and Sam gained +5 Burn.", "Shared status gains preserve the amount per subject");
+        Check(statusJournal.Flush().Single().Text == "Alex and Sam gained 5 Burn.", "Shared status gains preserve the amount per subject");
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 4));
         Check(statusJournal.Flush().Count == 2, "Different stack amounts stay separate across subjects");
         statusJournal.Add(Status("gain", 1, "Alex", "Burn", 5)); statusJournal.Add(Status("gain", 1, "Alex", "Frostbite", 4));
         statusJournal.Add(Status("gain", 2, "Sam", "Frostbite", 4)); statusJournal.Add(Status("gain", 2, "Sam", "Burn", 5));
-        Check(statusJournal.Flush().Single().Text == "Alex and Sam gained +5 Burn and +4 Frostbite.", "Matching effect sets group without doubling stacks");
+        Check(statusJournal.Flush().Single().Text == "Alex and Sam gained 5 Burn and 4 Frostbite.", "Matching effect sets group without doubling stacks");
         statusJournal.Add(new LogFact { Kind = "upgrade", Source = "Alex", Effect = "Stitch", OtherEffect = "Augment", Category = LogCategory.Items });
         statusJournal.Add(new LogFact { Kind = "ascend", Source = "Alex", Effect = "Stitch", OtherEffect = "Ascended Stitch", Category = LogCategory.Items });
         rows = statusJournal.Flush();
@@ -585,9 +1015,9 @@ internal static class Program
             (Hit(2, "Enemy 1", 12), "Alex dealt 12 damage to Enemy 1."),
             (Hit(2, "Enemy 1", 12, critical: true), "Alex dealt 12 critical damage to Enemy 1."),
             (new LogFact { Kind = "dodge", Target = "Alex", Source = "Enemy 1", Category = LogCategory.Combat }, "Alex dodged Enemy 1's attack."),
-            (new LogFact { Kind = "heal", Target = "Alex", Amount = 6, Category = LogCategory.Combat }, "Alex healed 6."),
+            (new LogFact { Kind = "heal", Target = "Alex", Amount = 6, Category = LogCategory.Combat }, "Alex healed for 6."),
             (new LogFact { Kind = "shield", Target = "Alex", Amount = 8, Category = LogCategory.Combat }, "Alex gained 8 shield."),
-            (Status("gain", 1, "Alex", "Burn", 5), "Alex gained +5 Burn."),
+            (Status("gain", 1, "Alex", "Burn", 5), "Alex gained 5 Burn."),
             (Status("loss", 1, "Alex", "Burn", 2), "Alex lost 2 Burn."),
             (Status("loss", 1, "Alex", "Burn", 0), "Alex lost Burn."),
             (new LogFact { Kind = "death", Target = "Enemy 1", TargetId = 2, Category = LogCategory.Combat }, "Enemy 1 died."),
@@ -688,7 +1118,7 @@ internal static class Program
         Check(listAudit.Flush().Single().Text == "Enemy 1, Enemy 2, and Enemy 3 lost Threaded.", "Three-subject status list uses natural conjunction");
         listAudit.Add(Status("gain", 1, "Alex", "Burn", 5)); listAudit.Add(Status("gain", 1, "Alex", "Frostbite", 4));
         listAudit.Add(Status("gain", 1, "Alex", "Threaded", 1));
-        Check(listAudit.Flush().Single().Text == "Alex gained +5 Burn, +4 Frostbite, and +1 Threaded.", "Three-effect status list uses natural conjunction");
+        Check(listAudit.Flush().Single().Text == "Alex gained 5 Burn, 4 Frostbite, and 1 Threaded.", "Three-effect status list uses natural conjunction");
         var notifications = new EventJournal();
         notifications.Add(new LogFact { Kind = "notification", Effect = "Level up", Category = LogCategory.Progression, People = LogPeople.Self });
         notifications.Add(new LogFact { Kind = "notification", Effect = "Find the pages\n3 / 4", Category = LogCategory.Progression, People = LogPeople.Self });

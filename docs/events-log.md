@@ -88,8 +88,9 @@ is marked unavailable without dropping the event. The normal Interface buffer ca
 - Visible status gains, partial stack losses and complete removals. Native hidden-notification
   effects and effects private to a different source player are excluded.
 - Deaths, excluding combat gunk.
-- Immunity transitions report **EnemyName is immune.** and **EnemyName is no longer immune.**
-  under Effects with the affected unit's participant filter. Repeated interactability settings
+- Immunity transitions use the scanner's label, for example **Ink Slapper and Ink Slapper 2
+  gained invulnerable.** or **Ink Slapper lost invulnerable.** Matching transitions from one
+  action group under Effects with the affected units' participant filters. Repeated interactability settings
   and initially immune units are silent.
 - Local aspect counter gains and losses, including Heat and Psionic Charge, use the same
   stack wording and Effects/Self filters. Hidden counters qualify only when referenced by an
@@ -101,7 +102,41 @@ is marked unavailable without dropping the event. The normal Interface buffer ca
 - Critical Charge gains group by player within one resolution. Your Resources/Self entry names the
   bindings, for example **Bonk and Smash gained critical charge.** Teammate gains use Resources/Allies
   and name the player, for example **Sam gained critical charge.** or **Sam gained 2 critical charges.**
-  Gains during turn setup follow the player-turn entry. Spending a charge generates no entry.
+  Gains during turn setup follow the player-turn entry. Ordinary casting costs and spending
+  the cast binding's charge stay silent. A charge clear only counts for previously charged slots.
+- A local binding crossing from a positive cooldown to zero reads **Bonk ready**. Basic bindings
+  with zero cooldown stay silent. Intermediate changes and teammate results require a binding
+  action or a proc triggered by a binding. Routine cooldown ticks stay silent.
+- Binding effects can grant or take Will and Movement. Changes in the same direction
+  from one identified action sum per player across silent bookkeeping. Opposite changes
+  stay separate. Movement entries give the point change.
+  Their expanded descriptions give the exact distance using ten Movement per meter, so a
+  loss of 15 Movement has the description **1.5 meters**. Walking and turn resets stay silent.
+- Pushes, pulls, teleports, swaps, binding movement, summons and totem changes use native
+  outcomes. A summoner's wave shares one entry listing the scanner names in spawn order,
+  without positions. Silent unit setup does not split the list. Displacement groups
+  recipients by movement type and configured position readout. Different directions or
+  distances retain separate clauses. A second move of the same unit starts another entry. Pickup creation,
+  collection, destruction and turn expiry use localized names such as Power Orb and
+  Celestial Spear. Collection stays in Items. The collector's gains from
+  the pickup and its triggered effects share a Resources entry, for example
+  **FlatArther gained 1 Will and 10 Movement.** Its description reads **1 meter**.
+  A binding becoming ready, cooldown or critical charge changes, healing, shields,
+  status changes and stat bonuses from that pickup can appear between the rewards.
+  They keep their own entries after the combined total. Pickup stat totals can also
+  span those announcements and resource changes. Spending, damage, displacement,
+  death, a new pickup or a journal flush still separate resource totals.
+- Enemy status entries omit underlying stat changes. A friendly status gain or loss
+  already in the same batch covers its own stat adjustments. Hidden effects such as
+  Stimulate and Mission Leader's Offensive Mode still report Omni Damage, as do
+  independent bonuses. Within a pending action or turn-start batch, same-direction changes
+  sum by recipient, source, stat and duration. Gains name the triggering vestige,
+  status or binding when the action supplies a localized name. Different sources
+  keep separate totals. Repeated turn-start bonuses from one source appear after
+  the last intervening shield or status gain. A hit that depends on a
+  bonus separates it from later changes. Turn and combat bonuses keep distinct totals.
+  An unnamed internal
+  stat, unchanged value or combat cleanup does not generate a stat entry.
 - Successful allied binding activations and consumable use. Internal action-node helper bindings,
   targeting previews and cancelled targeting do not announce use. Monster use/preparation is omitted.
 - Native binding selections, upgrades and ascensions, plus vestige selections, pickups and drops.
@@ -129,6 +164,13 @@ is marked unavailable without dropping the event. The normal Interface buffer ca
   path and their Kwilling cost uses the currency path, avoiding duplicate announcements.
 
 One damage entry covers the initiating attack or status tick and its triggered damage.
+Hits reporting zero damage with no health or shield loss are silent. Dodges remain audible.
+The game emits a boss's phase cleanup before the hit that reaches the threshold.
+When the native phase status and that hit share a recipient and attack, the journal
+puts the hit before the cleanup and groups adjacent losses from that attack before
+Phase Shift. The named phase status replaces the accompanying invulnerability gain.
+Ordinary invulnerability changes keep their own entries.
+
 `Events/DamageSummary.cs` sums repeated hits per recipient, effect, damage type and critical
 state. It groups matching amounts and displayed shield/health losses, ignoring unspoken
 overkill differences. Binding damage comes first, triggered effects and equipment follow,
@@ -145,9 +187,19 @@ Leviathan transferred 950 damage to Argolath.
 
 The native LinkHealth status (`1gB9yUTj`) identifies Leviathan transfers. Sum actual transfer
 events per recipient independently of direct damage, including when a tentacle reaches its HP
-floor. Reflected hits on the attacker start a separate summary. Stack consumption by an
+floor. Each damage event gets a unique ID. Queued effects retain the triggering hit ID
+through action execution. A transfer can cross stack and invulnerability changes on
+other units when its exact hit is already in the same attack summary. Changes on the
+transfer recipient still constrain ordering. Direct damage to the recipient stays
+separate from transferred damage. Reflected hits on the attacker start a separate summary. Stack consumption by an
 effect whose damage is already selected follows the summary, allowing repeated hits and
-queued transfers to stay together. Silent AI, stat, healing and interactability markers do
+queued transfers to stay together. A binding's initial status application after a direct
+hit can follow the combined damage, even when it occurs before the splash hits. Spending
+Shocked on one unit can follow damage dealt to other units when the same trigger includes
+that unit. Frostbite on one target can be spent through different branches of the same
+attack. Reapplying a spent status still separates dependent hits.
+
+Silent AI, stat, healing and interactability markers do
 not split damage already attributed to one resolution. Visible outcomes such as healing,
 immunity and caster rewards still constrain dependent hits. For example, when a Bombbit
 reaches its HP floor during Thread, the two binding amounts stay together and the queued
@@ -164,7 +216,17 @@ can share one damage entry followed by one death entry. Consecutive matching shi
 an intervening hit on that recipient separates shield gains before and after consumption.
 
 Equivalent status changes on different recipients can group even when their native proc cause
-paths differ. Cause stages remain separate on the same recipient. Silent per-unit AI, stat,
+paths differ. On one recipient, gains from one attack or tick combine across direct hits
+and triggered effects. Losses combine separately. Once a recipient has a status in
+the group, stat updates and silent bookkeeping can fall between its changes from
+the same identified action. For example, Stimulate groups Frostbite and Shocked
+before announcing the caster's Omni Damage. Hits that use the caster's bonus stay
+after it. An unrelated ally's bonus can move past hits that do not involve that ally.
+Each effect appears in first-seen order
+with its total stack count. A complete removal uses the name alone, even after a partial
+loss. Losing Shocked between two single Frostbite losses gives **Ink Slapper 4 lost
+2 Frostbite and Shocked.** Separate attacks, intervening reapplications and other
+dependent outcomes still split entries. Silent per-unit AI, stat,
 healing and interactability boundaries constrain status grouping only when the affected unit
 is the recipient or one of the action's read participants. Independent silent boundaries can
 precede the grouped statuses; real healing, damage, opposite changes and unknown dependencies
@@ -174,7 +236,11 @@ Damage attributed to an unnamed internal status uses the native source unit's na
 keeps the hazard name in reactive damage announcements such as “Blight Pool dealt 2 damage
 to FlatArther.”
 
-Short event messages use past-tense sentences (except the requested immunity state wording), spaces within sentences, and localized lists with
+Healing from one source and action totals per recipient before grouping equal amounts.
+Intervening damage to the recipient separates heals. Dodges of the same attack group by
+recipient and number of hits dodged. Each entry retains distinct descriptions once.
+
+Short event messages use past-tense sentences, spaces within sentences, and localized lists with
 commas and "and". This is the user's exception to the general newline composition rule. Event
 descriptions and keyword explanations remain separated with newlines.
 Object names use the shared [object identities](object-names.md) across all readouts.
@@ -186,7 +252,10 @@ Examples (one event entry per line):
 ```text
 Alex used Smash.
 Alex dealt 12 damage to Enemy 1 and Enemy 2.
-Alex gained +5 Burn and +4 Frostbite.
+Alex gained 5 Frostbite and 2 Shocked.
+Hamada and FlatArther healed for 20.
+Hamada healed for 20, FlatArther for 30, and Sam for 15.
+Ink Slapper 4 lost Shocked and 7 Frostbite.
 Enemy 1 and Enemy 2 lost Threaded.
 Enemy 1, Enemy 2, and Enemy 3 died.
 ```
@@ -197,13 +266,13 @@ The Events panel and mod settings use the same event types:
 
 | Type | Events |
 | --- | --- |
-| Combat | Damage, critical hits, dodges, healing, shields and deaths |
+| Combat | Damage, critical hits, dodges, healing, shields, deaths, displacement, summons and totems |
 | Turns | Player-turn and enemy-turn announcements |
 | Actions | Binding activations and consumable use |
-| Effects | Status gains/losses, stack counters and immunity changes |
-| Resources | Will and Critical Charges |
+| Effects | Status gains/losses, stack counters, immunity and combat stat changes without native notifications |
+| Resources | Will, Movement, binding readiness, cooldowns and Critical Charges |
 | Currency | Kwillings and Glyphs |
-| Items | Item selections, pickups and drops, including consumables and vestiges |
+| Items | Item selections, pickups and drops, including combat pickups, consumables and vestiges |
 | Upgrades | Binding selections, upgrades, ascensions and notified stat changes |
 | Progression | Quests, tutorial objectives, level-ups, unlocks, rewards and run results, including XP reported there |
 | Exploration | Opened passages, world destination votes and world modifiers |
