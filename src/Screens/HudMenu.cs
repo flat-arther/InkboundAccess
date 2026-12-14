@@ -132,6 +132,11 @@ namespace InkboundAccess.Screens
             TurnStatus.Synchronize(comps.worldStateRo, comps.networkRo.LocalEntityHandleInWorld);
         });
 
+        // ScheduleWorldStateChanges can queue the whole round before the native prep waits run.
+        [HarmonyPostfix, HarmonyPatch(typeof(EndTurnScreen), "HandleEventOnTurnPhaseAdvanced")]
+        private static void TurnDelivered(EventOnTurnPhaseAdvanced ev, EndTurnScreen.Components comps) => Guard(() =>
+            TurnStatus.Delivered(ev.WorldStateChange, comps.worldStateRo, comps.networkRo.LocalEntityHandleInWorld));
+
         [HarmonyPostfix, HarmonyPatch(typeof(EndTurnScreen), "HandleEventScreenWorldSync")]
         private static void SyncTurn(EndTurnScreen.Components comps) => Guard(() =>
         {

@@ -170,8 +170,7 @@ namespace InkboundAccess.Exploration
                 var combatZone = units.GetCombatZoneEntityHandle(local);
                 if (units.GetIsDead(local) || units.GetHasEndedTurnState(local)
                     || WorldEngineHelper.GetTurnPhase(world, local) != TurnPhase.PlayerTurn
-                    // Prediction can reach PlayerTurn while real turn setup is still being presented.
-                    || !Combat.TurnStatus.PlayerTurnReady(world, local))
+                    || !Combat.TurnStatus.HazardReady(world, local))
                 { Reset(); return; }
                 if (!world.GetCombatZoneDBRo().TryGetCombatStateRo(combatZone, out var combat)) { Reset(); return; }
                 string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + local.Handle + ":" + combatZone.Handle

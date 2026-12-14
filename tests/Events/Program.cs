@@ -1155,6 +1155,12 @@ internal static class Program
         var setupRows = setupLog.Flush();
         Check(setupRows[0].Text == "Turn 5" && setupRows[1].Text.Contains("50 damage"), "Turn number precedes turn-start damage in journal delivery");
         Check(!turns.Player("arena:5") && turns.PlayerTurnReady("arena:5"), "Actionable player phase enables the forecast without repeating the turn number");
+        Check(!turns.HazardReady("arena:5", true), "Queued player phase cannot start hazards during prep even with stale unlocked input");
+        turns.DeliverPlayerPhase("arena:5");
+        Check(!turns.HazardReady("arena:5", false), "Delivered player phase still waits for input");
+        Check(turns.HazardReady("arena:5", true) && turns.HazardReady("arena:5", false), "First unlock starts hazards and later bindings do not restart them");
+        turns.DeliverPlayerPhase(null);
+        Check(!turns.HazardReady("arena:5", true), "Leaving player phase retires hazard readiness");
         Check(!turns.Player("arena:5"), "Repeated player phase does not duplicate turn event");
         Check(turns.Completed("arena:5", true), "Confirmed end is announced");
         Check(!turns.Completed("arena:5", true), "Duplicate confirmed end is silent");
@@ -1165,6 +1171,7 @@ internal static class Program
         Check(!turns.PlayerTurnReady("arena:6") && turns.Player("arena:6"), "New round requires its own turn event");
         turns.Seed("arena:6", true, false, true);
         Check(!turns.Player("arena:6") && turns.PlayerTurnReady("arena:6"), "Player-phase reconnect seeds silently and permits forecast");
+        Check(!turns.HazardReady("arena:6", false) && turns.HazardReady("arena:6", true), "Active reconnect waits for input without needing a second phase event");
         Check(!turns.Completed("arena:6", true), "Reconnect does not replay ended state");
         turns.Seed("arena:6", false, true, true);
         Check(!turns.Enemy("arena:6"), "Enemy-phase reconnect does not manufacture enemy turn event");

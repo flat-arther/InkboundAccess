@@ -23,6 +23,20 @@ namespace InkboundAccess.Combat
         internal static bool PlayerTurnReady(WorldState.IReadonly world, EntityHandle local)
             => Announcements.PlayerTurnReady(Identity(world, local));
 
+        internal static void Delivered(WorldStateChangeAdvanceTurnPhase change, WorldState.IReadonly world, EntityHandle local)
+        {
+            var units = world.GetUnitCombatDBRo();
+            if (!units.GetHasEntity(local) || change.CombatZoneEntityHandle != units.GetCombatZoneEntityHandle(local)) return;
+            Announcements.DeliverPlayerPhase(change.NewTurnPhase == TurnPhase.PlayerTurn ? Identity(world, local) : null);
+        }
+
+        internal static bool HazardReady(WorldState.IReadonly world, EntityHandle local)
+        {
+            var app = WorldModel.Application;
+            return Announcements.HazardReady(Identity(world, local), !app.RunSim.IsMovementInputLocked
+                && !app.Targeting.IsTargetingBeginLocked && !app.Targeting.IsTargetingFinalizeLocked);
+        }
+
         internal static void Synchronize(WorldState.IReadonly world, EntityHandle local)
         {
             if (!world.GetUnitCombatDBRo().GetHasEntity(local))
