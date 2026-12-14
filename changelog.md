@@ -53,6 +53,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Fixed repeated titles in Select Trinket, Audio glossary and the Friends tab in Party Invites.
 - Fixed extra speech when conversations open. Waiting stays silent. If the opening line is voiced, Advance is announced once and stays silent on later voiced lines.
 - Fixed unnamed Daily Challenge selectors. The scanner reads the aspect and the paired trinket's name and effect.
+- Fixed focus briefly returning to the Vestige Extractor after confirming destruction. Focus now returns directly to Game View when the extractor closes.
 - Fixed Scanner and Navigation cursor buffers repeating the object name as an extra entry before its details.
 - Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.
 - Fixed Dive Rank and Daily Challenge Details failing to reopen after an AFK or lobby disconnect and resume.

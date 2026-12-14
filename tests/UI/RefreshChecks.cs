@@ -94,6 +94,7 @@ public static class RefreshChecks
         WithTestLog(CheckEditPunctuation);
         WithTestLog(CheckReadOnlyWrap);
         WithTestLog(CheckConversationEnter);
+        WithTestLog(CheckExtractorConfirmation);
         WithTestLog(CheckContainerAvailability);
         WithTestLog(CheckOvertRefreshSpeech);
         CheckWidgetIdentity();
@@ -171,6 +172,45 @@ public static class RefreshChecks
         var dead = new Button("ids:dead"); dead.Destroy();
         Reject(() => root.Add(dead), "ID validation accepted a destroyed widget");
         root.Destroy();
+        manager.Destroy();
+    }
+
+    private static void CheckExtractorConfirmation()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var adapter = typeof(InkboundAccess.Screens.EquipmentSwapScreen);
+        var manager = new UIManager();
+        var game = new Panel("gameview");
+        var scanner = game.Add(new Button("scanner"));
+        manager.Add(game, announce: false, focusTarget: scanner);
+        var extractor = new Panel("equipmentswap") { Layer = 50 };
+        var row = extractor.Add(new Button("vestige"));
+        manager.Add(extractor, announce: false, focusTarget: row);
+        adapter.GetField("_root", flags).SetValue(null, extractor);
+        int requests = 0;
+        void Open() => adapter.GetMethod("ShowConfirmation", flags).Invoke(null, new object[] {
+            new StaticText("question"), (Func<bool>)(() => true), (Action)(() => requests++)
+        });
+        Open();
+        var cancel = (Button)manager.WidgetsById["equipmentswap:destroy:cancel"];
+        manager.SetFocus(cancel);
+        cancel.Activate();
+        manager.BeginTick();
+        manager.EndTick();
+        Check(requests == 0 && manager.FocusedWidget == row, "Cancel landed on " + manager.FocusedWidget?.Id);
+        Open();
+        var confirm = (Button)manager.WidgetsById["equipmentswap:destroy:confirm"];
+        manager.SetFocus(confirm);
+        int transitions = 0;
+        manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
+        confirm.Activate();
+        manager.BeginTick();
+        manager.EndTick();
+        Check(requests == 1 && manager.FocusedWidget == confirm && transitions == 0,
+            "Queued destruction returned focus to the extractor");
+        adapter.GetMethod("Remove", flags).Invoke(null, null);
+        Check(transitions == 1 && manager.FocusedWidget == scanner && extractor.Destroyed && confirm.Destroyed,
+            "Extractor closure did not return directly to Game View");
         manager.Destroy();
     }
 

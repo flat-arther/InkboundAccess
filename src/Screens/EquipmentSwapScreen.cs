@@ -213,12 +213,17 @@ namespace InkboundAccess.Screens
                 || _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently)
                 DescribeExtraction(details, entity);
 
+            ShowConfirmation(details, current, submit);
+        }
+
+        private static void ShowConfirmation(StaticText details, Func<bool> current, Action submit)
+        {
             var confirm = new Button("equipmentswap:destroy:confirm", () => Guard(() =>
             {
                 if (UIManager.Instance?.ActiveRoot != _confirmation || !current()) return;
-                var dialog = _confirmation;
+                // The native request is queued. Keep focus here until the service closes
+                // both roots or refreshes the choices for another modification.
                 submit();
-                if (_confirmation == dialog) CloseConfirmation();
             }))
             {
                 Label = GameText.DialogOption("Confirm"),
@@ -320,8 +325,8 @@ namespace InkboundAccess.Screens
             _generation++;
             void RemoveRoots()
             {
-                CloseConfirmation();
                 if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
+                CloseConfirmation();
             }
             if (_root?.Manager is UIManager manager) manager.Batch(RemoveRoots);
             else RemoveRoots();

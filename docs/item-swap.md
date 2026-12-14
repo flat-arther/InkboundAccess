@@ -37,6 +37,9 @@ affected set's current count and bonus thresholds.
 In the dialog, Tab or Down moves from the question to the buttons. Left/Right moves between
 Confirm and Cancel. Enter/Space activates the focused button. Cancel or Escape returns to
 the selected row without using the service, including when the service requires a selection.
+Confirm keeps focus in the dialog while the game processes the request. When the service
+ends, the extractor closes before the dialog so focus returns directly to Game View.
+If another selection is available, the dialog closes over the refreshed choices.
 
 In the modification panel, Tab and Shift+Tab move between the tree and Cancel. Enter/Space
 on Cancel or Escape invokes native cancellation when the service allows it. Required selections
