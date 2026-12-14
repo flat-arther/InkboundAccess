@@ -43,6 +43,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Victory Board rewards to an ordered list with claim status, required objective progress and item descriptions. The following objectives tree summarizes completed objectives and the next reward.
 - Changed leaderboard failures to hide the table and show Retry, with the failure text in its tooltip.
 - Changed development builds so live assistance can connect during play without restarting the game or using a special launch.
+- Changed Daily Challenge scores in run results to show the labeled total and any victory bonuses in the tooltip. Expand the branch to read one scoring rule at a time.
 - Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
 - Changed the Party tree so Run details appears first, before party members.

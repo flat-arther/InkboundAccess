@@ -23,8 +23,10 @@ The tree contains, in order:
   keeping that sentence together while separate summary facts remain on separate lines.
   The native dive rank is a bare number beside an icon, so it reads `Rank: 2`; easy mode and
   challenge rank keep their native wording.
-- Daily challenge, for daily runs: total score, the victory-only victory/Glyphs/Kwillings/HP
-  score breakdown, and the native score explanation.
+- Daily Challenge scores appears on daily runs. Its description gives the total score,
+  then on victory lists the victory bonus, Glyphs, Kwillings and HP scores on labeled lines.
+  It ends with “Expand for scoring rules.” Each child holds one native rule, keeping
+  threshold lists with their headings.
 - Accolades: the branch label adds totals, `Personal bests: n` and `Most in run: n`, omitting
   zero totals. Each player represented in the native results is one leaf, grouped by entity
   handle so identical names stay separate: `Name:` followed by one line per accolade, reading

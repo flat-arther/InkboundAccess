@@ -75,6 +75,18 @@ namespace InkboundAccess.Screens
         private static TreeItem Row(Container parent, string id, string label, string description = "") =>
             parent.Add(new TreeItem(parent.Id + ":" + id) { Label = label, Description = description });
 
+        private static void DailyScores(Tree tree, string explanation, List<Message> lines)
+        {
+            // Blank lines separate rules. Single breaks keep threshold lists with their headings.
+            var rules = explanation.Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(rule => rule.Trim()).Where(rule => rule.Length > 0).ToArray();
+            if (rules.Length > 0)
+                lines.Add(Message.Raw(Loc.T("endrun.expand_rules")));
+            var branch = Row(tree, "daily", Loc.T("endrun.daily_scores"), Message.Join("\n", lines.ToArray()).Resolve());
+            for (int i = 0; i < rules.Length; i++)
+                Row(branch, "rule:" + i, rules[i]);
+        }
+
         private static void Action(Panel root, BaseScreenVisual visual, State state, string id,
             GameUIButton native, Func<string> fallback, bool leaves = false)
         {
@@ -170,17 +182,19 @@ namespace InkboundAccess.Screens
             Row(state.Tree, "summary", Loc.T("endrun.summary", new { lines = Message.Join("\n", summaryLines.ToArray()) }));
             if (daily)
             {
-                var score = Row(state.Tree, "daily", GameText.UI("UI_RunTypeVisualData_DailyChallengeTitle"));
+                var lines = new List<Message>();
+                void Score(string label, string score) =>
+                    lines.Add(Message.Raw(Loc.T("endrun.score_line", new { label, score })));
                 var total = visual.dailyChallengeScoreLocEvents.FirstOrDefault(e => e != null);
-                if (total != null) Row(score, "total", GameText.Of(total));
+                if (total != null) Score(GameText.UI("UI_EndRunScreen_TotalScore"), GameText.Of(total));
                 if (visual.dailyChallengeVictoryScoreContainer.activeSelf)
                 {
-                    Row(score, "victory", GameText.Of(visual.dailyChallengeVictoryScoreLocEvent));
-                    Row(score, "glyphs", GameText.Of(visual.dailyChallengeGlyphsScoreLocEvent));
-                    Row(score, "kwillings", GameText.Of(visual.dailyChallengeKwillingsScoreLocEvent));
-                    Row(score, "hp", GameText.Of(visual.dailyChallengeHpScoreLocEvent));
+                    Score(Loc.T("endrun.victory_bonus"), GameText.Of(visual.dailyChallengeVictoryScoreLocEvent));
+                    Score(Loc.T("icon.glyphs"), GameText.Of(visual.dailyChallengeGlyphsScoreLocEvent));
+                    Score(Loc.T("icon.kwillings"), GameText.Of(visual.dailyChallengeKwillingsScoreLocEvent));
+                    Score(Loc.T("icon.hp"), GameText.Of(visual.dailyChallengeHpScoreLocEvent));
                 }
-                Row(score, "explanation", GameText.Key(visual.dailyTitleKey), GameText.Key(visual.dailyDescriptionKey));
+                DailyScores(state.Tree, GameText.Key(visual.dailyDescriptionKey), lines);
             }
             var accolades = Row(state.Tree, "accolades", Loc.T("endrun.accolades"));
             var owners = new List<EntityHandle>();
