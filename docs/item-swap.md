@@ -29,12 +29,13 @@ vestige. Ineligible vestiges remain present for inspection with activation disab
 
 Up/Down browse rows, and Right/Left expand, enter, collapse or return through sets. Enter/Space
 on a vestige or one of its set rows selects that vestige. Destructive services open a confirmation
-dialog, with focus on the question. The Vestige Extractor lists the permanent points gained for
+dialog titled "Destroy [vestige name]?" The Vestige Extractor focuses a text row listing the permanent points gained for
 each set, combining repeated contributions. It gives a resulting total when the player has points
-in that set from other sources. Use the usual Alt review controls on the question to read each
+in that set from other sources. Use the usual Alt review controls on the gains row to read each
 affected set's current count and bonus thresholds.
 
-Enter on the question confirms destruction. Tab or Down moves to the buttons. Left/Right moves between
+Enter on the gains row confirms destruction. Tab or Down moves to the buttons. When no
+summary is available, focus starts on Confirm. Left/Right moves between
 Confirm and Cancel. Enter/Space activates the focused button. Cancel or Escape returns to
 the selected row without using the service, including when the service requires a selection.
 Confirm keeps focus in the dialog while the game processes the request. When the service

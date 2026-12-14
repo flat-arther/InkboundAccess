@@ -204,19 +204,17 @@ namespace InkboundAccess.Screens
         {
             if (_confirmation != null || UIManager.Instance?.ActiveRoot != _root) return;
             string name = GameText.Key(equipment.NameKey);
-            var details = new StaticText("equipmentswap:destroy:details")
-            {
-                Label = string.IsNullOrEmpty(name) ? Loc.T("swap.destroy_question")
-                    : Loc.T("swap.destroy_named_question", new { name }),
-            };
+            string title = string.IsNullOrEmpty(name) ? Loc.T("swap.destroy_question")
+                : Loc.T("swap.destroy_named_question", new { name });
+            StaticText details = null;
             if (_modificationType == VestigeModificationType.DestroyVestigeGainSetsPermanently
                 || _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently)
-                DescribeExtraction(details, entity);
+                details = DescribeExtraction(entity);
 
-            ShowConfirmation(details, current, submit);
+            ShowConfirmation(title, details, current, submit);
         }
 
-        private static void ShowConfirmation(StaticText details, Func<bool> current, Action submit)
+        private static void ShowConfirmation(string title, StaticText details, Func<bool> current, Action submit)
         {
             var confirm = new Button("equipmentswap:destroy:confirm", () => Guard(() =>
             {
@@ -233,21 +231,22 @@ namespace InkboundAccess.Screens
             {
                 Label = GameText.DialogOption("Cancel"),
             };
-            var confirmation = Dialog.Make("equipmentswap:destroy", default, new Widget[] { details }, new[] { confirm, cancel });
+            var content = details == null ? Array.Empty<Widget>() : new Widget[] { details };
+            var confirmation = Dialog.Make("equipmentswap:destroy", title, content, new[] { confirm, cancel });
             confirmation.Layer = _root.GetLayer() + 1;
             confirmation.OnCancel.Subscribe(e => { if (e.When == EventWhen.After) CloseConfirmation(); });
             _confirmation = confirmation;
             confirmation.Own(() => { if (_confirmation == confirmation) _confirmation = null; });
-            try { UIManager.Instance.Add(confirmation, focusTarget: details); }
+            try { UIManager.Instance.Add(confirmation, focusTarget: (Widget)details ?? confirm); }
             catch { confirmation.Destroy(); throw; }
         }
 
-        private static void DescribeExtraction(StaticText details, EntityHandle entity)
+        private static StaticText DescribeExtraction(EntityHandle entity)
         {
             var world = _context.worldStateRo;
             var assets = _context.assetLibrary;
             var owner = _context.networkRo.LocalEntityHandleInWorld;
-            if (!world.GetEquipmentDBRo().TryGetEquipmentStateRo(entity, out var item)) return;
+            if (!world.GetEquipmentDBRo().TryGetEquipmentStateRo(entity, out var item)) return null;
 
             int multiplier = _modificationType == VestigeModificationType.DestroyVestigeGainDoubleSetsPermanently ? 2 : 1;
             var stats = world.GetUnitCombatDBRo();
@@ -272,8 +271,9 @@ namespace InkboundAccess.Screens
             }
             string summary = gains.Count == 0 ? Loc.T("swap.no_set_gain") : Loc.T("swap.set_gains",
                 new { sets = Message.Join("\n", gains.ToArray()) });
-            details.Label = Message.Join("\n", Message.Raw(details.GetLabel()), Message.Raw(summary)).Resolve();
+            var details = new StaticText("equipmentswap:destroy:details") { Label = summary };
             if (buffers.Count > 0) ItemBufferSources.AttachSnapshot(details, buffers);
+            return details;
         }
 
         private static void CloseConfirmation()

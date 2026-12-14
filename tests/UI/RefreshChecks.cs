@@ -188,27 +188,32 @@ public static class RefreshChecks
         manager.Add(extractor, announce: false, focusTarget: row);
         adapter.GetField("_root", flags).SetValue(null, extractor);
         int requests = 0;
-        void Open() => adapter.GetMethod("ShowConfirmation", flags).Invoke(null, new object[] {
-            new StaticText("question"), (Func<bool>)(() => true), (Action)(() => requests++)
+        const string title = "Destroy Test Vestige?";
+        const string gains = "You will gain:\n2 Test Set";
+        void Open(StaticText details) => adapter.GetMethod("ShowConfirmation", flags).Invoke(null, new object[] {
+            title, details, (Func<bool>)(() => true), (Action)(() => requests++)
         });
-        Open();
+        Open(null);
+        Check(manager.ActiveRoot.GetLabel() == title && manager.FocusedWidget.Id == "equipmentswap:destroy:confirm",
+            "Destruction without gain details should focus Confirm under the question title");
         var cancel = (Button)manager.WidgetsById["equipmentswap:destroy:cancel"];
         manager.SetFocus(cancel);
         Send(manager, Key.Enter);
         manager.BeginTick();
         manager.EndTick();
         Check(requests == 0 && manager.FocusedWidget == row, "Cancel landed on " + manager.FocusedWidget?.Id);
-        Open();
+        var summary = new StaticText("gains") { Label = gains };
+        Open(summary);
         var confirm = (Button)manager.WidgetsById["equipmentswap:destroy:confirm"];
-        var question = manager.WidgetsById["question"];
-        Check(manager.FocusedWidget == question, "Destruction dialog did not focus the question");
+        Check(manager.ActiveRoot.GetLabel() == title && manager.FocusedWidget == summary && summary.GetLabel() == gains,
+            "Extractor should focus the gains separately from the question title");
         int transitions = 0;
         manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
         Send(manager, Key.Enter);
         manager.BeginTick();
         manager.EndTick();
-        Check(requests == 1, "Enter on the question submitted " + requests + " destruction requests");
-        Check(manager.FocusedWidget == question && transitions == 0,
+        Check(requests == 1, "Enter on the gains submitted " + requests + " destruction requests");
+        Check(manager.FocusedWidget == summary && transitions == 0,
             "Queued destruction returned focus to the extractor");
         adapter.GetMethod("Remove", flags).Invoke(null, null);
         Check(transitions == 1 && manager.FocusedWidget == scanner && extractor.Destroyed && confirm.Destroyed,
