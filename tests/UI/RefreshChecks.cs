@@ -237,10 +237,18 @@ public static class RefreshChecks
         }
         Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
         Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
-            && announcement.GetValue(manager) == null, "Voiced conversation announced Advance after loading");
+            && announcement.GetValue(manager) != null, "First voiced page did not announce Advance after loading");
+        manager.Remove(list.Id, announce: false);
+        stateType.GetField("HasPage").SetValue(state, false);
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) != null, "Direct opening did not announce Advance");
         Page(false, false, ShinyShoe.NpcDialogueType.NpcText);
         Check(manager.FocusedWidget == line && announcement.GetValue(manager) != null,
             "Unvoiced conversation did not announce its line");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) == null, "Later voiced line repeated Advance");
         Page(false, true, ShinyShoe.NpcDialogueType.NpcQuestStart);
         Check(manager.FocusedWidget == title && announcement.GetValue(manager) != null,
             "Conversation did not announce the quest-name row");

@@ -20,10 +20,11 @@ the page arrives. Loading and native transaction or modal locks prevent activati
 does not.
 Escape does not dismiss a conversation.
 
-Voiced ordinary lines focus Advance silently. Unvoiced lines focus the text for reading. Quest pages focus
+When a conversation opens on a voiced line, focus announces Advance, including after loading.
+Later voiced lines focus Advance silently. Unvoiced lines focus the text for reading. Quest pages focus
 the quest name, leaving the speaker/line immediately above it for review without reading over the
-actor. The quest-name row also reads the native Logbook quest-set description, falling back to
-the individual quest's Logbook description when the set has none. Name and description remain
+actor. The quest-name row reads the Logbook section description, falling back to the quest set
+and then the individual quest if the localized text is empty. Name and description remain
 one reviewable row, separated by a newline. The intended row is prepared before the list mounts.
 New pages select their intended row; refreshing the same page retains focus. A new unvoiced line is announced even if its text row
 already has focus, and navigating to Advance manually still reads the button.

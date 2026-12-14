@@ -22,6 +22,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed quest titles in conversations to include the Logbook section story when available.
 - Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings and a one-second default interval. Combat pickups have separate settings.
 - Changed nearby sonar loops to use steady intervals. Objects in the same category or using the same recording start at least 200 milliseconds apart.
 - Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.
@@ -50,7 +51,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 ### Fixed
 
 - Fixed repeated titles in Select Trinket, Audio glossary and the Friends tab in Party Invites.
-- Fixed extra speech when conversations open. The list fills in without announcing Waiting, and voiced lines focus Advance silently.
+- Fixed extra speech when conversations open. Waiting stays silent. If the opening line is voiced, Advance is announced once and stays silent on later voiced lines.
 - Fixed Scanner and Navigation cursor buffers repeating the object name as an extra entry before its details.
 - Fixed automatic travel reporting a blocked route when it stops just short of interaction range or a room boundary, and recognizing too little progress while approaching a waypoint.
 - Fixed Dive Rank and Daily Challenge Details failing to reopen after an AFK or lobby disconnect and resume.
