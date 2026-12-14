@@ -194,19 +194,21 @@ public static class RefreshChecks
         Open();
         var cancel = (Button)manager.WidgetsById["equipmentswap:destroy:cancel"];
         manager.SetFocus(cancel);
-        cancel.Activate();
+        Send(manager, Key.Enter);
         manager.BeginTick();
         manager.EndTick();
         Check(requests == 0 && manager.FocusedWidget == row, "Cancel landed on " + manager.FocusedWidget?.Id);
         Open();
         var confirm = (Button)manager.WidgetsById["equipmentswap:destroy:confirm"];
-        manager.SetFocus(confirm);
+        var question = manager.WidgetsById["question"];
+        Check(manager.FocusedWidget == question, "Destruction dialog did not focus the question");
         int transitions = 0;
         manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
-        confirm.Activate();
+        Send(manager, Key.Enter);
         manager.BeginTick();
         manager.EndTick();
-        Check(requests == 1 && manager.FocusedWidget == confirm && transitions == 0,
+        Check(requests == 1, "Enter on the question submitted " + requests + " destruction requests");
+        Check(manager.FocusedWidget == question && transitions == 0,
             "Queued destruction returned focus to the extractor");
         adapter.GetMethod("Remove", flags).Invoke(null, null);
         Check(transitions == 1 && manager.FocusedWidget == scanner && extractor.Destroyed && confirm.Destroyed,

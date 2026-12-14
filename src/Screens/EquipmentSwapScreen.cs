@@ -234,7 +234,6 @@ namespace InkboundAccess.Screens
                 Label = GameText.DialogOption("Cancel"),
             };
             var confirmation = Dialog.Make("equipmentswap:destroy", default, new Widget[] { details }, new[] { confirm, cancel });
-            confirmation.SetDefaultActionWidget(null);
             confirmation.Layer = _root.GetLayer() + 1;
             confirmation.OnCancel.Subscribe(e => { if (e.When == EventWhen.After) CloseConfirmation(); });
             _confirmation = confirmation;

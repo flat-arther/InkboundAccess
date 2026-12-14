@@ -34,7 +34,7 @@ each set, combining repeated contributions. It gives a resulting total when the 
 in that set from other sources. Use the usual Alt review controls on the question to read each
 affected set's current count and bonus thresholds.
 
-In the dialog, Tab or Down moves from the question to the buttons. Left/Right moves between
+Enter on the question confirms destruction. Tab or Down moves to the buttons. Left/Right moves between
 Confirm and Cancel. Enter/Space activates the focused button. Cancel or Escape returns to
 the selected row without using the service, including when the service requires a selection.
 Confirm keeps focus in the dialog while the game processes the request. When the service
