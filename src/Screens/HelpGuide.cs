@@ -25,7 +25,7 @@ namespace InkboundAccess.Screens
                 foreach (var sound in SonarSystem.ReferenceSounds())
                     yield return new TutorialRow
                     {
-                        SoundId = sound.Id, Label = Loc.T(sound.Name), Description = Loc.T(sound.Description),
+                        SoundId = sound.Id, Label = SoundPreview.Name(sound), Description = Loc.T(sound.Description),
                         Tones = () => new[] { new PreviewTone { Cue = sound.Id } },
                     };
             if (id == "hazard")

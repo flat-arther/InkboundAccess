@@ -210,7 +210,7 @@ namespace InkboundAccess.Exploration
                     // Authored data IDs identify unnamed entrances and hub scenery. Game wording wins.
                     if (string.IsNullOrWhiteSpace(item.Name) && AuthoredNames.TryGetValue(interactable.Guid, out string nameKey))
                         item.Name = Loc.T(nameKey);
-                    Classify(interactable, library, item.Nodes);
+                    Classify(interactable, library, item);
                     if (!InteractableHelper.TryGetCanInteractInCurrentState(interactable, handle, local, world.GetInteractableDBRo(), out bool canInteract)
                         || !canInteract) item.State = Loc.T("scanner.unavailable");
                     break;
@@ -220,6 +220,8 @@ namespace InkboundAccess.Exploration
                     {
                         item.Name = GameText.Key(loot.NameKey);
                         item.Description = DescribeItem(handle, loot, local, world, library);
+                        if (loot is Data.EquipmentData equipment)
+                            item.LootCue = IsFish(library, loot.Guid) ? "LootFish" : EquipmentCue(equipment);
                         item.Nodes.Add(loot.EntityType == EntityType.HealthPod ? "items.healing" : "items.loot");
                     }
                     else item.Nodes.Add("items.loot");
@@ -457,8 +459,37 @@ namespace InkboundAccess.Exploration
             item.Name = GameText.Key(titleKey);
         }
 
-        private static void Classify(Data.InteractableData data, AssetLibrary library, List<string> nodes)
+        internal static bool IsFish(AssetLibrary library, string itemId) =>
+            library.TryGetData<Data.LootListData>("BhXuVmxK", out var fish, false)
+            && LootHelper.DoesLootListContainLoot(fish, itemId);
+
+        private static string EquipmentCue(Data.EquipmentData equipment)
         {
+            if (equipment.EquipmentType == EquipmentType.Accessory) return "LootVestige";
+            // Plot items also occupy consumable slots. SmallHealthPotion
+            // is the one potion outside the standard Potion_ asset family.
+            if (equipment.EquipmentType == EquipmentType.WorldItem && equipment.CanConsume
+                && (equipment.name == "SmallHealthPotion" || equipment.name.StartsWith("Potion_", StringComparison.Ordinal)))
+                return "LootPotion";
+            return null;
+        }
+
+        // Currency containers share the ordinary chest loot-table path. Only the
+        // interactable has this identity, never the currency it drops.
+        private static string ContainerCue(string id, string machine)
+        {
+            switch (id)
+            {
+                case "85XMqpeF": case "6EyXKDCv": case "vk8eg0sh": case "WKw0v7Pf": return "LootFishingSpot";
+                case "YLTF4N73": case "LEAbLA7L": return "LootGlyphs";
+                case "24MjE8pY": case "o4lOBBD8": case "x4a2jsN5": case "wdvOMdFJ": return "LootKwillings";
+                default: return machine == "Potion_Interactable_FSM" ? "LootPotionStand" : null;
+            }
+        }
+
+        private static void Classify(Data.InteractableData data, AssetLibrary library, ScanItem item)
+        {
+            var nodes = item.Nodes;
             // IsNpcInteractable is also set on route markers (including Normal Battle).
             // NPC dialogue definitions explicitly link the interactables belonging to characters.
             if (!ReferenceEquals(_npcLibrary, library))
@@ -475,6 +506,7 @@ namespace InkboundAccess.Exploration
             if (data.IsSegmentPortal || data.StageToTransitionTo != null
                 || (hasMachine && HasCommand(machine, SequencingEventCommand.ForInstigatorClient_ExitNarrativeStage)))
                 nodes.Add("travel.portals");
+            item.LootCue = ContainerCue(data.Guid, hasMachine ? machine.name : null);
             if (data.TryGetMerchantData(out var merchant)) nodes.Add("items.merchants");
             if (data.EquipmentModificationActionWrappers.Count > 0) nodes.Add("items.modifications");
             if (data.ItemDraftData != null) nodes.Add("items.vestiges");

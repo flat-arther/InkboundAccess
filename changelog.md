@@ -8,6 +8,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added distinct sonar sounds for Vestige drafts, individual Vestiges, Binding rewards, Glyph and Kwilling containers, Potion Supplies, potions, fishing spots, fish and combat pickups.
+
 - Added Shift+1 through Shift+5 to read binding descriptions and Shift+6 and Shift+7 to read consumable descriptions without changing your selection or aim. Using Bindings and Managing Items explain these shortcuts.
 - Added separate settings under Announcements > Events for reading descriptions in the Events panel and review buffer. Both are on by default. Automatic announcements still read only the event label.
 - Added announcements when a link opens in the browser or Steam overlay, including both Discord buttons and the main menu DLC button.
@@ -19,6 +21,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Added Windows IME composition in editable fields and typeahead search. Committing a candidate applies the full text, and cancelling composition keeps any existing search.
 
 ### Changed
+
+- Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings and a one-second default interval. Combat pickups have separate settings.
+- Changed nearby sonar loops to use steady intervals. Objects in the same category or using the same recording start at least 200 milliseconds apart.
+- Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.
 
 - Changed the default shortcut for detailed incoming damage from Alt+I to Shift+I. Press I for the summary.
 - Changed damage announcements and Events entries to group hits from one attack or status tick. Binding damage comes first, followed by triggered effects and transfer totals. Matching damage shares a list of targets.

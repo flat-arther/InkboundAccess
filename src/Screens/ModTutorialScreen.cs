@@ -408,8 +408,7 @@ namespace InkboundAccess.Screens
         {
             if (!WorldModel.Available || !ev.PredictionFlowType.IsRealAny() || ev.WorldStateChange.PlayerEntHandle != Player) return;
             var assets = WorldModel.Application.AssetLibrary;
-            if (assets.TryGetData<Data.LootListData>("BhXuVmxK", out var fish)
-                && LootHelper.DoesLootListContainLoot(fish, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
+            if (WorldModel.IsFish(assets, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
             if (assets.TryGetData<Data.EquipmentData>(ev.WorldStateChange.ItemDataId, out var item, false)
                 && item.EquipmentType == EquipmentType.Accessory) TutorialExplanations.Queue("vestiges");
         });

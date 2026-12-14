@@ -4,8 +4,8 @@
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 38 definitions and 38 distinct WAV files: four wall tones, fourteen hazard cues,
-two cursor object-boundary cues, three binding-range cues, twelve object/sonar cues, including General/tracking.wav, and
+It contains 46 definitions and 46 distinct WAV files: four wall tones, fourteen hazard cues,
+two cursor object-boundary cues, three binding-range cues, twenty object/sonar cues including General/tracking.wav,
 two paper-and-ink chat cues, and `ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
 played at -9 dB. `UIManager` plays it for every container navigation wrap
 (menus, lists, tab strips, tables and type-to-find results); the scanner plays it when item,

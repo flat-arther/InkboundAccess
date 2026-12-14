@@ -547,8 +547,9 @@ public static class InputHelpChecks
         Check(!sounds.IsHidden() && body.Text.Contains("\n\n") && manager.Get("help:guide:walltones:sound:WallTones") is Button,
             "The wall tones article retains its paragraphs and its own preview button");
         Focus(manager, audio.Children[1]);
-        var expectedSonar = new[] { "Mechanism", "Transition", "Passage", "LootChest", "LootEnvironment", "LootGeneric",
-            "LootSingle", "UnitsAlly", "UnitsEnemy", "UnitsNeutral", "Unknown", "ObjectTracking" };
+        var expectedSonar = new[] { "Mechanism", "Transition", "Passage", "LootEnvironment", "LootSingle",
+            "LootVault", "LootVestige", "LootBinding", "LootGlyphs", "LootKwillings",
+            "LootPotionStand", "LootPotion", "LootFishingSpot", "LootFish", "LootCombat", "LootLoose", "UnitsAlly", "UnitsEnemy", "UnitsNeutral", "ObjectTracking" };
         Check(sounds.Children.Count == expectedSonar.Length && expectedSonar.All(cue =>
             manager.Get("help:guide:sonar:sound:" + cue) is Button preview && preview.GetDescription().Length > 0),
             "The sonar article has a labelled preview for every default sound and the tracking cue");

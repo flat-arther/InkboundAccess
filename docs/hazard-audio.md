@@ -144,7 +144,7 @@ First activation inside danger queues the current hazards; starting on clear gro
 
 Disabling Stacked hazard sounds restores `HazardEnter` on entering the combined danger area and
 `HazardLeave` only after leaving every included zone. Internal overlap boundaries then stay silent.
-Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 50 percent
+Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 100 percent
 of overall hazard volume and controls both transition modes independently of guidance and the bed.
 
 Friendly auras covering the listening point play `AuraEnter` (`aura_enter.wav`, a rising G5/C6
@@ -187,10 +187,10 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |
 | StackedTransitions | true | Individual pitched entry/leave sounds; false restores combined danger cues |
-| TransitionVolume | 0.5 | Relative entry/leave level for either transition mode (0–1) |
+| TransitionVolume | 1 | Relative entry/leave level for either transition mode (0–1) |
 | Range | 15 | Outside detection, meters (0.5–40) |
 | Volume | 1 | Overall hazard level (0–1) |
-| OutsideGuidanceVolume | 1 | Relative outside tone/pulse level (0–1) |
+| OutsideGuidanceVolume | 0.5 | Relative outside tone/pulse level (0–1) |
 | InsideGuidanceVolume | 1 | Relative inside exit-pointer level (0–1); pointers also use a 0.7 trim |
 | BedVolume | 0.4 | Steady relative inside-bed level (0–1); damage changes pitch |
 | ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |

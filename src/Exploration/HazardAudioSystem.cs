@@ -80,10 +80,10 @@ namespace InkboundAccess.Exploration
                     new InsideGuidanceModes()));
             _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
-            _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
+            _transitionVolume = Number(config, "TransitionVolume", 1f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
-            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", 1, 0, 1);
+            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", .5f, 0, 1);
             _insideGuidanceVolume = Number(config, "InsideGuidanceVolume", 1, 0, 1);
             _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);

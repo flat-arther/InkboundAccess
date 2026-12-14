@@ -73,7 +73,7 @@
     <ItemGroup>
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
       <RetiredAudio Include="hazard\stack-enter.wav;hazard\stack-leave.wav" />
-      <RetiredAudio Include="interactables\transition.wav" />
+      <RetiredAudio Include="interactables\transition.wav;interactables\mechanism.wav;interactables\passage.wav;interactables\loot-chest.wav;interactables\loot-environment.wav;interactables\loot-single.wav;interactables\unknown.wav" />
       <RetiredAudio Include="ui\menu_wrap.wav" />
       <RetiredAudio Include="chat\local.wav;chat\party.wav" />
       <RetiredAudio Include="General\compass_north.wav;General\control_gained.wav;General\control_lost.wav;General\fog_enter.wav;General\fog_exit.wav;General\surface_enter.wav;General\surface_exit.wav;interactables\trap-zone.wav;interactables\trap.wav;interactables\door.wav;interactables\door_open.wav;interactables\loot-corpse.wav;interactables\loot-stash.wav" />

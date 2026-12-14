@@ -229,7 +229,7 @@ namespace InkboundAccess.Screens
             if (key != "Volume" && key != "MasterVolume" && key != "BedVolume" && key != "OutsideGuidanceVolume"
                 && key != "InsideGuidanceVolume") return;
             string cue = key == "BedVolume" ? "HazardBedLeft" : key == "InsideGuidanceVolume" ? "HazardExitPointer" : section == "Wall tones" ? "WallNorth" : section == "Hazard audio" ? "HazardNorth"
-                : "LootChest";
+                : "LootVault";
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }
 
@@ -366,8 +366,7 @@ namespace InkboundAccess.Screens
 
         private static void Preview(string cue, float volume)
         {
-            if (cue == "silent") SoundPreview.Stop();
-            else SoundPreview.Play(.65f, () => UIManager.Instance.ActiveRoot is Widget active
+            SoundPreview.Play(.65f, () => UIManager.Instance.ActiveRoot is Widget active
                 && (active == _root || active == _glossary),
                 new PreviewTone { Cue = cue, Volume = volume });
         }
@@ -385,7 +384,7 @@ namespace InkboundAccess.Screens
             {
                 var cue = sound;
                 _glossary.Add(new Button("modsettings:glossary:" + sound.Id, () => Preview(cue.Id, 1)) {
-                    Label = new Dynamic<string>(() => Loc.T(cue.Name)), Description = new Dynamic<string>(() => Loc.T(cue.Description)) });
+                    Label = new Dynamic<string>(() => SoundPreview.Name(cue)), Description = new Dynamic<string>(() => Loc.T(cue.Description)) });
             }
             _glossary.Own(SoundPreview.Stop);
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,

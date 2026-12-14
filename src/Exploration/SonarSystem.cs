@@ -20,6 +20,8 @@ namespace InkboundAccess.Exploration
             internal string Cue;
             internal SonarSettings.Category Category;
         }
+        private static readonly Dictionary<string, string> SoundFiles = AudioSounds.All.ToDictionary(
+            sound => sound.Id, sound => sound.Tag + "/" + sound.File);
         private static readonly SonarField Field = new SonarField();
         private static readonly SonarTrackingClock TrackingClock = new SonarTrackingClock();
         private static readonly Dictionary<int, Source> Sources = new Dictionary<int, Source>();
@@ -41,112 +43,85 @@ namespace InkboundAccess.Exploration
 
         internal static void Initialize(ConfigFile config) => SonarSettings.Initialize(config);
 
-        private static int CategoryOf(ScanItem item)
+        private static string CategoryOf(ScanItem item)
         {
-            int category = BaseCategoryOf(item);
-            return category >= 0 && item.In("quests") ? Array.IndexOf(SonarSettings.Names, "QuestObjectives") : category;
+            string category = BaseCategoryOf(item);
+            return category != null && item.In("quests") ? "QuestObjectives" : category;
         }
 
-        private static int BaseCategoryOf(ScanItem item)
+        private static string BaseCategoryOf(ScanItem item)
         {
-            if (item.In("combat") || item.IsZone && !item.In("travel.passages")) return -1;
-            if (item.In("units.enemies")) return 0;
-            if (item.In("units.allies")) return 1;
-            if (item.In("units.characters")) return 2;
-            if (item.In("travel")) return 6;
-            if (item.In("items.healing") || item.In("items.revival")) return 4;
-            if (item.In("items.merchants") || item.In("items.modifications") || item.In("items.services")) return 5;
-            // Breakables can have loot tables, which also adds the generic chest tag.
-            // Keep their authored identity and its configured sound/timer ahead of rewards.
-            if (item.In("environment.destructibles")) return 8;
-            if (item.In("items.chests") || item.In("items.vestiges") || item.In("items.bindings") || item.In("items.stats")) return 3;
-            if (item.In("items")) return 7;
-            return 9;
+            if (item.In("combat") || item.IsZone && !item.In("travel.passages")) return null;
+            // Fishing spots can also appear as services or quest interactables.
+            if (item.LootCue == "LootFishingSpot") return "Loot";
+            if (item.In("units.enemies")) return "Enemies";
+            if (item.In("units.allies")) return "Allies";
+            if (item.In("units.characters")) return "Characters";
+            if (item.In("travel")) return "Travel";
+            if (item.In("items.healing") || item.In("items.revival")) return "Healing";
+            if (item.In("items.merchants") || item.In("items.modifications") || item.In("items.services")) return "Services";
+            // A breakable can also have a chest tag. Its own settings take precedence.
+            if (item.In("environment.destructibles")) return "Destructibles";
+            if (item.LootCue != null) return "Loot";
+            if (item.In("items.orbs") || item.In("items.pickups")) return "CombatPickups";
+            return item.In("items") ? "Loot" : "Other";
         }
 
         private static SonarSettings.Category SettingsFor(ScanItem item, SonarProfile profile)
-        {
-            int index = CategoryOf(item);
-            return index < 0 ? null : SonarSettings.Find(SonarSettings.Names[index], profile);
-        }
+            => SonarSettings.Find(CategoryOf(item), profile);
+
+        private static SonarSettings.Category SoundCategory(SonarSettings.Category category, ScanItem item)
+            => category?.Name == "QuestObjectives"
+                ? SonarSettings.Find(BaseCategoryOf(item), category.Profile.Id) : category;
 
         private static string CueFor(SonarSettings.Category category, ScanItem item)
         {
-            if (category == null) return null;
-            var soundCategory = category;
-            if (category.Name == "QuestObjectives")
-            {
-                int index = BaseCategoryOf(item);
-                if (index < 0) return null;
-                soundCategory = SonarSettings.Find(SonarSettings.Names[index], category.Profile.Id);
-                if (soundCategory == null) return null;
-            }
-            string cue = ResolveCue(soundCategory.Name, soundCategory.EffectiveSound);
-            if (cue == "Transition" && item.In("travel.passages")) cue = "Passage";
-            return cue == "silent" ? null : cue;
+            var soundCategory = SoundCategory(category, item);
+            if (soundCategory == null) return null;
+            if (soundCategory.Name == "Loot")
+                return item.LootCue ?? (item.In("items.bindings") ? "LootBinding"
+                    : item.In("items.vestiges") ? "LootVault" : "LootLoose");
+            if (soundCategory.Name == "Travel" && item.In("travel.passages")) return "Passage";
+            return soundCategory.Type.Cue;
         }
 
-        internal static string ResolveCue(string category, string configured)
-        {
-            if (string.Equals(configured, "silent", StringComparison.OrdinalIgnoreCase)) return "silent";
-            if (Array.Exists(AudioSounds.All, sound => sound.Id == configured)) return configured;
-            int index = Array.IndexOf(SonarSettings.Names, category);
-            return index < 0 ? "Unknown" : SonarSettings.Cues[index];
-        }
-
-        internal static IEnumerable<SoundDefinition> ReferenceSounds()
-        {
-            // Travel can use the passage variant and looping targets get a separate tracking overlay.
-            var cues = new HashSet<string>(SonarSettings.Cues) { "Passage", "ObjectTracking" };
-            foreach (var category in SonarSettings.Profiles.SelectMany(profile => profile.Categories))
-                if (category.Sound != null)
-                    cues.Add(ResolveCue(category.Name, category.EffectiveSound));
-            return AudioSounds.All.Where(sound => cues.Contains(sound.Id));
-        }
+        internal static IEnumerable<SoundDefinition> ReferenceSounds() =>
+            AudioSounds.All.Where(sound => sound.Tag == "interactables" || sound.Id == "ObjectTracking");
 
         /// <summary>A tutorial's sonar sounds, as that part of the prologue plays them. Leaves out sounds that are off.</summary>
         internal static List<TutorialRow> TutorialRows(string tutorial)
         {
             var rows = new List<TutorialRow>();
             if (SonarSettings.Profiles.Count == 0) return rows;
-            void Sound(string id, string name, SonarProfile profile, Func<string, string> select = null)
+            void Sound(string id, string name, SonarProfile profile, string cue = null)
             {
                 var category = SonarSettings.Find(name, profile);
-                string Cue()
-                {
-                    string cue = ResolveCue(category.Name, category.EffectiveSound);
-                    return cue == "silent" || select == null ? cue : select(cue);
-                }
                 if (!category.LoopEnabled && !category.TrackingEnabled && !category.FocusEnabled) return;
-                string current = Cue();
-                if (current == null || current == "silent") return;
-                rows.Add(TutorialRow.Sound(id, () => new[] { new PreviewTone { Cue = Cue() ?? current, Volume = category.EffectiveVolume } }));
+                rows.Add(TutorialRow.Sound(id, () => new[] { new PreviewTone {
+                    Cue = cue ?? category.Type.Cue, Volume = category.EffectiveVolume } }));
             }
             switch (tutorial)
             {
                 case "FindNpc":
                     var characters = SonarSettings.Find("Characters", SonarProfile.Run);
                     // Tracking has its own sound only over a category that also loops.
-                    bool tracking = characters.LoopEnabled && characters.TrackingEnabled
-                        && ResolveCue(characters.Name, characters.EffectiveSound) != "silent";
+                    bool tracking = characters.LoopEnabled && characters.TrackingEnabled;
                     if (tracking) rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.explore")));
                     Sound("Character", "Characters", SonarProfile.Run);
-                    if (tracking) Sound("Tracking", "Characters", SonarProfile.Run, cue => "ObjectTracking");
+                    if (tracking) Sound("Tracking", "Characters", SonarProfile.Run, "ObjectTracking");
                     break;
                 case "FindExit":
                     Sound("Exit", "Travel", SonarProfile.Run);
-                    // Open passages have their own sound only while exits use the default one.
-                    Sound("Passage", "Travel", SonarProfile.Run, cue => cue == "Transition" ? "Passage" : null);
+                    Sound("Passage", "Travel", SonarProfile.Run, "Passage");
                     break;
                 case "FindEnemy":
                     var enemies = SonarSettings.Find("Enemies", SonarProfile.Combat);
-                    if (enemies.TrackingEnabled && !enemies.LoopEnabled
-                        && ResolveCue(enemies.Name, enemies.EffectiveSound) != "silent")
+                    if (enemies.TrackingEnabled && !enemies.LoopEnabled)
                         rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.combat")));
                     Sound("Enemy", "Enemies", SonarProfile.Combat);
                     break;
                 case "CollectOrb":
-                    Sound("Orb", "Pickups", SonarProfile.Combat);
+                    Sound("Orb", "CombatPickups", SonarProfile.Combat);
                     break;
             }
             return rows;
@@ -226,7 +201,9 @@ namespace InkboundAccess.Exploration
                 Sources[item.Id] = new Source { Item = item, Cue = cue, Category = category };
                 double distance = item.DistanceTo(origin);
                 if (cue == null || distance > category.EffectiveRange || !category.LoopEnabled) continue;
-                Candidates.Add(new SonarField.Candidate { Id = item.Id, Interval = LoopIntervalFor(Sources[item.Id]) });
+                var ordinary = SoundCategory(category, item);
+                Candidates.Add(new SonarField.Candidate {
+                    Id = item.Id, SoundFile = SoundFiles[cue], Category = ordinary.Name, Interval = ordinary.EffectiveLoopInterval });
             }
             if (_trackedId.HasValue && !Sources.ContainsKey(_trackedId.Value)) StopTracking();
             Removed.Clear();
@@ -238,13 +215,6 @@ namespace InkboundAccess.Exploration
         }
 
         private static bool Play(Source source) => PlayCue(source, source.Cue, "sonar:", true);
-        private static float LoopIntervalFor(Source source)
-        {
-            var category = source.Category;
-            if (category.Name == "QuestObjectives")
-                category = SonarSettings.Find(SonarSettings.Names[BaseCategoryOf(source.Item)], category.Profile.Id);
-            return category?.EffectiveLoopInterval ?? 1.8f;
-        }
         private static bool PlayTracking(Source source) => PlayCue(source,
             source.Category.LoopEnabled ? "ObjectTracking" : source.Cue, "sonar-track:", !source.Category.LoopEnabled, true);
 

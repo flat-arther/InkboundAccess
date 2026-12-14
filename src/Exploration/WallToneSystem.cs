@@ -35,8 +35,8 @@ namespace InkboundAccess.Exploration
         internal static void Initialize(ConfigFile config)
         {
             _enabled = config.Bind("Wall tones", "Enabled", true, "Sound movement clearance at the character, or boundaries at the navigation cursor.");
-            _range = config.Bind("Wall tones", "Range", 4.572f,
-                new ConfigDescription("Detection range in meters (WotR default: 15 feet).", new AcceptableValueRange<float>(.1f, 12.192f)));
+            _range = config.Bind("Wall tones", "Range", 6.072f,
+                new ConfigDescription("Detection range in meters.", new AcceptableValueRange<float>(.1f, 12.192f)));
             _volume = config.Bind("Wall tones", "Volume", .6f,
                 new ConfigDescription("Wall tone volume.", new AcceptableValueRange<float>(0, 1)));
             ModInput.RegisterGameAction(new InputBinding

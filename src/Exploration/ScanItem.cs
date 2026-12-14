@@ -13,6 +13,7 @@ namespace InkboundAccess.Exploration
         public string State;
         public string Description;
         internal string HazardKey;
+        internal string LootCue;
         public string QuestMarker;
         public string PlayerActivity;
         internal string SpokenName => InkboundAccess.Localization.Message.Join("\n",
