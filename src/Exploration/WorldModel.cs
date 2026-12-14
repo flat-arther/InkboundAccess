@@ -401,6 +401,25 @@ namespace InkboundAccess.Exploration
             WorldState.IReadonly world, AssetLibrary library, LocalizationSystem.State.IReadonly localization,
             ScanItem item, WorldStateChangeChannelingStarted vote = null)
         {
+            // Daily Challenge selectors use OverheadClassSelectDisplay instead of hover text.
+            var aspect = data.DailyChallengeClass;
+            if (aspect != null)
+            {
+                item.Name = GameText.Key(aspect.NameKey);
+                var id = world.GetInteractableDBRo().GetAuxDataGuid(handle);
+                if (!string.IsNullOrEmpty(id) && library.TryGetData<Data.TrinketData>(id, out var trinket, false))
+                {
+                    using (TrinketDataLocalizationContext.GetFromPool(handle, trinket,
+                        DamagePreviewType.TrinketData, world, library, out var context))
+                        item.Description = Loc.T("daily_challenge.trinket", new
+                        {
+                            name = GameText.Key(trinket.NameKey),
+                            description = GameText.Prepared(localization.LocalizeSafe(trinket.DescriptionKey), context)
+                        });
+                }
+                return;
+            }
+
             // Boss choices intentionally have empty hover labels. The native overhead UI
             // replaces those labels with a separate pending-boss preview panel.
             var villain = data.VillainData;

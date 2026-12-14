@@ -59,6 +59,9 @@ barrels, pottery, training dummies and training targets have specific labels. Ot
 breakable variants use "Breakable object" rather than guessing their appearance from internal
 asset names. Two unnamed narrator-only Sea Breach characters use "Sea Breach character".
 
+Daily Challenge selectors use the localized aspect name. When the game supplies a paired
+trinket, the scanner also reads its name and effect from the same data as the overhead display.
+
 Use the scanner to find the Sea Breach event interaction. Its choices appear in the event dialog
 with their costs and consequences. The scanner, navigation cursor and object sonar skip the
 world objects used exclusively by the dialog.
