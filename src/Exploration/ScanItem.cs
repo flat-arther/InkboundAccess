@@ -19,6 +19,7 @@ namespace InkboundAccess.Exploration
         internal string SpokenName => InkboundAccess.Localization.Message.Join("\n",
             InkboundAccess.Localization.Message.Raw(Name), InkboundAccess.Localization.Message.Raw(PlayerActivity),
             InkboundAccess.Localization.Message.Raw(QuestMarker)).Resolve();
+        internal PassageDestination.AudioEnds? PassageAudio;
         public bool IsZone;
         public bool IsHere;
         /// <summary>The object's anchor (centre). Cursor placement and walking target this point.</summary>

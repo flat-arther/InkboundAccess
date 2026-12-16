@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace InkboundAccess.Audio
 {
+    public enum SonarMix { None, Background, FocusOrTracking }
+
     public sealed class PlaybackOptions
     {
         public bool SkipIfPlaying { get; set; }
@@ -15,8 +17,7 @@ namespace InkboundAccess.Audio
         public float Pitch { get; set; } = 1;
         public Vector3? Listener { get; set; }
         public float? MaxDistance { get; set; }
-        public bool CompassPitchBands { get; set; }
-        public bool SnapshotPosition { get; set; }
+        public SonarMix Sonar { get; set; }
 
         internal PlaybackOptions Copy() => (PlaybackOptions)MemberwiseClone();
     }
@@ -35,8 +36,8 @@ namespace InkboundAccess.Audio
             public Vector3? ListenerPosition;
             public float MaxDistance;
             public byte[] Source;
-            public bool CompassPitchBands;
-            public bool SnapshotPosition;
+            public SonarMix Sonar;
+            public bool SonarPulse => Sonar != SonarMix.None;
             public float BasePitch = 1;
         }
 
@@ -122,9 +123,11 @@ namespace InkboundAccess.Audio
             return records;
         }
 
+        private float MixVolume(Record record) => GetTagVolume(record.Definition.Tag) * record.Gain * record.Volume * record.DistanceGain;
+
         private void ApplyVolume(Record record)
         {
-            record.Sound.Volume = GetTagVolume(record.Definition.Tag) * record.Gain * record.Volume * record.DistanceGain;
+            record.Sound.Volume = MixVolume(record);
         }
 
         private bool ApplyPosition(Record record)
@@ -132,13 +135,23 @@ namespace InkboundAccess.Audio
             var listener = record.ListenerPosition ?? Listener?.Invoke();
             if (!listener.HasValue) return false;
             var offset = record.Position.Value - listener.Value;
-            var semitones = Mathf.Clamp(offset.z / PitchDistance, -1, 1) * PitchSemitones;
-            if (record.CompassPitchBands) semitones = offset.z < -.1f ? -4 : 0;
             var distance = Mathf.Sqrt(offset.x * offset.x + offset.z * offset.z);
+            if (record.SonarPulse)
+            {
+                // Resolve the bearing once per pulse. Range only gates detection.
+                bool background = record.Sonar == SonarMix.Background;
+                float pan = distance > .01f ? offset.x / distance : 0;
+                float rearDb = distance > .01f && offset.z < 0 ? 10 * offset.z / distance : 0;
+                record.DistanceGain = background ? Math.Max(.15f, 8 / (8 + distance))
+                    : Math.Max(.2f, 10 / (10 + distance));
+                record.Sound.SetMix(pan, 1, MixVolume(record), rearDb);
+                return true;
+            }
+            var semitones = Mathf.Clamp(offset.z / PitchDistance, -1, 1) * PitchSemitones;
             record.DistanceGain = Mathf.Clamp01(1 - distance / record.MaxDistance);
             record.Sound.SetMix(Mathf.Clamp(offset.x / PanDistance, -1, 1),
                 record.BasePitch * Mathf.Pow(2, semitones / 12),
-                GetTagVolume(record.Definition.Tag) * record.Gain * record.Volume * record.DistanceGain);
+                MixVolume(record));
             return true;
         }
 
@@ -148,9 +161,8 @@ namespace InkboundAccess.Audio
             record.Position = null;
             record.ListenerPosition = null;
             record.DistanceGain = 1;
-            record.Sound.Pan = 0;
-            record.Sound.Pitch = 1;
-            ApplyVolume(record);
+            record.Sound.SetMix(0, 1, MixVolume(record), record.SonarPulse ? 0f : (float?)null);
+            record.Sonar = SonarMix.None;
         }
 
         private bool CanPlay(Record record, PlaybackOptions options) => record != null
@@ -179,10 +191,10 @@ namespace InkboundAccess.Audio
                 throw new InvalidOperationException("Positional mixing distances must be positive");
             record.Sound.Stop();
             record.Sound.Looping = options?.Loop ?? false;
+            if (record.SonarPulse) ClearPosition(record);
             record.Position = position;
-            record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.Sonar = options?.Sonar ?? SonarMix.None;
             record.BasePitch = options?.Pitch ?? 1;
-            record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
             if (!ApplyPosition(record))
@@ -214,10 +226,10 @@ namespace InkboundAccess.Audio
             if (!CanPlay(record, options)) return false;
             record.Sound.Stop();
             record.Volume = volume;
+            if (record.SonarPulse) ClearPosition(record);
             record.Position = position;
-            record.CompassPitchBands = options?.CompassPitchBands ?? false;
+            record.Sonar = options?.Sonar ?? SonarMix.None;
             record.BasePitch = options?.Pitch ?? 1;
-            record.SnapshotPosition = options?.SnapshotPosition ?? false;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
             record.Sound.Looping = options?.Loop ?? false;
@@ -229,7 +241,7 @@ namespace InkboundAccess.Audio
         public void UpdateVoicePosition(string voiceId, Vector3 position)
         {
             ThrowIfDisposed();
-            if (_voices.TryGetValue(voiceId, out var record) && !record.SnapshotPosition) record.Position = position;
+            if (_voices.TryGetValue(voiceId, out var record) && !record.SonarPulse) record.Position = position;
         }
 
         public bool IsVoicePlaying(string voiceId)
@@ -370,7 +382,7 @@ namespace InkboundAccess.Audio
             {
                 if (!record.Position.HasValue) continue;
                 if (!record.Sound.IsPlaying) ClearPosition(record);
-                else if (!record.SnapshotPosition && !ApplyPosition(record))
+                else if (!record.SonarPulse && !ApplyPosition(record))
                 {
                     record.Sound.Stop();
                     ClearPosition(record);

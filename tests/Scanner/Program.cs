@@ -37,6 +37,28 @@ internal static class Program
     public static void Main()
     {
         CheckInteractableLifecycle();
+        foreach (var (east, north) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
+        {
+            var min = new ZoneBoundary.Point(10, 17);
+            var max = new ZoneBoundary.Point(14, 29);
+            var start = new ZoneBoundary.Point(12 - east * 2, 23 - north * 6);
+            var end = new ZoneBoundary.Point(12 + east * 2, 23 + north * 6);
+            var first = new PassageDestination.AudioEnds(min, max, east, north, false, false, false);
+            var second = new PassageDestination.AudioEnds(min, max, east, north, false, true, true);
+            Equal(start, first.Start.Value, "Source room hears centered bridge entrance");
+            Equal(false, first.End.HasValue, "Source room excludes far end");
+            Equal(end, second.End.Value, "Destination room hears its own entrance");
+            Equal(false, second.Start.HasValue, "Destination room excludes far end");
+            Equal(start, first.Beacon, "Room beacon matches source entrance");
+            Equal(end, second.Beacon, "Return beacon matches destination entrance");
+            foreach (bool back in new[] { false, true })
+            {
+                var crossing = new PassageDestination.AudioEnds(min, max, east, north, true, false, back);
+                Equal(start, crossing.Start.Value, "Crossing retains source end");
+                Equal(end, crossing.End.Value, "Crossing retains destination end");
+                Equal(back ? start : end, crossing.Beacon, "Single beacon follows the named room");
+            }
+        }
         Equal(1, PassageDestination.RoomNumber(0), "first run room is one-based");
         Equal(13, PassageDestination.RoomNumber(12), "native numbering survives stage changes and old room pruning");
         Equal(0, PassageDestination.RoomNumber(-1), "missing native room is not assigned a number");

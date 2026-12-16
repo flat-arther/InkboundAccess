@@ -40,12 +40,6 @@ namespace InkboundAccess.Exploration
                 return hash & 0xffffffu;
             }
         }
-
-        internal static float Pitch(int id)
-        {
-            // +/- 0.75 semitones, much smaller than the four-semitone rear cue.
-            return (float)Math.Pow(2, (IdentityHash(id) / (double)0xffffffu * 1.5 - .75) / 12);
-        }
     }
 
     internal sealed class SonarField
@@ -54,57 +48,74 @@ namespace InkboundAccess.Exploration
         {
             internal int Id;
             internal double Interval;
-            internal string SoundFile, Category;
+            internal string Category;
         }
 
         private sealed class Slot
         {
             internal double Due, Seen;
+            internal string Category;
         }
 
-        private const double Grace = 1.5, Separation = .2;
+        private const double Grace = 1.5, Separation = .04;
         private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
         private readonly List<int> _fired = new List<int>(), _removed = new List<int>();
-        private readonly List<Candidate> _ready = new List<Candidate>();
-        private readonly Dictionary<string, double> _fileAvailable = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, double> _categoryAvailable = new Dictionary<string, double>();
+        private double _lastUpdate;
+        private bool _suspended;
 
-        private int CompareDeadline(Candidate a, Candidate b)
+        internal void Remove(int id) => _slots.Remove(id);
+        internal void Suspend() => _suspended = true;
+
+        // Stagger deadlines when scheduling, not when playing overdue pulses.
+        private double PushClear(double due, Candidate item)
         {
-            int order = _slots[a.Id].Due.CompareTo(_slots[b.Id].Due);
-            return order != 0 ? order : a.Id.CompareTo(b.Id);
+            for (int pass = 0; pass < 16; pass++)
+            {
+                double start = due;
+                foreach (var pair in _slots)
+                {
+                    var other = pair.Value;
+                    if (pair.Key == item.Id || other.Category != item.Category) continue;
+                    if (Math.Abs(other.Due - due) < Separation) due = other.Due + Separation;
+                }
+                if (due == start) break;
+            }
+            return due;
         }
 
         internal List<int> Update(List<Candidate> items, double now)
         {
+            if (_suspended)
+            {
+                // Freeze both the remaining beat and the visibility grace period.
+                double elapsed = now - _lastUpdate;
+                foreach (var slot in _slots.Values)
+                {
+                    slot.Due += elapsed;
+                    slot.Seen += elapsed;
+                }
+                _suspended = false;
+            }
+            _lastUpdate = now;
             _fired.Clear();
-            _ready.Clear();
             foreach (var item in items)
             {
+                double interval = Math.Max(.1, item.Interval);
                 if (!_slots.TryGetValue(item.Id, out var slot))
                 {
                     double phase = SonarTrackingClock.IdentityHash(item.Id) / (double)0x1000000u;
-                    slot = new Slot { Due = now + phase * Math.Max(.1, item.Interval) };
+                    slot = new Slot { Due = PushClear(now + phase * interval, item) };
                     _slots.Add(item.Id, slot);
                 }
-                else if (now >= slot.Due) _ready.Add(item);
+                else if (now >= slot.Due)
+                {
+                    _fired.Add(item.Id);
+                    // Skip missed beats while retaining the original timing grid.
+                    double beats = Math.Floor((now - slot.Due) / interval) + 1;
+                    slot.Due = PushClear(slot.Due + beats * interval, item);
+                }
+                slot.Category = item.Category;
                 slot.Seen = now;
-            }
-
-            // Oldest deadline wins both constraints. Blocked objects retain their place.
-            if (_ready.Count > 1) _ready.Sort(CompareDeadline);
-            foreach (var item in _ready)
-            {
-                _fileAvailable.TryGetValue(item.SoundFile, out double file);
-                _categoryAvailable.TryGetValue(item.Category, out double category);
-                double available = Math.Max(file, category);
-                if (now < available) continue;
-                _fired.Add(item.Id);
-                _fileAvailable[item.SoundFile] = _categoryAvailable[item.Category] = now + Separation;
-                var slot = _slots[item.Id];
-                double interval = Math.Max(.1, item.Interval);
-                slot.Due = Math.Max(slot.Due, available) + interval;
-                if (slot.Due <= now) slot.Due = now + interval;
             }
 
             _removed.Clear();
@@ -117,8 +128,7 @@ namespace InkboundAccess.Exploration
         internal void Reset()
         {
             _slots.Clear();
-            _fileAvailable.Clear();
-            _categoryAvailable.Clear();
+            _suspended = false;
         }
     }
 }

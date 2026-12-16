@@ -136,9 +136,9 @@ plays automatically.
 
 Sonar previews use the chosen sounds and volumes: In run settings for Scanning and Exits, and Inside
 combat settings for enemies and orbs. Sounds that are off or silent have no button. The tracking sound
-and its explanation appear only when characters both loop and are tracked. The open passage sound
+and its explanation appear when characters loop. The open passage sound
 appears only when exits use their default sound. Finding an enemy explains its repeating sound only
-when enemies are tracked and don't loop. See [Object sonar](sonar.md).
+when enemies don't loop. See [Object sonar](sonar.md).
 `TutorialRow` holds each row of text or sound, and `SoundPreview` plays the sounds.
 
 Hazard audio describes only the sounds that are turned on. The sound inside an area is called a

@@ -8,6 +8,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added semicolon to replay the selected scanner beacon and Shift+semicolon to start or stop tracking. Scanner focus plays one beacon by default. Automatic tracking is optional for each category.
+- Added Ctrl+Shift shortcuts to toggle nearby sounds in the active profile. Use period for enemies, comma for players, M for loot and objects, N for characters, V for exits and B for quest interactions. Each shortcut announces the category, new state and profile.
+
 - Added combat stat gains, Will and Movement changes, binding readiness, critical charges, displacement, pickups and summons to binding previews and Events where applicable. Stat gains name their source when available. Movement descriptions include the exact distance in meters.
 - Added distinct sonar sounds for Vestige drafts, individual Vestiges, Binding rewards, Glyph and Kwilling containers, Potion Supplies, potions, fishing spots, fish and combat pickups.
 
@@ -24,8 +27,10 @@ Player-facing changes to Inkbound Access are recorded here, following
 ### Changed
 
 - Changed quest titles in conversations to include the Logbook section story when available.
-- Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings and a one-second default interval. Combat pickups have separate settings.
-- Changed nearby sonar loops to use steady intervals. Objects in the same category or using the same recording start at least 200 milliseconds apart.
+- Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings. Combat pickups have separate settings.
+- Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.8 seconds. Objects in the same category stagger their sounds. Tracking still speeds up as you approach.
+- Changed sonar to pan by direction and soften sounds behind you without shifting their pitch. Nearby objects sound louder.
+- Changed open passages to sound from the center of the entrance in your room. While crossing a bridge, you hear both ends.
 - Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.
 
 - Changed the default shortcut for detailed incoming damage from Alt+I to Shift+I. Press I for the summary.
@@ -52,6 +57,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
 
 ### Fixed
+
+- Fixed a burst of sonar sounds when resuming play or returning to the game view. Toggling a category also leaves other loops and tracking on schedule.
 
 - Fixed boss phase announcements that placed invulnerability before the triggering hit. Phase Shift now covers the matching invulnerability gain, and hits that do no damage stay silent.
 - Fixed binding previews that reported an ordinary critical roll as a chance to gain critical charge.

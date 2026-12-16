@@ -64,12 +64,14 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   Inside combat, followed by only that profile's controls. Volume, loop range and
   fastest/slowest tracking intervals and Tracking response distance precede category settings for
   scanner focus cues, looping,
-  tracking permission, volume, loop range and per-category loop interval. Quest objectives
-  keeps each marked object's usual sound and timer, with no separate sound or interval selector.
+  automatic tracking on focus (off by default), volume and loop range. Global offers one Loop interval slider
+  for all profiles, defaulting to 0.8 seconds. Quest objectives keeps each marked object's
+  usual sound and staggers it with its ordinary category.
   Services combines service and environment interactions under one control group.
   Context values can inherit Global preferences;
   Delete on inheritable numeric sliders restores the current default. Switching profiles preserves the root and dropdown focus. Reset settings
-  includes all profiles. Sonar intervals use 0.05-second steps and 0.25-second page steps; distances
+  includes all profiles. The loop interval uses 0.01-second steps and tracking intervals use
+  0.05-second steps. Both use 0.25-second page steps. Distances
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
 - Navigation: polar combat cursor (off by default, so aiming uses the grid), walking relative to aim
   and Follow cursor while aiming (off by default).

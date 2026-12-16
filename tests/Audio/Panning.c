@@ -42,10 +42,31 @@ int main(void)
                 ++failures;
             }
         }
+        /* Compare steady-state amplitude at 375 Hz and 12 kHz, then reuse dry. */
+        for (p = 0; p < 3; ++p) {
+            float db = p == 0 ? -10.f : p == 1 ? -5.f : 0.f;
+            for (v = 0; v < 2; ++v) {
+                float expected = 0.25f * powf(10.f, (v ? db : 0.f) / 20.f);
+                float peak = 0;
+                ma_sound_stop(&sound.sound);
+                if (ia_sound_set_rear(&sound, db) != MA_SUCCESS) return 5;
+                ia_sound_set_pan(&sound, -1);
+                ia_sound_set_volume(&sound, 1);
+                for (i = 0; i < 1024 * channels; ++i)
+                    input[i] = 0.25f * sinf(2 * MA_PI * ((i / channels) % 128) / (v ? 4 : 128));
+                ma_sound_start(&sound.sound);
+                if (ma_engine_read_pcm_frames(&engine, output, 4096, NULL) != MA_SUCCESS) return 6;
+                for (i = 4096; i < 8192; i += 2) peak = fmaxf(peak, fabsf(output[i]));
+                if (fabsf(peak - expected) > .003f) {
+                    printf("FAIL shelf %f dB high=%d peak=%f expected=%f\n", db, v, peak, expected);
+                    ++failures;
+                }
+            }
+        }
         ma_sound_uninit(&sound.sound);
         ma_audio_buffer_uninit(&buffer);
     }
     ma_engine_uninit(&engine);
-    printf("Equal-power rendering: %d/20 checks passed.\n", 20 - failures);
+    printf("Pan and shelf rendering: %d/32 checks passed.\n", 32 - failures);
     return failures ? 1 : 0;
 }

@@ -39,7 +39,7 @@ the queue waits for playback completion before starting another cue. `team-threa
 
 Use `Play(id, options)` for a cue and `PlayAt(id, worldPosition, options)` for positional playback.
 Set `Listener` to a callback returning the current world position (or null while unavailable), or pass a fixed
-`PlaybackOptions.Listener`. Position mixing matches Dos2Access: +X pans right, +Z raises pitch, and horizontal
+`PlaybackOptions.Listener`. Default mixing for cues such as the outside hazard pulse follows Dos2Access: +X pans right, +Z raises pitch, and horizontal
 distance reduces volume. Defaults are 12 meters for full pan and a one octave pitch change, with silence at
 30 meters. An unavailable listener stops positional playback. `Loop` and `SkipIfPlaying` are optional.
 `Queue` and `QueueAt` take delays in milliseconds; `Stop` and `Pause` also cancel queued plays for that ID.
@@ -52,7 +52,7 @@ uses approximately 0.707 per ear; fully sideways uses 1 in that ear and 0 in the
 The bridge preserves source channels and implements this through miniaudio's balance stage
 plus a common volume gain. Caller volume and pan remain independent and round-trip unchanged.
 Wall and outside hazard tones use the same shared curve without extra north/south compensation.
-Position-to-pan rules remain as above; this curve does not limit maximum stereo separation.
+The same curve applies to sonar after its bearing calculation.
 
 `PlayVoiceAt(voiceId, cueId, position, volume, options)` owns an independent emitter keyed by a
 stable caller ID. It reuses cached cue bytes and its own decoded sound, so same-cue sources can
@@ -60,14 +60,14 @@ coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice`
 and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
 voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
 `IsVoicePlaying` and `StopVoice` let features serialize independent emitters using actual playback
-completion. `PlaybackOptions.CompassPitchBands` selects a rear-only compass cue:
-four semitones lower more than 0.1 m south/behind, base pitch ahead or aligned.
-`PlaybackOptions.Pitch` multiplies positional pitch, allowing stable sonar identity offsets in either mode.
-`SnapshotPosition` retains the initial positional mix for the whole pulse; source/listener updates
-affect later plays. Object sonar uses both options and reuses a pool of independent voices per
-entity so repeated pulses can finish their tails. Hazard audio retains its separate pitch rules.
-The audio manager disposes remaining voices at shutdown. [Object sonar](sonar.md) uses these
-emitters and releases them on suspension, disappearance and world changes.
+completion. `PlaybackOptions.Sonar` selects background or focus/tracking mixing. Both snapshot
+bearing, gain and rear filtering at the start of
+the pulse. It uses the recording's original pitch. The native bridge routes rear pulses through a
+3 kHz high-shelf node (slope 1) at the engine sample rate. Each voice owns its own filter.
+The bridge restores the direct route and drops filter history between pulses. The node is
+also released when a filtered voice is destroyed. Other playback keeps its normal pitch controls.
+[Object sonar](sonar.md) pools independent voices per entity so tails can finish and releases
+them on suspension, disappearance and world changes.
 
 `AudioPlayer` and disposable `AudioSound` expose the lower level backend: WAV, FLAC, MP3 and Ogg Vorbis
 decoding, play/resume, pause, stop/rewind, volume, pitch, pan, looping, native 3D positioning, attenuation,
@@ -101,7 +101,8 @@ cl /nologo /O2 /MT /TC /W3 tests/Audio/Panning.c /Fosrc/Audio/Native/obj/Panning
 Run `script/build-miniaudio.ps1` first to create the object directory and rebuild the shipped DLL,
 then deploy with `deploy.ps1`. The renderer includes the production bridge and checks actual
 stereo output at five pan positions, two volumes and both property-setting orders, using mono and
-unequal stereo sources. It uses an engine without an output device, so it cannot produce audible sound.
+unequal stereo sources. It also checks 375 Hz and 12 kHz output at two rear filter strengths
+and after returning to unfiltered playback. It uses an engine without an output device, so it cannot produce audible sound.
 
 An in-game startup check is also required after changing interop: launch Inkbound through Steam,
 confirm `[audio] miniaudio initialized` and absence of audio errors in BepInEx/LogOutput.log,

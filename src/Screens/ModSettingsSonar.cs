@@ -64,12 +64,10 @@ namespace InkboundAccess.Screens
                 bool inherit = profile.Id != SonarProfile.Global;
                 AddSonarSwitch(group, category.Focus, () => category.FocusEnabled, inherit);
                 AddSonarSwitch(group, category.Loop, () => category.LoopEnabled, inherit);
-                AddSonarSwitch(group, category.Tracking, () => category.TrackingEnabled, inherit);
+                AddSonarSwitch(group, category.AutoTrack, () => category.AutoTrackEnabled, inherit);
                 AddSonarNumber(group, category.Volume, () => category.EffectiveVolume, true,
                     category.Type.Cue == null ? null : (Action)(() => Preview(category.Type.Cue, category.EffectiveVolume)));
                 AddSonarNumber(group, category.Range, () => category.EffectiveRange, true);
-                if (category.LoopInterval != null)
-                    AddSonarNumber(group, category.LoopInterval, () => category.EffectiveLoopInterval, inherit);
                 parent.Add(group);
             }
         }
@@ -96,14 +94,18 @@ namespace InkboundAccess.Screens
         {
             string key = entry.Definition.Key;
             bool volume = key == "Volume", seconds = key.EndsWith("Interval");
+            bool loopSpeed = key == "LoopInterval";
             double scale = volume ? 100 : 1;
             var range = (AcceptableValueRange<float>)entry.Description.AcceptableValues;
             var slider = parent.Add(new Slider(Id(entry)) { Label = key == "Volume" ? L("key." + key) : SL("key." + key),
-                Description = key == "TrackingResponseDistance" ? SL("help.TrackingResponseDistance") : inherit ? SL("help.override") : default,
+                Description = loopSpeed || key == "TrackingResponseDistance" ? SL("help." + key) : inherit ? SL("help.override") : default,
                 Min = volume ? 0 : seconds ? .1 : 1, Max = range.MaxValue * scale,
-                Step = volume ? 1 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
+                Step = volume ? 1 : loopSpeed ? .01 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
                 ValueGetter = () => effective() * scale,
-                ValueSetter = value => { entry.Value = (float)(value / scale); preview?.Invoke(); },
+                ValueSetter = value => {
+                    entry.Value = (float)(value / scale);
+                    preview?.Invoke();
+                },
                 FormatValue = value => {
                     string text = Loc.T("modsettings." + (volume ? "percent" : seconds ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) });

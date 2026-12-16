@@ -1,3 +1,5 @@
+using Point = InkboundAccess.Exploration.ZoneBoundary.Point;
+
 namespace InkboundAccess.Exploration
 {
     // Room numbers come from the native run-wide layer counter, not scanner visit order.
@@ -13,6 +15,24 @@ namespace InkboundAccess.Exploration
             // On the bridge, positive progress is the destination half of the connection.
             if (current == 0 && bridgeProgress.HasValue) return bridgeProgress.Value > 0 ? source : destination;
             return 0;
+        }
+
+        internal readonly struct AudioEnds
+        {
+            internal readonly Point? Start, End;
+            internal readonly Point Beacon;
+
+            // The player selects the audible ends. Cursor follow only changes the listener.
+            internal AudioEnds(Point min, Point max, int east, int north, bool onBridge, bool atTarget, bool back)
+            {
+                var center = (min + max) * .5;
+                var offset = new Point((max.X - min.X) * east * .5, (max.Z - min.Z) * north * .5);
+                var start = center - offset;
+                var end = center + offset;
+                Start = onBridge || !atTarget ? start : (Point?)null;
+                End = onBridge || atTarget ? end : (Point?)null;
+                Beacon = (onBridge ? !back : atTarget) ? end : start;
+            }
         }
 
         internal static int Owner(int entity, System.Collections.Generic.IEnumerable<int> chunks)

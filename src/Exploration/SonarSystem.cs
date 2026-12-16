@@ -20,8 +20,6 @@ namespace InkboundAccess.Exploration
             internal string Cue;
             internal SonarSettings.Category Category;
         }
-        private static readonly Dictionary<string, string> SoundFiles = AudioSounds.All.ToDictionary(
-            sound => sound.Id, sound => sound.Tag + "/" + sound.File);
         private static readonly SonarField Field = new SonarField();
         private static readonly SonarTrackingClock TrackingClock = new SonarTrackingClock();
         private static readonly Dictionary<int, Source> Sources = new Dictionary<int, Source>();
@@ -96,7 +94,7 @@ namespace InkboundAccess.Exploration
             void Sound(string id, string name, SonarProfile profile, string cue = null)
             {
                 var category = SonarSettings.Find(name, profile);
-                if (!category.LoopEnabled && !category.TrackingEnabled && !category.FocusEnabled) return;
+                if (!category.LoopEnabled && !category.AutoTrackEnabled && !category.FocusEnabled) return;
                 rows.Add(TutorialRow.Sound(id, () => new[] { new PreviewTone {
                     Cue = cue ?? category.Type.Cue, Volume = category.EffectiveVolume } }));
             }
@@ -105,8 +103,8 @@ namespace InkboundAccess.Exploration
                 case "FindNpc":
                     var characters = SonarSettings.Find("Characters", SonarProfile.Run);
                     // Tracking has its own sound only over a category that also loops.
-                    bool tracking = characters.LoopEnabled && characters.TrackingEnabled;
-                    if (tracking) rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.explore")));
+                    bool tracking = characters.LoopEnabled;
+                    if (tracking) rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.explore", TutorialText.Arguments())));
                     Sound("Character", "Characters", SonarProfile.Run);
                     if (tracking) Sound("Tracking", "Characters", SonarProfile.Run, "ObjectTracking");
                     break;
@@ -116,8 +114,8 @@ namespace InkboundAccess.Exploration
                     break;
                 case "FindEnemy":
                     var enemies = SonarSettings.Find("Enemies", SonarProfile.Combat);
-                    if (enemies.TrackingEnabled && !enemies.LoopEnabled)
-                        rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.combat")));
+                    if (!enemies.LoopEnabled)
+                        rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.combat", TutorialText.Arguments())));
                     Sound("Enemy", "Enemies", SonarProfile.Combat);
                     break;
                 case "CollectOrb":
@@ -150,11 +148,8 @@ namespace InkboundAccess.Exploration
                 EnsureContext();
                 if (!Allowed) { Suspend(); return; }
                 if (Time.unscaledTime >= _nextScan) Refresh();
-                int? selected = Scanner.SelectedId;
-                if (selected.HasValue && Sources.TryGetValue(selected.Value, out var selection)
-                    && selection.Category.TrackingEnabled && selection.Cue != null)
-                    SelectTracking(selection, Time.unscaledTime);
-                else if (_trackedId.HasValue) StopTracking();
+                // Only an explicit focus event may start automatic tracking.
+                if (_trackedId.HasValue && Scanner.SelectedId != _trackedId) StopTracking();
                 if (_trackingSuspended) { TrackingClock.Pause(Time.unscaledTime); _trackingSuspended = false; }
                 var profile = SonarSettings.Profiles[(int)CurrentProfile];
                 foreach (int id in Field.Update(Candidates, Time.unscaledTime))
@@ -171,7 +166,7 @@ namespace InkboundAccess.Exploration
                         tracked.Item.Position = world.GetWorldBoardDBRo().GetEntityPosition(handle).FixVec2ToVector3();
                     }
                     double distance = tracked.Item.DistanceTo(ListenerPosition());
-                    if (distance > SonarSettings.TrackingRange || !tracked.Category.TrackingEnabled || tracked.Cue == null)
+                    if (distance > SonarSettings.TrackingRange || tracked.Cue == null)
                         TrackingClock.Pause(Time.unscaledTime);
                     else if (TrackingClock.Update(Time.unscaledTime, TrackingPeriod(profile, distance))) PlayTracking(tracked);
                 }
@@ -193,86 +188,142 @@ namespace InkboundAccess.Exploration
             Sources.Clear(); Candidates.Clear();
             var origin = ListenerPosition();
             var profile = CurrentProfile;
+            float interval = SonarSettings.Profiles[0].Number("LoopInterval");
             foreach (var item in WorldModel.Collect(out var unused))
             {
                 var category = SettingsFor(item, profile);
                 if (category == null) continue;
                 string cue = CueFor(category, item);
-                Sources[item.Id] = new Source { Item = item, Cue = cue, Category = category };
-                double distance = item.DistanceTo(origin);
-                if (cue == null || distance > category.EffectiveRange || !category.LoopEnabled) continue;
-                var ordinary = SoundCategory(category, item);
-                Candidates.Add(new SonarField.Candidate {
-                    Id = item.Id, SoundFile = SoundFiles[cue], Category = ordinary.Name, Interval = ordinary.EffectiveLoopInterval });
+                var source = new Source { Item = BeaconItem(item), Cue = cue, Category = category };
+                Sources[item.Id] = source;
+                string group = SoundCategory(category, item)?.Name;
+                if (item.PassageAudio is PassageDestination.AudioEnds ends)
+                {
+                    // Keep the native id for scanner selection. Loop ids are local to sonar,
+                    // which excludes telegraphs, and stay fixed across room transitions.
+                    int startId = int.MinValue + item.Id * 2;
+                    AddEnd(startId, ends.Start);
+                    AddEnd(startId + 1, ends.End);
+
+                    void AddEnd(int id, ZoneBoundary.Point? point)
+                    {
+                        if (!point.HasValue) { Field.Remove(id); return; }
+                        var endpoint = new Source { Item = PassagePoint(id, point.Value), Cue = cue, Category = category };
+                        Sources[id] = endpoint;
+                        Schedule(endpoint, group);
+                    }
+                }
+                else Schedule(source, group);
             }
+
+            void Schedule(Source source, string group)
+            {
+                var item = source.Item;
+                if (!source.Category.LoopEnabled) { Field.Remove(item.Id); return; }
+                if (source.Cue == null || item.DistanceTo(origin) > source.Category.EffectiveRange) return;
+                Candidates.Add(new SonarField.Candidate { Id = item.Id, Category = group, Interval = interval });
+            }
+
             if (_trackedId.HasValue && !Sources.ContainsKey(_trackedId.Value)) StopTracking();
+            PruneVoices(origin);
+        }
+
+        private static ScanItem PassagePoint(int id, ZoneBoundary.Point point) => new ScanItem {
+            Id = id, IsZone = true, Position = new Vector3((float)point.X, 0, (float)point.Z) };
+
+        private static ScanItem BeaconItem(ScanItem item) => item.PassageAudio is PassageDestination.AudioEnds ends
+            ? PassagePoint(item.Id, ends.Beacon) : item;
+
+        private static void PruneVoices(Vector3 origin)
+        {
             Removed.Clear();
             foreach (var voice in Voices)
-                if (!Sources.TryGetValue(voice.Value, out var source) || source.Item.DistanceTo(origin)
-                    > (voice.Key.StartsWith("sonar:") ? source.Category.EffectiveRange : SonarSettings.TrackingRange))
+                if (!Sources.TryGetValue(voice.Value, out var source)
+                    || (voice.Key.StartsWith("sonar:")
+                        ? !source.Category.LoopEnabled || source.Item.DistanceTo(origin) > source.Category.EffectiveRange
+                        : source.Item.DistanceTo(origin) > SonarSettings.TrackingRange))
                     Removed.Add(voice.Key);
             foreach (string voice in Removed) { Plugin.Audio.ReleaseVoice(voice); Voices.Remove(voice); }
         }
 
-        private static bool Play(Source source) => PlayCue(source, source.Cue, "sonar:", true);
+        private static bool Play(Source source) => PlayCue(source, source.Cue, "sonar:", SonarMix.Background);
         private static bool PlayTracking(Source source) => PlayCue(source,
-            source.Category.LoopEnabled ? "ObjectTracking" : source.Cue, "sonar-track:", !source.Category.LoopEnabled, true);
+            BeaconCue(source), "sonar-track:");
 
-        private static bool PlayCue(Source source, string cue, string prefix, bool identityPitch, bool tracking = false)
+        private static string BeaconCue(Source source) => source.Category.LoopEnabled ? "ObjectTracking" : source.Cue;
+
+        private static bool PlayCue(Source source, string cue, string prefix, SonarMix mix = SonarMix.FocusOrTracking)
         {
             int id = source.Item.Id;
             string voice = prefix + id;
             int overlap = 0;
             while (Plugin.Audio.IsVoicePlaying(voice)) voice = prefix + id + ":" + ++overlap;
-            // Like the spoken distance, the cue sounds from the nearest part of the object.
             if (!Plugin.Audio.PlayVoiceAt(voice, cue, source.Item.NearestPoint(ListenerPosition()),
-                source.Category.EffectiveVolume, new PlaybackOptions {
-                    MaxDistance = (tracking ? SonarSettings.TrackingRange : source.Category.EffectiveRange) * 1.5f, CompassPitchBands = true,
-                    Pitch = identityPitch ? SonarTrackingClock.Pitch(id) : 1,
-                    SnapshotPosition = true })) return false;
+                source.Category.EffectiveVolume, new PlaybackOptions { Sonar = mix })) return false;
             Voices[voice] = id;
             PingCount++;
             return true;
         }
 
+        private static Source Resolve(ScanItem item)
+        {
+            if (!Allowed || item == null || item.Id == NavigationCursor.Player.Handle) return null;
+            EnsureContext();
+            var category = SettingsFor(item, CurrentProfile);
+            string cue = CueFor(category, item);
+            return cue == null ? null : new Source { Item = BeaconItem(item), Cue = cue, Category = category };
+        }
+
         internal static void Review(ScanItem item)
         {
-            if (!Allowed) return;
             try
             {
-                EnsureContext();
-                // You are the listener: reviewing yourself plays no cue and tracks nothing.
-                if (item.Id == NavigationCursor.Player.Handle) { StopTracking(); return; }
+                var source = Resolve(item);
+                if (source == null) { StopTracking(); return; }
                 _nextScan = 0;
-                var category = SettingsFor(item, CurrentProfile);
-                string cue = CueFor(category, item);
-                if (category == null) { StopTracking(); return; }
-                Focus(new Source { Item = item, Cue = cue, Category = category }, Time.unscaledTime,
-                    item.DistanceTo(ListenerPosition()) <= SonarSettings.TrackingRange);
+                Focus(source, Time.unscaledTime, source.Item.DistanceTo(ListenerPosition()) <= SonarSettings.TrackingRange);
             }
             catch (Exception e) { Plugin.Log.LogError($"[sonar:review] {e}"); }
         }
 
-        private static void SelectTracking(Source source, double now)
+        internal static string Beacon(ScanItem item, bool toggle)
         {
-            int? target = source.Category.TrackingEnabled && source.Cue != null ? (int?)source.Item.Id : null;
-            if (_trackedId == target) return;
+            if (toggle && item != null && _trackedId == item.Id)
+            {
+                StopTracking();
+                return Loc.T("scanner.tracking_off");
+            }
+            var source = Resolve(item);
+            if (source == null || source.Item.DistanceTo(ListenerPosition()) > SonarSettings.TrackingRange)
+                return Loc.T("scanner.no_beacon");
+            _nextScan = 0;
+            if (toggle) StartTracking(source, Time.unscaledTime);
+            Pulse(source, Time.unscaledTime);
+            return toggle ? Loc.T("scanner.tracking_on") : null;
+        }
+
+        private static void StartTracking(Source source, double now)
+        {
+            if (_trackedId == source.Item.Id) return;
             StopTracking();
-            _trackedId = target;
+            _trackedId = source.Item.Id;
             TrackingClock.Restart(now);
         }
 
-        // Scanner focus owns selection; a focus cue is also the first tracking pulse.
         private static void Focus(Source source, double now, bool audible)
         {
-            SelectTracking(source, now);
-            if (!audible || source.Cue == null) return;
+            if (source.Category.AutoTrackEnabled) StartTracking(source, now);
+            else if (_trackedId.HasValue && _trackedId != source.Item.Id) StopTracking();
+            if (audible && (source.Category.FocusEnabled || _trackedId == source.Item.Id)) Pulse(source, now);
+        }
+
+        private static void Pulse(Source source, double now)
+        {
             if (_trackedId == source.Item.Id)
             {
                 if (PlayTracking(source)) TrackingClock.Restart(now);
             }
-            else if (!source.Category.LoopEnabled && source.Category.FocusEnabled)
-                PlayCue(source, source.Cue, "sonar-focus:", true, true);
+            else PlayCue(source, BeaconCue(source), "sonar-focus:");
         }
 
         internal static void StopTracking()
@@ -286,12 +337,16 @@ namespace InkboundAccess.Exploration
 
         private static void Suspend()
         {
+            Field.Suspend();
             if (Plugin.Audio != null)
                 foreach (string voice in Voices.Keys) Plugin.Audio.ReleaseVoice(voice);
             Voices.Clear(); Sources.Clear(); Candidates.Clear();
             _trackingSuspended = true;
             _nextScan = 0;
         }
+
+        // Rebuild eligibility on the next tick without interrupting unrelated pulses or tracking.
+        internal static void LoopsChanged() => _nextScan = 0;
 
         internal static void SettingsChanged() { Suspend(); Field.Reset(); }
         internal static void Reset()

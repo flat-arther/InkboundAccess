@@ -120,19 +120,20 @@ locked, pruned and nonadjacent connections are excluded. Usable pending entrance
 stage exits remain objects scoped to their owning room.
 
 Rooms and passages use nearest navigation-boundary points for scanner distance/direction and
-Home. Here follows the same native room query as game audio. Moving the navigation cursor
+Home. [Passage audio](sonar.md) uses the centered entrance in a room and loops at both ends
+on the bridge. Here follows the same native room query as game audio. Moving the navigation cursor
 between these zones announces the covering room/passage, and **X** repeats it alongside any
 combat zones. They do not become hover objects or interaction targets. Passages use the Travel
 sonar cue for selection and pulses; rooms remain silent.
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 
-Selections automatically track the focused object when its category enables [object sonar](sonar.md)
-tracking. Browsing another object replaces the target. Tracking uses the extra tracking cue when
-looping is on, or the category sound when looping is off, with distance-responsive timing. With
-tracking and looping off, the focus-cue preference controls a single category sound. The initial
-focus sound also serves as the first tracking pulse; it is not played twice. There are no separate
-tracking keys. Ctrl+M > Settings > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
+Selecting a supported object plays one [sonar beacon](sonar.md) by default. Semicolon
+replays it and Shift+semicolon starts or stops repeating it. Changing targets ends tracking
+of the old selection. Automatic tracking on focus is optional per category. Ctrl+Shift+. toggles
+enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M loot and objects, Ctrl+Shift+N characters, Ctrl+Shift+V exits and
+Ctrl+Shift+B quest interactions. Each shortcut affects only the current gameplay profile.
+Ctrl+M > Settings > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
 profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live

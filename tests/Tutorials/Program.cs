@@ -71,7 +71,7 @@ internal static class Program
         }
         int start = source.IndexOf("static object Arguments()", StringComparison.Ordinal);
         var arguments = Regex.Matches(source.Substring(start), @"\b(\w+) = ").Select(m => m.Groups[1].Value).ToHashSet();
-        foreach (var pair in locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.(text|objective|end_turn_binding|walltones)")))
+        foreach (var pair in locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.(text|objective|end_turn_binding|walltones|sonar)")))
             foreach (Match argument in Regex.Matches(pair.Value, @"\{(\w+)\}"))
                 Check(arguments.Contains(argument.Groups[1].Value), "Placeholder is supplied: " + pair.Key + " " + argument.Value);
         foreach (var pair in all.Where(x => x.Key.StartsWith("help.guide.text.")))

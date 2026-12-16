@@ -14,6 +14,8 @@ typedef struct {
     void* data;
     float volume;
     float pan;
+    ma_hishelf_node rear;
+    ma_bool32 filtered;
 } ia_sound;
 
 /* Use miniaudio's balance stage plus a common gain to produce Grimdark's
@@ -87,9 +89,36 @@ API int ia_sound_load(ma_engine* engine, const void* data, size_t size, ia_sound
 API void ia_sound_destroy(ia_sound* sound)
 {
     ma_sound_uninit(&sound->sound);
+    if (sound->filtered) ma_hishelf_node_uninit(&sound->rear, NULL);
     ma_decoder_uninit(&sound->decoder);
     free(sound->data);
     free(sound);
+}
+
+/* Only change routing between pulses. Uninitializing detaches the old node
+   and discards its filter history before the voice is reused. */
+API int ia_sound_set_rear(ia_sound* s, float gainDB)
+{
+    ma_engine* engine = ma_sound_get_engine(&s->sound);
+    ma_node* endpoint = ma_engine_get_endpoint(engine);
+    ma_hishelf_node_config config;
+    ma_result result;
+    if (s->filtered) {
+        result = ma_node_attach_output_bus(&s->sound, 0, endpoint, 0);
+        if (result != MA_SUCCESS) return result;
+        ma_hishelf_node_uninit(&s->rear, NULL);
+        s->filtered = MA_FALSE;
+    }
+    if (gainDB >= -0.05f) return MA_SUCCESS;
+    config = ma_hishelf_node_config_init(ma_engine_get_channels(engine),
+        ma_engine_get_sample_rate(engine), gainDB, 1.0, 3000.0);
+    result = ma_hishelf_node_init(ma_engine_get_node_graph(engine), &config, NULL, &s->rear);
+    if (result != MA_SUCCESS) return result;
+    result = ma_node_attach_output_bus(&s->rear, 0, endpoint, 0);
+    if (result == MA_SUCCESS) result = ma_node_attach_output_bus(&s->sound, 0, &s->rear, 0);
+    if (result != MA_SUCCESS) ma_hishelf_node_uninit(&s->rear, NULL);
+    else s->filtered = MA_TRUE;
+    return result;
 }
 
 API int ia_sound_play(ia_sound* sound)

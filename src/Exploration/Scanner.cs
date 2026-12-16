@@ -56,6 +56,14 @@ namespace InkboundAccess.Exploration
             Register("ScannerTargetPosition", Key.End, () => ReadTargetPosition(), alternate: Key.Quote);
             Register("ScannerAlternateTargetPosition", Key.End, () => ReadTargetPosition(alternateOrigin: true), shift: true, alternate: Key.Quote);
             Register("ScannerDescribeTarget", Key.X, DescribeTarget);
+            Register("ScannerBeacon", Key.Semicolon, () => Beacon(false), repeat: false);
+            Register("ScannerToggleTracking", Key.Semicolon, () => Beacon(true), shift: true, repeat: false);
+            RegisterLoop("ScannerLoopEnemies", "Enemies", Key.Period);
+            RegisterLoop("ScannerLoopAllies", "Allies", Key.Comma);
+            RegisterLoop("ScannerLoopLoot", "Loot", Key.M);
+            RegisterLoop("ScannerLoopCharacters", "Characters", Key.N);
+            RegisterLoop("ScannerLoopTravel", "Travel", Key.V);
+            RegisterLoop("ScannerLoopQuestObjectives", "QuestObjectives", Key.B);
             // The action keeps its Players id so saved bindings still apply.
             RegisterReview("Players", Key.Comma, "units.allies");
             RegisterReview("Enemies", Key.Period, "units.enemies");
@@ -63,6 +71,27 @@ namespace InkboundAccess.Exploration
             RegisterReview("Items", Key.M, "items");
             RegisterReview("Travel", Key.V, "travel");
             RegisterReview("Combat", Key.B, "combat");
+        }
+
+        private static void Beacon(bool toggle)
+        {
+            var item = FocusedTarget();
+            string feedback = item == null ? Loc.T("scanner.no_target") : SonarSystem.Beacon(item, toggle);
+            if (feedback != null) Announce(feedback);
+        }
+
+        private static void RegisterLoop(string id, string category, Key key)
+        {
+            Register(id, key, () =>
+            {
+                var profile = SonarSystem.CurrentProfile;
+                bool enabled = SonarSettings.ToggleLoop(category, profile);
+                Announce(Loc.T("scanner.loop_changed", new {
+                    profile = Loc.T("sonar.profile." + profile),
+                    category = Loc.T("modsettings.key." + category),
+                    state = Loc.T(enabled ? "sonar.switch.On" : "sonar.switch.Off")
+                }));
+            }, ctrl: true, shift: true, repeat: false);
         }
 
         private static void RegisterReview(string group, Key key, string node)
@@ -88,11 +117,11 @@ namespace InkboundAccess.Exploration
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
-        private static void Register(string id, Key key, Action action, bool ctrl = false, bool shift = false, Key alternate = Key.None)
+        private static void Register(string id, Key key, Action action, bool ctrl = false, bool shift = false, Key alternate = Key.None, bool repeat = true)
         {
             ModInput.RegisterGameAction(new InputBinding
             {
-                Id = id, Key = key, AlternateKey = alternate, Ctrl = ctrl, Shift = shift, Description = "scanner.action." + id,
+                Id = id, Key = key, AllowRepeat = repeat, AlternateKey = alternate, Ctrl = ctrl, Shift = shift, Description = "scanner.action." + id,
                 When = e => WorldModel.Available,
                 Action = e =>
                 {

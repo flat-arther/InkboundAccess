@@ -360,18 +360,37 @@ public static class SettingsChecks
                 candidateType.GetField("Interval", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(candidate, .8d);
                 candidateList.Add(candidate);
                 field.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(field, new object[] { candidateList, 0d });
+                var combat = Enum.Parse(typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile"), "Combat");
+                var originalSlot = ((IDictionary)slots.GetValue(field))[70001];
+                var due = originalSlot.GetType().GetField("Due", BindingFlags.Instance | BindingFlags.NonPublic);
+                double originalDue = (double)due.GetValue(originalSlot);
+                var sources = (IDictionary)sonar.GetField("Sources", Static).GetValue(null);
+                sources[70001] = first;
+                sources[70003] = other;
+                Call(settings, "ToggleLoop", "Loot", combat);
+                Call(settings, "ToggleLoop", "Healing", combat);
+                Call(settings, "ToggleLoop", "Healing", combat);
+                Call(sonar, "PruneVoices", new UnityEngine.Vector3(0, 0, 0));
+                Check(((IDictionary)slots.GetValue(field))[70001] == originalSlot && (double)due.GetValue(originalSlot) == originalDue,
+                    "Toggling another category preserves the existing loop deadline");
+                Check(audio.IsVoicePlaying("sonar:70001") && !audio.IsVoicePlaying("sonar:70003"),
+                    "Only disabled background loops are silenced");
                 Call(sonar, "Suspend");
                 Check(!audio.IsVoicePlaying("sonar:70001") && ((IDictionary)slots.GetValue(field)).Count == 1,
                     "Temporary presentation gates silence playback while retaining the pulse schedule");
+                var resumed = (IList)field.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(field, new object[] { candidateList, 30d });
+                Check(resumed.Count == 0, "Returning to game view does not play overdue loop pulses");
                 Call(sonar, "Reset");
                 Check(((IDictionary)slots.GetValue(field)).Count == 0, "Actual context reset clears the schedule");
                 var rewards = Call(settings, "Find", "Loot", Enum.Parse(typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile"), "Combat"));
                 var loop = (ConfigEntryBase)rewards.GetType().GetField("Loop", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
                 loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "On");
+                audio.Listener = () => new UnityEngine.Vector3(10, 0, 0);
                 Check((bool)Call(sonar, "PlayTracking", first), "Tracking overlay plays when category loops");
                 var records = (IDictionary)typeof(InkboundAccess.Audio.AudioManager).GetField("_voices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(audio);
-                Check(Math.Abs((float)records["sonar-track:70001"].GetType().GetField("MaxDistance").GetValue(records["sonar-track:70001"]) - 300) < .001,
-                    "Tracking attenuation uses its fixed range independently of loop range");
+                Check(Math.Abs((float)records["sonar-track:70001"].GetType().GetField("DistanceGain").GetValue(records["sonar-track:70001"]) - .5) < .001,
+                    "Tracking uses half gain at 10 meters independently of loop range");
                 string Cue(string voice) => ((InkboundAccess.Audio.SoundDefinition)records[voice].GetType().GetField("Definition").GetValue(records[voice])).Id;
                 Check(Cue("sonar-track:70001") == "ObjectTracking", "Looping category uses dedicated tracking cue");
                 Check((bool)Call(sonar, "Play", first), "Ordinary loop can play under tracking overlay");
@@ -384,6 +403,21 @@ public static class SettingsChecks
                 sonar.GetField("_trackedId", Static).SetValue(null, (int?)70001);
                 Call(sonar, "SettingsChanged");
                 Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001 && records.Count == 0, "Settings refresh retains scanner target and releases old voices");
+                var tracking = (ConfigEntryBase)rewards.GetType().GetField("AutoTrack", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
+                Call(sonar, "StopTracking");
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "On");
+                Call(sonar, "Focus", first, 0d, true);
+                Check(sonar.GetField("_trackedId", Static).GetValue(null) == null && Cue("sonar-focus:70001") == "ObjectTracking",
+                    "Looping object plays one dedicated beacon without starting tracking");
+                Call(sonar, "Pulse", first, .01d);
+                Check(sonar.GetField("_trackedId", Static).GetValue(null) == null, "Replay leaves tracking off");
+                Call(sonar, "StartTracking", first, .02d);
+                Call(sonar, "Pulse", first, .02d);
+                Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001 && Cue("sonar-track:70001") == "ObjectTracking",
+                    "Manual tracking works with automatic tracking disabled");
+                Call(sonar, "StopTracking");
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "Off");
+                tracking.BoxedValue = Enum.Parse(tracking.DefaultValue.GetType(), "On");
                 int beforeFocus = (int)sonar.GetProperty("PingCount", Static).GetValue(null);
                 field.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(field, new object[] { candidateList, 0d });
                 var emitter = ((IDictionary)slots.GetValue(field))[70001];
@@ -397,7 +431,6 @@ public static class SettingsChecks
                 Call(sonar, "Focus", second, .1d, true);
                 Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70002 && !records.Contains("sonar-track:70001"),
                     "Browsing replaces target and releases previous tracking voices");
-                var tracking = (ConfigEntryBase)rewards.GetType().GetField("Tracking", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
                 tracking.BoxedValue = Enum.Parse(tracking.DefaultValue.GetType(), "Off");
                 beforeFocus = (int)sonar.GetProperty("PingCount", Static).GetValue(null);
                 Call(sonar, "Focus", first, .2d, true);
@@ -427,7 +460,7 @@ public static class SettingsChecks
         object Get(object obj, string key) => obj.GetType().GetProperty(key, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(obj);
         void Switch(string section, string key, string value) { var e = Entry(section, key); e.BoxedValue = Enum.Parse(e.DefaultValue.GetType(), value); }
         const string global = "Object sonar profile Global", combat = "Object sonar profile Combat", run = "Object sonar profile Run";
-        Check(Entry(global, "LoopRange").BoxedValue.Equals(40f), "Fresh loop detection range is forty meters");
+        Check(Entry(global, "LoopRange").BoxedValue.Equals(25f), "Fresh loop detection range is 25 meters");
         Check(Entry(global, "Volume").BoxedValue.Equals(.6f) && Entry(global, "TrackingNearInterval").BoxedValue.Equals(.2f)
             && Entry(global, "TrackingResponseDistance").BoxedValue.Equals(40f), "Fresh installs use tuned defaults");
         Check(Entry(combat, "TrackingNearInterval").DefaultValue.Equals(.25f) && Entry(combat, "TrackingResponseDistance").DefaultValue.Equals(20f),
@@ -438,13 +471,8 @@ public static class SettingsChecks
         var names = ((Array)settings.GetField("Definitions", Static).GetValue(null)).Cast<object>()
             .Select(d => (string)d.GetType().GetField("Name", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(d)).ToArray();
         Check(names.Length == 11 && !names.Contains("Rewards") && !names.Contains("Pickups"), "One Loot category covers rewards and drops");
-        var intervals = new Dictionary<string, float> { ["Enemies"] = .65f, ["Allies"] = 1f, ["Characters"] = .55f,
-            ["Loot"] = 1f, ["Healing"] = .6f, ["Services"] = 1.8f, ["Travel"] = 1.6f, ["CombatPickups"] = .45f,
-            ["Destructibles"] = 1.2f, ["Other"] = 1.8f };
-        foreach (var pair in intervals)
-            Check(Math.Abs((float)Get(Category(pair.Key, "Global"), "EffectiveLoopInterval") - pair.Value) < .0001,
-                "Category-specific loop interval: " + pair.Key);
-        Check(!config.Any(p => p.Key.Key == "LoopInterval" && p.Key.Section.Split(' ').Length == 4), "Shared profile loop timer is retired");
+        Check(Entry(global, "LoopInterval").BoxedValue.Equals(.8f), "Shared fixed loop interval");
+        Check(config.Count(p => p.Key.Key == "LoopInterval") == 1, "Only one loop interval across all profiles");
         foreach (string id in new[] { "Atheneum", "Run", "Combat" })
             foreach (string name in names)
             {
@@ -491,10 +519,8 @@ public static class SettingsChecks
         nodes.Add("units.characters"); nodes.Add("quests");
         Check((string)Call(sonarType, "CategoryOf", marked) == "QuestObjectives", "Quest and dialogue markers select quest sonar settings");
         Check((string)Call(sonarType, "CueFor", Category("QuestObjectives", "Combat"), marked) == "UnitsNeutral", "Quest sonar retains the object's base sound");
-        float Interval(object category, object item) => (float)Get(Call(sonarType, "SoundCategory", category, item), "EffectiveLoopInterval");
-        Check(Math.Abs(Interval(Category("QuestObjectives", "Combat"), marked) - .55f) < .0001, "Quest marker uses the underlying object's category interval");
-        Entry(combat + " Characters", "LoopInterval").BoxedValue = .3f;
-        Check(Math.Abs(Interval(Category("QuestObjectives", "Combat"), marked) - .3f) < .0001, "Quest marker follows custom underlying category interval");
+        Check(Get(Call(sonarType, "SoundCategory", Category("QuestObjectives", "Combat"), marked), "Name").Equals("Characters"),
+            "Quest marker staggers with its ordinary category");
         nodes.Remove("quests");
         itemType.GetField("QuestMarker").SetValue(marked, "Interaction available");
         Check((string)Call(sonarType, "CategoryOf", marked) == "Characters", "Cleared quest markers and generic interaction prompts use the ordinary category");
@@ -508,26 +534,35 @@ public static class SettingsChecks
             "Breakables with loot tables use Destructibles instead of Other loot");
         var breakableSettings = Call(sonarType, "SettingsFor", breakable, Profile("Run"));
         Check((string)Call(sonarType, "CueFor", breakableSettings, breakable) == "LootEnvironment", "Loot-bearing breakables use the breakables sound");
-        Entry(run + " Destructibles", "LoopInterval").BoxedValue = .95f;
-        Check(Math.Abs(Interval(breakableSettings, breakable) - .95f) < .0001, "Breakable timer follows its category");
         breakableNodes.Add("quests");
         var markedBreakableSettings = Call(sonarType, "SettingsFor", breakable, Profile("Run"));
         Check((string)Call(sonarType, "CueFor", markedBreakableSettings, breakable) == "LootEnvironment"
-            && Math.Abs(Interval(markedBreakableSettings, breakable) - .95f) < .0001,
+            && Get(Call(sonarType, "SoundCategory", markedBreakableSettings, breakable), "Name").Equals("Destructibles"),
             "Quest-marked loot-bearing breakables retain destructible sound and timing");
         breakableNodes.Remove("quests"); breakableNodes.Remove("environment.destructibles");
         Check((string)Call(sonarType, "CategoryOf", breakable) == "Loot", "Chests use Loot");
-        Check(Category("Enemies", "Atheneum") == null && Category("Enemies", "Run") == null, "Enemies only configurable globally and in combat");
+        Check(Category("Enemies", "Atheneum") != null && Category("Enemies", "Run") != null, "Every gameplay profile has an enemy switch");
         Check(Category("Enemies", "Global") != null && Category("Enemies", "Combat") != null, "Enemy global fallback and combat settings exist");
+        foreach (string name in new[] { "Enemies", "Allies", "Loot", "Characters", "Travel", "QuestObjectives" })
+        {
+            bool previous = (bool)Get(Category(name, "Run"), "LoopEnabled");
+            var saved = Entry(run + " " + name, "Loop").BoxedValue;
+            Check(!(bool)Get(Category(name, "Run"), "AutoTrackEnabled")
+                && (bool)Call(settings, "ToggleLoop", name, Profile("Run")) != previous
+                && !(bool)Get(Category(name, "Combat"), "LoopEnabled")
+                && !(bool)Get(Category(name, "Global"), "LoopEnabled"), "Active profile loop only: " + name);
+            Entry(run + " " + name, "Loop").BoxedValue = saved;
+        }
         var enemy = Category("Enemies", "Combat");
-        Check((bool)Get(enemy, "FocusEnabled") && !(bool)Get(enemy, "LoopEnabled") && (bool)Get(enemy, "TrackingEnabled"), "Default focus and tracking without looping");
+        Check((bool)Get(enemy, "FocusEnabled") && !(bool)Get(enemy, "LoopEnabled") && !(bool)Get(enemy, "AutoTrackEnabled"), "Focus alone is on by default in combat");
         Switch(combat + " Enemies", "Loop", "Inherit");
         Switch(global + " Enemies", "Loop", "On");
         Check((bool)Get(enemy, "LoopEnabled"), "Category inherits global looping live");
         Switch(combat + " Enemies", "Loop", "Off");
         Check(!(bool)Get(enemy, "LoopEnabled"), "Combat category overrides global looping independently");
+        Switch(combat + " Enemies", "AutoTrack", "On");
         Switch(combat + " Enemies", "FocusCue", "Off");
-        Check(!(bool)Get(enemy, "FocusEnabled") && (bool)Get(enemy, "TrackingEnabled"), "Focus and tracking independent");
+        Check(!(bool)Get(enemy, "FocusEnabled") && (bool)Get(enemy, "AutoTrackEnabled"), "Focus and tracking independent");
         Entry(global, "Volume").BoxedValue = .3f;
         Check(Math.Abs((float)Get(enemy, "EffectiveVolume") - .3f) < .001, "Volume follows global profile");
         Entry(global + " Enemies", "Volume").BoxedValue = .4f;
@@ -539,13 +574,18 @@ public static class SettingsChecks
         var sonarTree = root.Add(new Tree("sonar-checks"));
         Call(screen, "BuildSonar", sonarTree);
         var selector = (Dropdown)sonarTree.Children[0];
+        var interval = (Slider)sonarTree.Children[3];
+        Check(interval.GetLabel() == "Loop interval", "Global has a single loop control");
+        interval.SetValue(.72, announce: false);
+        Check(Entry(global, "LoopInterval").BoxedValue.Equals(.72f), "Global loop slider updates the shared interval");
+        interval.SetValue(.8, announce: false);
         Check(selector.Options.Count == 4 && sonarTree.Children.Skip(1).Take(5).All(c => c is Slider), "One profile dropdown followed by that profile's controls");
         manager.SetFocus(selector, announce: false);
         selector.SetValue(Profile("Combat"));
         Check(sonarTree.Children[0] == selector && !selector.Destroyed && manager.FocusedWidget == selector, "Profile refresh retains selector and focus");
         Check(sonarTree.Children.Count == 6 + names.Length, "Combat profile exposes five shared settings and eleven categories");
         var supply = (Container)sonarTree.Children.Single(c => c.Id.EndsWith(":Loot"));
-        Check(supply.GetLabel() == "Loot" && supply.Children.Count == 6
+        Check(supply.GetLabel() == "Loot" && supply.Children.Count == 5
             && supply.Children.All(c => !c.Id.EndsWith(":Sound")), "Loot omits the sound dropdown");
         var questGroup = (Container)sonarTree.Children.Last();
         Check(sonarTree.Children.Count(c => c.GetLabel() == "Services") == 1, "Settings expose one Services group");
@@ -567,18 +607,9 @@ public static class SettingsChecks
         Check(Math.Abs(response.GetRawValue() - 30) < .001 && response.GetValue().StartsWith("Default"), "Delete restores inherited tracking response distance");
         Check(!config.Any(p => p.Key.Key == "TrackingNearDistance" || p.Key.Key == "TrackingFarDistance"), "Tracking thresholds are retired in favor of continuous distance");
         var enemyGroup = (TreeItem)sonarTree.Children[6];
-        Check(enemyGroup.Children.Count == 6 && enemyGroup.Children.Take(3).All(c => c is Dropdown), "Category exposes three independent behaviors, volume, range and interval");
+        Check(enemyGroup.Children.Count == 5 && enemyGroup.Children.Take(3).All(c => c is Dropdown), "Category exposes three independent behaviors, volume and range");
         var volume = (Slider)enemyGroup.Children[3];
-        var interval = (Slider)enemyGroup.Children[5];
         enemyGroup.SetExpanded(true, silent: true);
-        Entry(global + " Enemies", "LoopInterval").BoxedValue = .75f;
-        Check(Math.Abs(interval.GetRawValue() - .75) < .0001, "Category interval inherits the current global category value");
-        interval.SetValue(.9, announce: false);
-        Entry(global + " Enemies", "LoopInterval").BoxedValue = .8f;
-        Check(Math.Abs(interval.GetRawValue() - .9) < .0001, "Context interval overrides its global category default");
-        enemyGroup.SetExpanded(true, silent: true);
-        manager.SetFocus(interval, announce: false); SendKey(manager, Key.Delete);
-        Check(Math.Abs(interval.GetRawValue() - .8) < .0001 && interval.GetValue().StartsWith("Default"), "Delete restores inherited per-category interval");
         manager.SetFocus(volume, announce: false);
         SendKey(manager, Key.Delete);
         Check(Entry(combat + " Enemies", "Volume").BoxedValue.Equals(-1f) && Math.Abs(volume.GetRawValue() - 50) < .001, "Delete restores current profile volume");
@@ -589,7 +620,7 @@ public static class SettingsChecks
         Entry(global, "LoopRange").BoxedValue = 35f;
         Check(manager.FocusedWidget == unrelated && !enemyGroup.Destroyed, "Background preference changes retain widgets and other focus");
         selector.SetValue(Profile("Atheneum"));
-        Check(sonarTree.Children.Count == 6 + names.Length - 1 && !sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page excludes enemies");
+        Check(sonarTree.Children.Count == 6 + names.Length && sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page includes enemies");
         Check(Entry(run + " CombatPickups", "Loop").BoxedValue.ToString() == "On", "Profile edits leave other contexts unchanged");
         Check(!config.Any(p => p.Key.Section == "Object sonar" || p.Key.Section.StartsWith("Object sonar in combat ")), "Retired settings removed");
         config.Save();
@@ -599,7 +630,7 @@ public static class SettingsChecks
         string legacyPath = prefix + "-old-sonar.cfg";
         try
         {
-            File.WriteAllText(legacyPath, "[Object sonar profile Global Rewards]\nSound = ByObject\nLoopInterval = 0.8\nVolume = 0.35\n"
+            File.WriteAllText(legacyPath, "[Object sonar profile Global]\nLoopNearInterval = 0.45\nLoopFarInterval = 1.6\n[Object sonar profile Global Rewards]\nSound = ByObject\nLoopInterval = 0.8\nVolume = 0.35\n"
                 + "[Object sonar profile Atheneum FishingSpots]\nLoopRange = 19\n[Object sonar profile Global Fish]\nSound = LootFish\nLoopInterval = 2.25\n"
                 + "[Object sonar profile Global Travel]\nSound = SILENT\n[Object sonar profile Run Characters]\nSound = WallNorth\n"
                 + "[Object sonar profile Global Pickups]\nSound = LootGeneric\nLoopInterval = 0.45\n"
@@ -607,20 +638,21 @@ public static class SettingsChecks
                 + "[Object sonar profile Run Pickups]\nSound = WallNorth\nLoop = Off\nLoopRange = 17\n");
             var legacy = new ConfigFile(legacyPath, false);
             Call(settings, "Initialize", legacy);
-            Check((float)Get(Category("Loot", "Global"), "EffectiveLoopInterval") == 1f
+            Check(File.ReadAllLines(legacyPath).Count(line => line.StartsWith("LoopInterval =")) == 1
+                && !File.ReadAllText(legacyPath).Contains("LoopNearInterval")
+                && !File.ReadAllText(legacyPath).Contains("LoopFarInterval")
                 && (float)Get(Category("Loot", "Global"), "EffectiveVolume") == .35f,
                 "Legacy defaults keep object sounds and shared volume");
             Check(!(bool)Get(Category("Loot", "Combat"), "FocusEnabled")
-                && !(bool)Get(Category("Loot", "Combat"), "TrackingEnabled")
-                && (float)Get(Category("Loot", "Combat"), "EffectiveLoopInterval") == 2.2f,
-                "Legacy silence and custom intervals carry over per profile");
+                && !(bool)Get(Category("Loot", "Combat"), "AutoTrackEnabled"),
+                "Legacy silence survives removal of category intervals");
             Check(!(bool)Get(Category("CombatPickups", "Run"), "LoopEnabled")
                 && (float)Get(Category("Loot", "Run"), "EffectiveRange") == 17f,
                 "Custom pickup settings survive consolidation");
             Check((float)Get(Category("Loot", "Atheneum"), "EffectiveRange") == 19f, "Split settings migrate without forcing one cue");
             Check(!(bool)Get(Category("Travel", "Run"), "LoopEnabled")
                 && !(bool)Get(Category("Travel", "Run"), "FocusEnabled")
-                && !(bool)Get(Category("Travel", "Run"), "TrackingEnabled"), "Inherited Silent disables all behaviors");
+                && !(bool)Get(Category("Travel", "Run"), "AutoTrackEnabled"), "Inherited Silent disables all behaviors");
             Check(ObjectCue(null, "units.characters") == "UnitsNeutral", "Obsolete sound overrides are removed");
             legacy.Save();
             Call(settings, "Initialize", new ConfigFile(legacyPath, false));

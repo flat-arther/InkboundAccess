@@ -54,7 +54,7 @@ namespace InkboundAccess.Exploration
             var rooms = new HashSet<EntityHandle>();
             if (current.IsValid) rooms.Add(current);
             var passages = new Dictionary<EntityHandle, string>();
-            var descriptions = new Dictionary<EntityHandle, string>();
+            var details = new Dictionary<EntityHandle, (string Description, int East, int North, bool AtTarget, bool Back)>();
             foreach (var source in generation.GetActiveStageChunks())
             {
                 int from = RoomPassages.Number(source, world, library);
@@ -74,20 +74,23 @@ namespace InkboundAccess.Exploration
                             || !world.GetWorldBoardDBRo().GetHasEntity(bridge)) continue;
                         var delta = world.GetWorldBoardDBRo().GetEntityPosition(local)
                             - world.GetWorldBoardDBRo().GetEntityPosition(bridge);
-                        double? progress = null;
+                        int east = 0, north = 0;
                         switch (connection.GetDirection())
                         {
-                            case StageWalkDirection.North: progress = delta.Y.ToFloat(); break;
-                            case StageWalkDirection.South: progress = -delta.Y.ToFloat(); break;
-                            case StageWalkDirection.East: progress = delta.X.ToFloat(); break;
-                            case StageWalkDirection.West: progress = -delta.X.ToFloat(); break;
+                            case StageWalkDirection.North: north = 1; break;
+                            case StageWalkDirection.South: north = -1; break;
+                            case StageWalkDirection.East: east = 1; break;
+                            case StageWalkDirection.West: east = -1; break;
                         }
+                        double? progress = east == 0 && north == 0 ? (double?)null
+                            : east * delta.X.ToFloat() + north * delta.Y.ToFloat();
                         int destination = PassageDestination.Resolve(from, to,
                             RoomPassages.Number(current, world, library), progress);
                         passages[bridge] = destination > 0
                             ? Loc.T("scanner.passage_to_zone", new { name = Name(destination == from ? source : target, world) })
                             : Loc.T("scanner.passage");
-                        descriptions[bridge] = Loc.T("scanner.passage_between", new { source = from, destination = to });
+                        details[bridge] = (Loc.T("scanner.passage_between", new { source = from, destination = to }),
+                            east, north, current == target, destination == from);
                     }
                 }
             }
@@ -111,8 +114,17 @@ namespace InkboundAccess.Exploration
                     new ZoneBoundary.Point(max.X.ToFloat(), (min.Z.ToFloat() + max.Z.ToFloat()) / 2),
                     max.Z.ToFloat() - min.Z.ToFloat());
                 var item = new ScanItem { Id = handle.Handle, IsZone = true, Name = name,
-                    Description = passage ? descriptions[handle] : null,
                     IsHere = containing == handle, Position = new Vector3((float)edge.X, origin.y, (float)edge.Z) };
+                if (passage)
+                {
+                    var info = details[handle];
+                    item.Description = info.Description;
+                    if (info.East != 0 || info.North != 0)
+                        item.PassageAudio = new PassageDestination.AudioEnds(
+                            new ZoneBoundary.Point(min.X.ToFloat(), min.Z.ToFloat()),
+                            new ZoneBoundary.Point(max.X.ToFloat(), max.Z.ToFloat()),
+                            info.East, info.North, current == handle, info.AtTarget, info.Back);
+                }
                 item.Nodes.Add(passage ? "travel.passages" : "environment.rooms");
                 items.Add(item);
             }

@@ -204,39 +204,38 @@ static class Program
             manager.PlayVoiceAt("right", "ObjectEnter", new Vector3(6, 0, 0), .8f, fixedLoop);
             manager.StopTag("General"); Check(!rightVoice.IsPlaying, "Tag stop reaches independent voices");
             manager.ReleaseVoice("right"); manager.ReleaseVoice("right");
-            var bands = new PlaybackOptions { Loop = true, Listener = new Vector3(0, 0, 0), CompassPitchBands = true };
-            Check(manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, -10), 1, bands), "Banded voice starts");
-            var bandVoice = VoiceSound(manager, "bands");
-            foreach (float z in new[] { -10f, -2f, -.25f, -.101f, -.1f, -.05f, 0, .25f, 2f, 10f })
-            {
-                manager.UpdateVoicePosition("bands", new Vector3(2, 0, z)); manager.Tick();
-                Near(bandVoice.Pitch, MathF.Pow(2, (z < -.1f ? -4 : 0) / 12f));
-                Check(manager.IsVoicePlaying("bands"), "Moving between pitch bands preserves playback");
-            }
-            manager.StopVoice("bands");
-            bands.Pitch = 1.03f;
-            manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, 10), 1, bands);
-            Near(bandVoice.Pitch, 1.03f);
-            manager.UpdateVoicePosition("bands", new Vector3(0, 0, -10)); manager.Tick();
-            Near(bandVoice.Pitch, 1.03f * MathF.Pow(2, -4f / 12));
-            manager.StopVoice("bands");
-            bands.Pitch = 1;
+            var pulse = new PlaybackOptions { Loop = true, Sonar = SonarMix.FocusOrTracking };
             listener = new Vector3(0, 0, 0);
-            manager.PlayVoiceAt("snapshot", "ObjectEnter", new Vector3(3, 0, -10), 1,
-                new PlaybackOptions { Loop = true, CompassPitchBands = true, SnapshotPosition = true });
-            var snapshot = VoiceSound(manager, "snapshot");
-            float snapshotPitch = snapshot.Pitch, snapshotPan = snapshot.Pan, snapshotVolume = snapshot.Volume;
-            listener = new Vector3(100, 0, 100);
-            manager.UpdateVoicePosition("snapshot", new Vector3(-10, 0, 10)); manager.Tick();
-            Near(snapshot.Pitch, snapshotPitch); Near(snapshot.Pan, snapshotPan); Near(snapshot.Volume, snapshotVolume);
-            Check(snapshot.IsPlaying, "Snapshot pulse preserves its original pitch and position while listener/source move");
-            manager.ReleaseVoice("snapshot");
-            Check(!manager.IsVoicePlaying("bands") && !manager.IsVoicePlaying("missing"), "Stopped and missing voices do not block groups");
+            Check(manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(3, 0, -4), 1, pulse), "Rear pulse starts");
+            var voice = VoiceSound(manager, "pulse");
+            Near(voice.Pan, .6f); Near(voice.Pitch, 1); Near(voice.Volume, .5f * 10 / 15);
+            listener = new Vector3(4, 0, -4);
+            manager.UpdateVoicePosition("pulse", new Vector3(-10, 0, 10)); manager.Tick();
+            Near(voice.Pan, .6f); Near(voice.Volume, .5f * 10 / 15);
+            Check(voice.IsPlaying, "Listener movement preserves a pulse in progress");
+            foreach (var sample in new[] { (3, -4, -1f, 10f / 11), (4, -4, 0f, 1f),
+                (4, 6, 0f, .5f), (104, -4, 1f, .2f), (4, -14, 0f, .5f) })
+            {
+                manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(sample.Item1, 0, sample.Item2), 1, pulse);
+                Near(voice.Pan, sample.Item3); Near(voice.Pitch, 1); Near(voice.Volume, .5f * sample.Item4);
+            }
+            pulse.Sonar = SonarMix.Background;
+            listener = new Vector3(0, 0, 0);
+            foreach (float x in new[] { -100f, -8f, -2f, -1f, -.5f, -.005f, 0, .005f, .5f, 1, 2, 8, 100 })
+            {
+                manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(x, 0, 0), 1, pulse);
+                Near(voice.Pan, Math.Abs(x) <= .01f ? 0 : Math.Sign(x));
+                Near(voice.Volume, .5f * Math.Max(.15f, 8 / (8 + Math.Abs(x))));
+            }
+            manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(3, 0, -4), 1, pulse);
+            Near(voice.Pan, .6f);
+            manager.StopVoice("pulse");
+            Check(!manager.IsVoicePlaying("pulse") && !manager.IsVoicePlaying("missing"), "Stopped and missing voices do not block groups");
             manager.StopVoice("missing");
-            manager.PlayVoiceAt("bands", "ObjectEnter", new Vector3(0, 0, 6), 1, fixedLoop);
-            Near(bandVoice.Pitch, MathF.Pow(2, .5f));
-            manager.ReleaseVoice("bands");
-            Check(!manager.IsVoicePlaying("bands"), "Released voice no longer blocks its group");
+            manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(0, 0, 6), 1, fixedLoop);
+            Near(voice.Pitch, MathF.Pow(2, .5f));
+            manager.ReleaseVoice("pulse");
+            Check(!manager.IsVoicePlaying("pulse"), "Released voice no longer blocks its group");
             Throws<ArgumentException>(() => manager.Play("NotInCatalog"));
             manager.Queue("ObjectEnter", 10000, loop);
             manager.Dispose();

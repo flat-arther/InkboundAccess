@@ -21,8 +21,9 @@ namespace InkboundAccess.Audio
         private void Write(Action<IntPtr> action) => _player.WithSound(this, h => { action(h); return 0; });
 
         // One worker round trip for a positional mix, rather than one wait per property.
-        internal void SetMix(float pan, float pitch, float volume) => Write(h =>
+        internal void SetMix(float pan, float pitch, float volume, float? rearDb = null) => Write(h =>
         {
+            if (rearDb.HasValue) AudioPlayer.Check(Miniaudio.ia_sound_set_rear(h, rearDb.Value));
             Miniaudio.ia_sound_set_pan(h, pan);
             Miniaudio.ia_sound_set_pitch(h, pitch);
             Miniaudio.ia_sound_set_volume(h, volume);

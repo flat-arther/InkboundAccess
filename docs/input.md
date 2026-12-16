@@ -200,7 +200,8 @@ See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-t
 audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
 The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
 Configure sonar profiles and independent focus, loop and tracking preferences through Ctrl+M > Settings.
-Tracking follows scanner focus automatically when enabled for that category; no separate key is needed.
+Semicolon replays the selected beacon and Shift+semicolon toggles tracking. Automatic tracking is off by default.
+Ctrl+Shift+. toggles enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M loot and objects, Ctrl+Shift+N characters, Ctrl+Shift+V exits and Ctrl+Shift+B quest interactions in the active profile.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
