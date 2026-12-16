@@ -471,7 +471,7 @@ public static class SettingsChecks
         var names = ((Array)settings.GetField("Definitions", Static).GetValue(null)).Cast<object>()
             .Select(d => (string)d.GetType().GetField("Name", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(d)).ToArray();
         Check(names.Length == 11 && !names.Contains("Rewards") && !names.Contains("Pickups"), "One Loot category covers rewards and drops");
-        Check(Entry(global, "LoopInterval").BoxedValue.Equals(.8f), "Shared fixed loop interval");
+        Check(Entry(global, "LoopInterval").BoxedValue.Equals(.59f), "Shared fixed loop interval");
         Check(config.Count(p => p.Key.Key == "LoopInterval") == 1, "Only one loop interval across all profiles");
         foreach (string id in new[] { "Atheneum", "Run", "Combat" })
             foreach (string name in names)
@@ -578,7 +578,7 @@ public static class SettingsChecks
         Check(interval.GetLabel() == "Loop interval", "Global has a single loop control");
         interval.SetValue(.72, announce: false);
         Check(Entry(global, "LoopInterval").BoxedValue.Equals(.72f), "Global loop slider updates the shared interval");
-        interval.SetValue(.8, announce: false);
+        interval.SetValue(.59, announce: false);
         Check(selector.Options.Count == 4 && sonarTree.Children.Skip(1).Take(5).All(c => c is Slider), "One profile dropdown followed by that profile's controls");
         manager.SetFocus(selector, announce: false);
         selector.SetValue(Profile("Combat"));

@@ -28,7 +28,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Changed quest titles in conversations to include the Logbook section story when available.
 - Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings. Combat pickups have separate settings.
-- Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.8 seconds. Objects in the same category stagger their sounds. Tracking still speeds up as you approach.
+- Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.59 seconds. Objects in the same category stagger their sounds. Tracking still speeds up as you approach.
 - Changed sonar to pan by direction and soften sounds behind you without shifting their pitch. Nearby objects sound louder.
 - Changed open passages to sound from the center of the entrance in your room. While crossing a bridge, you hear both ends.
 - Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.

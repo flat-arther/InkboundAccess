@@ -104,7 +104,7 @@ namespace InkboundAccess.Exploration
                     Number("Volume", .6f, 0, 1); Number("LoopRange", 25, 1, 90);
                     if (id == SonarProfile.Global)
                     {
-                        Number("LoopInterval", .8f, .1f, 5);
+                        Number("LoopInterval", .59f, .1f, 5);
                         config.Remove(config.Bind(target, "LoopNearInterval", "").Definition);
                         config.Remove(config.Bind(target, "LoopFarInterval", "").Definition);
                     }

@@ -65,7 +65,7 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   fastest/slowest tracking intervals and Tracking response distance precede category settings for
   scanner focus cues, looping,
   automatic tracking on focus (off by default), volume and loop range. Global offers one Loop interval slider
-  for all profiles, defaulting to 0.8 seconds. Quest objectives keeps each marked object's
+  for all profiles, defaulting to 0.59 seconds. Quest objectives keeps each marked object's
   usual sound and staggers it with its ordinary category.
   Services combines service and environment interactions under one control group.
   Context values can inherit Global preferences;

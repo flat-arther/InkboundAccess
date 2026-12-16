@@ -136,7 +136,7 @@ Background loop gain is 8 / (8 + distance in meters), with a 15% minimum.
 Scanner focus and tracking use 10 / (10 + distance in meters), with a 20% minimum.
 Changing the detection range leaves the volume of objects still in range unchanged.
 
-The background loop interval defaults to 0.8 seconds. The Global slider covers
+The background loop interval defaults to 0.59 seconds. The Global slider covers
 0.1 to 5 seconds in 0.01-second steps. Distance controls audibility and gain.
 Movement and changes to detection range leave the interval unchanged.
 
