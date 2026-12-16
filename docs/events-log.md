@@ -129,7 +129,9 @@ is marked unavailable without dropping the event. The normal Interface buffer ca
 - Enemy status entries omit underlying stat changes. A friendly status gain or loss
   already in the same batch covers its own stat adjustments. Hidden effects such as
   Stimulate and Mission Leader's Offensive Mode still report Omni Damage, as do
-  independent bonuses. Within a pending action or turn-start batch, same-direction changes
+  independent bonuses. When Thread Count rebuilds its hidden Shielding bonus
+  in the same batch, only the net change for that player is reported.
+  Within a pending action or turn-start batch, same-direction changes
   sum by recipient, source, stat and duration. Gains name the triggering vestige,
   status or binding when the action supplies a localized name. Different sources
   keep separate totals. Repeated turn-start bonuses from one source appear after

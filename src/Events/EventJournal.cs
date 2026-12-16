@@ -78,6 +78,23 @@ namespace InkboundAccess.Events
             // Finish this recipient's gains before spending. Other players can keep
             // collecting their own rewards, and later gains never net against this loss.
             if (fact.Kind == "currency_loss") ReleaseCurrency(fact.TargetId);
+            // ThreadCount_Hidden_StatusEffect rebuilds Shielding independently of
+            // the visible counter. Keep only the difference for this recipient.
+            var stat = fact.Outcome;
+            if (stat?.Kind == "stat" && stat.StatusId == "opxwBcBW" && !stat.StatusRemoved && stat.Amount > 0)
+            {
+                int index = _pending.FindLastIndex(f => f.TargetId == fact.TargetId
+                    && f.Outcome?.StatusId == stat.StatusId && f.Outcome.Id == stat.Id);
+                if (index >= 0 && _pending[index].Outcome.StatusRemoved)
+                {
+                    var loss = _pending[index].Outcome;
+                    long delta = loss.Amount + stat.Amount;
+                    if (delta < 0) loss.Amount = delta;
+                    else _pending.RemoveAt(index);
+                    if (delta <= 0) return;
+                    stat.Amount = delta;
+                }
+            }
             // A HUD counter's remove/recreate pair is a recalculation. Ordinary
             // statuses retain real consumption and reapplication events.
             if (fact.Counter && fact.Kind == "gain")

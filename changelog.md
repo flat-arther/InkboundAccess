@@ -58,6 +58,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed repeated Shielding announcements when the Weaver’s Thread Count refreshes without changing the bonus.
 - Fixed a burst of sonar sounds when resuming play or returning to the game view. Toggling a category also leaves other loops and tracking on schedule.
 
 - Fixed boss phase announcements that placed invulnerability before the triggering hit. Phase Shift now covers the matching invulnerability gain, and hits that do no damage stay silent.

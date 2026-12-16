@@ -152,6 +152,21 @@ internal static class Program
             "Resource totals keep opposing directions separate and convert the combined distance");
         Record(new CombatOutcome { Kind = "stat", Name = "Omni Damage", Amount = 10, Duration = "turn" });
         Check(supplemental.Flush().Single().Text == "Sam gained 10 Omni Damage this turn.", "Stimulate bonus");
+        void ThreadShield(int amount)
+            => Record(new CombatOutcome { Kind = "stat", Name = "Shielding", Id = "shielding",
+                StatusId = "opxwBcBW", StatusRemoved = amount < 0, Amount = amount,
+                Duration = amount > 0 ? "combat" : null, StatSource = amount > 0 ? "Thread Count" : null });
+        ThreadShield(2);
+        for (int i = 0; i < 4; i++) { ThreadShield(-2); ThreadShield(2); }
+        Check(supplemental.Flush().Single().Text == "Sam gained 2 Shielding this combat from Thread Count.",
+            "Thread Count refreshes preserve only the original Shielding gain");
+        ThreadShield(-2); ThreadShield(3);
+        Check(supplemental.Flush().Single().Text == "Sam gained 1 Shielding this combat from Thread Count.",
+            "Thread Count increase retains its source");
+        ThreadShield(-3); ThreadShield(1);
+        Check(supplemental.Flush().Single().Text == "Sam lost 2 Shielding.", "Thread Count decrease");
+        ThreadShield(-1);
+        Check(supplemental.Flush().Single().Text == "Sam lost 1 Shielding.", "Last thread removed");
         void Omni(string action, string cause, string duration = "turn", int amount = 20, int target = 1, string source = null)
             => supplemental.Add(new LogFact { Kind = "outcome", Category = LogCategory.Effects,
                 TargetId = target, Target = target == 1 ? "FlatArther" : "Sam", ReadUnits = new[] { target },
