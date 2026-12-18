@@ -1,5 +1,8 @@
 # Keyboard input and remapping
 
+Press either Ctrl key anywhere in the game to stop current speech. Holding Ctrl
+leaves new announcements audible. This shortcut is fixed and works alongside Ctrl combinations.
+
 Global review shortcuts: Alt+1 selects Player, Alt+2 Scanner, Alt+3 Navigation cursor,
 and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt+Minus Chat,
 and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed

@@ -466,6 +466,14 @@ namespace InkboundAccess.Input
             return _imeKeys.Contains(key);
         }
 
+        private static void Dispatch(InputEvent e)
+        {
+            // Fixed global shortcut, even during composition or key capture. Keep Ctrl held for chords.
+            if (e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) e.SilenceBeforeAction();
+            if (ImeOwnsKey(e.Key, e.Phase)) e.Prevent();
+            else Input.Throw(e);
+        }
+
         private static InputEvent Deliver(Key key, InputPhase phase, bool isRepeat)
         {
             var e = new InputEvent
@@ -480,12 +488,7 @@ namespace InkboundAccess.Input
             };
             try
             {
-                if (ImeOwnsKey(key, phase))
-                {
-                    e.Prevent();
-                    return e;
-                }
-                Input.Throw(e);
+                Dispatch(e);
             }
             catch (Exception ex)
             {

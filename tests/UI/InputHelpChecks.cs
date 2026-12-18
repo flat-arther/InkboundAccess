@@ -76,6 +76,7 @@ public static class InputHelpChecks
             .SelectMany(path => (Dictionary<string, object>)Json.Parse(File.ReadAllText(path)))
             .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
+        GlobalSilence();
         Collection();
         FocusHelp();
         var manager = new UIManager();
@@ -87,6 +88,26 @@ public static class InputHelpChecks
         LinkFeedback();
         Text(repository);
         return "PASS: " + checks + " input help, topic reader, activation and focus return checks; no Unity or speech.";
+    }
+
+    static void GlobalSilence()
+    {
+        bool Silenced(Key key, InputPhase phase, bool repeat = false)
+        {
+            var input = new InputEvent();
+            typeof(InputEvent).GetProperty("Key").SetValue(input, key);
+            typeof(InputEvent).GetProperty("Phase").SetValue(input, phase);
+            typeof(InputEvent).GetProperty("IsRepeat").SetValue(input, repeat);
+            Call(typeof(ModInput), "Dispatch", input);
+            return (bool)Get(input, "_speechSilenced");
+        }
+        foreach (var key in new[] { Key.LeftCtrl, Key.RightCtrl })
+        {
+            Check(Silenced(key, InputPhase.Press), key + " stops speech without a focused widget");
+            Check(!Silenced(key, InputPhase.Press, true), key + " repeat leaves speech alone");
+            Check(!Silenced(key, InputPhase.Release), key + " release leaves speech alone");
+        }
+        Check(!Silenced(Key.LeftShift, InputPhase.Press), "Shift leaves speech alone");
     }
 
     // Inspect the installed game's actual link branches without opening an external window.

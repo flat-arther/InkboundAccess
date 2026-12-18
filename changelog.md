@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.
 - Added semicolon to replay the selected scanner beacon and Shift+semicolon to start or stop tracking. Scanner focus plays one beacon by default. Automatic tracking is optional for each category.
 - Added Ctrl+Shift shortcuts to toggle nearby sounds in the active profile. Use period for enemies, comma for players, M for loot and objects, N for characters, V for exits and B for quest interactions. Each shortcut announces the category, new state and profile.
 
