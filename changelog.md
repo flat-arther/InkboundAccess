@@ -59,6 +59,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed Play staying disabled after a lost connection. Accepting the connection error now retries sign-in before the main menu checks for a saved run.
 - Fixed repeated Shielding announcements when the Weaver’s Thread Count refreshes without changing the bonus.
 - Fixed a burst of sonar sounds when resuming play or returning to the game view. Toggling a category also leaves other loops and tracking on schedule.
 

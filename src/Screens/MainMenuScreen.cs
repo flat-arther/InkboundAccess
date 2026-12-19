@@ -286,6 +286,66 @@ namespace InkboundAccess.Screens
 
         // Patches.
 
+        // The error parameters disappear on entry to MainMenuTransitionIn. Remember only
+        // a return from a transient network error, never an initial login or account error.
+        private static bool _retrySignIn;
+
+        [HarmonyPrefix, HarmonyPatch(typeof(GameFsmSystem), nameof(GameFsmSystem.SetNewGameSate))]
+        private static void RememberDisconnect(GameFsmSystem.Components comps)
+        {
+            _retrySignIn = false;
+            Guard("Disconnect", () =>
+            {
+                var previous = comps.gameFsm.GetGameStateCur();
+                _retrySignIn = previous.gameState == GameState.ErrorTransitionOut
+                    && comps.gameFsm.GetGameStateTarget().gameState == GameState.MainMenu
+                    && previous.gameStateParams is GameStateParamsError error && !error.shouldExit
+                    && (error.dialogType == DialogType.HttpError_InternetConnection
+                        || error.dialogType == DialogType.HttpError_RequestTimeout);
+            });
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(LoadWorldSystem), nameof(LoadWorldSystem.OnEnterState_MainMenuTransitionIn))]
+        private static bool RetrySignIn(LoadWorldSystem __instance, LoadWorldSystem.Components comps)
+        {
+            if (!_retrySignIn) return true;
+            _retrySignIn = false;
+            bool deferred = false;
+            Guard("Retry sign-in", () =>
+            {
+                var network = comps.network;
+                if (!network.AuthTokenRetrievalFailed || !network.AnalyticsBootRequestSent
+                    || network.AuthTokenRetrievalFailedReason != DialogType.NONE
+                    || comps.offlineRo.IsOfflineMode() || network.HttpRequest?.Default == null
+                    || string.IsNullOrEmpty(comps.playerAccount.PlayerId)) return;
+
+                // NetworkSystem.Update owns authentication and routes failures back to Error.
+                // Delay the native resume lookup until it can use the refreshed session.
+                var callbacks = comps.loadWorldState.DeferredCallbacks;
+                bool queued = false, resumed = false;
+                comps.gameFsm.prolongingGameStateTransition.AddWait(new WaitForPredicate(
+                    "RetryMainMenuSignIn", _ =>
+                    {
+                        if (network.AuthTokenRetrievalFailed || resumed) return true;
+                        if (!queued && network.AuthTokenRetrievalComplete && !network.AuthTokenRetrievalInProgress)
+                        {
+                            queued = true;
+                            callbacks.AddCallback(current =>
+                            {
+                                resumed = true;
+                                if (current.gameFsm.GetGameState() == GameState.MainMenuTransitionIn
+                                    && current.gameFsm.GetGameStateTarget().gameState == GameState.MainMenu)
+                                    Guard("Resume lookup", () => __instance.OnEnterState_MainMenuTransitionIn(current));
+                            });
+                        }
+                        return false;
+                    }));
+                network.AuthTokenRetrievalFailed = false;
+                deferred = true;
+            });
+            return !deferred;
+        }
+
         private static void Guard(string name, Action action)
         {
             try { action(); }
