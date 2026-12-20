@@ -458,6 +458,10 @@ covers the feature, capture process and coverage. Card and menu artwork follows
 
 ### Objects and characters
 
+- Describe NPCs with visible features such as skin tone, build and facial details alongside
+  clothing and equipment. Check the game's portraits against multiple model angles when
+  lighting washes out colors. Use dialogue and quest text to confirm gender, and leave
+  concealed features out of the description for that version.
 - Give enemies and characters their own descriptions, based on their lasting look. Leave out the
   captured pose, animation, highlights, status effects and other temporary states.
 - For lasting changes such as boss phases, choose a version from live game state. The fallback must

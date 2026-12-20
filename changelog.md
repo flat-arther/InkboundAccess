@@ -27,6 +27,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Expanded NPC descriptions to include visible skin tones, facial features, build and gender when the game makes it clear.
 - Changed quest titles in conversations to include the Logbook section story when available.
 - Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings. Combat pickups have separate settings.
 - Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.59 seconds. Objects in the same category stagger their sounds. Tracking still speeds up as you approach.
