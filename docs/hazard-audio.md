@@ -28,7 +28,7 @@ guidance leaves the independently controlled bed and entry/leave cues available.
 directional guidance and inside-bed volumes are separate. Settings apply immediately and persist;
 existing saved range and volume preferences take precedence over new defaults.
 
-Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
+Ctrl+Shift+B toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
 Rebind through Ctrl+M > Settings > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
 No new shortcut is introduced. The Ctrl+M Audio glossary previews the outside tones, the bed and
 both pointer variants with descriptions of their meanings.
@@ -101,7 +101,7 @@ with the same directional pitch, pan and volume as the ordinary pointer. This co
 budgets only; it does not simulate binding effects, future hazards or obstacle-free routes.
 
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
-with a default relative volume of 40 percent. It remains available when inside guidance is Off.
+with a default relative volume of 35 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
 ground hazards. It follows the listening position: the character or the navigation cursor.
 Banded circles use the native distance bands, damage modifiers and immunity checks at that position.
@@ -143,7 +143,7 @@ First activation inside danger queues the current hazards; starting on clear gro
 
 Disabling Stacked hazard sounds restores `HazardEnter` on entering the combined danger area and
 `HazardLeave` only after leaving every included zone. Internal overlap boundaries then stay silent.
-Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 100 percent
+Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 75 percent
 of overall hazard volume and controls both transition modes independently of guidance and the bed.
 
 Friendly auras covering the listening point play `AuraEnter` (`aura_enter.wav`, a rising G5/C6
@@ -185,12 +185,12 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |
 | StackedTransitions | true | Individual pitched entry/leave sounds; false restores combined danger cues |
-| TransitionVolume | 1 | Relative entry/leave level for either transition mode (0–1) |
+| TransitionVolume | 0.75 | Relative entry/leave level for either transition mode (0–1) |
 | Range | 15 | Outside detection, meters (0.5–40) |
-| Volume | 1 | Overall hazard level (0–1) |
-| OutsideGuidanceVolume | 0.5 | Relative outside tone/pulse level (0–1) |
+| Volume | 0.9 | Overall hazard level (0–1) |
+| OutsideGuidanceVolume | 0.35 | Relative outside tone/pulse level (0–1) |
 | InsideGuidanceVolume | 1 | Relative inside exit-pointer level (0–1); pointers also use a 0.7 trim |
-| BedVolume | 0.4 | Steady relative inside-bed level (0–1); damage changes pitch |
+| BedVolume | 0.25 | Steady relative inside-bed level (0–1); damage changes pitch |
 | ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
 | ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
 | NearPeriod | 0.2 | Outside pulse interval near the danger boundary |
@@ -200,7 +200,7 @@ The far interval is clamped to at least the near interval. Exit search radius, g
 four-area cap, pan spread and hysteresis are fixed defaults following Grimdark.
 The fresh range/volume defaults do not overwrite existing saved values. A changed value from the
 former shared `GuidanceVolume` setting is copied into both guidance volumes once, and the old key
-is removed; both keep a full-volume default.
+is removed.
 
 ## Geometry and limitations
 

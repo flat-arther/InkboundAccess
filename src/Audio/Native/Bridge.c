@@ -6,6 +6,8 @@
 #undef STB_VORBIS_HEADER_ONLY
 #include "../../../third_party/miniaudio/extras/stb_vorbis.c"
 
+#include "Sonar.h"
+
 #define API __declspec(dllexport)
 
 typedef struct {
@@ -14,14 +16,18 @@ typedef struct {
     void* data;
     float volume;
     float pan;
-    ma_hishelf_node rear;
-    ma_bool32 filtered;
+    ia_sonar* sonar;
 } ia_sound;
 
 /* Use miniaudio's balance stage plus a common gain to produce Grimdark's
    equal-power curve. Keep caller volume/pan independent of those mixer values. */
 static void ia_sound_apply_mix(ia_sound* s)
 {
+    if (s->sonar) {
+        ma_sound_set_pan(&s->sound, 0);
+        ma_sound_set_volume(&s->sound, s->volume);
+        return;
+    }
     float angle = (s->pan + 1.0f) * (MA_PI / 4.0f);
     float left = s->pan == 1.0f ? 0.0f : cosf(angle);
     float right = s->pan == -1.0f ? 0.0f : sinf(angle);
@@ -89,36 +95,58 @@ API int ia_sound_load(ma_engine* engine, const void* data, size_t size, ia_sound
 API void ia_sound_destroy(ia_sound* sound)
 {
     ma_sound_uninit(&sound->sound);
-    if (sound->filtered) ma_hishelf_node_uninit(&sound->rear, NULL);
+    if (sound->sonar) {
+        ma_node_uninit(sound->sonar, NULL);
+        free(sound->sonar);
+    }
     ma_decoder_uninit(&sound->decoder);
     free(sound->data);
     free(sound);
 }
 
-/* Only change routing between pulses. Uninitializing detaches the old node
-   and discards its filter history before the voice is reused. */
-API int ia_sound_set_rear(ia_sound* s, float gainDB)
+/* Attach once per pulse. Movement updates the existing node atomically. */
+API int ia_sound_set_sonar(ia_sound* s, float pan, float rearDB, int enabled)
 {
     ma_engine* engine = ma_sound_get_engine(&s->sound);
     ma_node* endpoint = ma_engine_get_endpoint(engine);
-    ma_hishelf_node_config config;
     ma_result result;
-    if (s->filtered) {
-        result = ma_node_attach_output_bus(&s->sound, 0, endpoint, 0);
-        if (result != MA_SUCCESS) return result;
-        ma_hishelf_node_uninit(&s->rear, NULL);
-        s->filtered = MA_FALSE;
+    s->pan = pan;
+    if (!enabled) {
+        if (s->sonar) {
+            result = ma_node_attach_output_bus(&s->sound, 0, endpoint, 0);
+            if (result != MA_SUCCESS) return result;
+            ma_node_uninit(s->sonar, NULL);
+            free(s->sonar);
+            s->sonar = NULL;
+            ia_sound_apply_mix(s);
+        }
+        return MA_SUCCESS;
     }
-    if (gainDB >= -0.05f) return MA_SUCCESS;
-    config = ma_hishelf_node_config_init(ma_engine_get_channels(engine),
-        ma_engine_get_sample_rate(engine), gainDB, 1.0, 3000.0);
-    result = ma_hishelf_node_init(ma_engine_get_node_graph(engine), &config, NULL, &s->rear);
-    if (result != MA_SUCCESS) return result;
-    result = ma_node_attach_output_bus(&s->rear, 0, endpoint, 0);
-    if (result == MA_SUCCESS) result = ma_node_attach_output_bus(&s->sound, 0, &s->rear, 0);
-    if (result != MA_SUCCESS) ma_hishelf_node_uninit(&s->rear, NULL);
-    else s->filtered = MA_TRUE;
-    return result;
+    if (s->sonar) {
+        ia_sonar_target(s->sonar, pan, rearDB);
+        return MA_SUCCESS;
+    }
+    ia_sonar* node = calloc(1, sizeof(*node));
+    ma_node_config config = ma_node_config_init();
+    if (!node) return MA_OUT_OF_MEMORY;
+    node->channels = ma_engine_get_channels(engine);
+    node->rate = (float)ma_engine_get_sample_rate(engine);
+    node->applied = 0xffffffffu;
+    ia_sonar_target(node, pan, rearDB);
+    config.vtable = &ia_sonar_vtable;
+    config.pInputChannels = config.pOutputChannels = &node->channels;
+    result = ma_node_init(ma_engine_get_node_graph(engine), &config, NULL, node);
+    if (result != MA_SUCCESS) { free(node); return result; }
+    result = ma_node_attach_output_bus(node, 0, endpoint, 0);
+    if (result == MA_SUCCESS) result = ma_node_attach_output_bus(&s->sound, 0, node, 0);
+    if (result != MA_SUCCESS) {
+        ma_node_uninit(node, NULL);
+        free(node);
+        return result;
+    }
+    s->sonar = node;
+    ia_sound_apply_mix(s);
+    return MA_SUCCESS;
 }
 
 API int ia_sound_play(ia_sound* sound)

@@ -7,20 +7,28 @@ objects, and tracking of the scanner-focused object. Configure them in Ctrl+M > 
 
 | Key | Action |
 | --- | --- |
-| ; | Replay the selected object's beacon once |
+| ; | Play the tracking sound once at the selected object |
 | Shift+; | Start or stop tracking the selected object |
 | Ctrl+Shift+. | Toggle enemy loops |
 | Ctrl+Shift+, | Toggle player loops (Allies) |
-| Ctrl+Shift+M | Toggle Loot, including loose items and reward objects |
+| Ctrl+Shift+M | Toggle all items and services reviewed with M |
 | Ctrl+Shift+N | Toggle character loops |
 | Ctrl+Shift+V | Toggle Travel, including exits and passages |
-| Ctrl+Shift+B | Toggle Quest objectives, including marked interactions |
+| Ctrl+Shift+C | Toggle Quest objectives, including marked interactions |
+
+Ctrl+Shift+M switches Loot, Healing, Combat pickups and Services together. If any of these
+loops are enabled or an item in the M list is looping nearby, the first press turns the group
+off. Otherwise it turns the group on. For objects also classified as quest objectives,
+destructibles or other categories, the shortcut affects only the objects in the M list.
+Changing the other category's loop switch clears its item override. Resetting the category
+restores its default override, including item loops for Allies in a run.
 
 Loop shortcuts announce the category, resulting state and active gameplay profile.
 They save an explicit On or Off in that profile. Turning off a category stops its background
 sounds. Other loops keep their deadlines and playing sounds, and tracking keeps its timing.
 
-Scanner focus plays one beacon by default. A looping category uses the distinct tracking
+Tracking always uses the dedicated tracking sound, including the first pulse and manual replays.
+Without tracking, scanner focus plays one beacon by default. A looping category uses the distinct tracking
 sound over its ordinary loop. A non-looping category uses the object's own sound.
 Manual playback and tracking work even with automatic focus cues off. Replaying a tracked
 beacon restarts the current pulse interval. Tracking speeds up as you approach.
@@ -39,8 +47,19 @@ Changing the dropdown edits preferences, without changing which gameplay profile
 Gameplay uses Inside combat whenever the native combat-zone handle is active, independently of
 whose turn it is; otherwise it uses the native hub state to choose Atheneum or In run.
 
-Each profile contains volume, loop detection range, fastest/slowest tracking intervals and
-Tracking response distance. Global also has one **Loop interval** slider for all profiles. Each applicable category then offers:
+Each profile contains volume, loop detection range, fastest/slowest tracking intervals,
+tracking response distance and two independent volume sliders. Global also has one
+**Loop interval** slider for all profiles.
+
+- **Repeating tracking volume** starts at 50% of the object's effective volume. It applies
+  from the first automatic or manual tracking pulse. Semicolon still plays one ping at the
+  usual level, including while tracking.
+- **Tracked object's loop volume** starts at 50% of the usual background level. It affects
+  only that object's loops, including overlapping sounds and both ends of a passage.
+  Stopping or switching tracking restores the previous object's level immediately.
+
+Both sliders allow 0% to 100%. At 50% the level is about 6 dB lower. Delete restores
+inheritance in context profiles. Each applicable category then offers:
 
 - Play sound on scanner focus
 - Loop nearby objects
@@ -57,10 +76,16 @@ Adjusting category volume previews a representative sound when available. The se
 dropdown remain mounted when changing profiles, preserving focus on the dropdown.
 
 Fresh defaults enable focus cues and disable automatic tracking. The Atheneum loops only Quest objectives;
-In run loops every applicable category except Allies, which inherits Global looping off;
+In run loops every applicable category except Allies and Characters. Allies that also appear
+under Items still loop by default.
 Inside combat loops nothing. Global looping is off.
-Explicit category choices remain configurable. Global volume is 60%, loop detection range is
-25 m.
+Explicit category choices remain configurable. Global volume starts at 80% and In run
+inherits that level. The Atheneum and Inside combat start at 50%. Loop detection range is 25 m.
+
+The sound catalog adjusts individual recordings before the profile and distance gains.
+Fishing spots use -7 dB, Kwillings -6 dB, services and other objects using the mechanism
+sound -5 dB, healing, potions and Potion Supply -4 dB, fish -3 dB and Glyphs -2 dB.
+Combat pickups use +4.3 dB. Other sonar recordings keep their original gain.
 Loop detection range does not limit scanner tracking or focus cues.
 
 Turn all three behaviors off to silence automatic sounds for a category. The retired Ctrl+F3/Ctrl+F4 sonar toggles remain inert;
@@ -126,14 +151,22 @@ ordinary category on the next world refresh. Native visibility and eligibility f
 ## Position and timing
 
 The listener follows the character or the navigation cursor according to Shift+C camera/audio
-follow. Background loops, scanner focus and tracking pan by eastward displacement
-divided by horizontal distance. A source directly east pans fully right even at
-close range. All three center within 1 cm. Behind the listener a 3 kHz high shelf reduces treble in
-proportion to the southward component of the bearing, reaching -10 dB due south.
-All pulses keep the original pitch and skip filtering within 1 cm.
+follow. Background loops, scanner focus and tracking use the same stereo placement.
+Pan is eastward displacement divided by the greater of horizontal distance and 1.5 m.
+A source 0.75 m due east therefore pans halfway right. Within 1 cm it centers.
+The nearer ear leads by up to 0.66 ms. The broadband difference between ears reaches
+12 dB at the side, with an additional cut of up to 8 dB above 1.5 kHz in the far ear.
+Behind the listener, a 3 kHz high shelf reduces treble in both ears in proportion to
+the southward component of the bearing, reaching -10 dB due south.
 
-Background loop gain is 8 / (8 + distance in meters), with a 15% minimum.
-Scanner focus and tracking use 10 / (10 + distance in meters), with a 20% minimum.
+Distance gain is reference / (reference + distance in meters), subject to a minimum.
+The reference is the distance at which gain is half the level at the listener.
+
+| Cue | Atheneum and exploration | Combat | Minimum gain |
+| --- | ---: | ---: | ---: |
+| Background loop | 6 m | 4 m | 10% |
+| Scanner focus, semicolon and tracking | 8 m | 6 m | 15% |
+
 Changing the detection range leaves the volume of objects still in range unchanged.
 
 The background loop interval defaults to 0.59 seconds. The Global slider covers
@@ -141,7 +174,7 @@ The background loop interval defaults to 0.59 seconds. The Global slider covers
 Movement and changes to detection range leave the interval unchanged.
 
 Each object starts at a stable fraction of the shared interval derived from its ID.
-When deadlines for the same ordinary category would fall within 40 ms of
+When deadlines for the same ordinary category would fall within 80 ms of
 each other, the scheduler pushes the new deadline later, checking up to 16 times.
 Different categories can play together even when they share a recording. Spacing is
 a scheduling target. Pausing or leaving game view freezes pending loop timers and
@@ -161,8 +194,7 @@ object; larger values spread the change over more distance. Configure it indepen
 profile, or use Global inheritance. Delete on a context slider restores the current Global value.
 It changes responsiveness, not how far objects can be heard. Loop range is independent too.
 Default fastest tracking intervals are 0.2 s globally and 0.25 s in combat. The slowest interval
-defaults to 1.6 s in every context. Reset settings restores these saved-profile defaults, including
-Run Allies inheritance. Existing saved preferences win.
+defaults to 1.6 s in every context. Reset settings restores these profile defaults. Existing saved preferences win.
 
 The curve applies an exponential distance falloff to frequency (pulses per second). Ninety percent
 of the frequency change occurs by the response distance; it keeps approaching the slowest rate
@@ -171,9 +203,10 @@ settings define the endpoint rates. Every frame applies current distance to pend
 without temporal smoothing or waiting for an old interval to finish. Selecting a new scanner
 object starts a fresh tracking clock; pauses preserve progress. Playback allows overlapping tails.
 
-Each pulse snapshots its rear filter, pan and distance gain at its start. For ordinary objects,
-playback, range and tracking rate use the nearest edge. Passages use the endpoint positions above. Movement changes later pulses
-without bending an already playing note. Stalls produce at most one pulse per source on return.
+Active pulses follow listener and source movement without restarting or changing the
+playback pitch setting. Each tick resolves live entity positions from the board and uses
+the nearest point on the current footprint. Passage endpoints use the positions above.
+Stalls produce at most one pulse per source on return.
 Menus, focus loss and cinematics release voices and freeze tracking progress. Switching listening
 mode or gameplay profile releases old voices; tracking follows the current scanner selection while eligible.
 Setting changes release old voices and rebuild loop scheduling while retaining the scanner target.
@@ -200,8 +233,8 @@ separate per-profile preference; the internal audibility limit is not exposed in
 
 Offline checks cover profile selection and focus preservation, inheritance and override priority,
 shared loot settings, migration of grouped and split profiles, Delete reset, saved current-format values,
-tracking overlay/fallback selection,
+tracking sound with loops on and off,
 voice cleanup and stable timing offsets. Scheduler checks cover live approach/retreat timing,
 pause/resume, fixed loop timing for three nearby loot objects, stable offsets, same-category spacing, simultaneous starts for independent categories, stalls and crowded fields. Muted native audio
-checks exercise the tracking asset and verify bearing, unchanged pitch, distance gain and pulse snapshots.
+checks exercise the tracking asset and verify bearing, unchanged pitch, distance gain and movement during playback.
 In-game listening and physical keyboard testing remain unverified.

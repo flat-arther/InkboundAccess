@@ -60,10 +60,10 @@ namespace InkboundAccess.Exploration
             Register("ScannerToggleTracking", Key.Semicolon, () => Beacon(true), shift: true, repeat: false);
             RegisterLoop("ScannerLoopEnemies", "Enemies", Key.Period);
             RegisterLoop("ScannerLoopAllies", "Allies", Key.Comma);
-            RegisterLoop("ScannerLoopLoot", "Loot", Key.M);
+            RegisterLoop("ScannerLoopLoot", "items", Key.M);
             RegisterLoop("ScannerLoopCharacters", "Characters", Key.N);
             RegisterLoop("ScannerLoopTravel", "Travel", Key.V);
-            RegisterLoop("ScannerLoopQuestObjectives", "QuestObjectives", Key.B);
+            RegisterLoop("ScannerLoopQuestObjectives", "QuestObjectives", Key.C);
             // The action keeps its Players id so saved bindings still apply.
             RegisterReview("Players", Key.Comma, "units.allies");
             RegisterReview("Enemies", Key.Period, "units.enemies");
@@ -85,10 +85,11 @@ namespace InkboundAccess.Exploration
             Register(id, key, () =>
             {
                 var profile = SonarSystem.CurrentProfile;
-                bool enabled = SonarSettings.ToggleLoop(category, profile);
+                bool enabled = category == "items" ? SonarSystem.ToggleItemLoops(profile)
+                    : SonarSettings.ToggleLoop(category, profile);
                 Announce(Loc.T("scanner.loop_changed", new {
                     profile = Loc.T("sonar.profile." + profile),
-                    category = Loc.T("modsettings.key." + category),
+                    category = Loc.T(category == "items" ? "scanner.category.items" : "modsettings.key." + category),
                     state = Loc.T(enabled ? "sonar.switch.On" : "sonar.switch.Off")
                 }));
             }, ctrl: true, shift: true, repeat: false);
@@ -103,14 +104,7 @@ namespace InkboundAccess.Exploration
         private static void Review(string node, int direction)
         {
             Rebuild(includeZoneDetails: true);
-            for (int i = 0; i < ScanTaxonomy.Categories.Length; i++)
-            {
-                var category = ScanTaxonomy.Categories[i];
-                if (category.Key != ScanTaxonomy.Parent(node)) continue;
-                _category = i + 1;
-                _subcategory = category.Children.FindIndex(child => child.Key == node) + 1;
-                break;
-            }
+            ScanTaxonomy.ReviewCategory(node, NavigationCursor.Aiming, out _category, out _subcategory);
             Filter();
             int index = Selection.Review(Ids, direction);
             if (Selection.Wrapped) UIManager.PlayNavigationWrap();

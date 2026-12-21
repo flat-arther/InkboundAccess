@@ -23,7 +23,7 @@ namespace InkboundAccess.Audio
         internal static extern void ia_sound_destroy(IntPtr sound);
 
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int ia_sound_set_rear(IntPtr sound, float gainDB);
+        internal static extern int ia_sound_set_sonar(IntPtr sound, float pan, float rearDB, int enabled);
 
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int ia_sound_play(IntPtr sound);

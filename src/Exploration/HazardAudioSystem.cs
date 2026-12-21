@@ -86,12 +86,12 @@ namespace InkboundAccess.Exploration
                     new InsideGuidanceModes()));
             _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
-            _transitionVolume = Number(config, "TransitionVolume", 1f, 0, 1);
+            _transitionVolume = Number(config, "TransitionVolume", .75f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
-            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", .5f, 0, 1);
+            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", .35f, 0, 1);
             _insideGuidanceVolume = Number(config, "InsideGuidanceVolume", 1, 0, 1);
-            _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
+            _bedVolume = Number(config, "BedVolume", .35f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);
             _nearPeriod = config.Bind("Hazard audio", "NearPeriod", .2f, new ConfigDescription("Pulse interval near a danger boundary, in seconds.", new AcceptableValueRange<float>(.15f, 2)));
@@ -99,7 +99,7 @@ namespace InkboundAccess.Exploration
             config.SettingChanged += (s, e) => { if (e.ChangedSetting.Definition.Section == "Hazard audio") Reset(); };
             ModInput.RegisterGameAction(new InputBinding
             {
-                Id = "HazardAudioToggle", Key = Key.F2, Ctrl = true, Description = "hazard_audio.action.toggle",
+                Id = "HazardAudioToggle", Key = Key.B, Ctrl = true, Shift = true, Description = "hazard_audio.action.toggle",
                 When = e => WorldModel.Available,
                 Action = e =>
                 {

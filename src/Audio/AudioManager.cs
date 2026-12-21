@@ -18,6 +18,7 @@ namespace InkboundAccess.Audio
         public Vector3? Listener { get; set; }
         public float? MaxDistance { get; set; }
         public SonarMix Sonar { get; set; }
+        public bool Combat { get; set; }
 
         internal PlaybackOptions Copy() => (PlaybackOptions)MemberwiseClone();
     }
@@ -37,6 +38,8 @@ namespace InkboundAccess.Audio
             public float MaxDistance;
             public byte[] Source;
             public SonarMix Sonar;
+            public bool Combat;
+            public Vector3? LastOffset;
             public bool SonarPulse => Sonar != SonarMix.None;
             public float BasePitch = 1;
         }
@@ -138,12 +141,13 @@ namespace InkboundAccess.Audio
             var distance = Mathf.Sqrt(offset.x * offset.x + offset.z * offset.z);
             if (record.SonarPulse)
             {
-                // Resolve the bearing once per pulse. Range only gates detection.
+                if (record.LastOffset is Vector3 last && last.x == offset.x && last.z == offset.z) return true;
+                record.LastOffset = offset;
                 bool background = record.Sonar == SonarMix.Background;
-                float pan = distance > .01f ? offset.x / distance : 0;
+                float reference = background ? (record.Combat ? 4 : 6) : (record.Combat ? 6 : 8);
+                record.DistanceGain = Math.Max(background ? .10f : .15f, reference / (reference + distance));
+                float pan = distance > .01f ? offset.x / Math.Max(1.5f, distance) : 0;
                 float rearDb = distance > .01f && offset.z < 0 ? 10 * offset.z / distance : 0;
-                record.DistanceGain = background ? Math.Max(.15f, 8 / (8 + distance))
-                    : Math.Max(.2f, 10 / (10 + distance));
                 record.Sound.SetMix(pan, 1, MixVolume(record), rearDb);
                 return true;
             }
@@ -161,7 +165,8 @@ namespace InkboundAccess.Audio
             record.Position = null;
             record.ListenerPosition = null;
             record.DistanceGain = 1;
-            record.Sound.SetMix(0, 1, MixVolume(record), record.SonarPulse ? 0f : (float?)null);
+            record.LastOffset = null;
+            record.Sound.SetMix(0, 1, MixVolume(record), clearSonar: record.SonarPulse);
             record.Sonar = SonarMix.None;
         }
 
@@ -194,6 +199,7 @@ namespace InkboundAccess.Audio
             if (record.SonarPulse) ClearPosition(record);
             record.Position = position;
             record.Sonar = options?.Sonar ?? SonarMix.None;
+            record.Combat = options?.Combat ?? false;
             record.BasePitch = options?.Pitch ?? 1;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
@@ -229,6 +235,7 @@ namespace InkboundAccess.Audio
             if (record.SonarPulse) ClearPosition(record);
             record.Position = position;
             record.Sonar = options?.Sonar ?? SonarMix.None;
+            record.Combat = options?.Combat ?? false;
             record.BasePitch = options?.Pitch ?? 1;
             record.ListenerPosition = options?.Listener;
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
@@ -241,13 +248,24 @@ namespace InkboundAccess.Audio
         public void UpdateVoicePosition(string voiceId, Vector3 position)
         {
             ThrowIfDisposed();
-            if (_voices.TryGetValue(voiceId, out var record) && !record.SonarPulse) record.Position = position;
+            if (_voices.TryGetValue(voiceId, out var record) && record.Position.HasValue) record.Position = position;
         }
+
+        internal bool IsVoicePositioned(string voiceId) =>
+            _voices.TryGetValue(voiceId, out var record) && record.Position.HasValue;
 
         public bool IsVoicePlaying(string voiceId)
         {
             ThrowIfDisposed();
             return _voices.TryGetValue(voiceId, out var record) && record.Sound.IsPlaying;
+        }
+
+        internal void SetVoiceVolume(string voiceId, float volume)
+        {
+            ThrowIfDisposed();
+            if (!_voices.TryGetValue(voiceId, out var record) || !record.Position.HasValue) return;
+            record.Volume = volume;
+            ApplyVolume(record);
         }
 
         public void StopVoice(string voiceId)
@@ -382,7 +400,7 @@ namespace InkboundAccess.Audio
             {
                 if (!record.Position.HasValue) continue;
                 if (!record.Sound.IsPlaying) ClearPosition(record);
-                else if (!record.SonarPulse && !ApplyPosition(record))
+                else if (!ApplyPosition(record))
                 {
                     record.Sound.Stop();
                     ClearPosition(record);

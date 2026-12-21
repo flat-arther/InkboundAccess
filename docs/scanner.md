@@ -3,9 +3,9 @@
 During combat, the scanner and navigation cursor only report objects whose world positions are
 inside or on the current combat fence. Exploration objects become available again when combat ends.
 
-Scanner distances, compass directions, nearest-first ordering and "here" checks use the character
+Scanner distances, compass directions, nearest-first ordering and "here" checks use the navigation cursor
 as their origin by default, independently of camera follow. Ctrl+M > Settings > Navigation > Use cursor for scanner
-distance switches the origin to the navigation cursor. Zone boundary destinations use the selected
+distance switches the origin to the character when disabled. Zone boundary destinations use the selected
 origin too. K reads the cursor's distance/direction from the character, or from the current
 casting point while aiming when Ctrl+M > Settings > Navigation > Use casting point for cursor distance is enabled
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
@@ -129,10 +129,10 @@ The existing scanner category keys, Home and X are unchanged. The Run details bu
 includes the current room number.
 
 Selecting a supported object plays one [sonar beacon](sonar.md) by default. Semicolon
-replays it and Shift+semicolon starts or stops repeating it. Changing targets ends tracking
+plays the tracking sound once even when loops are off. Shift+semicolon starts or stops tracking. Changing targets ends tracking
 of the old selection. Automatic tracking on focus is optional per category. Ctrl+Shift+. toggles
-enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M loot and objects, Ctrl+Shift+N characters, Ctrl+Shift+V exits and
-Ctrl+Shift+B quest interactions. Each shortcut affects only the current gameplay profile.
+enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M all items and services reviewed with M, Ctrl+Shift+N characters, Ctrl+Shift+V exits and
+Ctrl+Shift+C quest interactions. Each shortcut affects only the current gameplay profile.
 Ctrl+M > Settings > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
 profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
@@ -187,7 +187,7 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Shift+Page Down / Shift+Page Up | `ScannerNextSubcategory` / `ScannerPreviousSubcategory` | Browse subcategories |
 | Comma / Shift+Comma | `ScannerReviewNextPlayers` / `ScannerReviewPreviousPlayers` | Review allies: you, other players and allied totems |
 | Period / Shift+Period | `ScannerReviewNextEnemies` / `ScannerReviewPreviousEnemies` | Review enemies |
-| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review NPC characters |
+| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review valid targets while aiming, NPC characters otherwise |
 | M / Shift+M | `ScannerReviewNextItems` / `ScannerReviewPreviousItems` | Review items and services |
 | V / Shift+V | `ScannerReviewNextTravel` / `ScannerReviewPreviousTravel` | Review portals and route choices |
 | B / Shift+B | `ScannerReviewNextCombat` / `ScannerReviewPreviousCombat` | Review combat areas, hazards, blight, auras and telegraph zones |
@@ -229,9 +229,9 @@ uses the same edge distance. The cursor, Home and walking still target an object
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-With Ctrl+M > Settings > Navigation > Relative coordinates at its Grid aiming only default, scanner positions use
-signed X, Y coordinates such as “-4, 5.3” while grid aiming, matching the cursor. Always also uses
-coordinates outside grid aiming. Coordinates are in meters, with up to one decimal place and zero
+With Ctrl+M > Settings > Navigation > Relative coordinates at its Always default, scanner positions use
+signed X, Y coordinates such as “-4, 5.3” both in and outside grid aiming. Grid aiming only
+limits coordinates to grid aiming. Coordinates are in meters, with up to one decimal place and zero
 spoken for either axis as needed (for example, “0, 5”). If both axes round to zero, the position
 reads “here”. Shorten directions is enabled by default. Turn it off to hear full compass names in
 distance and direction readouts.

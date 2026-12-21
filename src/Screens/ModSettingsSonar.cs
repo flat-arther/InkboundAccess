@@ -55,7 +55,11 @@ namespace InkboundAccess.Screens
             var entries = new List<ConfigEntryBase>(profile.Numbers.Values);
             foreach (var pair in profile.Numbers)
                 AddSonarNumber(parent, pair.Value, () => profile.Number(pair.Key), profile.Id != SonarProfile.Global,
-                    pair.Key == "Volume" ? (Action)(() => Preview("LootVault", profile.Number("Volume"))) : null);
+                    pair.Key.EndsWith("Volume") ? (Action)(() => {
+                        float level = profile.Number("Volume");
+                        if (pair.Key != "Volume") level *= profile.Number(pair.Key);
+                        Preview(pair.Key == "TrackingVolume" ? "ObjectTracking" : "LootVault", level);
+                    }) : null);
             foreach (var category in profile.Categories)
             {
                 var group = new TreeItem("modsettings:sonar:" + profile.Id + ":" + category.Name)
@@ -70,7 +74,8 @@ namespace InkboundAccess.Screens
                 AddSonarNumber(group, category.Volume, () => category.EffectiveVolume, true,
                     category.Type.Cue == null ? null : (Action)(() => Preview(category.Type.Cue, category.EffectiveVolume)));
                 AddSonarNumber(group, category.Range, () => category.EffectiveRange, true);
-                var settings = new ConfigEntryBase[] { category.Focus, category.Loop, category.AutoTrack, category.Volume, category.Range };
+                var settings = new List<ConfigEntryBase> { category.Focus, category.Loop, category.AutoTrack, category.Volume, category.Range };
+                if (category.ItemLoop != null) settings.Add(category.ItemLoop);
                 entries.AddRange(settings);
                 AddReset(group, () => ResetEntries(settings));
                 parent.Add(group);
@@ -100,12 +105,12 @@ namespace InkboundAccess.Screens
         private static void AddSonarNumber(Container parent, ConfigEntry<float> entry, Func<float> effective, bool inherit, Action preview = null)
         {
             string key = entry.Definition.Key;
-            bool volume = key == "Volume", seconds = key.EndsWith("Interval");
+            bool volume = key.EndsWith("Volume"), seconds = key.EndsWith("Interval");
             bool loopSpeed = key == "LoopInterval";
             double scale = volume ? 100 : 1;
             var range = (AcceptableValueRange<float>)entry.Description.AcceptableValues;
             var slider = parent.Add(new Slider(Id(entry)) { Label = key == "Volume" ? L("key." + key) : SL("key." + key),
-                Description = key == "TrackingResponseDistance" ? SL("help." + key) : inherit ? SL("help.override") : default,
+                Description = key == "TrackingResponseDistance" || key == "TrackingVolume" || key == "TrackedLoopVolume" ? SL("help." + key) : inherit ? SL("help.override") : default,
                 Min = volume ? 0 : seconds ? .1 : 1, Max = range.MaxValue * scale,
                 Step = volume ? 1 : loopSpeed ? .01 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
                 ValueGetter = () => effective() * scale,

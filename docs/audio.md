@@ -3,6 +3,7 @@
 `Plugin.Audio` owns an `AudioManager`, updated by `Ticker` and disposed at game exit. Its catalog is
 `AudioSounds.All`: each definition has an ID, tag, file, localized name/description keys and optional dB gain.
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
+The mod master volume starts at 100% and does not change game audio or screen reader volume.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
 It contains 46 definitions and 46 distinct WAV files: four wall tones, fourteen hazard cues,
 two cursor object-boundary cues, three binding-range cues, twenty object/sonar cues including General/tracking.wav,
@@ -46,13 +47,13 @@ distance reduces volume. Defaults are 12 meters for full pan and a one octave pi
 `SetTagVolume`, `SetTagEnabled`, `StopTag`, `PauseTag` and `MasterVolume` control groups or the entire mixer.
 The manager runs on the game thread; call it from mod features there.
 
-All cues use equal-power pan curve: for pan `p` in `[-1, 1]`, left gain is
+Ordinary cues use equal-power panning. For pan `p` in `[-1, 1]`, left gain is
 `cos((p + 1) * pi / 4)` and right gain is `sin((p + 1) * pi / 4)`. Center therefore
 uses approximately 0.707 per ear; fully sideways uses 1 in that ear and 0 in the other.
 The bridge preserves source channels and implements this through miniaudio's balance stage
 plus a common volume gain. Caller volume and pan remain independent and round-trip unchanged.
 Wall and outside hazard tones use the same shared curve without extra north/south compensation.
-The same curve applies to sonar after its bearing calculation.
+Object sonar uses the headphone processing below.
 
 `PlayVoiceAt(voiceId, cueId, position, volume, options)` owns an independent emitter keyed by a
 stable caller ID. It reuses cached cue bytes and its own decoded sound, so same-cue sources can
@@ -60,12 +61,17 @@ coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice`
 and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
 voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
 `IsVoicePlaying` and `StopVoice` let features serialize independent emitters using actual playback
-completion. `PlaybackOptions.Sonar` selects background or focus/tracking mixing. Both snapshot
-bearing, gain and rear filtering at the start of
-the pulse. It uses the recording's original pitch. The native bridge routes rear pulses through a
-3 kHz high-shelf node (slope 1) at the engine sample rate. Each voice owns its own filter.
-The bridge restores the direct route and drops filter history between pulses. The node is
-also released when a filtered voice is destroyed. Other playback keeps its normal pitch controls.
+completion. `PlaybackOptions.Sonar` selects background or focus/tracking mixing, and
+`PlaybackOptions.Combat` selects the shorter combat reference distances. Active pulses
+follow changes to the listener and source without restarting. Unchanged offsets skip mixer writes.
+
+The native bridge attaches a dedicated node from `src/Audio/Native/Sonar.h` for each playing
+sonar voice. The node mixes the front pair to mono, applies a shared rear shelf, then
+places the signal in stereo with power-normalized gains, a fractional delay and far-ear
+treble reduction. Mono output keeps the rear filter. Only the packed pan and rear cut
+cross from the worker to the render callback. The callback interpolates level and delay
+over each buffer and owns the filter and delay history. Clearing a voice restores the
+direct audio route and frees the node. Other playback keeps its normal pitch controls.
 [Object sonar](sonar.md) pools independent voices per entity so tails can finish and releases
 them on suspension, disappearance and world changes.
 
@@ -101,8 +107,9 @@ cl /nologo /O2 /MT /TC /W3 tests/Audio/Panning.c /Fosrc/Audio/Native/obj/Panning
 Run `script/build-miniaudio.ps1` first to create the object directory and rebuild the shipped DLL,
 then deploy with `deploy.ps1`. The renderer includes the production bridge and checks actual
 stereo output at five pan positions, two volumes and both property-setting orders, using mono and
-unequal stereo sources. It also checks 375 Hz and 12 kHz output at two rear filter strengths
-and after returning to unfiltered playback. It uses an engine without an output device, so it cannot produce audible sound.
+unequal stereo sources. Sonar checks cover 375 Hz and 12 kHz at two rear filter strengths,
+the left and right level difference, impulse delay, 6 kHz head shadow, changing sides
+during playback and returning to ordinary panning. It uses an engine without an output device, so it cannot produce audible sound.
 
 An in-game startup check is also required after changing interop: launch Inkbound through Steam,
 confirm `[audio] miniaudio initialized` and absence of audio errors in BepInEx/LogOutput.log,

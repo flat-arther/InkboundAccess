@@ -57,7 +57,7 @@ namespace InkboundAccess.Exploration
             internal string Category;
         }
 
-        private const double Grace = 1.5, Separation = .04;
+        private const double Grace = 1.5, Separation = .08;
         private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
         private readonly List<int> _fired = new List<int>(), _removed = new List<int>();
         private double _lastUpdate;

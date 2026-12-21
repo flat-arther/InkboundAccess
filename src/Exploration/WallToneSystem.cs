@@ -37,11 +37,11 @@ namespace InkboundAccess.Exploration
             _enabled = config.Bind("Wall tones", "Enabled", true, "Sound movement clearance at the character, or boundaries at the navigation cursor.");
             _range = config.Bind("Wall tones", "Range", 6.072f,
                 new ConfigDescription("Detection range in meters.", new AcceptableValueRange<float>(.1f, 12.192f)));
-            _volume = config.Bind("Wall tones", "Volume", .6f,
+            _volume = config.Bind("Wall tones", "Volume", .4f,
                 new ConfigDescription("Wall tone volume.", new AcceptableValueRange<float>(0, 1)));
             ModInput.RegisterGameAction(new InputBinding
             {
-                Id = "WallTonesToggle", Key = Key.F1, Ctrl = true, Description = "walltones.action.toggle",
+                Id = "WallTonesToggle", Key = Key.X, Ctrl = true, Shift = true, Description = "walltones.action.toggle",
                 When = e => WorldModel.Available,
                 Action = e =>
                 {

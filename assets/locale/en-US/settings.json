@@ -369,7 +369,7 @@
   "sonar.key.TrackingNearInterval": "Fastest tracking interval",
   "sonar.key.TrackingFarInterval": "Slowest tracking interval",
   "sonar.tracking_name": "Object tracking",
-  "sonar.tracking_desc": "Repeats over a tracked object when its category also loops. Pulses become more frequent as you approach.",
+  "sonar.tracking_desc": "Repeats over every tracked object. Pulses become more frequent as you approach.",
   "modsettings.option.CardinalDirections.Off": "Read straight-line distance and compass direction.",
   "modsettings.option.CardinalDirections.GridAimingOnly": "Read relative X, Y coordinates while aiming with the grid cursor.",
   "modsettings.option.CardinalDirections.Always": "Read relative X, Y coordinates for all relative positions. The polar aiming cursor uses distance and angle.",

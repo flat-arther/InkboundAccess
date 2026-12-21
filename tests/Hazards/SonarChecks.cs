@@ -69,7 +69,7 @@ static class SonarChecks
             double now = tick * .001;
             foreach (int id in fresh.Update(arrivals, now))
             {
-                Check(now - last >= .039 - 1e-8, "40 ms same-kind scheduling within tick resolution");
+                Check(now - last >= .079 - 1e-8, "80 ms same-kind scheduling within tick resolution");
                 last = now;
                 heard.Add(id);
             }

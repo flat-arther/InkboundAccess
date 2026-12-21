@@ -111,7 +111,7 @@ namespace InkboundAccess.Exploration
                 "Automatically follow the cursor while aiming, then restore the previous camera follow mode. Shift+C overrides this for the current aim.");
             _useCastingOriginForCursorDistance = config.Bind("Navigation", "UseCastingOriginForCursorDistance", true,
                 "Measure cursor distance and direction from the current casting point while aiming, including a casting totem. When off, measure from the character.");
-            _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", false,
+            _useCursorOriginForScannerDistance = config.Bind("Navigation", "UseCursorOriginForScannerDistance", true,
                 "Measure scanner distance, direction, nearest-first ordering and zone coverage from the navigation cursor. When off, use the character.");
             _followScanner = config.Bind("Navigation", "FollowScanner", false,
                 "Move the cursor to scanner selections. While aiming, attach aim to selected units.");

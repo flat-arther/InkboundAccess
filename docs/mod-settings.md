@@ -38,10 +38,10 @@ commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Righ
 and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
-Fresh-install and Reset settings defaults include the saved audio tuning: master volume 100%,
-wall tones at 60% with a 6.072 m range, and hazard audio at full overall, transition and
-inside guidance volume with 50% outside guidance volume,
-a 40% inside bed, 15 m range and 0.2 s near pulses. Sonar defaults are described in [Object sonar](sonar.md).
+Fresh installs and resets use 100% master volume and 40% wall tones with a 6.072 m range.
+Overall hazard volume starts at 100%. Relative to that level, transitions use 75%, inside
+guidance 100%, outside guidance 35% and the inside bed 35%. Hazard range is 15 m
+and near pulses are 0.2 s apart. Sonar defaults are described in [Object sonar](sonar.md).
 
 Dropdown choices keep short labels. Each mode's tooltip explains its behavior while browsing
 the open dropdown, including hazard guidance, direction formats, sonar profiles and overrides,
@@ -83,16 +83,16 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts
   measure from the current casting point (including the Shardglobe) while aiming; disabling it
-  measures from the character. Use cursor for scanner distance is off by default: scanner distances,
-  directions, nearest-first ordering, "here" checks and zone boundary destinations use the character.
-  Enabling it uses the navigation cursor instead, independently of the cursor-distance setting.
+  measures from the character. Use cursor for scanner distance is on by default. Scanner distances,
+  directions, nearest-first ordering, "here" checks and zone boundary destinations use the cursor.
+  Disabling it uses the character instead, independently of the cursor-distance setting.
   Navigation cursor follows scanner is off by default. Enabling it places the navigation cursor
   on each scanner selection, including category/subcategory browsing and quick review, as with Home.
   While aiming, selected units receive the same aim tracking as Home; the character does not move.
-  Relative coordinates defaults to Grid aiming only. While aiming with the grid cursor, the
+  Relative coordinates defaults to Always. The
   cursor, scanner targets, hazard step guidance, movement anchors and location pings read signed
   X, Y coordinates in meters. East and north are positive. For example, 3 meters west and 2
-  meters north reads “-3, 2”. Always also uses coordinates outside grid aiming. Off uses
+  meters north reads “-3, 2”. Grid aiming only limits coordinates to grid aiming. Off uses
   straight-line distance and compass direction. Shorten directions is on by default and uses
   abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
   The polar aiming cursor uses distance and angle with the chosen direction labels.
@@ -125,7 +125,8 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
 - Speech: Automatic or an available Prism output; its tooltip identifies the actual current output.
   Speak while the game is not focused is enabled by default. Turning it off suppresses new speech
   while the game is unfocused, without replaying it on return. Only the active backend's supported
-  controls appear. SAPI exposes volume, speed and voice. Screen readers
+  controls appear. SAPI and OneCore default to full volume and Microsoft David if available,
+  otherwise the current system voice. Speed defaults to 70% for SAPI and 50% for OneCore. Screen readers
   keep their own voice settings. Selection applies immediately; there is no retry or test button.
 
 ## Speech detection

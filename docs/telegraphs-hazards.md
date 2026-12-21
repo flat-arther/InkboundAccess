@@ -75,7 +75,7 @@ timing, eligible targets and positive conditional damage estimate with a centere
 Changed announcements are compared by stable source/ability within stage/player/arena/turn.
 Unchanged polling and cursor movement stay silent. Cancellation/source removal silently retires
 the warning; a returning intent or a new turn can announce again. Menus, cinematics and pending
-cursor previews hold delivery. Ctrl+F2 and the existing hazard volume/tag settings govern the cue;
+cursor previews hold delivery. Ctrl+Shift+B and the existing hazard volume/tag settings govern the cue;
 speech remains available when hazard audio is disabled. No directional escape tones are generated
 for team-wide effects.
 

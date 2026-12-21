@@ -12,7 +12,7 @@ namespace InkboundAccess.Exploration
 
         internal static void Initialize(ConfigFile config)
         {
-            _cardinalDirections = config.Bind("Navigation", "CardinalDirections", CardinalDirectionsMode.GridAimingOnly,
+            _cardinalDirections = config.Bind("Navigation", "CardinalDirections", CardinalDirectionsMode.Always,
                 "Use relative X, Y coordinates for position readouts only while grid aiming, always, or never.");
             _shortenDirections = config.Bind("Navigation", "ShortenDirections", true,
                 "Use compass abbreviations such as N and SW in navigation readouts.");

@@ -18,7 +18,7 @@ namespace InkboundAccess.Exploration
             {
                 float value = Numbers[key].Value;
                 if (value < 0) value = Id == SonarProfile.Global ? (float)Numbers[key].DefaultValue : Profiles[0].Number(key);
-                return key == "Volume" ? Math.Max(0, value) : Math.Max(key.EndsWith("Interval") ? .1f : 1, value);
+                return key.EndsWith("Volume") ? Math.Max(0, value) : Math.Max(key.EndsWith("Interval") ? .1f : 1, value);
             }
         }
 
@@ -28,6 +28,10 @@ namespace InkboundAccess.Exploration
             internal string Name => Type.Name;
             internal Profile Profile;
             internal ConfigEntry<SonarSwitch> Focus, Loop, AutoTrack;
+            // A quest marker or chest tag can put only part of this category under M.
+            internal ConfigEntry<SonarSwitch> ItemLoop;
+            internal bool LoopsFor(ScanItem item) => ItemLoop != null && ItemLoop.Value != SonarSwitch.Inherit && item.In("items")
+                ? ItemLoop.Value == SonarSwitch.On : LoopEnabled;
             internal ConfigEntry<float> Volume, Range;
             private Category Global => Profiles[0].Categories.Find(c => c.Name == Name);
             private bool Enabled(ConfigEntry<SonarSwitch> entry, Func<Category, ConfigEntry<SonarSwitch>> select)
@@ -55,6 +59,7 @@ namespace InkboundAccess.Exploration
         internal sealed class Definition
         {
             internal readonly string Name, Cue;
+            internal bool ItemsOnly => Name == "Loot" || Name == "Healing" || Name == "Services" || Name == "CombatPickups";
             internal Definition(string name, string cue)
             {
                 Name = name; Cue = cue;
@@ -86,6 +91,27 @@ namespace InkboundAccess.Exploration
             return category.LoopEnabled;
         }
 
+        internal static bool ToggleItemLoops(SonarProfile profile, bool audibleItem)
+        {
+            var categories = Profiles[(int)profile].Categories;
+            bool enable = !audibleItem && !categories.Exists(c => c.Type.ItemsOnly && c.LoopEnabled);
+            var value = enable ? SonarSwitch.On : SonarSwitch.Off;
+            var config = categories[0].Loop.ConfigFile;
+            bool save = config.SaveOnConfigSet;
+            config.SaveOnConfigSet = false;
+            try
+            {
+                foreach (var category in categories)
+                {
+                    if (category.Type.ItemsOnly) category.Loop.Value = value;
+                    else if (category.ItemLoop != null)
+                        category.ItemLoop.Value = category.LoopEnabled == enable ? SonarSwitch.Inherit : value;
+                }
+            }
+            finally { config.SaveOnConfigSet = save; if (save) config.Save(); }
+            return enable;
+        }
+
         internal static void Initialize(ConfigFile config)
         {
             bool save = config.SaveOnConfigSet;
@@ -101,7 +127,7 @@ namespace InkboundAccess.Exploration
                     string target = "Object sonar profile " + id;
                     void Number(string key, float value, float min, float max) => profile.Numbers.Add(key,
                         Bind(config, target, key, DefaultNumber(id, key, value), new AcceptableValueRange<float>(id == SonarProfile.Global ? min : -1, max)));
-                    Number("Volume", .6f, 0, 1); Number("LoopRange", 25, 1, 90);
+                    Number("Volume", .8f, 0, 1); Number("LoopRange", 25, 1, 90);
                     if (id == SonarProfile.Global)
                     {
                         Number("LoopInterval", .59f, .1f, 5);
@@ -111,6 +137,8 @@ namespace InkboundAccess.Exploration
                     else config.Remove(config.Bind(target, "LoopInterval", "").Definition);
                     Number("TrackingNearInterval", .2f, .1f, 3); Number("TrackingFarInterval", 1.6f, .1f, 5);
                     Number("TrackingResponseDistance", 40, 1, 100);
+                    Number("TrackingVolume", .5f, 0, 1);
+                    Number("TrackedLoopVolume", .5f, 0, 1);
                     var loot = TakeLegacy(config, id, "Rewards", "LootChest");
                     var pickups = TakeLegacy(config, id, "Pickups", "LootGeneric");
                     foreach (var pair in pickups)
@@ -150,6 +178,12 @@ namespace InkboundAccess.Exploration
                             if (global) mutedGlobal.Add(type.Name);
                             category.Focus.Value = category.Loop.Value = category.AutoTrack.Value = SonarSwitch.Off;
                         }
+                        if (!global && !type.ItemsOnly)
+                        {
+                            category.ItemLoop = Bind(config, categorySection, "ItemLoop",
+                                id == SonarProfile.Run && type.Name == "Allies" ? SonarSwitch.On : SonarSwitch.Inherit);
+                            category.Loop.SettingChanged += (s, e) => category.ItemLoop.Value = SonarSwitch.Inherit;
+                        }
                         profile.Categories.Add(category);
                     }
                 }
@@ -158,7 +192,7 @@ namespace InkboundAccess.Exploration
                     if (entry is ConfigEntry<float> number) number.SettingChanged += (s, e) => SonarSystem.SettingsChanged();
                     else if (entry is ConfigEntry<SonarSwitch> toggle)
                     {
-                        if (toggle.Definition.Key == "Loop") toggle.SettingChanged += (s, e) => SonarSystem.LoopsChanged();
+                        if (toggle.Definition.Key == "Loop" || toggle.Definition.Key == "ItemLoop") toggle.SettingChanged += (s, e) => SonarSystem.LoopsChanged();
                         else toggle.SettingChanged += (s, e) => SonarSystem.SettingsChanged();
                     }
                 }
@@ -203,13 +237,14 @@ namespace InkboundAccess.Exploration
         }
 
         private static SonarSwitch DefaultLoop(SonarProfile profile, string name) =>
-            profile == SonarProfile.Run && name == "Allies" ? SonarSwitch.Inherit :
+            profile == SonarProfile.Run && (name == "Allies" || name == "Characters") ? SonarSwitch.Off :
             profile == SonarProfile.Run || profile == SonarProfile.Atheneum && name == "QuestObjectives"
                 ? SonarSwitch.On : SonarSwitch.Off;
 
         private static float DefaultNumber(SonarProfile profile, string key, float global)
         {
             if (profile == SonarProfile.Global) return global;
+            if (key == "Volume" && (profile == SonarProfile.Atheneum || profile == SonarProfile.Combat)) return .5f;
             if (profile == SonarProfile.Combat && key == "TrackingNearInterval") return .25f;
             if (profile == SonarProfile.Combat && key == "TrackingResponseDistance") return 20;
             return -1;

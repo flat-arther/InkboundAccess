@@ -199,12 +199,12 @@ it remains available. Turn starts and enemy phases are Events entries; forecasts
 See [turns](turns.md) for state, synchronization and announcement behavior.
 
 See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-tones.md) and
-[hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
-audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
+[hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+Shift+B toggles hazard
+audio (`HazardAudioToggle`); Ctrl+Shift+X toggles wall tones (`WallTonesToggle`).
 The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
 Configure sonar profiles and independent focus, loop and tracking preferences through Ctrl+M > Settings.
-Semicolon replays the selected beacon and Shift+semicolon toggles tracking. Automatic tracking is off by default.
-Ctrl+Shift+. toggles enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M loot and objects, Ctrl+Shift+N characters, Ctrl+Shift+V exits and Ctrl+Shift+B quest interactions in the active profile.
+Semicolon plays the tracking sound once at the selected object and Shift+semicolon toggles tracking. Automatic tracking is off by default.
+Ctrl+Shift+. toggles enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M all items and services reviewed with M, Ctrl+Shift+N characters, Ctrl+Shift+V exits and Ctrl+Shift+C quest interactions in the active profile.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing

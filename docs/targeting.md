@@ -90,8 +90,8 @@ shield.
 K and automatic cursor distance/direction readouts use the current casting point by default,
 including the Shardglobe. Ctrl+M > Settings > Navigation > Use casting point for cursor distance switches these
 measurements to the character when turned off. Polar controls and native cast validation still
-use the actual casting point. Scanner distances and directions use the character by default;
-Navigation > Use cursor for scanner distance switches them to the cursor.
+use the actual casting point. Scanner distances and directions use the cursor by default. Turning off
+Navigation > Use cursor for scanner distance switches them to the character.
 
 Tap or hold arrows to step the combat cursor in grid or polar mode. Shift+P toggles the mode.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows

@@ -208,13 +208,13 @@ static class Program
             listener = new Vector3(0, 0, 0);
             Check(manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(3, 0, -4), 1, pulse), "Rear pulse starts");
             var voice = VoiceSound(manager, "pulse");
-            Near(voice.Pan, .6f); Near(voice.Pitch, 1); Near(voice.Volume, .5f * 10 / 15);
+            Near(voice.Pan, .6f); Near(voice.Pitch, 1); Near(voice.Volume, .5f * 8 / 13);
             listener = new Vector3(4, 0, -4);
             manager.UpdateVoicePosition("pulse", new Vector3(-10, 0, 10)); manager.Tick();
-            Near(voice.Pan, .6f); Near(voice.Volume, .5f * 10 / 15);
+            Near(voice.Pan, -1 / MathF.Sqrt(2)); Near(voice.Volume, .5f * 8 / (8 + 14 * MathF.Sqrt(2)));
             Check(voice.IsPlaying, "Listener movement preserves a pulse in progress");
-            foreach (var sample in new[] { (3, -4, -1f, 10f / 11), (4, -4, 0f, 1f),
-                (4, 6, 0f, .5f), (104, -4, 1f, .2f), (4, -14, 0f, .5f) })
+            foreach (var sample in new[] { (3, -4, -1f / 1.5f, 8f / 9), (4, -4, 0f, 1f),
+                (4, 4, 0f, .5f), (104, -4, 1f, .15f), (4, -12, 0f, .5f) })
             {
                 manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(sample.Item1, 0, sample.Item2), 1, pulse);
                 Near(voice.Pan, sample.Item3); Near(voice.Pitch, 1); Near(voice.Volume, .5f * sample.Item4);
@@ -224,11 +224,21 @@ static class Program
             foreach (float x in new[] { -100f, -8f, -2f, -1f, -.5f, -.005f, 0, .005f, .5f, 1, 2, 8, 100 })
             {
                 manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(x, 0, 0), 1, pulse);
-                Near(voice.Pan, Math.Abs(x) <= .01f ? 0 : Math.Sign(x));
-                Near(voice.Volume, .5f * Math.Max(.15f, 8 / (8 + Math.Abs(x))));
+                Near(voice.Pan, Math.Abs(x) <= .01f ? 0 : Math.Clamp(x / 1.5f, -1, 1));
+                Near(voice.Volume, .5f * Math.Max(.1f, 6 / (6 + Math.Abs(x))));
             }
             manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(3, 0, -4), 1, pulse);
             Near(voice.Pan, .6f);
+            pulse.Combat = true;
+            manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(4, 0, 0), 1, pulse);
+            Near(voice.Volume, .25f);
+            pulse.Sonar = SonarMix.FocusOrTracking;
+            manager.PlayVoiceAt("pulse", "ObjectEnter", new Vector3(6, 0, 0), 1, pulse);
+            Near(voice.Volume, .25f);
+            listener = new Vector3(6, 0, 0);
+            manager.Tick();
+            Near(voice.Pan, 0); Near(voice.Volume, .5f);
+            listener = new Vector3(0, 0, 0);
             manager.StopVoice("pulse");
             Check(!manager.IsVoicePlaying("pulse") && !manager.IsVoicePlaying("missing"), "Stopped and missing voices do not block groups");
             manager.StopVoice("missing");

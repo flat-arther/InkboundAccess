@@ -18,12 +18,15 @@ namespace InkboundAccess.Exploration
         {
             internal ScanItem Item;
             internal string Cue;
+            internal int? PassageId;
+            internal int OwnerId => PassageId ?? Item.Id;
             internal SonarSettings.Category Category;
         }
         private static readonly SonarField Field = new SonarField();
         private static readonly SonarTrackingClock TrackingClock = new SonarTrackingClock();
         private static readonly Dictionary<int, Source> Sources = new Dictionary<int, Source>();
-        private static readonly Dictionary<string, int> Voices = new Dictionary<string, int>();
+        private static readonly Dictionary<string, (int Id, int Owner, float Volume)> Voices
+            = new Dictionary<string, (int, int, float)>();
         private static readonly List<string> Removed = new List<string>();
         private static readonly List<SonarField.Candidate> Candidates = new List<SonarField.Candidate>();
         private static float _nextScan, _retryAt;
@@ -102,8 +105,7 @@ namespace InkboundAccess.Exploration
             {
                 case "FindNpc":
                     var characters = SonarSettings.Find("Characters", SonarProfile.Run);
-                    // Tracking has its own sound only over a category that also loops.
-                    bool tracking = characters.LoopEnabled;
+                    bool tracking = characters.LoopEnabled || characters.AutoTrackEnabled || characters.FocusEnabled;
                     if (tracking) rows.AddRange(TutorialRow.Text(Loc.T("tutorial.sonar.explore", TutorialText.Arguments())));
                     Sound("Character", "Characters", SonarProfile.Run);
                     if (tracking) Sound("Tracking", "Characters", SonarProfile.Run, "ObjectTracking");
@@ -152,19 +154,12 @@ namespace InkboundAccess.Exploration
                 if (_trackedId.HasValue && Scanner.SelectedId != _trackedId) StopTracking();
                 if (_trackingSuspended) { TrackingClock.Pause(Time.unscaledTime); _trackingSuspended = false; }
                 var profile = SonarSettings.Profiles[(int)CurrentProfile];
+                UpdateVoicePositions();
                 foreach (int id in Field.Update(Candidates, Time.unscaledTime))
                     if (Sources.TryGetValue(id, out var source)) Play(source);
                 if (_trackedId.HasValue && Sources.TryGetValue(_trackedId.Value, out var tracked))
                 {
-                    // Refresh the tracked entity's authoritative position every frame, independently
-                    // of the bounded collection scan. Never retain a viewer/component reference.
-                    if (!tracked.Item.IsZone)
-                    {
-                        var handle = new EntityHandle(tracked.Item.Id);
-                        var world = NavigationCursor.World;
-                        if (!world.GetWorldBoardDBRo().GetHasEntity(handle)) { StopTracking(); return; }
-                        tracked.Item.Position = world.GetWorldBoardDBRo().GetEntityPosition(handle).FixVec2ToVector3();
-                    }
+                    if (!RefreshPosition(tracked.Item)) { StopTracking(); return; }
                     double distance = tracked.Item.DistanceTo(ListenerPosition());
                     if (distance > SonarSettings.TrackingRange || tracked.Cue == null)
                         TrackingClock.Pause(Time.unscaledTime);
@@ -178,9 +173,39 @@ namespace InkboundAccess.Exploration
             }
         }
 
+        private static bool RefreshPosition(ScanItem item)
+        {
+            if (item.IsZone || item.Id < 0) return true;
+            var handle = new EntityHandle(item.Id);
+            var board = NavigationCursor.World.GetWorldBoardDBRo();
+            if (!board.GetHasEntity(handle)) return false;
+            item.Position = board.GetEntityPosition(handle).FixVec2ToVector3();
+            return true;
+        }
+
+        private static void UpdateVoicePositions()
+        {
+            if (Voices.Count == 0) return;
+            var listener = ListenerPosition();
+            foreach (var voice in Voices)
+            {
+                if (!Plugin.Audio.IsVoicePositioned(voice.Key) || !Sources.TryGetValue(voice.Value.Id, out var source)) continue;
+                if (RefreshPosition(source.Item))
+                    Plugin.Audio.UpdateVoicePosition(voice.Key, source.Item.NearestPoint(listener));
+                else Plugin.Audio.StopVoice(voice.Key);
+            }
+        }
+
         private static double TrackingPeriod(SonarSettings.Profile profile, double distance) => SonarTrackingClock.Period(distance,
             profile.Number("TrackingNearInterval"), profile.Number("TrackingFarInterval"),
             profile.Number("TrackingResponseDistance"));
+
+        internal static bool ToggleItemLoops(SonarProfile profile)
+        {
+            bool audible = Candidates.Exists(candidate => Sources.TryGetValue(candidate.Id, out var source)
+                && source.Category.Profile.Id == profile && source.Item.In("items") && source.Category.LoopsFor(source.Item));
+            return SonarSettings.ToggleItemLoops(profile, audible);
+        }
 
         private static void Refresh()
         {
@@ -208,7 +233,7 @@ namespace InkboundAccess.Exploration
                     void AddEnd(int id, ZoneBoundary.Point? point)
                     {
                         if (!point.HasValue) { Field.Remove(id); return; }
-                        var endpoint = new Source { Item = PassagePoint(id, point.Value), Cue = cue, Category = category };
+                        var endpoint = new Source { PassageId = item.Id, Item = PassagePoint(id, point.Value), Cue = cue, Category = category };
                         Sources[id] = endpoint;
                         Schedule(endpoint, group);
                     }
@@ -219,7 +244,7 @@ namespace InkboundAccess.Exploration
             void Schedule(Source source, string group)
             {
                 var item = source.Item;
-                if (!source.Category.LoopEnabled) { Field.Remove(item.Id); return; }
+                if (!source.Category.LoopsFor(source.Item)) { Field.Remove(item.Id); return; }
                 if (source.Cue == null || item.DistanceTo(origin) > source.Category.EffectiveRange) return;
                 Candidates.Add(new SonarField.Candidate { Id = item.Id, Category = group, Interval = interval });
             }
@@ -238,9 +263,9 @@ namespace InkboundAccess.Exploration
         {
             Removed.Clear();
             foreach (var voice in Voices)
-                if (!Sources.TryGetValue(voice.Value, out var source)
+                if (!Sources.TryGetValue(voice.Value.Id, out var source)
                     || (voice.Key.StartsWith("sonar:")
-                        ? !source.Category.LoopEnabled || source.Item.DistanceTo(origin) > source.Category.EffectiveRange
+                        ? !source.Category.LoopsFor(source.Item) || source.Item.DistanceTo(origin) > source.Category.EffectiveRange
                         : source.Item.DistanceTo(origin) > SonarSettings.TrackingRange))
                     Removed.Add(voice.Key);
             foreach (string voice in Removed) { Plugin.Audio.ReleaseVoice(voice); Voices.Remove(voice); }
@@ -248,19 +273,22 @@ namespace InkboundAccess.Exploration
 
         private static bool Play(Source source) => PlayCue(source, source.Cue, "sonar:", SonarMix.Background);
         private static bool PlayTracking(Source source) => PlayCue(source,
-            BeaconCue(source), "sonar-track:");
+            "ObjectTracking", "sonar-track:", level: source.Category.Profile.Number("TrackingVolume"));
 
-        private static string BeaconCue(Source source) => source.Category.LoopEnabled ? "ObjectTracking" : source.Cue;
+        private static string FocusCue(Source source) => source.Category.LoopsFor(source.Item) ? "ObjectTracking" : source.Cue;
 
-        private static bool PlayCue(Source source, string cue, string prefix, SonarMix mix = SonarMix.FocusOrTracking)
+        private static bool PlayCue(Source source, string cue, string prefix, SonarMix mix = SonarMix.FocusOrTracking, float level = 1)
         {
             int id = source.Item.Id;
             string voice = prefix + id;
             int overlap = 0;
             while (Plugin.Audio.IsVoicePlaying(voice)) voice = prefix + id + ":" + ++overlap;
+            float volume = source.Category.EffectiveVolume;
+            if (mix == SonarMix.Background && source.OwnerId == _trackedId)
+                level = source.Category.Profile.Number("TrackedLoopVolume");
             if (!Plugin.Audio.PlayVoiceAt(voice, cue, source.Item.NearestPoint(ListenerPosition()),
-                source.Category.EffectiveVolume, new PlaybackOptions { Sonar = mix })) return false;
-            Voices[voice] = id;
+                volume * level, new PlaybackOptions { Sonar = mix, Combat = source.Category.Profile.Id == SonarProfile.Combat })) return false;
+            Voices[voice] = (id, source.OwnerId, volume);
             PingCount++;
             return true;
         }
@@ -298,7 +326,7 @@ namespace InkboundAccess.Exploration
                 return Loc.T("scanner.no_beacon");
             _nextScan = 0;
             if (toggle) StartTracking(source, Time.unscaledTime);
-            Pulse(source, Time.unscaledTime);
+            Pulse(source, Time.unscaledTime, toggle);
             return toggle ? Loc.T("scanner.tracking_on") : null;
         }
 
@@ -307,6 +335,7 @@ namespace InkboundAccess.Exploration
             if (_trackedId == source.Item.Id) return;
             StopTracking();
             _trackedId = source.Item.Id;
+            SetTrackedLoopLevel(source.Category.Profile.Number("TrackedLoopVolume"));
             TrackingClock.Restart(now);
         }
 
@@ -314,20 +343,29 @@ namespace InkboundAccess.Exploration
         {
             if (source.Category.AutoTrackEnabled) StartTracking(source, now);
             else if (_trackedId.HasValue && _trackedId != source.Item.Id) StopTracking();
-            if (audible && (source.Category.FocusEnabled || _trackedId == source.Item.Id)) Pulse(source, now);
+            if (!audible) return;
+            if (_trackedId == source.Item.Id) Pulse(source, now, true);
+            else if (source.Category.FocusEnabled) PlayCue(source, FocusCue(source), "sonar-focus:");
         }
 
-        private static void Pulse(Source source, double now)
+        private static void Pulse(Source source, double now, bool repeating)
         {
-            if (_trackedId == source.Item.Id)
-            {
-                if (PlayTracking(source)) TrackingClock.Restart(now);
-            }
-            else PlayCue(source, BeaconCue(source), "sonar-focus:");
+            bool played = repeating ? PlayTracking(source) : PlayCue(source, "ObjectTracking", "sonar-focus:");
+            if (played && _trackedId == source.Item.Id) TrackingClock.Restart(now);
+        }
+
+        // Include overlapping tails and both ends of a passage, without restarting any sound.
+        private static void SetTrackedLoopLevel(float level)
+        {
+            if (!_trackedId.HasValue) return;
+            foreach (var voice in Voices)
+                if (voice.Value.Owner == _trackedId && voice.Key.StartsWith("sonar:"))
+                    Plugin.Audio?.SetVoiceVolume(voice.Key, voice.Value.Volume * level);
         }
 
         internal static void StopTracking()
         {
+            SetTrackedLoopLevel(1);
             _trackedId = null;
             Removed.Clear();
             foreach (string voice in Voices.Keys) if (voice.StartsWith("sonar-track:")) Removed.Add(voice);

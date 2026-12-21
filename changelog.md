@@ -10,8 +10,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 - Added Reset to defaults at the end of each settings category and subcategory. You can reset one branch without changing the others.
 - Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.
-- Added semicolon to replay the selected scanner beacon and Shift+semicolon to start or stop tracking. Scanner focus plays one beacon by default. Automatic tracking is optional for each category.
-- Added Ctrl+Shift shortcuts to toggle nearby sounds in the active profile. Use period for enemies, comma for players, M for loot and objects, N for characters, V for exits and B for quest interactions. Each shortcut announces the category, new state and profile.
+- Added semicolon to play the tracking sound once at the selected object and Shift+semicolon to start or stop tracking. Both use the same dedicated sound. Automatic tracking is optional for each category.
+- Added Ctrl+Shift shortcuts to toggle nearby sounds. Use period for enemies, comma for players, M for all loot and interactables browsed with M, N for characters, V for travel, C for quest objectives, B for hazards and X for wall tones.
+- Added separate volume controls for tracking pulses and the tracked object's background loop in each sonar profile.
 
 - Added combat stat gains, Will and Movement changes, binding readiness, critical charges, displacement, pickups and summons to binding previews and Events where applicable. Stat gains name their source when available. Movement descriptions include the exact distance in meters.
 - Added distinct sonar sounds for Vestige drafts, individual Vestiges, Binding rewards, Glyph and Kwilling containers, Potion Supplies, potions, fishing spots, fish and combat pickups.
@@ -33,10 +34,11 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Expanded NPC descriptions to include visible skin tones, facial features, build and gender when the game makes it clear.
 - Changed quest titles in conversations to include the Logbook section story when available.
 - Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings. Combat pickups have separate settings.
-- Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.59 seconds. Objects in the same category stagger their sounds. Tracking still speeds up as you approach.
-- Changed sonar to pan by direction and soften sounds behind you without shifting their pitch. Nearby objects sound louder.
+- Changed nearby sonar loops to use one adjustable interval across profiles, initially 0.59 seconds. The mod aims to leave at least 80 milliseconds between sounds in the same category. Tracking still speeds up as you approach.
+- Changed sonar positioning for headphones so loops and tracking follow moving objects and the listener. Sounds behind you are softer. Rebalanced individual cues and raised the pitch of Potion Supplies.
 - Changed open passages to sound from the center of the entrance in your room. While crossing a bridge, you hear both ends.
-- Adjusted default sonar volume, combat tracking speed, wall tone range and hazard volumes. Existing saved levels stay in place.
+- Changed N and Shift+N to browse valid targets while aiming.
+- Changed scanner defaults to measure from the navigation cursor and use relative coordinates in all areas. Updated sonar, hazard, wall tone and Windows speech defaults. Existing preferences stay in place.
 
 - Changed the default shortcut for detailed incoming damage from Alt+I to Shift+I. Press I for the summary.
 - Changed Events to group damage, transfers, healing, status changes, pickup rewards and repeated stat gains. Summons share a list of names without coordinates.

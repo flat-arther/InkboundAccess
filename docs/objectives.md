@@ -43,10 +43,10 @@ itself rather than the tab strip. If the quest is no longer available, normal ta
 
 Ctrl+M > Settings > Audio cues > Object sonar includes **Quest objectives**, matching the existing quest and
 available-dialogue marker filter below. It uses the object's ordinary sound and category loop interval rather than a new
-quest cue. It loops by default in the Atheneum, all categories except Allies loop by default in a run, and no
+quest cue. It loops by default in the Atheneum, all categories except Allies and Characters loop by default in a run, and no
 categories loop by default inside combat. Generic Interaction available prompts are excluded.
 Each marked object sounds once per cycle; marker clearing restores its ordinary sonar category.
-Loops default to 40 m; loop range does not restrict scanner tracking or focus cues.
+Loops default to 25 m. Loop range does not restrict scanner tracking or focus cues.
 See [Object sonar](sonar.md) for overrides and migration of existing preferences.
 
 ## World markers

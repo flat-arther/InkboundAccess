@@ -195,6 +195,13 @@ internal static class Program
         Equal(7, ScanTaxonomy.CategoryCount(false), "exploration has Everything and six categories");
         Equal(8, ScanTaxonomy.CategoryCount(true), "aiming adds a category even without eligible units");
         int validCategory = ScanTaxonomy.ValidTargetsCategory;
+        ScanTaxonomy.ReviewCategory("units.characters", true, out int reviewCategory, out int reviewChild);
+        Equal(validCategory, reviewCategory, "character review switches to valid targets while aiming");
+        Equal(0, reviewChild, "valid target review clears the previous subcategory");
+        ScanTaxonomy.ReviewCategory("units.characters", false, out reviewCategory, out reviewChild);
+        Equal("units.characters", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "character review outside aiming");
+        ScanTaxonomy.ReviewCategory("units.enemies", true, out reviewCategory, out reviewChild);
+        Equal("units.enemies", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "enemy review remains available while aiming");
         Equal("validTargets", ScanTaxonomy.CategoryKey(validCategory), "aiming category is after quest interactions");
         for (int flags = 0; flags < 64; flags++)
         {

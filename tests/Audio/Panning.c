@@ -46,11 +46,11 @@ int main(void)
         for (p = 0; p < 3; ++p) {
             float db = p == 0 ? -10.f : p == 1 ? -5.f : 0.f;
             for (v = 0; v < 2; ++v) {
-                float expected = 0.25f * powf(10.f, (v ? db : 0.f) / 20.f);
+                float expected = 0.25f * sqrtf(.5f) * powf(10.f, (v ? db : 0.f) / 20.f);
                 float peak = 0;
                 ma_sound_stop(&sound.sound);
-                if (ia_sound_set_rear(&sound, db) != MA_SUCCESS) return 5;
-                ia_sound_set_pan(&sound, -1);
+                if (ia_sound_set_sonar(&sound, 0, db, 1) != MA_SUCCESS) return 5;
+
                 ia_sound_set_volume(&sound, 1);
                 for (i = 0; i < 1024 * channels; ++i)
                     input[i] = 0.25f * sinf(2 * MA_PI * ((i / channels) % 128) / (v ? 4 : 128));
@@ -63,10 +63,47 @@ int main(void)
                 }
             }
         }
+        /* Check the processed samples while changing sides on a live voice. */
+        for (p = -1; p <= 1; p += 2) {
+            int nearEar = p > 0 ? 1 : 0, farEar = 1 - nearEar;
+            int nearPeak = -1, farPeak = -1;
+            float nearMax = 0, farMax = 0;
+            if (ia_sound_set_sonar(&sound, (float)p, 0, 1) != MA_SUCCESS) return 7;
+            for (i = 0; i < 1024 * channels; ++i) input[i] = .25f;
+            ma_engine_read_pcm_frames(&engine, output, 4096, NULL);
+            if (fabsf(output[8190+farEar] / output[8190+nearEar] - powf(10.f, -12.f/20)) > .002f)
+                { printf("FAIL side level %d\n", p); ++failures; }
+            for (i = 0; i < 1024 * channels; ++i) input[i] = i / channels == 128 ? .25f : 0;
+            ma_engine_read_pcm_frames(&engine, output, 4096, NULL);
+            for (i = 2048; i < 3072; ++i) {
+                if (output[2*i+nearEar] > nearMax) { nearMax = output[2*i+nearEar]; nearPeak = i; }
+                if (output[2*i+farEar] > farMax) { farMax = output[2*i+farEar]; farPeak = i; }
+            }
+            if (abs(farPeak - nearPeak - 32) > 1)
+                { printf("FAIL ear delay %d: %d\n", p, farPeak-nearPeak); ++failures; }
+            for (i = 0; i < 1024 * channels; ++i)
+                input[i] = .25f * sinf(2 * MA_PI * ((i / channels) % 8) / 8);
+            ma_engine_read_pcm_frames(&engine, output, 4096, NULL);
+            nearMax = farMax = 0;
+            for (i = 2048; i < 4096; ++i) {
+                nearMax += output[2*i+nearEar]*output[2*i+nearEar];
+                farMax += output[2*i+farEar]*output[2*i+farEar];
+            }
+            if (fabsf(10*log10f(farMax/nearMax) + 20) > 1)
+                { printf("FAIL head shadow %d\n", p); ++failures; }
+        }
+        ma_sound_stop(&sound.sound);
+        if (ia_sound_set_sonar(&sound, 0, 0, 0) != MA_SUCCESS) return 8;
+        ia_sound_set_pan(&sound, 1);
+        for (i = 0; i < 1024 * channels; ++i) input[i] = .25f;
+        ma_sound_start(&sound.sound);
+        ma_engine_read_pcm_frames(&engine, output, 4096, NULL);
+        if (fabsf(output[8190]) > .001f || fabsf(output[8191] - .25f) > .001f)
+            { printf("FAIL dry reuse\n"); ++failures; }
         ma_sound_uninit(&sound.sound);
         ma_audio_buffer_uninit(&buffer);
     }
     ma_engine_uninit(&engine);
-    printf("Pan and shelf rendering: %d/32 checks passed.\n", 32 - failures);
+    printf("Pan and shelf rendering: %d/46 checks passed.\n", 46 - failures);
     return failures ? 1 : 0;
 }
