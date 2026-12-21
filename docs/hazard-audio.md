@@ -1,7 +1,7 @@
 # Hazard audio
 
 Hazard audio describes the combined hit footprint of enemy area telegraphs, active hostile auras
-applicable to the player and, by default, ground gunk and combat blight during the local player's
+applicable to the player and ground gunk and combat blight during the local player's
 active combat turn. `ThreatZones` and `AuraZones` share eligibility with cursor inspection,
 scanner boundaries and hazard buffers. `HazardFootprint` accounts for the player's targeting
 radius using the native overlap rules. Blight Pools and lava puddles with regular
@@ -14,8 +14,7 @@ Cursor zone speech and scanner danger-zone "here" checks use these same characte
 footprints, rather than checking only whether the cursor's center is inside a drawn zone.
 Speech also retains a positive native hit check at the hypothetical cursor position for fixed-point
 edge cases. Temporary invulnerability does not make geometric danger coverage disappear.
-The ground-gunk/blight audio toggle filters sounds only; cursor speech and arrival checks still
-include those zones. Friendly auras and pending spawn markers are informational, not danger.
+Friendly auras and pending spawn markers are informational, not danger.
 
 ## Modes and controls
 
@@ -104,7 +103,7 @@ budgets only; it does not simulate binding effects, future hazards or obstacle-f
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
 with a default relative volume of 40 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
-enabled ground hazards. It follows the listening position: the character or the navigation cursor.
+ground hazards. It follows the listening position: the character or the navigation cursor.
 Banded circles use the native distance bands, damage modifiers and immunity checks at that position.
 The estimate uses a separate world copy every 100 ms; it does not move the player or run a turn simulation.
 
@@ -182,7 +181,6 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | Setting | Fresh default | Meaning |
 | --- | --- | --- |
 | Enabled | true | Whole feature, including transitions and bed |
-| GroundHazards | true | Include ground gunk/blight |
 | OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
 | InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |

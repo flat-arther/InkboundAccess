@@ -116,9 +116,9 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   always manually cleared and uses arrows for results; it has no settings. See [UI settings](mod-settings.md).
 - Controls: each gameplay action appends its current primary and secondary bindings to its label.
   It expands to Primary binding and Secondary binding, each with its current chord
-  and Change binding, Unbind and Restore default binding actions. During capture, press the desired chord; Escape cancels. Occupied
+  and Change binding, Unbind and Reset to defaults actions. During capture, press the desired chord; Escape cancels. Occupied
   chords are rejected with the conflicting action's name. Fixed global gestures are reserved.
-  Change binding and Restore default binding say "Bound to" the resulting chord, or "Unbound" when
+  Change binding and Reset to defaults say "Bound to" the resulting chord, or "Unbound" when
   the default slot is empty; Unbind says "Unbound".
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
   malformed documents are not overwritten. Writes use a temporary file and retain a `.bak`.
@@ -153,6 +153,16 @@ on closure or application focus loss. They do not change live cue volumes or son
 
 Category rows have short descriptions of the settings they contain. Object sonar remains a
 subtree under Audio cues, while UI settings remain flat apart from Roles.
+
+Every category and subcategory ends with **Reset to defaults**. Confirm to restore the
+settings in that branch, including its subcategories. Escape cancels. Focus returns to the
+same button. For example, Announcements restores Events and Chat together. Resetting Chat
+under Announcements leaves chat audio volumes alone.
+
+Object sonar resets the selected profile. Its subcategories reset only that object type in
+the selected profile. Audio cues resets all sonar profiles and the other audio settings.
+In Controls, resetting an action restores both bindings. The reset inside a single slot
+still restores only that slot immediately.
 
 Reset settings opens a confirmation with explanation text and Reset to defaults as the default action. It restores exposed preferences
 and speech preferences, preserving keyboard bindings, diagnostics and unrelated configuration.
@@ -220,7 +230,7 @@ first/last button and keep their shared announcement defaults.
 - Simplify tree navigation: off by default. When enabled, Right expands and enters in one step;
   Left returns to a parent and collapses it. Enter follows the same expansion behavior.
 - Announce expanded tree child counts: on by default.
-- Review section length: 75 characters by default, adjustable from 20 to 1000. The Interface
+- Review section length: 120 characters by default, adjustable from 20 to 1000. The Interface
   review buffer and read-only text fields such as Help group complete sentences up to that target,
   preserving authored paragraphs. A single longer sentence remains whole.
 

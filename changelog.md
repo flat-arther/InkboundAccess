@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Reset to defaults at the end of each settings category and subcategory. You can reset one branch without changing the others.
 - Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.
 - Added semicolon to replay the selected scanner beacon and Shift+semicolon to start or stop tracking. Scanner focus plays one beacon by default. Automatic tracking is optional for each category.
 - Added Ctrl+Shift shortcuts to toggle nearby sounds in the active profile. Use period for enemies, comma for players, M for loot and objects, N for characters, V for exits and B for quest interactions. Each shortcut announces the category, new state and profile.
@@ -27,6 +28,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed hazard audio to always include ground gunk and combat blight. Overall volume is now the first hazard slider.
+- Increased the default review section length from 75 to 120 characters and shortened several audio settings descriptions.
 - Expanded NPC descriptions to include visible skin tones, facial features, build and gender when the game makes it clear.
 - Changed quest titles in conversations to include the Logbook section story when available.
 - Changed sonar to choose each object's sound automatically and removed the sound selector. Rewards and loose items share the Loot settings. Combat pickups have separate settings.

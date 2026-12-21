@@ -65,6 +65,8 @@ public static class SettingsChecks
         var config = new ConfigFile(prefix + ".cfg", false);
         var preferences = typeof(Plugin).Assembly.GetType("InkboundAccess.UI.UIPreferences");
         Call(preferences, "Initialize", config);
+        Check(config[new ConfigDefinition("UI navigation", "TokenSplitLength")].DefaultValue.Equals(120),
+            "Review sections default to 120 characters");
         void Set(string section, string key, object value) => config[new ConfigDefinition(section, key)].BoxedValue = value;
         try
         {
@@ -214,6 +216,7 @@ public static class SettingsChecks
             CheckSonarPlayback(repository);
             CheckEventSettings(config, prefix, root, manager);
             CheckHazardSettings(config, root, manager);
+            CheckCategoryResets(config, settings);
             return "PASS: " + Checks + " settings, announcement, navigation and dual-binding checks; no game launch or speech.";
         }
         finally
@@ -254,6 +257,85 @@ public static class SettingsChecks
             "Mounted settings and readouts reflect reset values");
     }
 
+    static void CheckCategoryResets(ConfigFile config, Type screen)
+    {
+        var manager = new UIManager();
+        Call(screen.Assembly.GetType("InkboundAccess.Events.GameEventLog"), "InitializeSettings", config);
+        Call(screen.Assembly.GetType("InkboundAccess.Exploration.SonarSettings"), "Initialize", config);
+        Call(screen.Assembly.GetType("InkboundAccess.Screens.ChatScreen"), "InitializeSettings", config);
+        screen.GetField("_config", Static).SetValue(null, config);
+        screen.GetField("_master", Static).SetValue(null, config.Bind("Mod audio", "MasterVolume", 1f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0, 1))));
+        Call(screen, "Open");
+        var tree = manager.Get("modsettings:tree");
+        foreach (var group in tree.Walk().OfType<TreeItem>())
+            Check(group.Children.Last() is Button button && button.GetLabel() == "Reset to defaults", "Missing reset in " + group.Id);
+
+        void Reset(Widget group, bool cancel = false)
+        {
+            var reset = group.Children.Last();
+            manager.SetFocus(reset, announce: false);
+            SendKey(manager, Key.Enter);
+            manager.BeginTick(); manager.EndTick();
+            Check(manager.ActiveRoot.Id == "modsettings:dialog", "Confirm reset for " + group.Id + " got " + manager.FocusedWidget.Id);
+            SendKey(manager, cancel ? Key.Escape : Key.Enter);
+            manager.BeginTick(); manager.EndTick();
+            Check(manager.FocusedWidget == reset, "Focus returns to " + reset.Id);
+        }
+        var announcements = (TreeItem)manager.Get("modsettings:tree:announcements");
+        var events = (TreeItem)manager.Get(announcements.Id + ":events");
+        announcements.SetExpanded(true, silent: true);
+        events.SetExpanded(true, silent: true);
+        var details = config[new ConfigDefinition("Events log", "PanelDetails")];
+        var chat = config.First(p => p.Key.Section == "Chat announcements").Value;
+        var audio = config[new ConfigDefinition("Chat audio", "ChatLocalVolume")];
+        details.BoxedValue = false;
+        chat.BoxedValue = Enum.Parse(chat.DefaultValue.GetType(), "Disabled");
+        audio.BoxedValue = .3f;
+        Reset(events, cancel: true);
+        Check(!(bool)details.BoxedValue, "Cancel keeps edits");
+        Reset(events);
+        Check((bool)details.BoxedValue && chat.BoxedValue.ToString() == "Disabled", "Events reset keeps chat");
+        details.BoxedValue = false;
+        Reset(announcements);
+        Check((bool)details.BoxedValue && chat.BoxedValue.Equals(chat.DefaultValue) && audio.BoxedValue.Equals(.3f),
+            "Announcements reset includes both branches and keeps audio");
+
+        var cues = (TreeItem)manager.Get("modsettings:tree:audio");
+        var sonar = (TreeItem)manager.Get(cues.Id + ":sonar");
+        cues.SetExpanded(true, silent: true);
+        sonar.SetExpanded(true, silent: true);
+        var selector = (Dropdown)sonar.Children[0];
+        selector.SetSelected("Combat");
+        var enemies = (TreeItem)manager.Get("modsettings:sonar:Combat:Enemies");
+        enemies.SetExpanded(true, silent: true);
+        ConfigEntryBase Volume(string section) => config[new ConfigDefinition("Object sonar profile " + section, "Volume")];
+        Volume("Combat Enemies").BoxedValue = .7f;
+        Volume("Combat").BoxedValue = .4f;
+        Volume("Run").BoxedValue = .2f;
+        Reset(enemies);
+        Check(Volume("Combat Enemies").BoxedValue.Equals(-1f) && Volume("Combat").BoxedValue.Equals(.4f),
+            "Sonar category returns to inherited volume without changing the profile");
+        Reset(sonar);
+        Check(Volume("Combat").BoxedValue.Equals(Volume("Combat").DefaultValue) && Volume("Run").BoxedValue.Equals(.2f),
+            "Sonar resets only the selected profile");
+        Reset(cues);
+        Check(Volume("Run").BoxedValue.Equals(Volume("Run").DefaultValue) && audio.BoxedValue.Equals(1f),
+            "Audio resets all profiles and chat volumes");
+
+        File.WriteAllText(ModInput.GameBindingsFile, "{}");
+        Save("ScannerMoveToTarget", Key.F10, 0);
+        Save("ScannerMoveToTarget", Key.None, 1);
+        var controls = (TreeItem)manager.Get("modsettings:tree:controls");
+        controls.SetExpanded(true, silent: true);
+        var action = (TreeItem)manager.Get("modsettings:binding:ScannerMoveToTarget");
+        action.SetExpanded(true, silent: true);
+        Reset(action);
+        Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash,
+            "Action reset restores both slots");
+        Call(screen, "Close");
+    }
+
     static void CheckHazardSettings(ConfigFile config, Panel root, UIManager manager)
     {
         var assembly = typeof(Plugin).Assembly;
@@ -272,7 +354,12 @@ public static class SettingsChecks
         Check(Entry("Range").BoxedValue.Equals(15f) && Entry("NearPeriod").BoxedValue.Equals(.2f), "Hazard range and near cadence match the saved audio defaults");
         Check((float)Entry("ExitPulsePeriod").BoxedValue == .2f && (float)Entry("ExitRoundGap").BoxedValue == .35f, "Exit cadence defaults match Grimdark");
         var tree = root.Add(new Tree("hazard-settings-checks"));
-        foreach (var entry in config.Where(p => p.Key.Section == "Hazard audio").Select(p => p.Value).ToArray())
+        var settings = (ConfigEntryBase[])system.GetProperty("Settings", Static).GetValue(null);
+        Check(!config.Any(p => p.Key.Section == "Hazard audio" && p.Key.Key == "GroundHazards"),
+            "Ground hazards are always included");
+        Check(settings.First(e => e is ConfigEntry<float>).Definition.Key == "Volume",
+            "Overall hazard volume is the first slider");
+        foreach (var entry in settings)
             Call(screen, "AddEntry", tree, entry);
         Check(tree.Children.Count == config.Count(p => p.Key.Section == "Hazard audio"), "Every hazard preference is exposed");
         Widget Widget(string key) => tree.Children.Single(w => w.Id == "modsettings:value:Hazard audio:" + key);
@@ -583,13 +670,13 @@ public static class SettingsChecks
         manager.SetFocus(selector, announce: false);
         selector.SetValue(Profile("Combat"));
         Check(sonarTree.Children[0] == selector && !selector.Destroyed && manager.FocusedWidget == selector, "Profile refresh retains selector and focus");
-        Check(sonarTree.Children.Count == 6 + names.Length, "Combat profile exposes five shared settings and eleven categories");
+        Check(sonarTree.Children.Count == 7 + names.Length, "Combat profile exposes five shared settings and eleven categories");
         var supply = (Container)sonarTree.Children.Single(c => c.Id.EndsWith(":Loot"));
-        Check(supply.GetLabel() == "Loot" && supply.Children.Count == 5
+        Check(supply.GetLabel() == "Loot" && supply.Children.Count == 6
             && supply.Children.All(c => !c.Id.EndsWith(":Sound")), "Loot omits the sound dropdown");
-        var questGroup = (Container)sonarTree.Children.Last();
+        var questGroup = (Container)sonarTree.Children.OfType<TreeItem>().Last();
         Check(sonarTree.Children.Count(c => c.GetLabel() == "Services") == 1, "Settings expose one Services group");
-        Check(questGroup.Children.Count == 5 && !questGroup.Children.Any(c => c.Id.EndsWith(":Sound")), "Quest objective UI omits a sound dropdown");
+        Check(questGroup.Children.Count == 6 && !questGroup.Children.Any(c => c.Id.EndsWith(":Sound")), "Quest objective UI omits a sound dropdown");
         Check(!sonarTree.Walk().Any(c => c.Id.StartsWith("modsettings:sonar:tracking-range:")), "Internal detection range is absent from settings");
         var response = (Slider)sonarTree.Children[5];
         Check(Math.Abs(response.GetRawValue() - 20) < .001, "Tracking response distance defaults to twenty meters");
@@ -607,7 +694,7 @@ public static class SettingsChecks
         Check(Math.Abs(response.GetRawValue() - 30) < .001 && response.GetValue().StartsWith("Default"), "Delete restores inherited tracking response distance");
         Check(!config.Any(p => p.Key.Key == "TrackingNearDistance" || p.Key.Key == "TrackingFarDistance"), "Tracking thresholds are retired in favor of continuous distance");
         var enemyGroup = (TreeItem)sonarTree.Children[6];
-        Check(enemyGroup.Children.Count == 5 && enemyGroup.Children.Take(3).All(c => c is Dropdown), "Category exposes three independent behaviors, volume and range");
+        Check(enemyGroup.Children.Count == 6 && enemyGroup.Children.Take(3).All(c => c is Dropdown), "Category exposes three independent behaviors, volume and range");
         var volume = (Slider)enemyGroup.Children[3];
         enemyGroup.SetExpanded(true, silent: true);
         manager.SetFocus(volume, announce: false);
@@ -620,7 +707,7 @@ public static class SettingsChecks
         Entry(global, "LoopRange").BoxedValue = 35f;
         Check(manager.FocusedWidget == unrelated && !enemyGroup.Destroyed, "Background preference changes retain widgets and other focus");
         selector.SetValue(Profile("Atheneum"));
-        Check(sonarTree.Children.Count == 6 + names.Length && sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page includes enemies");
+        Check(sonarTree.Children.Count == 7 + names.Length && sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page includes enemies");
         Check(Entry(run + " CombatPickups", "Loop").BoxedValue.ToString() == "On", "Profile edits leave other contexts unchanged");
         Check(!config.Any(p => p.Key.Section == "Object sonar" || p.Key.Section.StartsWith("Object sonar in combat ")), "Retired settings removed");
         config.Save();

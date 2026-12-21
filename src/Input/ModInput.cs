@@ -232,6 +232,19 @@ namespace InkboundAccess.Input
             WriteBindings(root);
         }
 
+        internal static void ResetActionBindings(string id)
+        {
+            var root = ReadBindingDocument(out var actions);
+            if (actions.TryGetValue(id, out var raw) && raw is Dictionary<string, object> slots)
+            {
+                slots.Remove("Binding1");
+                slots.Remove("Binding2");
+                if (slots.Count == 0) actions.Remove(id);
+            }
+            else actions.Remove(id);
+            WriteBindings(root);
+        }
+
         internal static void ResetBindings()
         {
             var root = ReadBindingDocument(out var actions);

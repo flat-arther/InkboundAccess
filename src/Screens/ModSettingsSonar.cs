@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BepInEx.Configuration;
@@ -51,6 +52,7 @@ namespace InkboundAccess.Screens
 
         private static void BuildSonarProfile(Container parent, SonarSettings.Profile profile)
         {
+            var entries = new List<ConfigEntryBase>(profile.Numbers.Values);
             foreach (var pair in profile.Numbers)
                 AddSonarNumber(parent, pair.Value, () => profile.Number(pair.Key), profile.Id != SonarProfile.Global,
                     pair.Key == "Volume" ? (Action)(() => Preview("LootVault", profile.Number("Volume"))) : null);
@@ -68,8 +70,13 @@ namespace InkboundAccess.Screens
                 AddSonarNumber(group, category.Volume, () => category.EffectiveVolume, true,
                     category.Type.Cue == null ? null : (Action)(() => Preview(category.Type.Cue, category.EffectiveVolume)));
                 AddSonarNumber(group, category.Range, () => category.EffectiveRange, true);
+                var settings = new ConfigEntryBase[] { category.Focus, category.Loop, category.AutoTrack, category.Volume, category.Range };
+                entries.AddRange(settings);
+                AddReset(group, () => ResetEntries(settings));
                 parent.Add(group);
             }
+            AddReset(parent, () => ResetEntries(entries), () =>
+                Loc.T("sonar.reset_profile", new { profile = Loc.T("sonar.profile." + profile.Id) }));
         }
 
         private static void AddSonarSwitch(Container parent, ConfigEntry<SonarSwitch> entry, Func<bool> effective, bool inherit)
@@ -98,7 +105,7 @@ namespace InkboundAccess.Screens
             double scale = volume ? 100 : 1;
             var range = (AcceptableValueRange<float>)entry.Description.AcceptableValues;
             var slider = parent.Add(new Slider(Id(entry)) { Label = key == "Volume" ? L("key." + key) : SL("key." + key),
-                Description = loopSpeed || key == "TrackingResponseDistance" ? SL("help." + key) : inherit ? SL("help.override") : default,
+                Description = key == "TrackingResponseDistance" ? SL("help." + key) : inherit ? SL("help.override") : default,
                 Min = volume ? 0 : seconds ? .1 : 1, Max = range.MaxValue * scale,
                 Step = volume ? 1 : loopSpeed ? .01 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
                 ValueGetter = () => effective() * scale,

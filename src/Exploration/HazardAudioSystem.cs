@@ -56,7 +56,7 @@ namespace InkboundAccess.Exploration
         private static WorldState _bedWorld;
         private static int _bedDamage;
         private static float _nextBedSample, _lastBedUpdate;
-        private static ConfigEntry<bool> _enabled, _ground, _bed, _stackedTransitions;
+        private static ConfigEntry<bool> _enabled, _bed, _stackedTransitions;
         private static ConfigEntry<HazardAudioMode> _outsideMode, _insideMode;
         private static ConfigEntry<float> _range, _volume, _nearPeriod, _farPeriod, _bedVolume, _outsideGuidanceVolume, _insideGuidanceVolume,
             _exitPeriod, _roundGap, _transitionVolume;
@@ -68,10 +68,16 @@ namespace InkboundAccess.Exploration
         private static Point _nearestExit;
         private static bool _hasNearestExit;
 
+        internal static ConfigEntryBase[] Settings => new ConfigEntryBase[]
+        {
+            _enabled, _outsideMode, _insideMode, _bed, _stackedTransitions,
+            _volume, _outsideGuidanceVolume, _insideGuidanceVolume, _bedVolume, _transitionVolume,
+            _range, _nearPeriod, _farPeriod, _exitPeriod, _roundGap
+        };
+
         internal static void Initialize(ConfigFile config)
         {
             _enabled = config.Bind("Hazard audio", "Enabled", true, "Enable hazard guidance, the inside bed and entry/leave cues.");
-            _ground = config.Bind("Hazard audio", "GroundHazards", true, "Include visible ground gunk and combat blight with enemy telegraphs.");
             _outsideMode = config.Bind("Hazard audio", "OutsideMode", HazardAudioMode.Tones,
                 new ConfigDescription("Outside danger: directional sizzles, a danger-boundary pulse, or disabled.",
                     new OutsideGuidanceModes()));
@@ -366,7 +372,7 @@ namespace InkboundAccess.Exploration
                     }
             }
             foreach (var threat in Combat.ThreatZones.Collect(world, local))
-                if (!threat.TeamWide && (!threat.Ground || _ground.Value))
+                if (!threat.TeamWide)
                 {
                     int start = field.Shapes.Count;
                     TelegraphBoundary.AddFootprint(world, threat.Owner, local,
@@ -400,7 +406,7 @@ namespace InkboundAccess.Exploration
                 _bedWorld.GetWorldBoardDB().SetEntityPosition(local, center);
                 long damage = 0;
                 foreach (var threat in Combat.ThreatZones.Collect(_bedWorld, local))
-                    if (!threat.TeamWide && (!threat.Ground || _ground.Value)
+                    if (!threat.TeamWide
                         && Combat.ThreatZones.Covers(threat, _bedWorld, local, center))
                         damage += Combat.CursorZones.EstimateDamage(threat.Intent, _bedWorld, local);
                 _bedDamage = (int)Math.Min(int.MaxValue, damage);

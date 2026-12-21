@@ -509,7 +509,7 @@ namespace InkboundAccess.UI.Widgets
 
         private EditTextLayout LayoutFor(string text)
         {
-            int width = _readOnly ? UIPreferences.ReviewLength?.Value ?? 75 : 0;
+            int width = _readOnly ? UIPreferences.ReviewLength : 0;
             if (_layout?.Text != text || _layout.Width != width)
             {
                 _layout = new EditTextLayout(text, width);

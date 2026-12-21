@@ -64,25 +64,31 @@ namespace InkboundAccess.Screens
                 Layer = manager.GetQueue().Select(w => w.GetLayer()).DefaultIfEmpty(0).Max() + 1 };
             _tree = _root.Add(new Tree("modsettings:tree") { ConsumeNavigationAtBoundary = true });
             Exposed.Clear();
-            var audio = Group(_tree, "audio");
-            AddEntry(audio, _master);
-            var chatAudio = Group(audio, "chat_audio");
-            AddEntry(chatAudio, ChatScreen.LocalSoundVolume);
-            AddEntry(chatAudio, ChatScreen.PartySoundVolume);
-            Section(Group(audio, "walls"), "Wall tones");
-            Section(Group(audio, "hazards"), "Hazard audio");
-            var sonar = Group(audio, "sonar");
-            BuildSonar(sonar);
-            Section(Group(_tree, "navigation"), "Navigation");
-            BuildAnnouncements(Group(_tree, "announcements"));
-            BuildUI(Group(_tree, "ui"));
+            BuildGroup(_tree, "audio", audio =>
+            {
+                AddEntry(audio, _master);
+                BuildGroup(audio, "chat_audio", chat =>
+                {
+                    AddEntry(chat, ChatScreen.LocalSoundVolume);
+                    AddEntry(chat, ChatScreen.PartySoundVolume);
+                });
+                BuildGroup(audio, "walls", walls => Section(walls, "Wall tones"));
+                BuildGroup(audio, "hazards", hazards =>
+                {
+                    foreach (var entry in HazardAudioSystem.Settings) AddEntry(hazards, entry);
+                });
+                BuildSonar(Group(audio, "sonar"));
+            });
+            BuildGroup(_tree, "navigation", navigation => Section(navigation, "Navigation"));
+            BuildGroup(_tree, "announcements", BuildAnnouncements);
+            BuildGroup(_tree, "ui", BuildUI);
             BuildControls(Group(_tree, "controls"));
             _speech = Group(_tree, "speech");
             BuildSpeech();
             Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
             ScreenReader.SettingsChanged += speechChanged;
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
-            _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", "reset_confirm", Reset)) { Label = L("reset") });
+            _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", L("reset_confirm"), Reset)) { Label = L("reset") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
             manager.Add(_root, focusTarget: _tree);
@@ -90,16 +96,49 @@ namespace InkboundAccess.Screens
 
         private static void BuildAnnouncements(Container announcements)
         {
-            var events = Group(announcements, "events");
-            AddEntry(events, GameEventLog.PanelDetails);
-            AddEntry(events, GameEventLog.BufferDetails);
-            foreach (var entry in GameEventLog.OutputSettings) AddEntry(events, entry);
-            var chat = Group(announcements, "chat");
-            foreach (var entry in ChatScreen.OutputSettings)
+            BuildGroup(announcements, "events", events =>
             {
-                Exposed.Add(entry);
-                chat.Add(ChatScreen.CreateOutputControl(Id(entry), entry));
-            }
+                AddEntry(events, GameEventLog.PanelDetails);
+                AddEntry(events, GameEventLog.BufferDetails);
+                foreach (var entry in GameEventLog.OutputSettings) AddEntry(events, entry);
+            });
+            BuildGroup(announcements, "chat", chat =>
+            {
+                foreach (var entry in ChatScreen.OutputSettings)
+                {
+                    Exposed.Add(entry);
+                    chat.Add(ChatScreen.CreateOutputControl(Id(entry), entry));
+                }
+            });
+        }
+
+        private static void BuildGroup(Container parent, string key, Action<Container> build)
+        {
+            var group = Group(parent, key);
+            // Nested builders also register their entries for the whole-screen reset.
+            int start = Exposed.Count;
+            build(group);
+            var entries = Exposed.Skip(start).ToArray();
+            AddReset(group, () => ResetEntries(entries));
+        }
+
+        private static void AddReset(Container parent, Action reset, Func<string> name = null)
+        {
+            parent.Add(new Button(parent.Id + ":reset", () =>
+            {
+                string category = name?.Invoke() ?? parent.GetLabel();
+                Confirm("reset_defaults", Loc.T("modsettings.reset_category_confirm", new { category }), () =>
+                {
+                    try { reset(); }
+                    catch (Exception e)
+                    {
+                        Plugin.Log.LogError("[settings:reset] " + e);
+                        ScreenReader.Say(Loc.T("modsettings.reset_failed"));
+                        return;
+                    }
+                    ScreenReader.Say(Loc.T("modsettings.category_reset", new { category }));
+                });
+            }) { Label = L("reset_defaults") });
         }
 
         private static TreeItem Group(Container parent, string key)
@@ -181,7 +220,6 @@ namespace InkboundAccess.Screens
             // Explain consequences and unfamiliar navigation only; names and units speak for themselves.
             switch (key)
             {
-                case "MasterVolume": case "GroundHazards":
                 case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
                 case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
@@ -205,15 +243,17 @@ namespace InkboundAccess.Screens
                         ValueGetter = () => toggle.Value, ValueSetter = value => toggle.Value = value });
                     continue;
                 }
-                var group = Group(parent, item.Item2);
-                AddEntry(group, UIPreferences.Announcements[item.Item1]);
-                foreach (string role in UIPreferences.Roles)
+                BuildGroup(parent, item.Item2, group =>
                 {
-                    var entry = UIPreferences.PerRole[item.Item1][role];
-                    Exposed.Add(entry);
-                    group.Add(new Checkbox(Id(entry)) { Label = new Dynamic<string>(() => Loc.T("role." + role)),
-                        ValueGetter = () => entry.Value, ValueSetter = value => entry.Value = value });
-                }
+                    AddEntry(group, UIPreferences.Announcements[item.Item1]);
+                    foreach (string role in UIPreferences.Roles)
+                    {
+                        var entry = UIPreferences.PerRole[item.Item1][role];
+                        Exposed.Add(entry);
+                        group.Add(new Checkbox(Id(entry)) { Label = new Dynamic<string>(() => Loc.T("role." + role)),
+                            ValueGetter = () => entry.Value, ValueSetter = value => entry.Value = value });
+                    }
+                });
             }
             Section(parent, "UI navigation");
         }
@@ -245,6 +285,7 @@ namespace InkboundAccess.Screens
                 ValueSetter = value => ScreenReader.SetOutput((string)value) });
             _output.SetValue(ScreenReader.Output, silent: true);
             AddEntry(_speech, ScreenReader.SpeakWhileUnfocused);
+            AddReset(_speech, () => ResetEntries(SpeechEntries(), speech: true));
             RefreshSpeechParameters();
         }
 
@@ -269,14 +310,14 @@ namespace InkboundAccess.Screens
                     Min = 0, Max = 100, Step = 1, PageStep = 10,
                     ValueGetter = () => value.Value * 100,
                     ValueSetter = amount => { value.Value = (float)amount / 100; ScreenReader.ApplyParameters(); },
-                    FormatValue = amount => Loc.T("modsettings.percent", new { value = amount.ToString("0") }) });
+                    FormatValue = amount => Loc.T("modsettings.percent", new { value = amount.ToString("0") }) }, _speech.Children.Count - 1);
             }
             if (ScreenReader.VoiceSetting != null)
             {
                 var entry = ScreenReader.VoiceSetting;
                 var voices = ScreenReader.Voices.Where(v => v.Length != 0).Distinct().Select(v => new DropdownOption { Id = v, Label = v });
                 var voice = _speech.Add(new Dropdown("modsettings:speech:param:voice", voices) { Label = L("voice"),
-                    ValueSetter = value => { entry.Value = (string)value; ScreenReader.ApplyParameters(); } });
+                    ValueSetter = value => { entry.Value = (string)value; ScreenReader.ApplyParameters(); } }, _speech.Children.Count - 1);
                 voice.SetValue(entry.Value, silent: true);
                 _voiceChoice = voice;
             }
@@ -325,28 +366,39 @@ namespace InkboundAccess.Screens
             Exposed.Clear();
         }
 
+        private static IEnumerable<ConfigEntryBase> SpeechEntries() =>
+            _config.Where(p => p.Key.Section == "Speech" || p.Key.Section.StartsWith("Speech ")).Select(p => p.Value);
+
         private static void Reset()
+        {
+            ResetEntries(Exposed.Concat(SpeechEntries()), speech: true);
+            ScreenReader.Say(Loc.T("modsettings.settings_reset"));
+        }
+
+        private static void ResetEntries(IEnumerable<ConfigEntryBase> entries, bool speech = false)
         {
             bool save = _config.SaveOnConfigSet;
             try
             {
                 _config.SaveOnConfigSet = false;
-                // Bindings have their own reset; never reset diagnostics or unrelated config sections.
-                foreach (var entry in Exposed.Concat(_config.Where(p => p.Key.Section == "Speech" || p.Key.Section.StartsWith("Speech ")).Select(p => p.Value)).Distinct().ToArray())
+                foreach (var entry in entries.Distinct().ToArray())
                     entry.BoxedValue = entry.DefaultValue;
             }
             finally { _config.SaveOnConfigSet = save; _config.Save(); }
-            ScreenReader.ApplyParameters();
-            if (_voiceChoice != null && ScreenReader.VoiceSetting != null) _voiceChoice.SetValue(ScreenReader.VoiceSetting.Value, silent: true);
-            ScreenReader.Say(Loc.T("modsettings.settings_reset"));
+            if (speech)
+            {
+                ScreenReader.ApplyParameters();
+                RefreshSpeech();
+                if (_voiceChoice != null && ScreenReader.VoiceSetting != null) _voiceChoice.SetValue(ScreenReader.VoiceSetting.Value, silent: true);
+            }
         }
 
-        private static void Confirm(string title, string prompt, Action action)
+        private static void Confirm(string title, Dynamic<string> prompt, Action action)
         {
             ShowDialog(title, prompt, new Button("modsettings:confirm:yes", action) { Label = L("reset_defaults") });
         }
 
-        private static void ShowDialog(string title, string prompt, Button action)
+        private static void ShowDialog(string title, Dynamic<string> prompt, Button action)
         {
             var manager = UIManager.Instance;
             var owner = manager.ActiveRoot;
@@ -356,7 +408,7 @@ namespace InkboundAccess.Screens
                 manager.Batch(() => { manager.Remove(dialog.Id, destroy: true); _transient = null; });
             }
             action.Listen(action.OnActivation, e => { if (e.When == EventWhen.After) Dismiss(); });
-            dialog = Dialog.Make("modsettings:dialog", L(title), new[] { new StaticText("modsettings:dialog:explanation") { Label = L(prompt) } },
+            dialog = Dialog.Make("modsettings:dialog", L(title), new[] { new StaticText("modsettings:dialog:explanation") { Label = prompt } },
                 new[] { action, new Button("modsettings:dialog:cancel", Dismiss) { Label = L("cancel") } });
             dialog.Layer = owner.GetLayer() + 1;
             _transient = dialog;
@@ -424,11 +476,12 @@ namespace InkboundAccess.Screens
                         State = new Dynamic<string>(() => ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
                     binding.Add(new Button(binding.Id + ":unbind", () => SaveAndSpeak(action.Id, null, slot: slot)) { Label = L("unbind") });
-                    binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_binding") });
+                    binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_defaults") });
                 }
+                AddReset(group, () => ModInput.ResetActionBindings(action.Id), () => Loc.T(action.Description));
                 parent.Add(group);
             }
-            parent.Add(new Button("modsettings:controls:reset", () => Confirm("reset_controls_title", "reset_controls_confirm", () =>
+            parent.Add(new Button("modsettings:controls:reset", () => Confirm("reset_controls_title", L("reset_controls_confirm"), () =>
             {
                 try { ModInput.ResetBindings(); ScreenReader.Say(Loc.T("modsettings.controls_reset")); }
                 catch (Exception e) { Plugin.Log.LogError("[settings:bindings] " + e); ScreenReader.Say(Loc.T("modsettings.save_failed")); }

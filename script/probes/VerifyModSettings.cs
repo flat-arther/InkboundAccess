@@ -86,14 +86,14 @@ public static class InkboundQuery
             Check(M.Get("modsettings:speech:active") == null && M.Get("modsettings:speech:output").GetDescription().Contains(ScreenReader.ActiveReader), "Current output is in dropdown tooltip");
             Check(Widget<Checkbox>("modsettings:value:Speech:SpeakWhileUnfocused").IsChecked, "Background speech enabled by default");
             var roles = Widget<TreeItem>("modsettings:tree:ui:roles");
-            Check(roles.Children[0] is Checkbox && roles.Children.Count == 22, "Role announcements have Enabled followed by each role");
+            Check(roles.Children[0] is Checkbox && roles.Children.Count == 23, "Role announcements have Enabled followed by each role");
             Check(M.Get("modsettings:value:UI Description:Enabled") is Checkbox && M.Get("modsettings:value:UI Position:Enabled") is Checkbox,
                 "Tooltips and positions are global checkboxes");
             Check(M.Get("modsettings:tree:ui:tooltips") == null && M.Get("modsettings:tree:ui:positions") == null,
                 "No tooltip or position role subtrees");
             var ui = M.Get("modsettings:tree:ui");
             Check(!ui.Children.Any(w => w.Id.Contains("Search")), "No search options in settings");
-            Check(ui.Children.Count == 8 && !ui.Children.Any(w => w.Id.EndsWith(":ui_navigation") || w.Id.EndsWith(":ui_announcements")), "UI settings are flat apart from Roles");
+            Check(ui.Children.Count == 9 && !ui.Children.Any(w => w.Id.EndsWith(":ui_navigation") || w.Id.EndsWith(":ui_announcements")), "UI settings are flat apart from Roles");
             foreach (string section in new[] { "Sonar in combat", "Sonar out of combat" })
             {
                 Check((bool)config[new ConfigDefinition(section, "SelectedOnly")].DefaultValue, "Selected-only defaults on for " + section);
