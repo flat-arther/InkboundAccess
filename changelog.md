@@ -8,7 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
-- Added History to the Audio glossary. Press Tab to review the last 10 distinct mod sounds, newest first. Previews and faint wall and hazard tones stay out of History.
+- Added History to the Audio glossary. Press Tab to review the last 10 distinct mod sounds, newest first. Up and Down wrap at either end. Previews and faint wall and hazard tones stay out of History.
 - Added Reset to defaults at the end of each settings category and subcategory. You can reset one branch without changing the others.
 - Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.
 - Added semicolon to play the tracking sound once at the selected object and Shift+semicolon to start or stop tracking. Both use the same dedicated sound. Automatic tracking is optional for each category.

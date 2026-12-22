@@ -81,7 +81,7 @@ namespace InkboundAccess.Screens
 
             // Snapshot on open so incoming sounds never reorder the list under focus.
             var history = panel.Add(new ListWidget("modsettings:glossary:history") {
-                Label = L("glossary.history"), ConsumeNavigationAtBoundary = true, WrapAround = false
+                Label = L("glossary.history"), ConsumeNavigationAtBoundary = true
             });
             if (recent == null || recent.Count == 0)
                 history.Add(new StaticText(history.Id + ":empty") { Label = L("glossary.empty") });

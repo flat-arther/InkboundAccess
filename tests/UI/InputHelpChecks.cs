@@ -661,14 +661,20 @@ public static class InputHelpChecks
         Check(manager.FocusedWidget == previews[0], "Replay preserves focus");
         Press(manager, Key.Escape);
         Check(manager.FocusedWidget == menu.Children[2], "Glossary returns to its button");
-        var recent = new List<string> { "WallWest", "HazardEast" };
-        var populated = new Panel("fixture:glossary");
+        var recent = new List<string> { "WallWest", "HazardEast", "WallSouth" };
+        var populated = new Panel("fixture:glossary") { Layer = menu.GetLayer() + 1 };
         Call(Mod.GetType("InkboundAccess.Screens.ModSettingsScreen"), "BuildGlossary", populated, recent);
         var rows = populated.Children[1].Children;
-        Check(rows.Count == 2 && rows[0].GetLabel() == "Wall, left" && rows[1].GetLabel() == "Danger, right"
+        Check(rows.Count == 3 && rows[0].GetLabel() == "Wall, left" && rows[1].GetLabel() == "Danger, right"
             && rows.All(row => row is Button && row.GetDescription() == ""), "History omits shared direction tooltips");
         recent.Insert(0, "ChatLocal");
         Check(rows[0].GetLabel() == "Wall, left", "Open history keeps its order");
+        manager.Add(populated, focusTarget: rows[0], announce: false);
+        Press(manager, Key.UpArrow);
+        Check(manager.FocusedWidget == rows[2], "Up wraps from newest to oldest in History");
+        Press(manager, Key.DownArrow);
+        Check(manager.FocusedWidget == rows[0], "Down wraps from oldest to newest in History");
+        manager.Remove(populated.Id, destroy: true, announce: false);
         Press(manager, Key.Escape);
         Check(manager.FocusedWidget == underlying, "Menu restores previous focus");
         int runs = 0;

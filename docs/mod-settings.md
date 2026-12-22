@@ -153,8 +153,9 @@ Right expands a category and Left collapses it. Focusing a sound plays it.
 Enter or Space replays it. Moving away stops playback. Escape returns to the glossary button.
 
 Tab moves from the tree to History. Shift+Tab returns to the tree. History shows the last
-10 distinct mod sounds, newest first, as of the moment you opened the glossary. Reopen it
-to refresh the list. Previews and muted cues do not count. History clears on restart or
+10 distinct mod sounds, newest first, as of the moment you opened the glossary.
+Up from the newest sound wraps to the oldest. Down from the oldest wraps to the newest.
+Reopen the glossary to refresh the list. Previews and muted cues do not count. History clears on restart or
 module reload.
 
 Navigation > Wall tones and Hazards > Hazard tones each have four entries in clockwise
