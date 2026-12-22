@@ -279,6 +279,9 @@ internal static class EnemyReadoutChecks
         var health = new List<string>();
         buffers.GetMethod("AddHealth", Members).Invoke(null, new object[] { target, world, health, true });
         Check(health.Count == 1 && health[0] == "invulnerable", "Invulnerable health helper omits numbers and shielding");
+        var compactIntent = assembly.GetType("InkboundAccess.Combat.EnemyIntentReadout", true)
+            .GetMethod("Read", Members).Invoke(null, new object[] { target, world });
+        Check(compactIntent == null, "Compact intent does not repeat invulnerability after health");
         var changes = new WorldStateChanges();
         var actionState = ActionState.CreateCollectDamageForStatusEffect(source, source, state, parent, action,
             DamagePreviewType.StatusEffectState);
