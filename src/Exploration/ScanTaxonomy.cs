@@ -33,6 +33,12 @@ namespace InkboundAccess.Exploration
         internal static string CategoryKey(int category) => category == 0 ? null
             : category == ValidTargetsCategory ? "validTargets" : Categories[category - 1].Key;
 
+        internal static bool Includes(List<string> nodes, string key, bool isPlayer)
+        {
+            if (isPlayer && key != "units.allies") return false;
+            return key == null || nodes.Contains(key) || nodes.Exists(n => Parent(n) == key);
+        }
+
         internal static void ReviewCategory(string node, bool aiming, out int category, out int subcategory)
         {
             if (aiming && node == "units.characters")

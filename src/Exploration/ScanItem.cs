@@ -48,6 +48,6 @@ namespace InkboundAccess.Exploration
             => (float)Spatial.Distance(Position.x - point.x, Position.z - point.z) <= PointContactRadius
             || (Footprint != null && DistanceTo(point) <= 1e-4f);
 
-        public bool In(string key) => key == null || Nodes.Contains(key) || Nodes.Exists(n => ScanTaxonomy.Parent(n) == key);
+        public bool In(string key) => ScanTaxonomy.Includes(Nodes, key, isPlayer: false);
     }
 }

@@ -197,15 +197,19 @@ namespace InkboundAccess.Exploration
             : ScanTaxonomy.Categories[_category - 1].Children[_subcategory - 1].Key;
         internal static string CurrentNode => NodeKey;
         private static string Label => NodeKey == null ? Loc.T("scanner.everything") : Loc.T("scanner.category." + NodeKey);
-        private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => item.In(key));
+        private static bool Matches(ScanItem item, string key) => key == "validTargets"
+            ? ValidTargets.Contains(item.Id)
+            : ScanTaxonomy.Includes(item.Nodes, key, item.Id == _player);
+
+        private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => Matches(item, key));
 
         private static void Filter()
         {
             Current.Clear();
             Ids.Clear();
+            string key = NodeKey;
             foreach (var item in _items)
-                if (NodeKey == "validTargets" ? ValidTargets.Contains(item.Id)
-                    : (item.Id != _player || NodeKey == "units.allies") && item.In(NodeKey))
+                if (Matches(item, key))
                 { Current.Add(item); Ids.Add(item.Id); }
         }
 

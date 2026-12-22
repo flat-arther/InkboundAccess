@@ -165,6 +165,12 @@ internal static class Program
         Equal(false, selection.Selected.HasValue, "empty review clears identity");
 
         Equal("units", ScanTaxonomy.Categories[0].Key, "Units is the character category root");
+        var allyNodes = new List<string> { "units.allies" };
+        Equal(false, ScanTaxonomy.Includes(allyNodes, "units", true), "Player alone cannot make Units browsable");
+        Equal(false, ScanTaxonomy.Includes(allyNodes, null, true), "All excludes the local player");
+        Equal(true, ScanTaxonomy.Includes(allyNodes, "units.allies", true), "Direct Allies review includes the player");
+        Equal(true, ScanTaxonomy.Includes(allyNodes, "units", false), "A teammate makes Units browsable");
+        Equal(true, ScanTaxonomy.Includes(new List<string> { "units.enemies" }, "units", false), "An enemy makes Units browsable");
         var progressRead = new InkboundAccess.Screens.QuestProgress(3, 5, false, false, true);
         Equal(null, progressRead.StatusKey, "partial objective has no status, like the native HUD");
         Equal(3, progressRead.Current, "partial progress stays current");
