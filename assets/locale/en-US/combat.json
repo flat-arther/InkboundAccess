@@ -350,7 +350,7 @@
   "spawns.cursor": "{name}\nSpawn zone",
   "binding.critical_name": "{name}, critical",
   "threat.audio_name": "Team-wide effect warning",
-  "threat.audio_desc": "A centered two-note warning when a new or changed team-wide enemy effect can affect you. Moving out of a marked zone may not evade it.",
+  "threat.audio_desc": "A team-wide enemy effect can hit you even outside marked danger.",
   "buffers.select.Player": "Select player buffer",
   "buffers.select.Scanner": "Select scanner buffer",
   "buffers.select.NavigationCursor": "Select navigation cursor buffer",

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Collections;
 using System.Reflection;
 using System.Threading;
@@ -153,12 +154,65 @@ static class Program
         }
     }
 
+    static void CheckHistory(string directory)
+    {
+        using var audio = new AudioManager(new LoadstarMixer(Loadstar.Audio.AudioDevice.OpenNull(48000, 256)));
+        Check(audio.Load(AudioSounds.All, directory, out var error), error);
+        audio.Listener = () => new Vector3(0, 0, 0);
+        var recent = audio.History.Recent;
+        var loop = new PlaybackOptions { Loop = true };
+        audio.MasterVolume = 0;
+        audio.Play("ObjectEnter");
+        audio.MasterVolume = 1;
+        audio.SetVolume("WallEast", 0);
+        audio.Play("WallEast", loop);
+        audio.PlayVoiceAt("preview", "LootFish", new Vector3(0, 0, 0), 1, new PlaybackOptions { Preview = true });
+        audio.Tick();
+        Check(recent.Count == 0, "Muted cues, silent wall loops and previews stay out of history");
+        audio.SetVolume("WallEast", .001f);
+        audio.Tick();
+        audio.MasterVolume = .01f;
+        audio.SetVolume("WallEast", .5f);
+        audio.Tick();
+        Check(recent.Count == 0, "Near-silent distance fades and low master gain stay out of history");
+        audio.MasterVolume = 1;
+        audio.Tick();
+        audio.Play("ChatParty");
+        audio.SetVolume("WallEast", .015f);
+        audio.Tick();
+        audio.SetVolume("WallEast", .04f);
+        audio.Tick();
+        Check(recent.SequenceEqual(new[] { "ChatParty", "WallEast" }), "Small changes near the threshold do not retrigger a tone");
+        audio.Play("WallSouth", loop);
+        audio.Tick();
+        Check(recent.SequenceEqual(new[] { "WallSouth", "ChatParty", "WallEast" }), "Wall directions are independent");
+        audio.StopTag("walltones");
+        audio.Tick();
+        audio.Play("WallEast", loop);
+        audio.Tick();
+        Check(recent.SequenceEqual(new[] { "WallEast", "WallSouth", "ChatParty" }), "Returning directions move to the front");
+        audio.SetVolume("HazardNorth", .001f);
+        audio.Play("HazardNorth", loop);
+        audio.Play("HazardWest", loop);
+        audio.Play("HazardBedRight", loop);
+        audio.Tick();
+        audio.PlayAt("HazardZone", new Vector3(0, 0, 0));
+        audio.PlayVoiceAt("sonar", "LootFish", new Vector3(0, 0, 0), 1, new PlaybackOptions { Sonar = SonarMix.Background });
+        Check(recent.SequenceEqual(new[] { "LootFish", "HazardZone", "HazardBedLeft", "HazardWest", "WallEast", "WallSouth", "ChatParty" }),
+            "History distinguishes hazard tones and groups the stereo bed");
+        foreach (var id in AudioSounds.All.Select(s => s.Id).Where(id => id.StartsWith("Loot"))) audio.Play(id);
+        audio.Play("LootFish");
+        Check(recent.Count == 10 && recent.Distinct().Count() == 10 && recent[0] == "LootFish"
+            && !recent.Contains("LootVault"), "Ten unique sounds with repeats moved to the front");
+    }
+
     static void Main(string[] args)
     {
         CheckLoadstarPan();
         CheckSonar();
         var directory = Path.Combine(AppContext.BaseDirectory, "audio");
         CheckWallTones(directory);
+        CheckHistory(directory);
         using (var manager = new AudioManager())
         {
             manager.MasterVolume = 0;

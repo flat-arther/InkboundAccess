@@ -24,7 +24,7 @@ namespace InkboundAccess.Screens
         private static ConfigFile _config;
         private static ConfigEntry<float> _master;
         private static Panel _root, _transient;
-        private static ListWidget _glossary;
+        private static Panel _glossary;
         private static Tree _tree;
         private static TreeItem _speech;
         private static Dropdown _output;
@@ -273,15 +273,22 @@ namespace InkboundAccess.Screens
             Preview(cue, key == "MasterVolume" ? .6f : number.Value);
         }
 
+        private static List<DropdownOption> SpeechOutputOptions()
+        {
+            var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic"), Description = L("option.output.auto") } };
+            options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name }));
+            if (!options.Any(o => o.Id == ScreenReader.Output))
+                options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output });
+            return options;
+        }
+
         private static void BuildSpeech()
         {
             _parameterBackend = null; _parameterVoices = null; _voiceChoice = null;
-            var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic"), Description = L("option.output.auto") } };
-            options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name, Description = L("option.output.named") }));
-            if (!options.Any(o => o.Id == ScreenReader.Output))
-                options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output, Description = L("option.output.named") });
-            _output = _speech.Add(new Dropdown("modsettings:speech:output", options) { Label = L("output"),
-                Description = new Dynamic<string>(() => Loc.T("modsettings.current_output", new { output = ScreenReader.ActiveReader ?? Loc.T("modsettings.unavailable") })),
+            _output = _speech.Add(new Dropdown("modsettings:speech:output", SpeechOutputOptions()) { Label = L("output"),
+                Description = new Dynamic<string>(() => ScreenReader.Output == "auto"
+                    ? Loc.T("modsettings.current_output", new { output = ScreenReader.ActiveReader ?? Loc.T("modsettings.unavailable") })
+                    : string.Empty),
                 ValueSetter = value => ScreenReader.SetOutput((string)value) });
             _output.SetValue(ScreenReader.Output, silent: true);
             AddEntry(_speech, ScreenReader.SpeakWhileUnfocused);
@@ -340,9 +347,7 @@ namespace InkboundAccess.Screens
                 manager.Batch(() =>
                 {
                     var focus = manager.CaptureFocus(_speech);
-                    var options = new List<DropdownOption> { new DropdownOption { Id = "auto", Label = L("automatic"), Description = L("option.output.auto") } };
-                    options.AddRange(ScreenReader.AvailableOutputs.Keys.Select(name => new DropdownOption { Id = name, Label = name, Description = L("option.output.named") }));
-                    if (!options.Any(o => o.Id == ScreenReader.Output)) options.Add(new DropdownOption { Id = ScreenReader.Output, Label = ScreenReader.Output, Description = L("option.output.named") });
+                    var options = SpeechOutputOptions();
                     if (!_output.Options.Select(o => o.Id).SequenceEqual(options.Select(o => o.Id))) _output.SetOptions(options);
                     _output.SetValue(ScreenReader.Output, silent: true);
                     RefreshSpeechParameters();
@@ -418,8 +423,7 @@ namespace InkboundAccess.Screens
 
         private static void Preview(string cue, float volume)
         {
-            SoundPreview.Play(.65f, () => UIManager.Instance.ActiveRoot is Widget active
-                && (active == _root || active == _glossary),
+            SoundPreview.Play(.65f, () => UIManager.Instance.ActiveRoot == _root,
                 new PreviewTone { Cue = cue, Volume = volume });
         }
 
@@ -427,17 +431,12 @@ namespace InkboundAccess.Screens
         {
             if (_glossary?.Manager != null) return;
             var manager = UIManager.Instance;
-            _glossary = new ListWidget("modsettings:glossary:list")
+            _glossary = new Panel("modsettings:glossary")
             {
                 Label = L("glossary"), Layer = manager.ActiveRoot.GetLayer() + 1,
                 TrapInput = true, ConsumeNavigationAtBoundary = true,
             };
-            foreach (var sound in AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First()))
-            {
-                var cue = sound;
-                _glossary.Add(new Button("modsettings:glossary:" + sound.Id, () => Preview(cue.Id, 1)) {
-                    Label = new Dynamic<string>(() => SoundPreview.Name(cue)), Description = new Dynamic<string>(() => Loc.T(cue.Description)) });
-            }
+            BuildGlossary(_glossary, Plugin.Audio?.History.Recent);
             _glossary.Own(SoundPreview.Stop);
             _glossary.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modmenu.close_glossary", Action = e => { e.Prevent(); CloseGlossary(); } });

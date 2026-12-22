@@ -161,6 +161,19 @@ public static class SettingsChecks
             ModInput.LoadGameBindings();
             Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Default scanner chords");
             var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
+            Set("Speech", "Output", "Unavailable reader");
+            var speechGroup = new TreeItem("fixture:speech");
+            settings.GetField("_speech", Static).SetValue(null, speechGroup);
+            Call(settings, "BuildSpeech");
+            var output = (Dropdown)speechGroup.Children.First();
+            Check(output.GetDescription() == "" && string.IsNullOrEmpty(output.Options.Single(o => o.Id == "Unavailable reader").Description.Get()),
+                "Named output and saved unavailable option omit repeated help");
+            speechGroup.SetExpanded(true, silent: true);
+            Check(output.SetSelected("auto"), "Switch from a named output to Automatic");
+            Check(output.GetDescription().StartsWith("Current output:") && !string.IsNullOrEmpty(output.Options.First().Description.Get()),
+                "Automatic reports current output and retains its option explanation");
+            settings.GetField("_speech", Static).SetValue(null, null);
+            settings.GetField("_output", Static).SetValue(null, null);
             var controls = new Panel("fixture:controls");
             Call(settings, "BuildControls", controls);
             var actionRow = controls.Children.First(w => w.Id == "modsettings:binding:ScannerMoveToTarget");

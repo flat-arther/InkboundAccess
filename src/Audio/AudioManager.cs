@@ -20,6 +20,8 @@ namespace InkboundAccess.Audio
         public SonarMix Sonar { get; set; }
         public bool Combat { get; set; }
 
+        internal bool Preview { get; set; }
+
         internal PlaybackOptions Copy() => (PlaybackOptions)MemberwiseClone();
     }
 
@@ -51,7 +53,7 @@ namespace InkboundAccess.Audio
             public PlaybackOptions Options;
         }
 
-        private readonly LoadstarMixer _mixer = new LoadstarMixer();
+        private readonly LoadstarMixer _mixer;
         internal int LoadstarCueCount => _sounds.Count;
         private readonly Dictionary<string, SoundDefinition> _definitions = new Dictionary<string, SoundDefinition>();
         private readonly Dictionary<string, Record> _sounds = new Dictionary<string, Record>();
@@ -62,6 +64,8 @@ namespace InkboundAccess.Audio
         private readonly List<Pending> _pending = new List<Pending>();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private bool _disposed;
+        private bool _loopsChanged;
+        internal SoundHistory History { get; } = new SoundHistory();
 
         public float PanDistance { get; set; } = 12;
         public float PitchDistance { get; set; } = 12;
@@ -72,11 +76,14 @@ namespace InkboundAccess.Audio
         public float MasterVolume
         {
             get { ThrowIfDisposed(); return _mixer.Volume; }
-            set { ThrowIfDisposed(); _mixer.Volume = value; }
+            set { ThrowIfDisposed(); _mixer.Volume = value; _loopsChanged = true; }
         }
 
-        public AudioManager()
+        public AudioManager() : this(new LoadstarMixer()) { }
+
+        internal AudioManager(LoadstarMixer mixer)
         {
+            _mixer = mixer;
             Definitions = new ReadOnlyDictionary<string, SoundDefinition>(_definitions);
         }
 
@@ -132,6 +139,7 @@ namespace InkboundAccess.Audio
         private void ApplyVolume(Record record)
         {
             record.Sound.Volume = MixVolume(record);
+            if (record.Sound.Looping) _loopsChanged = true;
         }
 
         private bool ApplyPosition(Record record)
@@ -173,6 +181,26 @@ namespace InkboundAccess.Audio
             && !_disabledTags.Contains(record.Definition.Tag)
             && !(options != null && options.SkipIfPlaying && record.Sound.IsPlaying);
 
+        private void Start(Record record, PlaybackOptions options)
+        {
+            record.Sound.Play();
+            if (options?.Preview == true) return;
+            if (record.Sound.Looping) _loopsChanged = true;
+            else if (_mixer.Volume > 0 && record.Sound.Volume > 0) History.Played(record.Definition.Id);
+        }
+
+        // Sample the final mix after all volume changes for this frame.
+        private void UpdateLoopHistory()
+        {
+            if (!_loopsChanged) return;
+            _loopsChanged = false;
+            float Gain(string id) => _sounds.TryGetValue(id, out var record)
+                && record.Sound.Looping && record.Sound.HasSource ? record.Sound.Volume * _mixer.Volume : 0;
+            foreach (string id in AudioSounds.WallTones) History.DirectionalTone(id, Gain(id));
+            foreach (string id in AudioSounds.HazardTones) History.DirectionalTone(id, Gain(id));
+            History.Loop("HazardBedLeft", Gain("HazardBedLeft") > 0 || Gain("HazardBedRight") > 0);
+        }
+
         public bool Play(string id, PlaybackOptions options = null)
         {
             var record = GetRecord(id);
@@ -181,7 +209,7 @@ namespace InkboundAccess.Audio
             ClearPosition(record);
             record.Sound.SetMix(options?.Pan ?? 0, options?.Pitch ?? 1, MixVolume(record));
             record.Sound.Looping = options?.Loop ?? false;
-            record.Sound.Play();
+            Start(record, options);
             return true;
         }
 
@@ -206,7 +234,7 @@ namespace InkboundAccess.Audio
                 ClearPosition(record);
                 return false;
             }
-            record.Sound.Play();
+            Start(record, options);
             return true;
         }
 
@@ -239,7 +267,7 @@ namespace InkboundAccess.Audio
             record.MaxDistance = options?.MaxDistance ?? MaxDistance;
             record.Sound.Looping = options?.Loop ?? false;
             if (!ApplyPosition(record)) { ClearPosition(record); return false; }
-            record.Sound.Play();
+            Start(record, options);
             return true;
         }
 
@@ -303,6 +331,7 @@ namespace InkboundAccess.Audio
             var record = GetRecord(id);
             ClearQueued(id);
             if (record == null) return;
+            if (record.Sound.Looping) _loopsChanged = true;
             record.Sound.Stop();
             ClearPosition(record);
         }
@@ -332,6 +361,7 @@ namespace InkboundAccess.Audio
             foreach (var definition in _definitions.Values)
                 if (definition.Tag == tag) ClearQueued(definition.Id);
             foreach (var record in GetTag(tag)) { record.Sound.Stop(); ClearPosition(record); }
+            _loopsChanged = true;
         }
 
         public void PauseTag(string tag) => StopTag(tag);
@@ -362,6 +392,7 @@ namespace InkboundAccess.Audio
         {
             ThrowIfDisposed();
             _mixer.Drain();
+            UpdateLoopHistory();
             UpdatePositions(_sounds.Values);
             UpdatePositions(_voices.Values);
             if (_pending.Count == 0) return;

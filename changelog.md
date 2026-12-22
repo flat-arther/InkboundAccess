@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added History to the Audio glossary. Press Tab to review the last 10 distinct mod sounds, newest first. Previews and faint wall and hazard tones stay out of History.
 - Added Reset to defaults at the end of each settings category and subcategory. You can reset one branch without changing the others.
 - Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.
 - Added semicolon to play the tracking sound once at the selected object and Shift+semicolon to start or stop tracking. Both use the same dedicated sound. Automatic tracking is optional for each category.
@@ -44,7 +45,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Events to group damage, transfers, healing, status changes, pickup rewards and repeated stat gains. Summons share a list of names without coordinates.
 - Changed binding previews to read the primary target before nearby targets in distance order and report net stack changes. Enemy stat modifiers and bonuses already explained by a status stay silent.
 - Revised the English tutorials for navigation, combat, equipment, appearance and quest tracking. Scanner tips now explain how Shift reverses quick review, and Multiplayer shows how to scan party members with Comma.
-- Changed Player Stats and Key bindings to open directly as trees and Audio glossary as a list. Ctrl+H now uses the same Key bindings title as Ctrl+M.
+- Changed the Audio glossary to group sounds by category. Each wall and hazard tone has its own direction. Focus a sound to hear it and press Enter or Space to replay it. Shared tips now appear on category headings.
+- Removed repeated tips from speech output choices. The current output is announced only when Automatic is selected.
+- Changed Player Stats and Key bindings to open directly as trees. Ctrl+H now uses the same Key bindings title as Ctrl+M.
 - Changed how you open Help and Mod Settings. Ctrl+M replaces F11 and F12 with a menu that announces the mod name and version. It includes Settings, Help, Audio glossary, Key bindings and Discord. Key bindings lists commands for the original screen, just like Ctrl+H.
 - Changed automatic travel to reduce search work on distant routes and use clear corridors sooner.
 - Changed Daily Challenge Details to a review tree before Player count, with paired aspect/trinket loadouts, expandable passives and starter bindings, modifier details, and one Books entry containing the books and villain. General information and the XP/scoring notice share one entry.

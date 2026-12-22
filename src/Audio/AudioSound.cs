@@ -28,7 +28,8 @@ namespace InkboundAccess.Audio
             get => _source.RepeatCount == 0;
             set { _source.RepeatCount = (ushort)(value ? 0 : 1); Refresh(); }
         }
-        public bool IsPlaying { get { _mixer.Drain(); return _source.Id != 0; } }
+        internal bool HasSource => _source.Id != 0;
+        public bool IsPlaying { get { _mixer.Drain(); return HasSource; } }
 
         internal void SetMix(float pan, float pitch, float volume)
         {

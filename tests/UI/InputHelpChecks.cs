@@ -598,11 +598,77 @@ public static class InputHelpChecks
         Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Help returns to its button");
         Press(manager, Key.DownArrow);
         Press(manager, Key.Enter);
-        Check(manager.ActiveRoot is ListWidget && manager.ActiveRoot.GetLabel() == Loc.T("modsettings.glossary")
-            && manager.ActiveRoot.TrapInput && manager.FocusedWidget == manager.ActiveRoot.Children[0],
-            "Glossary opens as a named list focused on the first sound");
+        var panel = (Panel)manager.ActiveRoot;
+        var glossary = (Tree)panel.Children[0];
+        var recentSounds = (ListWidget)panel.Children[1];
+        Check(panel.GetLabel() == Loc.T("modsettings.glossary") && panel.TrapInput
+            && manager.FocusedWidget == glossary.Children[0] && glossary.Children.Count == 4
+            && glossary.Children.Cast<TreeItem>().All(group => !group.Expanded), "Glossary opens on four collapsed categories");
+        Press(manager, Key.Tab);
+        Check(recentSounds.GetLabel() == "History" && manager.FocusedWidget == recentSounds.Children.Single()
+            && manager.FocusedWidget.GetLabel() == "No sounds yet.", "Empty history remains readable");
+        Press(manager, Key.Tab, shift: true);
+        Check(manager.FocusedWidget == glossary.Children[0], "Shift Tab returns to the tree");
+        var previews = glossary.Walk().OfType<Button>().ToArray();
+        Check(previews.Length == 45 && previews.All(row => row.GetLabel().Length > 0), "Glossary labels");
+        var branches = glossary.Walk().OfType<TreeItem>().ToArray();
+        Check(branches.Length == 9 && branches.All(row => row.GetDescription().Length > 0),
+            "Each glossary category and subcategory has shared guidance");
+        Check(manager.Get("modsettings:glossary:UnitsEnemy").GetDescription() == ""
+            && manager.Get("modsettings:glossary:LootFish").GetDescription() == ""
+            && manager.Get("modsettings:glossary:HazardExitCommitWarning").GetDescription().Contains("movement"),
+            "Only sounds with additional information have tooltips");
+        var tonesMethod = Mod.GetType("InkboundAccess.Screens.ModSettingsScreen").GetMethod("GlossaryTones", Any);
+        object[] Tones(string id) => (object[])tonesMethod.Invoke(null, new object[] { id });
+        string Cue(object tone) => (string)tone.GetType().GetField("Cue", Any).GetValue(tone);
+        float Number(object tone, string field) => (float)tone.GetType().GetField(field, Any).GetValue(tone);
+        var cues = previews.SelectMany(row => Tones(row.Id.Split(':').Last())).Select(Cue).Distinct().OrderBy(id => id);
+        Check(cues.SequenceEqual(InkboundAccess.Audio.AudioSounds.All.Select(sound => sound.Id).OrderBy(id => id)),
+            "All catalog sounds have previews");
+        foreach (string prefix in new[] { "Wall", "Hazard" })
+        {
+            var group = manager.Get("modsettings:glossary:" + (prefix == "Wall" ? "walls" : "glossary.sizzles"));
+            Check(group.GetDescription().Contains("louder") && group.Children.All(row => row.GetDescription() == ""),
+                "Only the subgroup explains proximity for " + prefix);
+            var directions = group.Children.Select(row => row.Id.Split(':').Last()).ToArray();
+            Check(group.Parent == glossary.Children[prefix == "Wall" ? 0 : 1]
+                && directions.SequenceEqual(new[] { "North", "East", "South", "West" }.Select(d => prefix + d)),
+                "Clockwise directional subgroup for " + prefix);
+            var singles = directions.Select(id => Tones(id).Single()).ToArray();
+            Check(singles.Select(Cue).SequenceEqual(directions)
+                && singles.Select(t => Number(t, "Pan")).SequenceEqual(new[] { 0f, 1f, 0f, -1f }),
+                "Each direction previews only its own tone for " + prefix);
+        }
+        foreach (string id in new[] { "HazardExitPointer", "HazardExitCommitWarning" })
+        {
+            var sweep = Tones(id);
+            Check(sweep.Select(t => Number(t, "Pan")).SequenceEqual(new[] { 0f, 1f, 0f, -1f })
+                && sweep.Select(t => Number(t, "Start")).SequenceEqual(new[] { 0f, .5f, 1f, 1.5f })
+                && sweep.Select(t => Number(t, "Pitch")).SequenceEqual(new[] { 2f, 1f, .5f, 1f }),
+                "Clockwise preview for " + id);
+        }
+        var bed = Tones("HazardBedLeft");
+        Check(bed.All(t => Number(t, "Start") == 0) && bed.Select(t => Number(t, "Pan")).SequenceEqual(new[] { -.5f, .5f }),
+            "Inside danger plays both channels together");
+        Press(manager, Key.RightArrow);
+        if (manager.FocusedWidget == glossary.Children[0]) Press(manager, Key.RightArrow);
+        var wallGroup = manager.FocusedWidget;
+        Check(wallGroup.GetLabel() == "Wall tones", "Wall tones start Navigation");
+        Press(manager, Key.RightArrow);
+        if (manager.FocusedWidget == wallGroup) Press(manager, Key.RightArrow);
+        Check(manager.FocusedWidget.Id == "modsettings:glossary:WallNorth", "Front wall comes first");
+        Press(manager, Key.Enter);
+        Check(manager.FocusedWidget == previews[0], "Replay preserves focus");
         Press(manager, Key.Escape);
         Check(manager.FocusedWidget == menu.Children[2], "Glossary returns to its button");
+        var recent = new List<string> { "WallWest", "HazardEast" };
+        var populated = new Panel("fixture:glossary");
+        Call(Mod.GetType("InkboundAccess.Screens.ModSettingsScreen"), "BuildGlossary", populated, recent);
+        var rows = populated.Children[1].Children;
+        Check(rows.Count == 2 && rows[0].GetLabel() == "Wall, left" && rows[1].GetLabel() == "Danger, right"
+            && rows.All(row => row is Button && row.GetDescription() == ""), "History omits shared direction tooltips");
+        recent.Insert(0, "ChatLocal");
+        Check(rows[0].GetLabel() == "Wall, left", "Open history keeps its order");
         Press(manager, Key.Escape);
         Check(manager.FocusedWidget == underlying, "Menu restores previous focus");
         int runs = 0;

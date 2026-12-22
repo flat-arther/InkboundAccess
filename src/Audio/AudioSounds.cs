@@ -2,6 +2,10 @@ namespace InkboundAccess.Audio
 {
     public static class AudioSounds
     {
+        // Clockwise from the front, matching the glossary and history previews.
+        internal static readonly string[] WallTones = { "WallNorth", "WallEast", "WallSouth", "WallWest" };
+        internal static readonly string[] HazardTones = { "HazardNorth", "HazardEast", "HazardSouth", "HazardWest" };
+
         public static readonly SoundDefinition[] All =
         {
             // Clearance to Inkbound movement boundaries, with perceived-loudness trims.

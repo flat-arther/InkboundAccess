@@ -45,8 +45,9 @@ and near pulses are 0.2 s apart. Sonar defaults are described in [Object sonar](
 
 Dropdown choices keep short labels. Each mode's tooltip explains its behavior while browsing
 the open dropdown, including hazard guidance, direction formats, sonar profiles and overrides,
-event/chat output and speech output selection. Setting and category tooltips give only context or consequences; they do not
-list the meanings of all choices. These descriptions follow the UI > Tooltips preference.
+event/chat output and Automatic speech selection. Named speech outputs use labels alone.
+Setting and category tooltips give only context or consequences. These descriptions follow
+the UI > Tooltips preference.
 
 ## Categories
 
@@ -122,7 +123,7 @@ list the meanings of all choices. These descriptions follow the UI > Tooltips pr
   the default slot is empty; Unbind says "Unbound".
   Changes apply immediately and survive restart. Unknown JSON properties/actions are retained;
   malformed documents are not overwritten. Writes use a temporary file and retain a `.bak`.
-- Speech: Automatic or an available Prism output; its tooltip identifies the actual current output.
+- Speech: Automatic or an available Prism output; the dropdown identifies the current output only when Automatic is selected.
   Speak while the game is not focused is enabled by default. Turning it off suppresses new speech
   while the game is unfocused, without replaying it on return. Only the active backend's supported
   controls appear. SAPI and OneCore default to full volume and Microsoft David if available,
@@ -145,11 +146,25 @@ from current enumeration rather than persisted. Unsupported controls are omitted
 
 ## Panel actions and persistence
 
-Audio glossary opens a separate list of catalogued mod sounds with their localized explanations.
-Enter/Space plays a short centered preview; Escape returns to the glossary button.
-Duplicate catalog aliases for the same file are shown once. Browsing alone does not play sounds.
-Previews use an independent voice, replace the previous preview and stop after 0.65 seconds,
-on closure or application focus loss. They do not change live cue volumes or sonar emitters.
+Audio glossary groups sounds under Navigation, Hazards, Object sonar and UI.
+Category and subcategory tooltips explain shared behavior. Sounds in the tree and History
+have a tooltip only when it adds information beyond the label and group explanation.
+Right expands a category and Left collapses it. Focusing a sound plays it.
+Enter or Space replays it. Moving away stops playback. Escape returns to the glossary button.
+
+Tab moves from the tree to History. Shift+Tab returns to the tree. History shows the last
+10 distinct mod sounds, newest first, as of the moment you opened the glossary. Reopen it
+to refresh the list. Previews and muted cues do not count. History clears on restart or
+module reload.
+
+Navigation > Wall tones and Hazards > Hazard tones each have four entries in clockwise
+order from the front. History tracks each direction separately. To filter out quiet
+fades, a tone enters History at 2% of its original gain after mixing. It can register
+again once it drops to 1% or stops. This affects only History.
+
+Both clear-ground pointers play front, right, back, then left. The inside danger thrum
+plays in both ears together.
+Previews stop when the game loses focus and leave live cue volumes and sonar emitters unchanged.
 `SoundPreview` plays these and the [tutorial](tutorials.md) previews.
 
 Category rows have short descriptions of the settings they contain. Object sonar remains a

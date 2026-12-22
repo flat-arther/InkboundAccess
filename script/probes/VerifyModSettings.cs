@@ -66,10 +66,13 @@ public static class InkboundQuery
             TapChord(new InputBinding { Key = Key.M, Ctrl = true });
             Check(M.FocusedWidget.Id == "modmenu:settings", "Ctrl+M opens on Settings");
             Click("modmenu:glossary");
-            Check(M.ActiveRoot == Widget<ListWidget>("modsettings:glossary:list"), "Glossary opens separately");
-            Check(Widget<ListWidget>("modsettings:glossary:list").Children.All(w => w.GetLabel().Length > 0 && w.GetDescription().Length > 0), "Glossary labels and explanations");
+            Check(M.ActiveRoot == Widget<Panel>("modsettings:glossary") && M.ActiveRoot.Children[0] is Tree && M.ActiveRoot.Children[1] is ListWidget, "Glossary opens separately");
+            Check(M.ActiveRoot.Walk().OfType<Button>().All(w => w.GetLabel().Length > 0)
+                && M.ActiveRoot.Walk().OfType<TreeItem>().All(w => w.GetDescription().Length > 0), "Glossary labels and group explanations");
+            for (int step = 0; step < 4 && M.FocusedWidget is TreeItem; step++) Tap(Key.RightArrow);
+            Check(M.FocusedWidget.Id == "modsettings:glossary:WallNorth", "First wall tone");
             Tap(Key.Enter); Tap(Key.Escape);
-            Check(M.Get("modsettings:glossary:list") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
+            Check(M.Get("modsettings:glossary:tree") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
 
             Click("modmenu:bindings");
             Check(M.ActiveRoot is Tree && M.ActiveRoot.Id == "inputhelp", "Key bindings opens input help");

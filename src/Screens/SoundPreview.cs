@@ -74,7 +74,7 @@ namespace InkboundAccess.Screens
                 var tone = Pending.Dequeue();
                 // Voices are panned by position. The range is long enough that distance doesn't lower the volume.
                 Plugin.Audio.PlayVoiceAt(Voice + _voices++, tone.Cue, new Vector3(tone.Pan * Plugin.Audio.PanDistance, 0, 0),
-                    tone.Volume, new PlaybackOptions { Listener = Vector3.zero, Pitch = tone.Pitch, MaxDistance = float.MaxValue });
+                    tone.Volume, new PlaybackOptions { Preview = true, Listener = Vector3.zero, Pitch = tone.Pitch, MaxDistance = float.MaxValue });
             }
         }
 
