@@ -865,6 +865,14 @@ namespace InkboundAccess.UI
 
         public bool ReadPath() => SpeakPath(_currentPath, 0);
 
+        internal static string ChordText(InputBinding binding)
+        {
+            if (binding == null) return Loc.T("modsettings.unbound");
+            return Loc.T("modsettings.chord", new { ctrl = binding.Ctrl ? Loc.T("modsettings.ctrl") : "",
+                alt = binding.Alt ? Loc.T("modsettings.alt") : "", shift = binding.Shift ? Loc.T("modsettings.shift") : "",
+                gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
+        }
+
         public static string KeyName(Key key)
         {
             var locKey = "key." + key;

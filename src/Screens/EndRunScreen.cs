@@ -16,6 +16,7 @@ using ShinyShoe.SharedDataLoader;
 using Button = InkboundAccess.UI.Widgets.Button;
 using GameScreen = ShinyShoe.EndRunScreen;
 using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -100,7 +101,7 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => string.IsNullOrEmpty(GameText.Label(native)) ? fallback() : GameText.Label(native)),
             }.Mirror(native);
             button.Enabled = new Dynamic<bool>(() => Ready(visual, state) && native != null && native.CanBeActivated());
-            root.Add(button);
+            root.Add(button).QuickNav(leaves ? Key.R : Key.E);
         }
 
         internal static void Tick() => Guard(() =>

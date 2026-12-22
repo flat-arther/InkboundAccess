@@ -88,6 +88,11 @@ public static class RefreshChecks
         CheckContinuousRefreshSpeech();
         CheckNavigationAndModalReturn();
         CheckTutorialRows();
+        WithTestLog(CheckQuickNav);
+        WithTestLog(CheckQuickNavDefaults);
+        WithTestLog(CheckDialogShortcuts);
+        WithTestLog(CheckNativeDialogShortcuts);
+        WithTestLog(CheckNumberedTabs);
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
         WithTestLog(CheckEditNavigationAndHistory);
@@ -413,13 +418,198 @@ public static class RefreshChecks
         manager.Destroy();
     }
 
-    private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false)
+    private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false, bool alt = false, bool repeat = false)
     {
         var input = new InputEvent();
         foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)InputPhase.Press),
-            ("Shift", (object)shift), ("Ctrl", (object)ctrl) })
+            ("Shift", (object)shift), ("Ctrl", (object)ctrl), ("Alt", (object)alt), ("IsRepeat", (object)repeat) })
             typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
         manager.Dispatch(input);
+    }
+
+    private static void CheckQuickNav()
+    {
+        var manager = new UIManager();
+        var root = new Panel("quick");
+        var view = root.Add(new StaticText("view"));
+        var list = root.Add(new ListWidget("equipment"));
+        var first = list.Add(new StaticText("first"));
+        var last = list.Add(new StaticText("last"));
+        var run = list.Add(new Button("run"));
+        int presses = 0;
+        run.OnActivation.Subscribe(e => { if (e.When == EventWhen.Before) presses++; });
+        list.QuickNav(Key.E);
+        run.QuickNav(Key.R, root);
+        view.QuickNav(Key.P);
+        first.QuickNav(Key.P, list);
+        manager.Add(root, announce: false, focusTarget: last);
+        manager.SetFocus(view, announce: false);
+        bool Listed(Key key)
+        {
+            var collect = typeof(UIManager).Assembly.GetType("InkboundAccess.UI.InputHelp")
+                .GetMethod("Collect", BindingFlags.Static | BindingFlags.NonPublic);
+            foreach (var entry in (System.Collections.IEnumerable)collect.Invoke(null, new object[] { manager }))
+                if ((string)entry.GetType().GetField("ActionId", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(entry) == "QuickNav." + key) return true;
+            return false;
+        }
+        Check(Listed(Key.E) && Listed(Key.R), "Ctrl+H omitted a visible shortcut");
+        list.Hidden = true;
+        Check(!Listed(Key.E) && !Listed(Key.R), "Ctrl+H included hidden shortcuts");
+        list.Hidden = false;
+        Send(manager, Key.E, alt: true);
+        Check(manager.FocusedWidget == last, "Quick Nav lost the remembered row");
+        var order = list.GetSpeechOrder();
+        Check(order[3] == SpeechElement.Value && order[4] == SpeechElement.Shortcut, "Shortcut must follow value");
+        list.Speech.Shortcut = false;
+        Check(list.BuildSpeech(new[] { SpeechElement.Shortcut }) == "", "Shortcut speech gate ignored");
+        list.Speech.Shortcut = true;
+        Check(list.BuildSpeech(new[] { SpeechElement.Shortcut }).Length > 0, "Shortcut missing from speech");
+        Send(manager, Key.P, alt: true);
+        Check(manager.FocusedWidget == first, "Nested shortcut lost priority");
+        first.Hidden = true;
+        manager.SetFocus(last, announce: false);
+        Send(manager, Key.P, alt: true);
+        Check(manager.FocusedWidget == view, "Hidden shortcut masked the outer scope");
+        Send(manager, Key.R, alt: true);
+        Send(manager, Key.R, alt: true, repeat: true);
+        Check(presses == 1 && manager.FocusedWidget == view, "Button shortcut moved focus or repeated");
+        run.Enabled = false;
+        Send(manager, Key.R, alt: true);
+        Check(presses == 1 && !Listed(Key.R), "Disabled button remained available");
+        run.Enabled = true;
+        var modal = new Panel("modal") { Layer = 100 };
+        modal.Add(new Button("ok"));
+        manager.Add(modal, announce: false);
+        Send(manager, Key.R, alt: true);
+        Check(presses == 1, "Quick Nav escaped the modal");
+        manager.Remove(modal.Id, announce: false);
+        root.RemoveChild(list);
+        Check(root.GetBinding("QuickNav.R") == null && root.GetBinding("QuickNav.E") == null,
+            "Detached subtree left shortcuts behind");
+        root.Add(list);
+        Send(manager, Key.R, alt: true);
+        Check(presses == 2, "Remount lost shortcut");
+        list.QuickNav(Key.E, exact: true);
+        Send(manager, Key.E, alt: true);
+        Check(manager.FocusedWidget == list, "Exact shortcut descended into the list");
+        last.Enabled = false;
+        last.QuickNav(Key.L);
+        Send(manager, Key.L, alt: true);
+        Check(manager.FocusedWidget == last, "Disabled non-button could not be inspected");
+        run.Destroy();
+        Check(root.GetBinding("QuickNav.R") == null, "Destroyed button retained shortcut");
+    }
+
+    private static void CheckQuickNavDefaults()
+    {
+        var manager = new UIManager();
+        var root = new Panel("defaults");
+        var tree = root.Add(new Tree("tree"));
+        var origin = tree.Add(new TreeItem("origin"));
+        var other = tree.Add(new TreeItem("other"));
+        var dropdown = root.Add(new Dropdown("filter", new[] {
+            new DropdownOption { Id = "one", Label = "First" },
+            new DropdownOption { Id = "two", Label = "Second" }
+        }));
+        dropdown.Label = "Sort order";
+        dropdown.SetSelected("two", silent: true);
+        dropdown.QuickNav(Key.F);
+        manager.Add(root, announce: false, focusTarget: origin);
+        int stops = 0, completed = 0;
+        dropdown.OnFocus.Subscribe(e => { if (e.Direction == FocusDirection.Enter && manager.FocusedWidget == dropdown) stops++; });
+        dropdown.OnQuickNav.Subscribe(e => { if (e.When == EventWhen.After) completed++; });
+        void Flush() { manager.BeginTick(); manager.EndTick(); manager.BeginTick(); manager.EndTick(); }
+        using (dropdown.OnQuickNav.Subscribe(e => { e.Prevent(); other.Focus(); }))
+        {
+            Send(manager, Key.F, alt: true);
+            Check(!dropdown.IsOpen && manager.FocusedWidget == other, "Custom Quick Nav did not replace the default");
+        }
+        Send(manager, Key.F, alt: true);
+        Flush();
+        Check(dropdown.IsOpen && manager.FocusedWidget == dropdown.List.Children[1] && completed == 1 && stops == 0,
+            "Dropdown did not enter the selected option directly");
+        var spoken = manager.BuildAnnouncement(manager.CurrentPath, 1);
+        Check(spoken.Count == 2 && spoken[0] == dropdown.List.BuildSpeech()
+            && spoken[1] == manager.FocusedWidget.BuildSpeech(),
+            "Quick Nav announced the closed dropdown before its list and selected option");
+        Send(manager, Key.Escape);
+        Flush();
+        Check(!dropdown.IsOpen && manager.FocusedWidget == other, "Cancel lost the originating tree row");
+        Send(manager, Key.F, alt: true);
+        Send(manager, Key.UpArrow);
+        Send(manager, Key.Enter);
+        Flush();
+        Check(dropdown.SelectedId == "one" && manager.FocusedWidget == other && !dropdown.IsOpen,
+            "Choosing a new option lost the originating tree row");
+        Send(manager, Key.F, alt: true);
+        var replacement = new TreeItem("replacement") { FocusKey = other.EffectiveFocusKey };
+        tree.ReplaceChildren(new[] { replacement });
+        Send(manager, Key.Escape);
+        Flush();
+        Check(manager.FocusedWidget == replacement, "Dropdown failed to return to a refreshed tree");
+        dropdown.Enabled = false;
+        Send(manager, Key.F, alt: true);
+        Check(!dropdown.IsOpen && manager.FocusedWidget == replacement, "Disabled dropdown opened");
+        dropdown.Enabled = true;
+        dropdown.Focus();
+        spoken = manager.BuildAnnouncement(manager.CurrentPath, 1);
+        Check(spoken.Count == 1 && spoken[0] == dropdown.BuildSpeech(),
+            "Direct focus lost closed dropdown speech");
+
+        var message = root.Add(new EditBox("chat:message") {
+            AlwaysEdit = true, Multiline = false, EnterToCommit = true, CommitOnFocusLeave = false
+        });
+        int commits = 0;
+        message.OnValueChange.Subscribe(e => { if (e.When == EventWhen.Before) commits++; });
+        dropdown.QuickNav(Key.C);
+        message.Focus();
+        message.InsertText("draft");
+        Send(manager, Key.C, alt: true);
+        Check(dropdown.IsOpen && manager.FocusedWidget == dropdown.List.Children[0], "Alt+C missed the current channel");
+        Send(manager, Key.DownArrow);
+        Send(manager, Key.Enter);
+        Flush();
+        Check(dropdown.SelectedId == "two" && message.IsFocused && message.Buffer == "draft" && commits == 0,
+            "Changing channel sent or lost an unsent message");
+        Send(manager, Key.C, alt: true);
+        Send(manager, Key.Escape);
+        Flush();
+        Check(!dropdown.IsOpen && message.IsFocused && message.Buffer == "draft" && commits == 0,
+            "Cancelling channel choice lost the draft");
+        manager.Destroy();
+    }
+
+    private static void CheckNumberedTabs()
+    {
+        var manager = new UIManager();
+        var tabs = new TabControl("tabs");
+        for (int i = 0; i < 11; i++)
+        {
+            var page = tabs.AddPage("Page " + i);
+            page.Add(new StaticText("first" + i));
+            page.Add(new StaticText("second" + i));
+        }
+        int changes = 0;
+        tabs.OnSelectionChanged.Subscribe(e => changes++);
+        manager.Add(tabs, announce: false, focusTarget: tabs.GetPage(0).Children[1]);
+        Send(manager, Key.Digit0, ctrl: true);
+        Check(tabs.ActiveIndex == 9 && manager.FocusedWidget.Id == "first9" && changes == 1, "Ctrl+0 missed tenth tab");
+        Send(manager, Key.Digit1, ctrl: true, repeat: true);
+        Check(tabs.ActiveIndex == 9, "Held number repeated selection");
+        Send(manager, Key.Digit1, ctrl: true);
+        Check(tabs.ActiveIndex == 0 && manager.FocusedWidget.Id == "second0" && changes == 2, "Lost remembered tab focus");
+        tabs.GetPage(1).Hidden = true;
+        tabs.GetTab(2).Enabled = false;
+        Send(manager, Key.Digit2, ctrl: true);
+        Send(manager, Key.Digit3, ctrl: true);
+        Check(tabs.ActiveIndex == 0 && changes == 2, "Numbered tabs ignored hidden or locked state");
+        manager.SetFocus(tabs.GetTab(0));
+        Send(manager, Key.Digit4, ctrl: true);
+        Check(manager.FocusedWidget == tabs.GetTab(3) && changes == 3, "Direct selection left the strip or renumbered tabs");
+        Send(manager, Key.Tab, ctrl: true, shift: true);
+        Check(tabs.ActiveIndex == 0, "Relative tab selection stopped working");
+        manager.Destroy();
     }
 
     private static void CheckCivNavigation()
@@ -693,7 +883,7 @@ public static class RefreshChecks
         Send(manager, Key.X, ctrl: true);
         Check(reader.Buffer == original, "Read-only text must reject cut");
 
-        string firstCjk = new string('\u6587', 76) + "\u3002";
+        string firstCjk = new string('\u6587', 119) + "\u3002";
         string secondCjk = "\u6B21\u306E\u6587\u3002";
         reader.SetText(firstCjk + secondCjk);
         Check(reader.GetValue() == firstCjk, "Full-width punctuation must end a sentence without a space");
@@ -905,6 +1095,63 @@ public static class RefreshChecks
         shutdown.Invoke(null, null);
         tick.Invoke(null, null);
         Check(changes == 1, "Shutdown must retire queued screen updates");
+    }
+
+    private static void CheckNativeDialogShortcuts()
+    {
+        var method = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.SimpleDialogScreen")
+            .GetMethod("Shortcut", BindingFlags.Static | BindingFlags.NonPublic);
+        var option = method.GetParameters()[0].ParameterType;
+        Key Resolve(string name) => (Key)method.Invoke(null, new[] { Enum.Parse(option, name) });
+        Check(Resolve("Accept") == Key.A && Resolve("Abandon") == Key.A && Resolve("Cancel") == Key.X,
+            "Native dialog action mapping changed");
+        Check(Resolve("Yes") == Key.Y && Resolve("No") == Key.N && Resolve("Submit") == Key.S,
+            "Native Yes, No or Submit shortcut missing");
+        Check(Resolve("NONE") == Key.None && Resolve("Delete") == Key.None && Resolve("HowToVerify") == Key.None,
+            "Unmapped native action was given a shortcut");
+    }
+
+    private static void CheckDialogShortcuts()
+    {
+        var manager = new UIManager();
+        var text = new StaticText("prompt") { Label = "Prompt" };
+        var field = new EditBox("message") { AlwaysEdit = true, CommitOnFocusLeave = false };
+        var replay = new Checkbox("replay");
+        int accepts = 0, cancels = 0;
+        var accept = new Button("accept", () => accepts++) { Label = "Accept" };
+        var cancel = new Button("cancel", () => cancels++) { Label = "Cancel" };
+        var dialog = Dialog.Make("shortcuts", "", new Widget[] { text, field, replay }, new[] { accept, cancel });
+        dialog.SetActionShortcuts(Key.A, Key.X);
+        field.QuickNav(Key.F);
+        replay.QuickNav(Key.R);
+        manager.Add(dialog, announce: false, focusTarget: text);
+        void Alt(Key key)
+        {
+            Send(manager, key, alt: true);
+            manager.BeginTick();
+            manager.EndTick();
+        }
+        Check(text.GetInfo().Shortcut == "" && dialog.ButtonRow.GetInfo().Shortcut == "",
+            "Dialog text or button row acquired a shortcut");
+        Alt(Key.A);
+        Check(accepts == 1 && text.IsFocused, "Dialog action was not accessible from static content");
+        Alt(Key.F);
+        field.InsertText("draft");
+        Alt(Key.R);
+        Check(replay.IsFocused && !replay.IsChecked && field.Buffer == "draft",
+            "Quick Nav toggled the checkbox or discarded the draft");
+        Alt(Key.F);
+        Alt(Key.X);
+        Check(cancels == 1 && field.IsFocused && field.Buffer == "draft", "Dialog shortcut failed while editing");
+        dialog.SetActionShortcuts(Key.X, Key.None);
+        Alt(Key.X);
+        Alt(Key.A);
+        Check(accepts == 2 && cancels == 1 && dialog.GetBinding("QuickNav.A") == null && cancel.GetInfo().Shortcut == "",
+            "Mode change left a stale dialog shortcut");
+        accept.Hidden = true;
+        Alt(Key.X);
+        Check(accepts == 2, "Hidden dialog action ran");
+        manager.Destroy();
     }
 
     private static void CheckDialogDefaults()

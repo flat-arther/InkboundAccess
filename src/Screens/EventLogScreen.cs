@@ -37,6 +37,8 @@ namespace InkboundAccess.Screens
             _events = _root.Add(new ListWidget("events:list") { Label = new Dynamic<string>(() => Loc.T("log.entries")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
             var filters = _root.Add(new ListWidget("events:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            _events.QuickNav(Key.E);
+            filters.QuickNav(Key.F);
             foreach (var type in EventTypes.All)
             {
                 var category = type;

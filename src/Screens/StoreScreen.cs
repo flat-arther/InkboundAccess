@@ -260,6 +260,7 @@ namespace InkboundAccess.Screens
                 Message.Raw(_quotedCost == 0 ? GameText.UI("UI_CardUI_Free")
                     : Loc.T("store.price", new { amount = _quotedCost.ToString("N0"), currency = CurrencyName(_quotedCost) }))).Resolve()),
                 new Widget[0], new[] { purchase, cancel });
+            _confirmation.SetActionShortcuts(Key.P, Key.X);
             _confirmation.Layer = 75;
             _confirmation.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); CancelConfirmation(); } });
             UIManager.Instance.Add(_confirmation, focusTarget: purchase);

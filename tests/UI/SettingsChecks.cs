@@ -76,6 +76,14 @@ public static class SettingsChecks
             var slider = root.Add(new Slider("slider") { Label = "Amount", Description = "Slider tooltip" });
             manager.Add(root, announce: false);
             Check(button.BuildSpeech().Contains("button") && button.BuildSpeech().Contains("Tooltip"), "Default announcements");
+            button.QuickNav(Key.A);
+            var shortcut = new[] { SpeechElement.Shortcut };
+            Check(button.BuildSpeech(shortcut) == "Alt+A", "Quick Nav shortcut speech defaults on");
+            Set("UI Shortcut", "Enabled", false);
+            Check(button.BuildSpeech(shortcut) == "" && root.GetBinding("QuickNav.A") != null,
+                "Turning off shortcut speech must preserve the binding");
+            Set("UI Shortcut", "Enabled", true);
+            button.ClearQuickNav();
             Set("UI Role", "button", false);
             Check(!button.BuildSpeech().Contains("button") && slider.BuildSpeech().Contains("slider"), "Role override scoped by control type");
             Check(!config.Any(p => p.Key.Section == "UI Description" && p.Key.Key != "Enabled"), "Tooltip preference is global only");
@@ -183,7 +191,7 @@ public static class SettingsChecks
                 "Slot rows use primary and secondary names");
             Check(UIManager.KeyName(Key.Backslash) == "Backslash" && UIManager.KeyName(Key.LeftBracket) == "Left bracket"
                 && UIManager.KeyName(Key.RightBracket) == "Right bracket", "Symbol keys use localized words");
-            Check((string)Call(settings, "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
+            Check((string)Call(typeof(UIManager), "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
                 "Modified numpad chords retain the keypad distinction");
             File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":{\"Binding1\":false,\"Binding2\":{\"Key\":\"F7\"}}}}");
             ModInput.LoadGameBindings();

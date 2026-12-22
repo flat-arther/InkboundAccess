@@ -24,6 +24,7 @@ namespace InkboundAccess.UI
         Value,
         Description,
         Position,
+        Shortcut,
     }
 
     public enum ChangeKind
@@ -121,6 +122,7 @@ namespace InkboundAccess.UI
     {
         public bool Label = true;
         public bool Role = true;
+        public bool Shortcut = true;
         public bool State = true;
         public bool Value = true;
         public bool Description = true;
@@ -135,6 +137,7 @@ namespace InkboundAccess.UI
             {
                 case SpeechElement.Label: return Label;
                 case SpeechElement.Role: return Role;
+                case SpeechElement.Shortcut: return Shortcut;
                 case SpeechElement.State: return State;
                 case SpeechElement.Value: return Value;
                 case SpeechElement.Description: return Description;
@@ -147,6 +150,7 @@ namespace InkboundAccess.UI
     {
         public string Label = "";
         public string Role = "";
+        public string Shortcut = "";
         public string State = "";
         public string Value = "";
         public string Description = "";
@@ -158,6 +162,7 @@ namespace InkboundAccess.UI
             {
                 case SpeechElement.Label: return Label;
                 case SpeechElement.Role: return Role;
+                case SpeechElement.Shortcut: return Shortcut;
                 case SpeechElement.State: return State;
                 case SpeechElement.Value: return Value;
                 case SpeechElement.Description: return Description;

@@ -7,6 +7,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -150,6 +151,7 @@ namespace InkboundAccess.Screens
                 }.Mirror(ui.abandonRunButton),
             };
             _resume = Dialog.Make("resume", new Dynamic<string>(() => GameText.Of(ui.inProgressLabelLocEvent)), content, buttons, 0);
+            _resume.SetActionShortcuts(Key.R, Key.A);
             _resume.Layer = PanelLayer;
             _resume.Hidden = new Dynamic<bool>(() => !Usable(_visual));
             _resume.OnCancel.Subscribe(e =>
@@ -249,6 +251,8 @@ namespace InkboundAccess.Screens
             confirm.SetFocusSound(() => _visual?.playButton.PlayHoverAudio());
             _name = Dialog.Make("name", new Dynamic<string>(() => Loc.T("main_menu.character_name")),
                 new Widget[] { _nameBox }, new[] { confirm }, 0);
+            _nameBox.QuickNav(Key.N);
+            _name.SetActionShortcuts(Key.P);
             _name.Layer = PanelLayer;
             _name.Hidden = new Dynamic<bool>(() => !Usable(_visual));
             _name.OnCancel.Subscribe(e =>

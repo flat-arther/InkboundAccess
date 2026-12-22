@@ -134,7 +134,7 @@ namespace InkboundAccess.Screens
                 && action.Alt == gesture.Alt && action.Gui == gesture.Gui
              select Message.Raw(Loc.T("help.key_conflict", new
              {
-                 key = ModSettingsScreen.ChordText(gesture), help = Loc.T(gesture.Description), action = Loc.T(action.Description),
+                 key = UIManager.ChordText(gesture), help = Loc.T(gesture.Description), action = Loc.T(action.Description),
              }))).ToArray()).Resolve();
     }
 }

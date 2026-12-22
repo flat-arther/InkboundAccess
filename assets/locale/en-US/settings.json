@@ -57,6 +57,7 @@
   "modsettings.current_output": "Current output: {output}",
   "modsettings.key.SpeakWhileUnfocused": "Speak while the game is not focused",
   "modsettings.ui": "UI",
+  "modsettings.shortcuts": "Quick Nav shortcuts",
   "modsettings.tooltips": "Tooltips",
   "modsettings.positions": "Positions",
   "modsettings.roles": "Roles",

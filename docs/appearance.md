@@ -1,5 +1,9 @@
 # Appearance
 
+In the change name dialog, Alt+N focuses the name field, Alt+C confirms and Alt+X closes.
+
+Within the tabs, Ctrl+1 selects Skin, Ctrl+2 Hair and Ctrl+3 Face Paint.
+
 The first visit opens a tutorial on presets, colors, face paint layers and saving your changes.
 Read it again in Ctrl+M > Help under Tutorials, Screens and items.
 

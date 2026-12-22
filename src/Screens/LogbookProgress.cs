@@ -11,6 +11,7 @@ using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -89,6 +90,7 @@ namespace InkboundAccess.Screens
                 var unavailable = new ListWidget("logbook:milestones:unavailable") { Label = GameText.Label(_visual.milestonesButton) };
                 unavailable.Add(new StaticText("logbook:milestones:message") { Label = SettingsControls.TextUnder(area.upsellContainer.transform) });
                 ReplaceSection(page, 2, 2, new[] { unavailable });
+                unavailable.QuickNav(Key.M);
                 return;
             }
             var rows = new List<MilestoneRow>();
@@ -135,6 +137,8 @@ namespace InkboundAccess.Screens
                 sort.SetSelectedIndex(_milestoneSort, silent: true);
                 RefreshMilestoneList(list, background: true);
                 ReplaceSection(page, 2, 2, new Widget[] { list, sort });
+                list.QuickNav(Key.M);
+                sort.QuickNav(Key.S);
             }
             else RefreshMilestoneList(list, background: true);
         }
@@ -162,6 +166,7 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !area.returnHomeContainer.activeSelf),
             });
             ReplaceSection(page, 0, 1, new[] { list });
+            list.QuickNav(Key.P, label: page.GetLabel);
             RefocusClaimed();
         }
 
@@ -366,6 +371,8 @@ namespace InkboundAccess.Screens
             {
                 rewards = page.Add(new ListWidget("logbook:victory:rewards") { Label = new Dynamic<string>(() => T("rewards")) });
                 objectives = page.Add(new Tree("logbook:victory:objectives") { Label = new Dynamic<string>(VictoryProgress) });
+                rewards.QuickNav(Key.R);
+                objectives.QuickNav(Key.O);
                 Node(objectives, "incomplete", T("incomplete")).Label = new Dynamic<string>(() => T("incomplete"));
                 Node(objectives, "complete", T("complete")).Label = new Dynamic<string>(() => T("complete"));
             }
@@ -440,6 +447,7 @@ namespace InkboundAccess.Screens
                 }
             }
             ReplaceSection(page, 1, 1, new[] { tree });
+            tree.QuickNav(Key.R);
         }
     }
 }

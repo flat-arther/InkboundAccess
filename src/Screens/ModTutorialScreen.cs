@@ -15,6 +15,7 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -329,6 +330,7 @@ namespace InkboundAccess.Screens
             if (rows.Length == 0) return; // Native text is not loaded yet.
             _dialog = Dialog.Make("modtutorial", new Dynamic<string>(() => TutorialText.Title(step)), rows,
                 new[] { new Button("modtutorial:continue", Acknowledge) { Label = new Dynamic<string>(() => Loc.T("tutorial.continue")) } });
+            _dialog.SetActionShortcuts(Key.C);
             _dialog.Layer = Math.Max(80, owner.GetLayer() + 1);
             _dialog.BlockCancel();
             _covered = false;

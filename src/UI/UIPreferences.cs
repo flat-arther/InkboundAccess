@@ -19,7 +19,7 @@ namespace InkboundAccess.UI
 
         internal static void Initialize(ConfigFile config)
         {
-            foreach (var element in new[] { SpeechElement.Description, SpeechElement.Position, SpeechElement.Role })
+            foreach (var element in new[] { SpeechElement.Description, SpeechElement.Position, SpeechElement.Shortcut, SpeechElement.Role })
             {
                 string section = "UI " + element;
                 Announcements[element] = config.Bind(section, "Enabled", true, "Include this element in UI announcements.");

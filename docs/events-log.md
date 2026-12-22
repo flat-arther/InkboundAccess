@@ -1,5 +1,7 @@
 # Events log
 
+In the Events log, Alt+E jumps to Entries and Alt+F to Filters.
+
 Tutorial objectives are concise Progression/Self events. They speak according to
 the usual output settings and remain in chronological history without special
 pinning, replacement or retention. Tutorial text is not copied into Events; reread it in

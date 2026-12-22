@@ -24,6 +24,10 @@ decisions: direct and area attacks, and ground hazards.
 
 ## Welcome dialog
 
+Alt+C presses Continue in the welcome, guided tutorial and explanation dialogs, including
+from a sound preview. Native game tutorials use Alt+O for OK. Individual sound previews
+and static text have no Quick Nav shortcuts.
+
 **Welcome to Inkbound Access** opens when the main menu first receives focus. Its four rows cover
 Tab stops, lists and trees, activation, and how to find commands, tutorials, and Mod Settings.
 Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to

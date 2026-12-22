@@ -1,5 +1,8 @@
 # Desync dialog
 
+Alt+X presses Cancel while waiting, or Close when shown after reporting.
+Alt+Q presses Quit. Alt+C applies only if the game shows Continue.
+
 The accessible dialog contains one native waiting/error text row followed by the
 action buttons. Empty native text is omitted. Cancel, Continue, Quit and Close
 follow native visibility and availability; the current game hides Continue in

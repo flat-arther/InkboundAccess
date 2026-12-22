@@ -40,6 +40,8 @@ Stopped streams remain stopped and native queues remain intact.
 
 ## Reward popups
 
+Alt+C presses Confirm on a reward popup that requires acknowledgement.
+
 Reward popups use `UnlockNotificationScreenVisual`. Timed rewards create one Events entry
 under **Progression** when their intro starts, with the native unlock heading followed by the item
 name (for example, "Vestige unlocked: name"). Unlock banners use the same format.

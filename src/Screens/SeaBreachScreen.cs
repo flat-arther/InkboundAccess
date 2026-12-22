@@ -8,6 +8,7 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using Button = InkboundAccess.UI.Widgets.Button;
 using GameScreen = ShinyShoe.SeaBreachScreen;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -62,6 +63,7 @@ namespace InkboundAccess.Screens
             state.Root = Dialog.Make("seabreach",
                 new Dynamic<string>(() => GameText.Of(visual.screenHeaderLabelLocEvent)),
                 new Widget[] { story }, new[] { leave });
+            state.Root.SetActionShortcuts(Key.L);
             state.Root.Layer = 50;
             state.Root.OnCancel.Subscribe(e =>
             {

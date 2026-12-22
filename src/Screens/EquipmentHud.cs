@@ -54,6 +54,7 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => Loc.T("hud.equipment")),
                 Hidden = new Dynamic<bool>(() => !Available),
             });
+            _tree.QuickNav(Key.E);
             _bindings = _tree.Add(new TreeItem("equipment:bindings") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsAbilityHeader")) });
             _consumables = _tree.Add(new TreeItem("equipment:consumables") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsConsumableHeader")) });
             _vestiges = _tree.Add(new TreeItem("equipment:vestiges") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsEquipmentHeader")) });

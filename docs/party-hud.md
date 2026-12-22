@@ -1,5 +1,8 @@
 # Party HUD
 
+Press **Alt+P** anywhere in Game View to enter the Party tree at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
 See [Player visibility](player-visibility.md) for the native distinction between
 nearby Atheneum players, loaded party members and roster-only identities, including aspects.
 
@@ -115,6 +118,7 @@ native chat handles invitation responses, without a second set of announcements.
 | --- | --- |
 | Left / Right on the tab strip | Select Parties / Friends |
 | Ctrl+Tab / Ctrl+Shift+Tab | Switch pages from anywhere in the window |
+| Ctrl+1 / Ctrl+2 | Select Parties or Friends directly in the invite window |
 | Tab / Shift+Tab | Move between the tab strip and page controls; Parties groups Run types and Party sizes separately, Friends groups its friend list |
 | Up / Down | Browse the current checkbox or friend list |
 | Enter / Space | Activate a button, toggle a checkbox, or invite an eligible friend |

@@ -1,5 +1,11 @@
 # Keyboard input and remapping
 
+Inside a tab control, Ctrl+1 through Ctrl+9 select the first nine tabs and Ctrl+0
+selects the tenth. Use the number row. Hidden and disabled tabs keep their positions
+and cannot be selected. Direct selection follows Ctrl+Tab focus behavior. From the
+strip it stays on the strip, and from a page it enters the destination's remembered
+control. Ctrl+Tab and Ctrl+Shift+Tab continue to cycle through available tabs.
+
 Press either Ctrl key anywhere in the game to stop current speech. Holding Ctrl
 leaves new announcements audible. This shortcut is fixed and works alongside Ctrl combinations.
 
@@ -26,6 +32,18 @@ from the character's position. Outside combat, Space and Shift+Space read the zo
 passage) at the character and Z and Shift+Z the zone at the cursor, or "No zone". While aiming, Space repeats the short binding preview and Shift+Space the detailed binding
 preview, including predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
 menus retain their own Space activation. See [Movement](movement.md).
+
+## Dialog shortcuts
+
+Alt shortcuts apply throughout the active dialog, including while reading text or editing
+a field. Buttons activate once per press. Static text, titles and timers have no shortcuts.
+Enter and Escape keep their dialog-specific behavior. Ctrl+H lists available shortcuts.
+
+- Resume run uses Alt+R for Resume and Alt+A for Abandon.
+- Character creation uses Alt+N for the name field and Alt+P for Play.
+- Generic game prompts use Alt+A for Accept or Abandon, Alt+X for Cancel,
+  Alt+Y for Yes, Alt+N for No and Alt+S for Submit. The native option ID determines
+  the key on each opening. Unmapped actions remain accessible by normal navigation.
 
 ## Text fields
 

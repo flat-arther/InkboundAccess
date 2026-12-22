@@ -8,6 +8,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Quick Nav shortcuts across Game View, Chat, Events, Logbook, drafts, run results, mod settings and dialogs. Press Ctrl+H to find available shortcuts. Turn off shortcut announcements under Mod Settings > UI > Quick Nav shortcuts.
+- Added Ctrl+1 through Ctrl+9 to select the first nine tabs directly and Ctrl+0 to select the tenth.
 - Added History to the Audio glossary. Press Tab to review the last 10 distinct mod sounds, newest first. Up and Down wrap at either end. Previews and faint wall and hazard tones stay out of History.
 - Added Reset to defaults at the end of each settings category and subcategory. You can reset one branch without changing the others.
 - Added a fixed shortcut to stop current speech. Press either Ctrl key anywhere in the game.

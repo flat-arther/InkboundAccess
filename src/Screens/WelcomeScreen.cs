@@ -5,6 +5,7 @@ using InkboundAccess.Tutorials;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -39,6 +40,7 @@ namespace InkboundAccess.Screens
 
                 var button = new Button("welcome:continue", Dismiss) { Label = Loc.T("tutorial.continue") };
                 dialog = Dialog.Make(TutorialCatalog.Welcome, TutorialText.Title(TutorialCatalog.Welcome), rows, new[] { button });
+                dialog.SetActionShortcuts(Key.C);
                 dialog.Layer = menu.GetLayer() + 1;
                 dialog.Hidden = new Dynamic<bool>(() => menu.Manager != manager || menu.IsHidden());
                 dialog.OnCancel.Subscribe(e =>

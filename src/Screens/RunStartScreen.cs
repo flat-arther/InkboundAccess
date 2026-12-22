@@ -10,6 +10,7 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using Button = InkboundAccess.UI.Widgets.Button;
 using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -66,6 +67,7 @@ namespace InkboundAccess.Screens
             }.Mirror(visual.closeButton);
             _root = Dialog.Make("run-start", new Dynamic<string>(() => { string title = GameText.Of(visual.titleLocEvent);
                 return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, new[] { close });
+            _root.SetActionShortcuts(Key.X);
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>

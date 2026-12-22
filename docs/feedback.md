@@ -1,5 +1,8 @@
 # Feedback
 
+Alt+F focuses the feedback field. Alt+R focuses Include replay without changing it.
+Alt+S submits when available. Alt+X cancels.
+
 F8 opens the native feedback form while online, and closes it while it owns focus.
 The game can also open it from the desync reporting flow. Opening preserves the
 native screenshot capture before the accessible dialog mounts. Delayed native

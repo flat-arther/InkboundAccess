@@ -4,6 +4,8 @@ using System.Linq;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
+using InkboundAccess.Input;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.UI
 {
@@ -38,7 +40,7 @@ namespace InkboundAccess.UI
         private static readonly SpeechElement[] DefaultSpeechOrder =
         {
             SpeechElement.Label, SpeechElement.Role, SpeechElement.State,
-            SpeechElement.Value, SpeechElement.Description, SpeechElement.Position,
+            SpeechElement.Value, SpeechElement.Shortcut, SpeechElement.Description, SpeechElement.Position,
         };
 
         private static int _nextId;
@@ -246,6 +248,76 @@ namespace InkboundAccess.UI
 
         public bool IsFocused => Manager != null && Manager.FocusedWidget == this;
         public bool HasFocus => Manager != null && Contains(Manager.FocusedWidget);
+
+        private InputBinding _quickNav;
+        private Widget _quickNavScope;
+
+        private EventSource<ActionEvent> _quickNavEvent;
+        public EventSource<ActionEvent> OnQuickNav => Source(ref _quickNavEvent, "QuickNav");
+
+        protected virtual string QuickNavHelp => "input.jump";
+        protected virtual bool CanQuickNav(bool exact) => exact ? Focusable : Manager.FocusTarget(this, 0) != null;
+        protected virtual bool PerformQuickNav(InputEvent input, bool exact) => Manager.SetFocus(this, exact: exact);
+
+        /// <summary>Register an Alt shortcut after parenting. Prevent the Before event to replace the default action.</summary>
+        public void QuickNav(Key key, Widget scope = null, bool exact = false, Func<string> label = null)
+        {
+            CheckAlive();
+            scope = scope ?? Parent;
+            if (scope == null || !IsDescendantOf(scope))
+                throw new ArgumentException("Quick Nav requires an ancestor scope.", nameof(scope));
+            if (key == Key.None) throw new ArgumentException(nameof(key));
+            ClearQuickNav();
+            bool Visible() => Manager != null && Manager.ActiveRoot == Root && !IsHidden();
+            bool Available() => Visible() && CanQuickNav(exact);
+            _quickNavScope = scope;
+            _quickNav = new InputBinding
+            {
+                Id = "QuickNav." + key, Key = key, Alt = true, AllowRepeat = false,
+                When = e => Visible(), Available = Available,
+                HelpText = () => Loc.T(QuickNavHelp, new { label = label?.Invoke() ?? GetLabel() }),
+                Action = e =>
+                {
+                    e.Prevent();
+                    if (!Available()) return;
+                    var request = Emit(_quickNavEvent, new ActionEvent { When = EventWhen.Before, Input = e });
+                    if (request.Prevented || !Available()) return;
+                    if (PerformQuickNav(e, exact) && IsMounted && _quickNavEvent != null)
+                        Complete(_quickNavEvent, new ActionEvent { When = EventWhen.After, Input = e });
+                },
+            };
+            if (IsMounted) BindQuickNav();
+        }
+
+        private void BindQuickNav()
+        {
+            if (_quickNav == null) return;
+            var scope = _quickNavScope;
+            var binding = _quickNav;
+            if (!IsDescendantOf(scope)) { ClearQuickNav(); return; }
+            if (scope.GetBinding(binding.Id) == binding) return;
+            if (scope.GetBinding(binding.Id) != null)
+            {
+                Plugin.Log?.LogWarning($"Duplicate {binding.Id} on {scope.Id} for {Id}");
+                ClearQuickNav();
+                return;
+            }
+            scope.Bind(binding);
+        }
+
+        private void UnbindQuickNav()
+        {
+            if (_quickNav != null && _quickNavScope.GetBinding(_quickNav.Id) == _quickNav)
+                _quickNavScope.Unbind(_quickNav.Id);
+        }
+
+        public void ClearQuickNav()
+        {
+            UnbindQuickNav();
+            _quickNav = null;
+            _quickNavScope = null;
+        }
+
         public bool Focus(bool announce = true) => Manager != null && Manager.SetFocus(this, announce);
 
         // Tree mutation. Whole detached trees are validated before an attached hierarchy changes.
@@ -426,8 +498,17 @@ namespace InkboundAccess.UI
             });
         }
 
-        internal void NotifyMounted() => Emit(_mounted, new WidgetEvent());
-        internal void NotifyUnmounted() => Emit(_unmounted, new WidgetEvent());
+        internal void NotifyMounted()
+        {
+            BindQuickNav();
+            Emit(_mounted, new WidgetEvent());
+        }
+
+        internal void NotifyUnmounted()
+        {
+            UnbindQuickNav();
+            Emit(_unmounted, new WidgetEvent());
+        }
 
         public void Destroy()
         {
@@ -523,6 +604,8 @@ namespace InkboundAccess.UI
             {
                 Label = label,
                 Role = roleKey != null && Loc.Has(roleKey) ? Loc.T(roleKey) : "",
+                Shortcut = _quickNav != null && _quickNavScope.GetBinding(_quickNav.Id) == _quickNav
+                    ? UIManager.ChordText(_quickNav) : "",
                 Value = value,
                 Description = description,
                 State = GetState(),

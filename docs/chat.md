@@ -1,5 +1,9 @@
 # Chat
 
+In the Chat panel, Alt+M jumps to the message field, Alt+H to History and Alt+F to Filters.
+Alt+C opens Channel directly on the current choice. Enter selects a channel and Escape
+cancels. Both return to the previous control and preserve unsent message text.
+
 Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
 Party uses a page turn and two warm descending drops. Your own messages also play the cue,
 including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. Ctrl+M > Settings > Audio cues >

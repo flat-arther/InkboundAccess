@@ -54,7 +54,7 @@ namespace InkboundAccess.Screens
             [nameof(Lesson.FindNpc)] = 2, [nameof(Lesson.FindExit)] = 3, [nameof(Lesson.FindEnemy)] = 1, [nameof(Lesson.CollectOrb)] = 2,
         };
 
-        internal static string Binding(string id) => ModSettingsScreen.ChordText(
+        internal static string Binding(string id) => UIManager.ChordText(
             ModInput.GetActionBinding(id) ?? ModInput.GetActionBinding(id, 1));
 
         internal static string Title(string id) => NativeText.TryGetValue(id, out var native) && native.Title != null

@@ -111,7 +111,7 @@ namespace InkboundAccess.Screens
             string keys = null;
             foreach (var binding in entry.Bindings)
             {
-                string chord = ModSettingsScreen.ChordText(binding);
+                string chord = UIManager.ChordText(binding);
                 keys = keys == null ? chord : Loc.T("inputhelp.keys", new { first = keys, second = chord });
             }
             return Loc.T("binding_help", new { keys, action = entry.Text });
@@ -206,7 +206,7 @@ namespace InkboundAccess.Screens
             bool Starts(string prefix) => id.StartsWith(prefix, StringComparison.Ordinal);
             return Starts("Move") ? "movement" : Starts("Cursor") ? "cursor" : Starts("Scanner") ? "scanner"
                 : Starts("AimAbility") || Starts("UseConsumable") ? "combat" : Starts("Read") ? "readouts"
-                : Starts("Open") ? "screens" : Starts("Ping") ? "pings" : "other";
+                : Starts("Open") || Starts("QuickNav.") ? "screens" : Starts("Ping") ? "pings" : "other";
         }
     }
 }

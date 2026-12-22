@@ -42,6 +42,7 @@ namespace InkboundAccess.Screens
         internal static void Initialize()
         {
             _list = GameViewScreen.Root.Add(new ListWidget("hudmenu") { Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_EscapeTitle")) });
+            _list.QuickNav(Key.M);
             Native("stats", () => _menu?.statDetailsButton);
             Native("logbook", () => _menu?.logbookButton);
             Native("cosmetics", () => _menu?.cosmeticsButton);

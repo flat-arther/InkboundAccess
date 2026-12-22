@@ -1,5 +1,7 @@
 # Cosmetic Vault
 
+In the purchase confirmation dialog, Alt+P confirms the purchase and Alt+X cancels.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 

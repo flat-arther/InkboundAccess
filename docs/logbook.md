@@ -35,6 +35,23 @@ add further keyword explanations. Tracking quests has its own tutorial. The firs
 the Progression and Victory Board tabs explains how to read its progress and claim rewards,
 including when the Logbook opens after a run. See [Tutorials](tutorials.md).
 
+## Direct navigation
+
+Use Ctrl with the number row to switch pages. Alt shortcuts apply within the active
+page's content. They return to remembered rows and leave the review buffer keys free.
+
+| Key | Tab | Quick Nav |
+| --- | --- | --- |
+| Ctrl+1 | Quests and Milestones | Alt+Q Quests, Alt+T Tracked quests, Alt+M Milestones, Alt+S Sort order |
+| Ctrl+2 | Progression | Alt+P Progression, Alt+R Records |
+| Ctrl+3 | Glossary | Alt+G Glossary tree, Alt+A Aspect, Alt+M Only Mastered |
+| Ctrl+4 | Victory Board | Alt+R Rewards, Alt+O Objectives |
+| Ctrl+5 | Leaderboard (online) | Alt+F Filters, Alt+R Results |
+
+Alt+S and Alt+A open the choices directly. Select with Enter or cancel with Escape
+to return to your previous row. Alt+M in Glossary focuses the checkbox for inspection.
+Space toggles it. Alt+R on Victory Board focuses a reward without claiming it.
+
 ## Pages
 
 - **Quests and Milestones:** quest tree, Tracked quests list, Milestones list, then its sort dropdown.

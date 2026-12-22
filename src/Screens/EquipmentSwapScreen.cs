@@ -233,6 +233,7 @@ namespace InkboundAccess.Screens
             };
             var content = details == null ? Array.Empty<Widget>() : new Widget[] { details };
             var confirmation = Dialog.Make("equipmentswap:destroy", title, content, new[] { confirm, cancel });
+            confirmation.SetActionShortcuts(Key.C, Key.X);
             confirmation.Layer = _root.GetLayer() + 1;
             confirmation.OnCancel.Subscribe(e => { if (e.When == EventWhen.After) CloseConfirmation(); });
             _confirmation = confirmation;

@@ -5,6 +5,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -21,7 +22,27 @@ namespace InkboundAccess.Screens
         private static readonly Dictionary<SimpleDialogScreenVisual, Dialog> Open = new Dictionary<SimpleDialogScreenVisual, Dialog>();
         private static int _nextId;
 
-        private static void Show(SimpleDialogScreenVisual visual)
+        private static Key Shortcut(DialogOptionType option)
+        {
+            switch (option)
+            {
+                case DialogOptionType.Accept:
+                case DialogOptionType.Abandon: return Key.A;
+                case DialogOptionType.Cancel: return Key.X;
+                case DialogOptionType.Yes: return Key.Y;
+                case DialogOptionType.No: return Key.N;
+                case DialogOptionType.Submit: return Key.S;
+                default: return Key.None;
+            }
+        }
+
+        private static void BindActions(Dialog dialog, SimpleDialogScreenVisual.OpenParams options)
+        {
+            dialog.SetActionShortcuts(Shortcut(options.button1Option), Shortcut(options.button2Option),
+                Shortcut(options.button3Option));
+        }
+
+        private static void Show(SimpleDialogScreenVisual visual, SimpleDialogScreenVisual.OpenParams options)
         {
             var manager = UIManager.Instance;
             if (manager == null) return;
@@ -32,6 +53,7 @@ namespace InkboundAccess.Screens
                     var native = new[] { visual.button1, visual.button2, visual.button3 };
                     int index = Array.FindIndex(native, button => button != null && button.gameObject.activeSelf);
                     existing.SetDefaultActionWidget(index < 0 ? null : existing.Find(w => w.Id == existing.Id + ":button:" + index));
+                    BindActions(existing, options);
                     existing.Refresh();
                 });
                 return;
@@ -63,6 +85,7 @@ namespace InkboundAccess.Screens
             };
             // The first visible action is the affirmative/default action. Escape has its own mapping.
             var dialog = Dialog.Make($"dialog:{id}", "", content, buttons, buttons.Count > 0 ? Math.Max(0, defaultButton) : (int?)null);
+            BindActions(dialog, options);
             dialog.Layer = Layer;
             dialog.Hidden = new Dynamic<bool>(() => !Usable(visual));
             dialog.OnCancel.Subscribe(e =>
@@ -118,7 +141,11 @@ namespace InkboundAccess.Screens
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(SimpleDialogScreenVisual), nameof(SimpleDialogScreenVisual.Set))]
-        private static void SetPostfix(SimpleDialogScreenVisual __instance) => Guard("Set", () => Show(__instance));
+        private static void SetPostfix(SimpleDialogScreenVisual __instance, IScreenOpenParams screenParams)
+        {
+            if (screenParams is SimpleDialogScreenVisual.OpenParams options)
+                Guard("Set", () => Show(__instance, options));
+        }
 
         // Closing starts the outro; the dialog takes no more input from here on.
         [HarmonyPostfix]

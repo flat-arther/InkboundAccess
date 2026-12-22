@@ -88,7 +88,7 @@ namespace InkboundAccess.Screens
             Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
             ScreenReader.SettingsChanged += speechChanged;
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
-            _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", L("reset_confirm"), Reset)) { Label = L("reset") });
+            _root.Add(new Button("modsettings:reset", () => Confirm("reset_title", L("reset_confirm"), Reset)) { Label = L("reset") }).QuickNav(Key.R);
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, AllowRepeat = false,
                 Description = "modsettings.close", Action = e => { e.Prevent(); Close(); } });
             manager.Add(_root, focusTarget: _tree);
@@ -233,7 +233,7 @@ namespace InkboundAccess.Screens
 
         private static void BuildUI(Container parent)
         {
-            foreach (var item in new[] { (SpeechElement.Description, "tooltips"), (SpeechElement.Position, "positions"), (SpeechElement.Role, "roles") })
+            foreach (var item in new[] { (SpeechElement.Description, "tooltips"), (SpeechElement.Position, "positions"), (SpeechElement.Shortcut, "shortcuts"), (SpeechElement.Role, "roles") })
             {
                 if (item.Item1 != SpeechElement.Role)
                 {
@@ -415,6 +415,7 @@ namespace InkboundAccess.Screens
             action.Listen(action.OnActivation, e => { if (e.When == EventWhen.After) Dismiss(); });
             dialog = Dialog.Make("modsettings:dialog", L(title), new[] { new StaticText("modsettings:dialog:explanation") { Label = prompt } },
                 new[] { action, new Button("modsettings:dialog:cancel", Dismiss) { Label = L("cancel") } });
+            dialog.SetActionShortcuts(Key.R, Key.X);
             dialog.Layer = owner.GetLayer() + 1;
             _transient = dialog;
             dialog.Listen(dialog.OnCancel, e => { if (e.When == EventWhen.After) Dismiss(); });
@@ -463,8 +464,8 @@ namespace InkboundAccess.Screens
                     Label = new Dynamic<string>(() => Loc.T("modsettings.action_bindings", new
                     {
                         action = Loc.T(action.Description),
-                        primary = ChordText(ModInput.GetActionBinding(action.Id, 0)),
-                        secondary = ChordText(ModInput.GetActionBinding(action.Id, 1)),
+                        primary = UIManager.ChordText(ModInput.GetActionBinding(action.Id, 0)),
+                        secondary = UIManager.ChordText(ModInput.GetActionBinding(action.Id, 1)),
                     })),
                 };
                 for (int i = 0; i < 2; i++)
@@ -472,7 +473,7 @@ namespace InkboundAccess.Screens
                     int slot = i;
                     var binding = group.Add(new TreeItem(group.Id + ":slot:" + slot) {
                         Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
-                        State = new Dynamic<string>(() => ChordText(ModInput.GetActionBinding(action.Id, slot))) });
+                        State = new Dynamic<string>(() => UIManager.ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
                     binding.Add(new Button(binding.Id + ":unbind", () => SaveAndSpeak(action.Id, null, slot: slot)) { Label = L("unbind") });
                     binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_defaults") });
@@ -487,14 +488,6 @@ namespace InkboundAccess.Screens
             })) { Label = L("reset_defaults") });
         }
 
-        internal static string ChordText(InputBinding binding)
-        {
-            if (binding == null) return Loc.T("modsettings.unbound");
-            return Loc.T("modsettings.chord", new { ctrl = binding.Ctrl ? Loc.T("modsettings.ctrl") : "",
-                alt = binding.Alt ? Loc.T("modsettings.alt") : "", shift = binding.Shift ? Loc.T("modsettings.shift") : "",
-                gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
-        }
-
         private static bool SaveBinding(string id, InputBinding chord, bool reset = false, int slot = 0)
         {
             try { ModInput.SaveBinding(id, chord, reset, slot); return true; }
@@ -506,7 +499,7 @@ namespace InkboundAccess.Screens
         {
             if (!SaveBinding(id, chord, reset, slot)) return;
             var saved = ModInput.GetActionBinding(id, slot);
-            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = ChordText(saved) }));
+            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = UIManager.ChordText(saved) }));
         }
 
         private sealed class Capture : Widget, IKeyCapture

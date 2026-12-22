@@ -1,5 +1,7 @@
 # Vestige replacement, extraction and consumable replacement
 
+In the destruction or extraction confirmation, Alt+C confirms and Alt+X cancels.
+
 Focused item details use [custom review buffers](buffers.md) with the existing
 Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 

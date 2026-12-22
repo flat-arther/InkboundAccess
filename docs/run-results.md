@@ -1,5 +1,7 @@
 # Run results
 
+Alt+R presses the native Continue button to return home. Alt+E presses Emotes.
+
 Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 

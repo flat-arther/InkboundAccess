@@ -124,6 +124,17 @@ namespace InkboundAccess.UI.Widgets
             return ButtonRow;
         }
 
+        /// <summary>Assign Alt shortcuts in action-row order, scoped to the whole dialog. None leaves a button unbound.</summary>
+        public void SetActionShortcuts(params Key[] keys)
+        {
+            var buttons = ButtonRow?.Children ?? Array.Empty<Widget>();
+            if (keys.Length != buttons.Count) throw new ArgumentException("Expected one key per dialog action.", nameof(keys));
+            // A reused dialog can move the same key between buttons.
+            foreach (var button in buttons) button.ClearQuickNav();
+            for (int i = 0; i < keys.Length; i++)
+                if (keys[i] != Key.None) buttons[i].QuickNav(keys[i], this);
+        }
+
         public void SetDefaultActionWidget(Widget widget)
         {
             if (widget != null && !Contains(widget)) throw new ArgumentException("Default action must belong to the dialog");

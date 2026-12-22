@@ -83,7 +83,10 @@ namespace InkboundAccess.Screens
             // list entry). The tracking result is reported first.
             var tracking = TrackingResult();
             if (tracking != null) ScreenReader.Say(tracking);
-            ReplaceSection(page, 0, 2, new Widget[] { tree, TrackedQuests(tree) });
+            var trackedList = TrackedQuests(tree);
+            ReplaceSection(page, 0, 2, new Widget[] { tree, trackedList });
+            tree.QuickNav(Key.Q);
+            trackedList.QuickNav(Key.T);
         }
 
         private sealed class TrackingRequest

@@ -9,6 +9,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -180,6 +181,7 @@ namespace InkboundAccess.Screens
                         if (finished == "areaattacks" && Pending.Contains("hazardaudio")) Show("hazardaudio", screen);
                     });
                 }) { Label = new Dynamic<string>(() => Loc.T("tutorial.continue")) } });
+            _dialog.SetActionShortcuts(Key.C);
             _dialog.Layer = Math.Max(80, owner.GetLayer() + 1);
             _dialog.BlockCancel();
             manager.Add(_dialog, focusTarget: rows[0]);

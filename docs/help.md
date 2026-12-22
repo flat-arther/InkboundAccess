@@ -17,6 +17,36 @@ Choose **Key bindings** in the Ctrl+M menu to open the same input help as Ctrl+H
 The menu closes first so the list reflects the original screen and focused control.
 To change a shortcut, use Ctrl+M > Settings > Controls.
 
+## Quick Nav
+
+In Game View, Alt+E jumps to Equipment, Alt+P to Party and Alt+M to Menu.
+Escape returns to the view. These fixed shortcuts work across the HUD and appear
+in Ctrl+H. A dialog above Game View has its own scope.
+
+Call `target.QuickNav(Key.E, scope)` after adding the target to its parent.
+The scope defaults to that parent and must be an ancestor. The closest matching
+scope handles the key first. Within a scope the first registration wins and
+duplicates log a warning. Use `ClearQuickNav()` to remove the shortcut.
+Bindings follow the target's mount lifetime. Global gestures retain priority.
+
+Buttons run their normal activation once per press without moving focus and announce
+the button label followed by "pressed" when accepted. Dropdowns open directly on the
+selected option. Selection or cancellation returns to the originating row, including
+an equivalent row after refresh. Disabled buttons and dropdowns cannot run.
+Other widgets use remembered focus, including disabled rows for inspection.
+Pass `exact: true` to focus the widget itself. Hidden targets and disabled buttons
+are omitted from Ctrl+H. Shortcut speech follows the value and can be turned off
+under Mod Settings > UI.
+
+Widget types override `PerformQuickNav`, `CanQuickNav` and `QuickNavHelp`.
+Individual widgets can subscribe to `OnQuickNav` and call `Prevent()` in the
+Before phase to replace the default. A successful default schedules After.
+Tab numbers belong to [tab navigation](input.md) and use Ctrl instead of Alt.
+
+For [dialogs](input.md#dialog-shortcuts), call `SetActionShortcuts` with one key per
+button in action-row order. Use `Key.None` for unassigned buttons. Reapply the mapping
+when the native dialog changes actions. Bind fields individually with `QuickNav`.
+
 ## Help
 
 Choose Help from the [accessibility menu](mod-settings.md). Its categories are

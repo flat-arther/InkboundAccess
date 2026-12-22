@@ -152,6 +152,10 @@ namespace InkboundAccess.Screens
             _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
             var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            _input.QuickNav(Key.M);
+            _channel.QuickNav(Key.C);
+            _history.QuickNav(Key.H);
+            filters.QuickNav(Key.F);
             foreach (Category category in Enum.GetValues(typeof(Category)))
             {
                 var type = category;

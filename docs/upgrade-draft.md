@@ -1,5 +1,7 @@
 # Upgrade drafts and binding replacement
 
+Alt+R presses Reroll once when available. The normal cost and pending request checks apply.
+
 Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 

@@ -76,6 +76,8 @@ a nonempty replacement. Result feedback and changes to odds still need handling.
 
 ## Accessible dialog
 
+Alt+L presses Leave when available. Individual choices and story text have no shortcuts.
+
 The adapter uses one modal dialog above Game View with:
 
 1. Native event title as the dialog label.

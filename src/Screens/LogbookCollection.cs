@@ -11,6 +11,7 @@ using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -87,6 +88,8 @@ namespace InkboundAccess.Screens
                     Id = index.ToString(), Value = index, Label = TextUtil.StripRichText(entry.content.text),
                 }));
                 aspect.SetSelectedIndex(_glossaryAspect, silent: true);
+                tree.QuickNav(Key.G, label: page.GetLabel);
+                aspect.QuickNav(Key.A);
                 page.Add(new Checkbox("logbook:filter:collection:mastered")
                 {
                     Label = T("mastered_only"), Description = T("mastered_scope"),
@@ -99,7 +102,7 @@ namespace InkboundAccess.Screens
                         _collectionOvertRefresh = true;
                         MarkDirty(NativeTab.Collection);
                     }),
-                });
+                }).QuickNav(Key.M);
                 _collectionLanguage = LocalizationManager.Language;
             }
             if (_collectionLanguage != LocalizationManager.Language)

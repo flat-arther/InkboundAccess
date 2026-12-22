@@ -11,6 +11,7 @@ using ShinyShoe.Ares.Networking;
 using GameScreen = ShinyShoe.LogbookScreen;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -62,6 +63,7 @@ namespace InkboundAccess.Screens
             if (page.Children.Count == 0)
             {
                 var filters = page.Add(new ListWidget("logbook:leaderboard:filters") { Label = T("filters") });
+                filters.QuickNav(Key.F);
                 Action changed = () =>
                 {
                     ClearLeaderboard();
@@ -106,7 +108,7 @@ namespace InkboundAccess.Screens
                     if (!(e.Row is LeaderRow row) || !Ready) return;
                     Guard(() => FocusLeaderboard(row.Index / Math.Max(1, _leaderPageSize)));
                 });
-                page.Add(table);
+                page.Add(table).QuickNav(Key.R);
                 _leaderRenderedRevision = _leaderDataRevision;
             }
             var retry = page.GetChildById("logbook:leaderboard:retry") as Button;

@@ -1,5 +1,7 @@
 # Login queue
 
+Alt+L presses Leave queue while the native action is available.
+
 The native login queue waits for admission to a game session. The game owns joining,
 server polling, admission and errors. Its videos are decorative and do not gate the
 accessible controls.

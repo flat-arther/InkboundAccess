@@ -51,6 +51,17 @@ namespace InkboundAccess.UI.Widgets
             Action = e => { e.Prevent(); Activate(e); },
         });
 
+        protected override string QuickNavHelp => "input.activate_button";
+        protected override bool CanQuickNav(bool exact) => IsEnabled();
+
+        protected override bool PerformQuickNav(InputEvent input, bool exact)
+        {
+            var label = GetLabel().Split('\n')[0];
+            if (!Activate(input)) return false;
+            InkboundAccess.Speech.ScreenReader.Say(Loc.T("input.button_pressed", new { label }));
+            return true;
+        }
+
         public virtual bool Activate(InputEvent input = null) => ActivateWidget(this, input);
 
         /// <summary>Shared activation: Before (preventable), then a deferred After.</summary>

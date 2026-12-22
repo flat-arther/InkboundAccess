@@ -76,6 +76,8 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.DialogOption("Close")),
             }.Mirror(visual.xButton);
             _root = Dialog.Make("appearance:name-dialog", new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), new Widget[] { _name }, new[] { confirm, close });
+            _name.QuickNav(Key.N);
+            _root.SetActionShortcuts(Key.C, Key.X);
             _root.Layer = 75;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) { e.Prevent(); Guard(Close); } });

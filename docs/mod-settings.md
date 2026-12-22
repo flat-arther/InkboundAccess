@@ -1,5 +1,8 @@
 # Mod settings
 
+Alt+R opens the Reset to defaults confirmation for all mod settings. In a reset
+confirmation, press Alt+R again to apply the reset, or Alt+X or Escape to cancel.
+
 Press **Ctrl+M** in menus or gameplay to open the accessibility menu. Its list announces the
 mod name and installed version. Up and Down browse the following buttons. Enter or Space activates
 one. Escape closes the menu or returns from Settings, Help or Audio glossary to its button.
@@ -111,7 +114,7 @@ the UI > Tooltips preference.
   speech; History only keeps them for review; History and speech also announces new messages.
   Voiced NPC conversation defaults to History only; other categories default to History and speech.
   Saved choices take precedence. All are included in Reset settings. See [Chat](chat.md).
-- UI: Tooltips and Positions are global toggles; Roles expands to Enabled and per-role switches.
+- UI: Tooltips, Positions and Quick Nav shortcuts are global toggles. Roles expands to Enabled and per-role switches.
   Tab entry, tree behavior and Interface review-section length appear alongside them without
   further Announcements or Navigation subcategories. Search is
   always manually cleared and uses arrows for results; it has no settings. See [UI settings](mod-settings.md).
@@ -219,7 +222,10 @@ controls. Native game tutorials are unchanged.
 
 ### Announcements
 
-Tooltips and Positions are global checkboxes. Only Roles expands to an Enabled checkbox followed
+Tooltips, Positions and **Quick Nav shortcuts** are global checkboxes.
+Quick Nav shortcuts are spoken after the value by default. Turning off shortcut speech
+keeps the keys active and listed in Ctrl+H.
+Only Roles expands to an Enabled checkbox followed
 by one checkbox per control role: buttons, checkboxes, dropdowns, sliders, editable/read-only text,
 trees/items, lists, menus/submenus, panels/dialogs, tabs/pages, grids, tables/cells and plain text.
 All gates default on. Each role's switch controls whether that role name is announced. Labels, values and

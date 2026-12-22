@@ -1,5 +1,8 @@
 # Equipment HUD
 
+Press **Alt+E** anywhere in Game View to enter the Equipment tree at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
 Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 

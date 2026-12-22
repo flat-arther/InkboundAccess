@@ -1,5 +1,8 @@
 # HUD menu
 
+Press **Alt+M** anywhere in Game View to enter the Menu list at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 

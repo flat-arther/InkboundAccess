@@ -1,5 +1,7 @@
 # Settings
 
+Within the game settings tabs, Ctrl+1 through Ctrl+3 select the corresponding page in tab order.
+
 This topic covers native game settings. Ctrl+M > Settings opens the separate [Mod Settings panel](mod-settings.md),
 with one settings tree followed by a Reset settings button. Escape closes it.
 

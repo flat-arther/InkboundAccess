@@ -11,6 +11,7 @@ using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
 using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -312,6 +313,7 @@ namespace InkboundAccess.Screens
             state.Root = Dialog.Make(id, new Dynamic<string>(() => GameText.Of(visual.descriptionLocEvent)),
                 new Widget[] { state.Item },
                 new[] { confirm }, 0);
+            state.Root.SetActionShortcuts(Key.C);
             state.Root.Layer = SimpleDialogScreen.Layer;
             state.Root.Hidden = new Dynamic<bool>(() => !Usable(visual, state));
             state.Root.BlockCancel();

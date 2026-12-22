@@ -184,6 +184,7 @@ namespace InkboundAccess.Screens
             })) { Label = new Dynamic<string>(label) }.Mirror(gameButton);
             widget.Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && CanAct(gameButton));
             root.Add(widget);
+            if (id == "reroll") widget.QuickNav(Key.R);
         }
 
         private static void Activate(GameUIButton button)

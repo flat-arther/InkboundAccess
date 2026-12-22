@@ -48,6 +48,7 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => Loc.T("party.title")),
                 Hidden = new Dynamic<bool>(() => !Available),
             });
+            _tree.QuickNav(Key.P);
             _tree.Bind(new InputBinding
             {
                 Id = "ReturnToGame", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "hud.return",

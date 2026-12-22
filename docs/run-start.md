@@ -1,5 +1,7 @@
 # Run-start summary
 
+Alt+X closes the run introduction from any row.
+
 The native summary opens after world initialization for a new Ranked Run or Daily
 Challenge outside the hub. Resumed runs suppress it. The native visual shows only
 when it has modifier entries.

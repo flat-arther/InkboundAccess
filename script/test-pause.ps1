@@ -14,7 +14,7 @@ try {
         $data = Get-Content -Raw -LiteralPath $table.FullName | ConvertFrom-Json
         foreach ($property in $data.PSObject.Properties) { $locale[$property.Name] = $property.Value }
     }
-    foreach ($name in @('PauseScreen', 'CodeRedeemScreen', 'GameViewScreen', 'StatDetailsScreen', 'DesyncDialogScreen', 'LoginQueueScreen', 'FeedbackScreen')) {
+    foreach ($name in @('PauseScreen', 'CodeRedeemScreen', 'GameViewScreen', 'StatDetailsScreen', 'DesyncDialogScreen', 'SimpleDialogScreen', 'LoginQueueScreen', 'FeedbackScreen')) {
         $adapter = $mod.MainModule.GetType("InkboundAccess.Screens.$name")
         if (!$adapter) { throw "Missing adapter: $name" }
         foreach ($patch in $adapter.Methods) {
