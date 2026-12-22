@@ -54,7 +54,6 @@
   "buffers.target_effect": "{name}\n{effect}",
   "buffers.boss_phase": "Phasenschwelle: {percent}% LP",
   "buffers.encounters": "Abgeschlossene Begegnungen: {count}",
-  "buffers.shared_lives": "Verbleibende gemeinsame Leben: {count}",
   "buffers.ranked_level": "Rang {level}",
   "buffers.daily_score": "Punktestand Tägliche Herausforderung: {score}",
   "buffers.currency": "{amount} {name}",

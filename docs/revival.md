@@ -1,26 +1,29 @@
-# Co-op revival and shared lives
+# Co-op revival
 
-Player deaths consume the native shared life pool. If a life remains before the
-death, the game creates a revival orb at the fallen player's position and spends
-one life. A death with no remaining life creates no orb. Activating an existing
-orb spends no additional life.
+If a teammate wins the fight, fallen players return at 1 HP before healing
+effects apply. This happens independently of the life counter. The loss check
+requires every friendly player in the arena to be dead without a pending orb.
+See the combat victory and loss paths in `WorldEngineHelper` and the
+`UnitCombatDB.IsPermanentlyDead` check.
 
-The orb's native revival ability has a 1.5-metre range and resolves during the enemy
-phase. A surviving player stands in range and ends their turn through the usual
-end-turn action. Assisted revival multiplies the fallen player's native revival
-health percentage by the configured multiplier (two in the installed data), capped
-at full health. If no friendly players are alive at the next player-turn start,
-remaining orbs activate automatically with the normal revival health percentage.
+## Revival orb audit
 
-If every player is dead without an orb, the native battle-loss condition ends the
-run. A surviving player's combat victory instead returns fallen teammates at 1 HP
-before subsequent healing effects. These rules come from `RespawnOrbHelper`,
-`WorldEngineHelper`, `CombatEngineHelper` and the decoded orb ability/AI definitions.
+The installed build retains `RespawnOrbHelper` and the orb unit. The only
+normal spawn call in `WorldEngineHelper` requires positive life points before
+death. A death reduces the pool by one, with a minimum of zero.
 
-## Lives readout
+`LoadCharacterHelper` initializes the pool from the sum of players' ExtraLives
+stats (`AQUQofPh`). All nine character definitions set that stat to zero.
+A search of the exported shared data for the stat ID and asset GUID found
+only those definitions and the stat itself. The party-size table in
+`GlobalGameData` has no caller in the installed assembly. The separate
+`WorldCommandSetLifePoints` override is marked as a cheat when sent by a client.
 
-The Run details review buffer and Party tree share a `lives` entry reading
-`Shared lives remaining: {count}` from `UnitCombatDB.GetLifePoints()`. It appears
-during runs, includes zero, and is read again from native state rather than
-deducting lives locally. The hub omits it. Party updates retain the same row and
-focus as the value changes. See [Review buffers](buffers.md) and [Party HUD](party-hud.md).
+All 17 initialization or override messages found in local game logs on
+2026-12-22 reported zero. No ordinary source of extra lives was found.
+External player data can supply stats, so these checks cannot exclude every
+possible session. No live co-op death was observed in this audit.
+
+Run details and the Party tree omit the counter. The guide explains recovery
+after victory. Scanner support remains conditional on an actual orb entity
+registered in the native respawn orb database.

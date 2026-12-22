@@ -54,7 +54,6 @@
   "buffers.target_effect": "{name}\n{effect}",
   "buffers.boss_phase": "Seuil de phase : {percent} % PV",
   "buffers.encounters": "Rencontres terminées : {count}",
-  "buffers.shared_lives": "Vies partagées restantes : {count}",
   "buffers.ranked_level": "Rang {level}",
   "buffers.daily_score": "Score du défi quotidien : {score}",
   "buffers.currency": "{amount} {name}",

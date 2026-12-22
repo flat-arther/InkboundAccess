@@ -24,7 +24,7 @@ Return to the [repository overview](../README.md).
 - [Turns and ending/resuming](turns.md)
 - [Telegraphs and hazards](telegraphs-hazards.md)
 - [Incoming enemy spawns](incoming-spawns.md)
-- [Co-op revival and shared lives](revival.md)
+- [Co-op revival](revival.md)
 - [Wall tones](wall-tones.md)
 - [Hazard audio](hazard-audio.md)
 - [Object sonar](sonar.md)

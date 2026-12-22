@@ -54,7 +54,6 @@
   "buffers.target_effect": "{name}\n{effect}",
   "buffers.boss_phase": "フェーズ移行ライン: HP{percent}%",
   "buffers.encounters": "完了したエンカウンター: {count}",
-  "buffers.shared_lives": "残りの共有ライフ: {count}",
   "buffers.ranked_level": "ランク{level}",
   "buffers.daily_score": "デイリーチャレンジスコア: {score}",
   "buffers.currency": "{name}{amount}",

@@ -57,30 +57,9 @@ public static class IsolationChecks
             checks += CheckDialogs(assembly, repository);
             checks += CheckWelcome(assembly, repository);
             checks += CheckResultsState(assembly);
-            checks += CheckSharedLives(assembly);
             Console.WriteLine("PASS: " + checks + " isolated-save, native target, tutorial dialog and pending explanation checks");
         }
         finally { field.SetValue(null, original); }
-    }
-
-    private static int CheckSharedLives(Assembly assembly)
-    {
-        var type = assembly.GetType("InkboundAccess.Buffers.GameBufferSources", true);
-        var read = type.GetMethod("SharedLives", BindingFlags.Static | BindingFlags.NonPublic);
-        var units = new ShinyShoe.Ares.UnitCombatDB();
-        var resolver = Message.LocalizationResolver;
-        Message.LocalizationResolver = (table, key) => key == "buffers.shared_lives" ? "Shared lives remaining: {count}" : key;
-        try
-        {
-            foreach (int count in new[] { 4, 2, 0 })
-            {
-                units.SetLifePoints(count);
-                if ((string)read.Invoke(null, new object[] { units }) != "Shared lives remaining: " + count)
-                    throw new Exception("Run details retained a stale life count or omitted zero");
-            }
-            return 3;
-        }
-        finally { Message.LocalizationResolver = resolver; }
     }
 
     private static int CheckResultsState(Assembly assembly)

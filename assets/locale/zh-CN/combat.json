@@ -54,7 +54,6 @@
   "buffers.target_effect": "{name}\n{effect}",
   "buffers.boss_phase": "阶段阈值：{percent}%生命值",
   "buffers.encounters": "已完成遭遇：{count}",
-  "buffers.shared_lives": "剩余共享生命：{count}",
   "buffers.ranked_level": "段位{level}",
   "buffers.daily_score": "每日挑战分数：{score}",
   "buffers.currency": "{amount}{name}",

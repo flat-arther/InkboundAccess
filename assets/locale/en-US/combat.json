@@ -54,7 +54,6 @@
   "buffers.target_effect": "{name}\n{effect}",
   "buffers.boss_phase": "Phase threshold: {percent}% HP",
   "buffers.encounters": "Encounters completed: {count}",
-  "buffers.shared_lives": "Shared lives remaining: {count}",
   "buffers.ranked_level": "Rank {level}",
   "buffers.daily_score": "Daily challenge score: {score}",
   "buffers.currency": "{amount} {name}",

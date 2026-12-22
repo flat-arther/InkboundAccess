@@ -63,7 +63,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 - Changed Daily Challenge scores in run results to show the labeled total and any victory bonuses in the tooltip. Expand the branch to read one scoring rule at a time.
 - Changed empty Accolades in run results to a leaf, with the no-records message in its tooltip.
 - Changed settings and tutorial progress so only current formats are supported; obsolete formats fall back to current defaults.
-- Changed the Party tree so Run details appears first, before party members.
+- Changed the Party tree so Run details appears first, before party members. Removed the shared lives counter from both the Party tree and the Run details buffer. The co-op guide now explains how fallen teammates return after victory.
 - Changed review buffers to reset to the first entry when selected, except Chat and Events, which keep your place. After automatic selection, the first Alt+Up or Alt+Down reads the first entry; manual selection reads it immediately.
 - Changed background processing so menus, event logging and positional sounds require less work each frame.
 - Changed Help so Enter or Tab opens the selected topic in a read-only text field that wraps between complete sentences. Sound previews have their own list, and reopening Help returns to the last topic visited during play.
