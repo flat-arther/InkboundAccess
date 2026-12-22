@@ -82,11 +82,27 @@ The checked-in DLLs in `third_party/loadstar/` come from
 [Loadstar 4127dc5](https://github.com/bradjrenshaw/loadstar/tree/4127dc54f6f5146aea299a47a48f3b43b6376ff4).
 To rebuild them, install Rust with the x64 MSVC target, MSVC C++ tools, Git and the .NET SDK.
 Run `script/build-loadstar.ps1`, which uses an ignored checkout in `third_party/loadstar-build/`.
-It applies `continuous-loops.patch` for the native build and removes it afterward.
+It applies `continuous-loops.patch` and `device-recovery.patch` for the native build
+and removes both afterward.
 Infinite loops with no gap interpolate from the last sample to the first and keep
 fractional playback position across wraps. The pinned version otherwise emits a
 silent frame on every wrap. The audio checks render both hazard bed channels for
 nine seconds at three pitches to catch discontinuities.
+
+The default backend uses miniaudio. On Windows its WASAPI default-device callback
+can stop playback when no endpoint is available and lose the restart request.
+Loadstar now checks once a second whether the device requested any audio, even
+when muted. A full interval without callbacks triggers a reopen of the system
+default output on a worker thread. The mixer, buffers, loops and sample rate
+survive. If opening fails, the worker mixes silently between retries so completed
+cues can drain. Shutdown wakes and joins the worker. This covers loss after a
+successful start. It cannot detect a working stream routed to the wrong output.
+
+Use `script/build-loadstar.ps1 -TestRecovery` to simulate repeated loss on a muted
+device and shutdown during an outage. For a hardware check, switch off a Bluetooth
+headset, reconnect it as the default output, then verify both a sustained sound
+and new glossary previews without reloading the mod.
+
 Review dependency licenses when changing the pin. Fully deploy with the game closed after
 replacing either DLL. Module-only builds compare both installed hashes.
 
