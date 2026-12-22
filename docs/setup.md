@@ -7,7 +7,7 @@ Install the .NET SDK, install Inkbound through Steam, then close the game and ru
 ```
 
 The root script installs BepInEx 5 x64 and the required unstripped Unity core libraries when missing,
-configures Doorstop, then builds and installs the BepInEx host, reloadable mod, symbols, Prism, miniaudio, sound files,
+configures Doorstop, then builds and installs the BepInEx host, reloadable mod, symbols, Prism, Loadstar, sound files,
 licenses and localization assets to `<game>\BepInEx\plugins\InkboundAccess\`.
 Initial runtime installation and NuGet restore require internet access. A complete runtime installation
 is reused; repair preserves unrelated Doorstop settings and existing mod configuration.
@@ -32,9 +32,8 @@ Deployment reads `GamePath.user.props` when `-GameDir` is omitted. Use `-Configu
 Release build, or `-NoRestore` to reuse already restored dependencies. Deployment requires write access to the
 installation folder; the script reports a failed installation rather than staging elsewhere.
 
-The x64 `inkbound_miniaudio.dll` is included. To rebuild it after changing the native bridge, run
-`.\script\build-miniaudio.ps1` with Visual Studio C++ x64 build tools installed, then deploy the mod.
-Its static CRT avoids an additional runtime dependency. Vendored headers preserve the Dos2Access version;
+The pinned x64 Loadstar library and companion DLL ship with the mod. See the
+[rebuild instructions](audio.md#loadstar-integration) for native changes. For audio,
 ordinary managed builds need no download or C++ compiler.
 
 Launch the game through Steam.

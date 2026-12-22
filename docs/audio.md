@@ -50,13 +50,13 @@ The manager runs on the game thread; call it from mod features there.
 Ordinary cues use equal-power panning. For pan `p` in `[-1, 1]`, left gain is
 `cos((p + 1) * pi / 4)` and right gain is `sin((p + 1) * pi / 4)`. Center therefore
 uses approximately 0.707 per ear; fully sideways uses 1 in that ear and 0 in the other.
-The bridge preserves source channels and implements this through miniaudio's balance stage
-plus a common volume gain. Caller volume and pan remain independent and round-trip unchanged.
+Loadstar applies this curve to listener-relative sources. Each wall WAV has identical left
+and right samples. Mixing them to mono preserves the signal before positioning.
 Wall and outside hazard tones use the same shared curve without extra north/south compensation.
 Object sonar uses the headphone processing below.
 
 `PlayVoiceAt(voiceId, cueId, position, volume, options)` owns an independent emitter keyed by a
-stable caller ID. It reuses cached cue bytes and its own decoded sound, so same-cue sources can
+stable caller ID. It shares the catalog buffer and has its own playback ID, so same-cue sources can
 coexist. `UpdateVoicePosition` follows refreshed world positions; `ReleaseVoice` frees the sound
 and removes it from the cue's tag. Tag volume/enable/stop/pause and master volume cover these
 voices too; ordinary per-ID Play/Stop/Pause still address the catalog's original sound instance.
@@ -65,24 +65,36 @@ completion. `PlaybackOptions.Sonar` selects background or focus/tracking mixing,
 `PlaybackOptions.Combat` selects the shorter combat reference distances. Active pulses
 follow changes to the listener and source without restarting. Unchanged offsets skip mixer writes.
 
-The native bridge attaches a dedicated node from `src/Audio/Native/Sonar.h` for each playing
-sonar voice. The node mixes the front pair to mono, applies a shared rear shelf, then
-places the signal in stereo with power-normalized gains, a fractional delay and far-ear
-treble reduction. Mono output keeps the rear filter. Only the packed pan and rear cut
-cross from the worker to the render callback. The callback interpolates level and delay
-over each buffer and owns the filter and delay history. Clearing a voice restores the
-direct audio route and frees the node. Other playback keeps its normal pitch controls.
+All cues use Loadstar?s default sample-rate conversion at buffer upload.
+
+Loadstar receives sonar sources in the listener frame with east along +X and north along -Z.
+The space disables distance attenuation because the manager already computes gameplay gain.
+Set the spatializer on the source pre-chain after creating each source. The pinned build reads
+the pan exponent there. A 1.5 m crossover and exponent 1 preserve linear close-range pan.
+The level difference reaches 12 dB and the far ear lags by up to 0.66 ms. Head shadow
+cuts up to 8 dB above 1.5 kHz and rear filtering cuts up to 10 dB above 3 kHz.
 [Object sonar](sonar.md) pools independent voices per entity so tails can finish and releases
 them on suspension, disappearance and world changes.
 
-`AudioPlayer` and disposable `AudioSound` expose the lower level backend: WAV, FLAC, MP3 and Ogg Vorbis
-decoding, play/resume, pause, stop/rewind, volume, pitch, pan, looping, native 3D positioning, attenuation,
-and listener position/direction/up/velocity. Sounds begin with native spatialization disabled. Device and
-sound operations run synchronously on a private MTA worker. Disposing a player releases all its sounds
-before the device; stale sound objects reject playback. The backend uses the system default output device,
-independently of the game's FMOD volume settings.
+## Loadstar integration
 
-See [native audio bridge](#native-audio-bridge) and [audio backend checks](#audio-backend-checks) below.
+The checked-in DLLs in `third_party/loadstar/` come from
+[Loadstar 4127dc5](https://github.com/bradjrenshaw/loadstar/tree/4127dc54f6f5146aea299a47a48f3b43b6376ff4).
+To rebuild them, install Rust with the x64 MSVC target, MSVC C++ tools, Git and the .NET SDK.
+Run `script/build-loadstar.ps1`, which uses an ignored checkout in `third_party/loadstar-build/`.
+Review dependency licenses when changing the pin. Fully deploy with the game closed after
+replacing either DLL. Module-only builds compare both installed hashes.
+
+| Feature | Current owner and remaining checks |
+| --- | --- |
+| All 46 cues and independent voices | Loadstar mixes one buffer per file on a single device. The manager retains scheduling, tags, listener offsets, gain and pitch. A fresh ID per play keeps stale completions from cancelling a replacement loop. |
+| Speech and braille | Direct Prism remains active. Check real NVDA and JAWS output, OneCore selection, rate and volume, backend changes and key-down interruption before switching. |
+| Scanner | The diagnostic exercises map-free distance ordering and removal. Verify signed IDs, overlapping categories, footprint distance, selection after removal, wrap and review behavior before replacing the live scanner. |
+| Movement | Keep native surface, collision and combat eligibility checks. |
+
+Master volume and debug mute control the device, including active loops. Closing the module
+releases the device and its buffers. Pausing a managed cue cancels queued plays and stops
+the current one. A subsequent play starts from the beginning.
 
 ## Audio backend checks
 
@@ -92,53 +104,21 @@ Run commands from the repository root on Windows x64 with an available output de
 dotnet run --project tests/Audio/AudioChecks.csproj
 ```
 
-The checks use the shipped native DLL and every catalog cue file, with master volume muted.
-They cover decoding failures, property round trips, playback/resume/end/restart, native 3D controls,
-concurrent calls, tag controls, queued playback/cancellation, positional pan/pitch/distance mixing,
-listener loss, partial catalog failures and disposal with live sounds. Only Unity value math is stubbed.
-
-For pan-curve changes, run the offline renderer from an x64 Visual Studio Developer PowerShell:
-
-```powershell
-cl /nologo /O2 /MT /TC /W3 tests/Audio/Panning.c /Fosrc/Audio/Native/obj/Panning.obj /Fesrc/Audio/Native/obj/Panning.exe
-./src/Audio/Native/obj/Panning.exe
-```
-
-Run `script/build-miniaudio.ps1` first to create the object directory and rebuild the shipped DLL,
-then deploy with `deploy.ps1`. The renderer includes the production bridge and checks actual
-stereo output at five pan positions, two volumes and both property-setting orders, using mono and
-unequal stereo sources. Sonar checks cover 375 Hz and 12 kHz at two rear filter strengths,
-the left and right level difference, impulse delay, 6 kHz head shadow, changing sides
-during playback and returning to ordinary panning. It uses an engine without an output device, so it cannot produce audible sound.
+The checks run muted by default. Append `-- --audible` only for an interactive playback check.
+The in-memory renderer measures five pan positions, active-loop master gain, wall channel
+placement, delay, head shadow, rear shelf and movement across the listener. The device checks
+exercise the catalog, independent voices, rapid replacement, tag controls, queues, listener
+loss, missing files and disposal. Only Unity value math is stubbed.
 
 An in-game startup check is also required after changing interop: launch Inkbound through Steam,
-confirm `[audio] miniaudio initialized` and absence of audio errors in BepInEx/LogOutput.log,
-then close the test game. The standalone checks cannot establish Unity/Mono native DLL resolution.
+confirm `[audio] 46 Loadstar cues` and absence of audio errors in BepInEx/LogOutput.log.
+In a hidden, muted Debug test session, POST each expression separately to `/eval`.
 
-## Native audio bridge
+```csharp
+InkboundAccess.Diagnostics.LoadstarChecks.Run()
+InkboundAccess.Diagnostics.LoadstarChecks.Speech()
+```
 
-Ported from Dos2Access's `ositools/Miniaudio/` and `Extender/Client/Access/AudioPlayer`.
-The same miniaudio 0.11.25 and stb_vorbis sources are vendored here. `src/Audio/Native/Bridge.c` provides an opaque C ABI;
-managed callers never allocate or marshal miniaudio structures. The decoder owns a copy of encoded data
-until sound destruction. Engine and decoder calls are serialized by the managed AudioPlayer worker.
-
-The bridge stores caller volume and pan separately, translating them into equal-power channel gains
-using miniaudio's default balance stage and a common gain. Newly loaded sounds start at center
-with 0.707 gain per channel. Changing volume preserves pan and changing pan preserves caller volume;
-the exported getters return the caller values. Source channel layouts remain unchanged.
-
-Build with `script/build-miniaudio.ps1` from the repository root (MSVC x64 tools required).
-The resulting DLL goes directly into `src/Audio/Native/`; deploy with `deploy.ps1`.
-Keep the included binary synchronized with `src/Audio/Native/Bridge.c`. No network access is needed to rebuild.
-
-Upstream source SHA-256 hashes, matching Dos2Access's setup-miniaudio.ps1:
-
-| File | SHA-256 |
-| --- | --- |
-| third_party/miniaudio/miniaudio.h | e9e742f8c4d7cdd0fc81ba7f1c47b719d98d45e0138849aa0ec1e574d554a1ee |
-| third_party/miniaudio/extras/stb_vorbis.c | c8daf8d9f0dad818a1cb6c9194eeb4503b63b8cbf8c744efc12942f3d679f686 |
-| third_party/miniaudio/LICENSE | cf00884e3bae1ec7b49e96bc014079f5b4c803987586b894ac431779927c67b3 |
-
-miniaudio and stb_vorbis are distributed under their public-domain license alternatives.
-The complete license texts remain in `third_party/miniaudio/LICENSE` and `third_party/miniaudio/extras/stb_vorbis.c` and are also shipped
-in the plugin's native/LICENSES directory.
+The first checks ABI, tracker, catalog upload and stereo direction. The second waits for voice
+enumeration and renders UTF-8 speech to memory. It reports braille capability without sending
+text to a display. Close the test game and remove test markers after verification.

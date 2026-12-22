@@ -16,7 +16,9 @@ $sdk = Get-ChildItem (Join-Path $dotnetRoot 'sdk') -Directory |
 if ($LASTEXITCODE -ne 0) { throw 'Settings check compilation failed.' }
 [IO.File]::WriteAllText((Join-Path $output 'SettingsChecks.runtimeconfig.json'),
     '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}')
-Copy-Item -LiteralPath (Join-Path $GameDir 'BepInEx/plugins/InkboundAccess/inkbound_miniaudio.dll') -Destination $output -Force
+foreach ($library in 'loadstar.dll', 'Loadstar.Net.dll') {
+    Copy-Item -LiteralPath (Join-Path $GameDir "BepInEx/plugins/InkboundAccess/$library") -Destination $output -Force
+}
 Push-Location $root
 try {
     & dotnet $exe $GameDir $root

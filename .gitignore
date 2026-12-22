@@ -17,3 +17,4 @@ script/local/
 *.p12
 *.key
 *.log
+third_party/loadstar-build/

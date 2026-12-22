@@ -100,7 +100,7 @@ namespace InkboundAccess
                 if (!Audio.Load(AudioSounds.All, Path.Combine(PluginDir, "assets", "audio"), out string error))
                     Log.LogError("[audio] " + error);
                 Diagnostics.DebugTestMute.InitializeAudio();
-                Log.LogInfo("[audio] miniaudio initialized");
+                Log.LogInfo($"[audio] {Audio.LoadstarCueCount} Loadstar cues");
             }
             catch (Exception e)
             {

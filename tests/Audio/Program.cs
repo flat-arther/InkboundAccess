@@ -1,9 +1,8 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections;
 using System.Reflection;
 using System.Threading;
-using System.Threading.Tasks;
 using InkboundAccess.Audio;
 using UnityEngine;
 
@@ -16,7 +15,7 @@ static class Program
 
     static void Near(float actual, float expected) => Check(Math.Abs(actual - expected) < .001f, $"Expected {expected}, got {actual}");
 
-    // Inspect the actual native mixer settings without exposing manager-owned sounds to mod features.
+    // Inspect the configured mix without exposing manager-owned sounds to mod features.
     static AudioSound ManagedSound(AudioManager manager, string id)
     {
         var records = (IDictionary)typeof(AudioManager).GetField("_sounds", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
@@ -38,74 +37,150 @@ static class Program
         return (AudioSound)record.GetType().GetField("Sound").GetValue(record);
     }
 
-    static void Main()
+    static void CheckLoadstarPan()
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "audio");
-        using (var player = new AudioPlayer())
+        foreach (float pan in new[] { -1f, -.5f, 0f, .5f, 1f })
         {
-            player.MasterVolume = 0;
-            Near(player.MasterVolume, 0);
-            Throws<InvalidOperationException>(() => player.Load(new byte[] { 1, 2, 3, 4 }));
-            foreach (var definition in AudioSounds.All)
-            {
-                using var cue = player.Load(Path.Combine(directory, definition.Tag, definition.File));
-                Check(!cue.IsPlaying && !cue.Spatialized, "Cue starts stopped and unspatialized");
-            }
-            using var sound = player.Load(Path.Combine(directory, "General", "object_enter.wav"));
-            sound.Volume = .25f;
-            sound.Pan = -.75f;
-            sound.Pitch = 1.25f;
-            Near(sound.Volume, .25f);
-            Near(sound.Pan, -.75f);
-            Near(sound.Pitch, 1.25f);
-            sound.SetMix(.5f, .75f, .6f);
-            Near(sound.Pan, .5f);
-            Near(sound.Pitch, .75f);
-            Near(sound.Volume, .6f);
-            sound.Looping = true;
-            sound.Spatialized = true;
-            Check(sound.Looping && sound.Spatialized, "Native flags round trip");
-            sound.Position = new Vector3(2, 3, 4);
-            Near(sound.Position.x, 2);
-            Near(sound.Position.y, 3);
-            Near(sound.Position.z, 4);
-            sound.Direction = new Vector3(0, 0, -1);
-            sound.Velocity = new Vector3(1, 0, 0);
-            sound.MinDistance = 2;
-            sound.MaxDistance = 20;
-            Near(sound.MinDistance, 2);
-            Near(sound.MaxDistance, 20);
-            foreach (AttenuationModel model in Enum.GetValues<AttenuationModel>()) sound.Attenuation = model;
-            player.SetListenerPosition(new Vector3(1, 0, 0));
-            player.SetListenerDirection(new Vector3(0, 0, -1));
-            player.SetListenerWorldUp(new Vector3(0, 1, 0));
-            player.SetListenerVelocity(new Vector3(0, 0, 0));
-            sound.Play();
-            Check(sound.IsPlaying, "Play starts sound");
-            sound.Pause();
-            Check(!sound.IsPlaying, "Pause stops sound");
-            sound.Play();
-            Check(sound.IsPlaying, "Paused sound resumes");
-            sound.Stop();
-            Check(!sound.IsPlaying, "Stop rewinds sound");
-            sound.Looping = false;
-            sound.Pitch = 8;
-            sound.Play();
-            Check(SpinWait.SpinUntil(() => !sound.IsPlaying, 5000), "One-shot reaches end");
-            sound.Play();
-            Check(sound.IsPlaying, "Completed sound restarts");
-            Parallel.For(0, 20, i => { sound.Pan = i / 20f; _ = sound.Volume; });
-            sound.Dispose();
-            sound.Dispose();
-            Throws<ObjectDisposedException>(() => sound.Play());
+            var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
+            using var mixer = new LoadstarMixer(device);
+            var mono = new float[2048];
+            Array.Fill(mono, .25f);
+            var buffer = device.CreateBuffer(mono, 1, 48000);
+            using var cue = new AudioSound(mixer, buffer) { Looping = true };
+            cue.SetMix(pan, 1, .5f);
+            cue.Play();
+            var stereo = new float[512];
+            for (int i = 0; i < 4; i++) device.Render(stereo);
+            float angle = (pan + 1) * MathF.PI / 4;
+            Near(stereo[510], .125f * MathF.Cos(angle));
+            Near(stereo[511], .125f * MathF.Sin(angle));
+            mixer.Volume = 0;
+            for (int i = 0; i < 12; i++) device.Render(stereo);
+            Near(stereo[510], 0);
+            Near(stereo[511], 0);
+            mixer.Volume = 1;
+            for (int i = 0; i < 12; i++) device.Render(stereo);
+            Near(stereo[510], .125f * MathF.Cos(angle));
+            Near(stereo[511], .125f * MathF.Sin(angle));
         }
+    }
 
+    static void CheckSonar()
+    {
+        var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
+        using var mixer = new LoadstarMixer(device);
+        var samples = new float[256];
+        var stereo = new float[512];
+        foreach (int hz in new[] { 375, 6000, 12000 })
+        {
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] = .25f * MathF.Sin(2 * MathF.PI * hz * i / 48000);
+            using var cue = new AudioSound(mixer, device.CreateBuffer(samples, 1, 48000)) { Looping = true };
+            (double left, double right) Measure(float x, float z)
+            {
+                cue.SetSonar(x, z, MathF.Sqrt(x*x + z*z), 1);
+                if (!cue.IsPlaying) cue.Play();
+                for (int i = 0; i < 16; ++i) device.Render(stereo);
+                double l = 0, r = 0;
+                for (int i = 0; i < stereo.Length; i += 2)
+                {
+                    l += stereo[i] * stereo[i];
+                    r += stereo[i+1] * stereo[i+1];
+                }
+                return (Math.Sqrt(l), Math.Sqrt(r));
+            }
+            var front = Measure(0, 1);
+            var far = Measure(0, 30);
+            var back = Measure(0, -1);
+            var east = Measure(3, 0);
+            var west = Measure(-3, 0);
+            var half = Measure(.75f, 0);
+            Check(front.left > 0 && Math.Abs(front.left - far.left) < .001, "No duplicate attenuation");
+            double rear = 20 * Math.Log10(front.left / back.left);
+            double side = 20 * Math.Log10(east.right / east.left);
+            Check(Math.Abs(rear - (hz == 375 ? 0 : 10)) < 1, $"Rear shelf at {hz}: {rear}");
+            // Both renderers interpolate between samples 31 and 32 at 48 kHz.
+            // Account for the frequency response of that fractional delay.
+            double delayLoss = -10 * Math.Log10(.32*.32 + .68*.68 + 2*.32*.68*Math.Cos(2*Math.PI*hz/48000));
+            Check(Math.Abs(side - delayLoss - (hz == 375 ? 12 : 20)) < .5, $"Head shadow at {hz}: {side}");
+            Check(Math.Abs(west.left - east.right) < .001, "Moving source crosses the listener");
+            if (hz == 375) Check(Math.Abs(20 * Math.Log10(half.right / half.left) - 6) < .3, "Linear close pan");
+        }
+        Array.Clear(samples);
+        samples[64] = .25f;
+        using var pulse = new AudioSound(mixer, device.CreateBuffer(samples, 1, 48000)) { Looping = true };
+        pulse.SetSonar(2, 0, 2, 1);
+        pulse.Play();
+        for (int i = 0; i < 16; ++i) device.Render(stereo);
+        int Peak(int channel)
+        {
+            int peak = 0;
+            for (int i = 1; i < 256; i++)
+                if (Math.Abs(stereo[2*i+channel]) > Math.Abs(stereo[2*peak+channel])) peak = i;
+            return peak;
+        }
+        Check(Math.Abs(Peak(0) - Peak(1) - 32) <= 1, "Far ear delay is 0.66 ms");
+    }
+
+    static void CheckWallTones(string directory)
+    {
+        var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
+        using var mixer = new LoadstarMixer(device);
+        foreach (var (name, pan) in new[] { ("north", 0), ("south", 0), ("east", 1), ("west", -1) })
+        {
+            var path = Path.Combine(directory, "walltones", name + ".wav");
+            var pcm = Loadstar.Audio.WavFile.Load(path);
+            if (pcm.Channels == 2)
+                for (int i = 0; i < pcm.Samples.Length; i += 2)
+                    Check(pcm.Samples[i] == pcm.Samples[i+1], "Wall tone must downmix losslessly");
+            using var cue = mixer.Load(path);
+            cue.SetMix(pan, 1, .5f);
+            cue.Looping = true;
+            cue.Play();
+            var output = new float[512];
+            double left = 0, right = 0;
+            for (int block = 0; block < 100; block++)
+            {
+                device.Render(output);
+                if (block < 16) continue;
+                for (int i = 0; i < output.Length; i += 2)
+                {
+                    left += output[i] * output[i];
+                    right += output[i+1] * output[i+1];
+                }
+            }
+            Check(left + right > .001 && Math.Abs((right-left)/(left+right) - pan) < .001, name + " wall placement");
+        }
+    }
+
+    static void Main(string[] args)
+    {
+        CheckLoadstarPan();
+        CheckSonar();
+        var directory = Path.Combine(AppContext.BaseDirectory, "audio");
+        CheckWallTones(directory);
         using (var manager = new AudioManager())
         {
             manager.MasterVolume = 0;
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
+            Check(manager.LoadstarCueCount == 46, "Loadstar owns the whole catalog");
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
+            if (Array.IndexOf(args, "--audible") >= 0)
+            {
+                manager.MasterVolume = 1;
+                Check(manager.Play("NavigationWrap", new PlaybackOptions { Loop = true }), "Unmuted device playback starts");
+                Check(SpinWait.SpinUntil(() => manager.IsPlaying("NavigationWrap"), 1000), "Unmuted device playback remains active");
+                manager.Stop("NavigationWrap");
+                manager.MasterVolume = 0;
+            }
             var loop = new PlaybackOptions { Loop = true };
+            Check(manager.Play("NavigationWrap"), "Loadstar one-shot starts");
+            Check(SpinWait.SpinUntil(() => !manager.IsPlaying("NavigationWrap"), 5000), "Loadstar completion drains");
+            Check(manager.Play("NavigationWrap") && manager.Play("NavigationWrap", loop), "Rapid retrigger into loop");
+            Check(manager.Play("ChatLocal"), "Independent one-shot starts");
+            Check(SpinWait.SpinUntil(() => !manager.IsPlaying("ChatLocal"), 5000), "Second one-shot drains");
+            Check(manager.IsPlaying("NavigationWrap"), "Other completions preserve the replacement loop");
+            manager.Stop("NavigationWrap");
             foreach (var id in new[] { "HazardBedLeft", "HazardBedRight" })
             {
                 float pan = id == "HazardBedLeft" ? -.5f : .5f;
@@ -248,18 +323,14 @@ static class Program
             Check(!manager.IsVoicePlaying("pulse"), "Released voice no longer blocks its group");
             Throws<ArgumentException>(() => manager.Play("NotInCatalog"));
             manager.Queue("ObjectEnter", 10000, loop);
+            manager.Play("ObjectEnter", loop);
+            var stale = ManagedSound(manager, "ObjectEnter");
             manager.Dispose();
             manager.Dispose();
+            Check(!stale.IsPlaying, "Shutdown invalidates playing sounds");
+            Throws<ObjectDisposedException>(() => stale.Play());
             Throws<ObjectDisposedException>(() => manager.Tick());
         }
-        var exiting = new AudioPlayer();
-        var stale = exiting.Load(Path.Combine(directory, "General", "object_enter.wav"));
-        exiting.MasterVolume = 0;
-        stale.Looping = true;
-        stale.Play();
-        exiting.Dispose();
-        stale.Dispose();
-        Throws<ObjectDisposedException>(() => stale.Play());
-        Console.WriteLine("Audio checks passed: catalog assets, playback, properties, concurrency, queues, tags, listener loss, partial load failure and shutdown.");
+        Console.WriteLine("Audio checks passed: catalog assets, playback, spatialization, queues, tags, listener loss, partial load failure and shutdown.");
     }
 }

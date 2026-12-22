@@ -36,10 +36,9 @@ see [Review buffers](buffers.md). The buffer timing findings below describe the 
   are limited to 0.1 seconds and explanation checks are conditional on unacknowledged topics.
 - Prism availability detection reaches the ticker through an atomic dirty flag. Speech output
   itself calls Prism synchronously, so backend latency cannot be excluded by source inspection.
-- `AudioPlayer.Execute` queues a worker operation and **waits for its result** on the caller.
-  Worker ownership does not make playback asynchronous to the game thread. Positional sounds
-  queried playback and submitted pan, pitch and gain separately each frame. New independent
-  voices also decode synchronously on first use; ongoing playback-state queries remain waits.
+- Loadstar now queues mixer commands directly. Independent voices reuse catalog buffers,
+  removing the previous worker waits and per-voice decoding from this path. The historical
+  timings below predate the migration.
 - The file/HTTP diagnostic bridge is opt-in. Its frame methods return immediately when disabled;
   an enabled bridge polls the mailbox at 0.1 seconds and executes requested queries on Unity's
   thread. Query compilation/setup/reporting must stay outside gameplay timing windows.

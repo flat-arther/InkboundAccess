@@ -13,7 +13,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 | --- | --- |
 | `src/` | BepInEx plugin source, host and project files |
 | `assets/` | Localization, audio cues, and scanner data |
-| `src/Audio/Native/` | Authored native audio bridge and its compiled DLL |
+| `third_party/loadstar/` | Loadstar audio engine, C# bindings and licenses |
 | `tools/` | Developer tools, .NET tool manifest and ignored local work products |
 | `third_party/` | Downloaded runtime libraries, vendored sources and licenses |
 | `deploy.ps1` | Installs the required mod runtime, then builds and deploys the mod |

@@ -97,7 +97,7 @@ namespace InkboundAccess
                     definition.MainModule.Mvid = id;
                     // A byte-loaded Mono assembly has no directory for resolving its adjacent native DLLs.
                     foreach (var library in definition.MainModule.ModuleReferences)
-                        if (library.Name == "prism.dll" || library.Name == "inkbound_miniaudio.dll")
+                        if (library.Name == "prism.dll")
                             library.Name = Path.Combine(Path.GetDirectoryName(_path), library.Name);
                     definition.Write(output);
                     runtimeBytes = output.ToArray();

@@ -5,10 +5,9 @@
 | `src/` | Mod source and BepInEx host (net472) |
 | `assets/locale/` | Mod strings per language (`en-US/ui.json`); the mod follows the game's language and falls back to English |
 | `third_party/prism/` | `prism.dll` (x64, self-contained) and its licenses; deployed next to the plugin |
-| `src/Audio/` | miniaudio backend and tagged sound manager ported from Dos2Access |
+| `third_party/loadstar/` | Pinned x64 Loadstar library, .NET companion and licenses |
+| `src/Audio/` | Tagged sound manager and Loadstar mixer |
 | `assets/audio/` | Cue files grouped by sound tag, including independent hazard and wall tone banks |
-| `src/Audio/Native/` | Authored native C bridge and compiled audio DLL |
-| `third_party/miniaudio/` | Vendored miniaudio 0.11.25 and stb_vorbis sources |
 | `tools/` | ILSpy tool manifest, AssetRipper and SharedDataDecoder; local captures in ignored `local/` |
 | `script/` | Setup, extraction, build, diagnostics and test runners; historical helpers in ignored `local/` |
 | `tests/` | Check source and project files |
@@ -31,7 +30,7 @@
   - `Speech/`: Prism bindings and the `ScreenReader` wrapper.
     Native availability callbacks set an atomic flag; the ticker handles output changes on the game
     thread. Backend-specific voice/rate/volume preferences are exposed in [Mod Settings](mod-settings.md).
-  - `Audio/`: miniaudio worker/backend, disposable sounds, tagged cue catalog and positional sound manager.
+  - `Audio/`: Loadstar playback and sonar, tagged cue catalog and positional sound manager.
     Use `Plugin.Audio` on the game thread; cue definitions and files live in `AudioSounds` and `assets/audio/`.
     `Exploration/HazardAudioSystem` owns independent inside/outside guidance and the inside bed.
     `HazardField.TryClosestClear` finds the default single exit using analytic ray crossings and bearing refinement.

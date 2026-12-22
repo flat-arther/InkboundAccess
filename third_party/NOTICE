@@ -11,4 +11,7 @@ This project uses code from other projects. Specifically:
 * Prism uses the `{fmt}` library, by Victor Zverovich and `{fmt}` contributors, for string formatting and the like. That code is licensed under the  MIT license.
 
 All licenses may be found under the LICENSES directory.
-Inkbound Access also ships miniaudio 0.11.25 by David Reid and stb_vorbis by Sean Barrett in inkbound_miniaudio.dll, under their public-domain license alternatives. Full license texts are in LICENSES/miniaudio.txt and LICENSES/stb_vorbis.txt. The sound catalog and cues were ported from Dos2Access.
+The original sound catalog and cues were ported from Dos2Access.
+
+Loadstar and Loadstar.Net by Bradley Renshaw (https://github.com/bradjrenshaw/loadstar) are distributed under the MIT license. See LICENSES/loadstar.txt.
+Loadstar includes miniaudio 0.11.22, libloading, rtrb and Microsoft windows-rs components. See LICENSES/loadstar-*.txt.

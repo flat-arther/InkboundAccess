@@ -43,12 +43,31 @@
     <None Include="..\third_party\roslyn\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\third_party\prism\*.dll;Audio\Native\inkbound_miniaudio.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <Reference Include="Loadstar.Net" HintPath="..\third_party\loadstar\Loadstar.Net.dll" Private="false" />
+    <None Include="..\third_party\loadstar\Loadstar.Net.dll;..\third_party\loadstar\loadstar.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\third_party\loadstar\*.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(Filename)%(Extension)" />
+    <None Include="..\third_party\prism\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <None Include="..\third_party\NOTICE" CopyToOutputDirectory="PreserveNewest" Link="native\NOTICE" />
     <None Include="..\third_party\roslyn\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\roslyn-runtime.txt" />
-    <None Include="..\third_party\prism\LICENSES\**\*;..\third_party\miniaudio\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\third_party\prism\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="CheckLoadstarInstall" BeforeTargets="DeployToGame" Condition="'$(ModuleOnly)' == 'true'">
+    <ItemGroup>
+      <LoadstarPair Include="loadstar.dll;Loadstar.Net.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(PluginDir)\%(LoadstarPair.Identity)')"
+           Text="Loadstar is missing. Close Inkbound and run a full deployment." />
+    <GetFileHash Files="@(LoadstarPair->'$(PluginDir)\%(Identity)')">
+      <Output TaskParameter="Items" ItemName="InstalledLoadstar" />
+    </GetFileHash>
+    <GetFileHash Files="@(LoadstarPair->'$(TargetDir)%(Identity)')">
+      <Output TaskParameter="Items" ItemName="BuiltLoadstar" />
+    </GetFileHash>
+    <Error Condition="'@(InstalledLoadstar->'%(FileHash)')' != '@(BuiltLoadstar->'%(FileHash)')'"
+           Text="Loadstar changed. Close Inkbound and run a full deployment." />
+  </Target>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="Exists('$(GameDir)\BepInEx')">
     <PropertyGroup>
@@ -74,10 +93,12 @@
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
       <RetiredAudio Include="hazard\stack-enter.wav;hazard\stack-leave.wav" />
       <RetiredAudio Include="interactables\transition.wav;interactables\mechanism.wav;interactables\passage.wav;interactables\loot-chest.wav;interactables\loot-environment.wav;interactables\loot-single.wav;interactables\unknown.wav" />
+      <RetiredBackend Include="inkbound_miniaudio.dll;native\LICENSES\miniaudio.txt;native\LICENSES\stb_vorbis.txt" />
       <RetiredAudio Include="ui\menu_wrap.wav" />
       <RetiredAudio Include="chat\local.wav;chat\party.wav" />
       <RetiredAudio Include="General\compass_north.wav;General\control_gained.wav;General\control_lost.wav;General\fog_enter.wav;General\fog_exit.wav;General\surface_enter.wav;General\surface_exit.wav;interactables\trap-zone.wav;interactables\trap.wav;interactables\door.wav;interactables\door_open.wav;interactables\loot-corpse.wav;interactables\loot-stash.wav" />
     </ItemGroup>
+    <Delete Files="@(RetiredBackend->'$(TargetDir)%(Identity)');@(RetiredBackend->'$(PluginDir)\%(Identity)')" Condition="'$(ModuleOnly)' != 'true'" />
     <Delete Files="@(RetiredAudio->'$(TargetDir)assets\audio\%(Identity)');@(RetiredAudio->'$(PluginDir)\assets\audio\%(Identity)')" />
     <ItemGroup>
       <DeployFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />

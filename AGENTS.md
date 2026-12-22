@@ -142,8 +142,8 @@
 - `UnityEngine.InputSystem.InputBinding` clashes with ours; files that import both alias
   `using InputBinding = InkboundAccess.Input.InputBinding;`.
 - Don't edit files in `decompiled/`; they're overwritten on regeneration.
-- Rebuild native audio changes with `script\build-miniaudio.ps1`, then deploy. Vendored miniaudio 0.11.25
-  and stb_vorbis live in `third_party/miniaudio/`; the included x64 DLL uses a static CRT.
+- Rebuild the pinned Loadstar audio library and companion with `script\build-loadstar.ps1`.
+  Keep the pair in `third_party/loadstar/` together and fully deploy after changing either DLL.
 
 ## Repository skills
 
