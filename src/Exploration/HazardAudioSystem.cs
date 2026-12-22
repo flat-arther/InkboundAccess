@@ -184,7 +184,9 @@ namespace InkboundAccess.Exploration
                     + ":" + NavigationCursor.FollowCursor;
                 if (context != _context) { Reset(); _context = context; }
                 _active = true;
-                if (Time.unscaledTime < _nextSample) { PlayTransition(); return; }
+                // Revalidate a due exit on this frame even between ordinary field samples.
+                bool pointerDue = _inside && _pulseActive && Time.unscaledTime >= _nextPulse;
+                if (!pointerDue && Time.unscaledTime < _nextSample) { PlayTransition(); return; }
                 _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                 var center = NavigationCursor.AudioCenter;
                 var point = new Point(center.X.ToFloat(), center.Y.ToFloat());
@@ -295,8 +297,7 @@ namespace InkboundAccess.Exploration
             if (length < .001) return;
             string cue = commitWarning ? "HazardExitCommitWarning" : "HazardExitPointer";
             float pitch = (float)Math.Pow(2, delta.Z / length);
-            // The warning's complete premixed buzzer must finish even at the low south pitch.
-            _nextPulse = Time.unscaledTime + Math.Max(_exitPeriod.Value, commitWarning ? .22f / pitch + .025f : 0);
+            _nextPulse = HazardPointerTiming.Next(Time.unscaledTime, _nextPulse, _exitPeriod.Value, pitch, commitWarning);
             Plugin.Audio.Stop(commitWarning ? "HazardExitPointer" : "HazardExitCommitWarning");
             Plugin.Audio.SetVolume(cue, .7f * _volume.Value * _insideGuidanceVolume.Value);
             _pulseActive = Plugin.Audio.Play(cue, new PlaybackOptions {

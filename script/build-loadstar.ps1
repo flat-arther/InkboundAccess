@@ -15,8 +15,16 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot check out the pinned Loadstar revision.' }
     $cargo = (Get-Command cargo -ErrorAction SilentlyContinue).Source
     if (!$cargo) { $cargo = "$HOME\.cargo\bin\cargo.exe" }
-    & $cargo build --release --locked --target x86_64-pc-windows-msvc
-    if ($LASTEXITCODE) { throw 'Loadstar native build failed.' }
+    $patch = Join-Path $dest 'continuous-loops.patch'
+    git apply $patch
+    if ($LASTEXITCODE) { throw 'Cannot apply the Loadstar loop fix.' }
+    try {
+        & $cargo build --release --locked --target x86_64-pc-windows-msvc
+        if ($LASTEXITCODE) { throw 'Loadstar native build failed.' }
+    } finally {
+        git apply --reverse $patch
+        if ($LASTEXITCODE) { throw 'Cannot remove the Loadstar loop patch from the checkout.' }
+    }
     dotnet build bindings/csharp/Loadstar.Net -c Release
     if ($LASTEXITCODE) { throw 'Loadstar managed build failed.' }
     Copy-Item target/x86_64-pc-windows-msvc/release/loadstar.dll $dest

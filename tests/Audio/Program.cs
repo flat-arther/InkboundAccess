@@ -66,6 +66,33 @@ static class Program
         }
     }
 
+    static void CheckHazardLoops(string directory)
+    {
+        foreach (string side in new[] { "left", "right" })
+        foreach (float pitch in new[] { 1f, 1.37f, 2f })
+        {
+            var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
+            using var mixer = new LoadstarMixer(device);
+            using var cue = mixer.Load(Path.Combine(directory, "hazard", "inside_low", side + ".wav"));
+            cue.Looping = true;
+            cue.SetMix(-1, pitch, 1);
+            cue.Play();
+            var stereo = new float[512];
+            float previous = 0, peakStep = 0;
+            for (int frame = 0; frame < 9 * 48000; frame += 256)
+            {
+                device.Render(stereo);
+                for (int i = 0; i < stereo.Length; i += 2)
+                {
+                    if (frame > 1024) peakStep = Math.Max(peakStep, Math.Abs(stereo[i] - previous));
+                    previous = stereo[i];
+                }
+            }
+            // Both 4-second loops change by less than .02 per input sample.
+            Check(peakStep > .001f && peakStep < .05f, $"{side} thrum at {pitch}x, peak step {peakStep}");
+        }
+    }
+
     static void CheckSonar()
     {
         var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
@@ -211,6 +238,7 @@ static class Program
         CheckLoadstarPan();
         CheckSonar();
         var directory = Path.Combine(AppContext.BaseDirectory, "audio");
+        CheckHazardLoops(directory);
         CheckWallTones(directory);
         CheckHistory(directory);
         using (var manager = new AudioManager())

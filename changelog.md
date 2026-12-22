@@ -68,6 +68,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed a periodic click in looping hazard sounds and uneven pauses between exit pointer pulses.
 - Fixed the scanner stopping on an empty Units category when you're the only unit present. You can still review yourself under Allies.
 - Fixed Play staying disabled after a lost connection. Accepting the connection error now retries sign-in before the main menu checks for a saved run.
 - Fixed repeated Shielding announcements when the Weaver’s Thread Count refreshes without changing the bonus.

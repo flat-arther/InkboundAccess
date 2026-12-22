@@ -1,5 +1,36 @@
 # Frame hitch investigation
 
+## Hazard exit pointer cadence (2026-12-22)
+
+Recorded 3,276 frames in a hidden muted Steam session in Proving Grounds, inside
+an Inkling Slasher attack. Nearest mode, 200 ms period. Between two stationary
+captures, held A for 155 ms and returned with Alt+R twelve times. Verified the
+original position (49.09009, 21.79492) afterward. No casts or turn changes.
+
+The installed scheduler submitted 274 pointers. The 271 within-run intervals
+ranged from 181.70 to 205.75 ms. Seven intervals spanned 11 frames and the rest
+12. The largest hazard tick was 1.790 ms, closest-clear search 0.309 ms, pointer
+routine 0.044 ms and managed mixer start 0.008 ms. These are inclusive timings.
+GC coincided with some longer frames. No large submission stall was observed.
+
+Replaying the original 50 ms sample gate and 200 ms pointer deadline on the
+recorded Unity clock produced 96 of 246 gaps over 225 ms. The longest movement
+gap was 251.80 ms, with no collection and a longest frame of 19.967 ms. Testing
+the same deadline every frame instead gave zero gaps over 225 ms. A scan can
+land just before a pulse is due and defer it another three or four frames.
+This isolates a source of irregular cadence. The replay assumes continuous
+eligibility for an ordinary pointer, starts on the first captured frame and
+does not run the old binary. Neither trace measures audible WASAPI output.
+
+Run `python script/analyze-hazard-pointer.py` on the [frame data](data/hazard-pointer-2026-12-22.csv).
+For fresh captures install `script/probes/ProfileHazardPointer.cs` once through
+`script/invoke-http.ps1 -Source` in a muted session. Invoke the loaded
+`HazardTrace` type's static Start, Report and finally Remove via eval reflection.
+Report returns CSV for up to 60 seconds. Prefix rows with a trial name before
+combining. All times are microseconds. us and play_us share the stopwatch origin,
+unity_us and due_us share Unity time, gc is cumulative and zero play_us means no
+pointer submission. The other columns are per-frame callback durations.
+
 ## VSync report: source audit and overhead reduction (2026-12-04)
 
 The reported slight lag with VSync enabled could not be reproduced by the requester. This

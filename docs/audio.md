@@ -82,6 +82,11 @@ The checked-in DLLs in `third_party/loadstar/` come from
 [Loadstar 4127dc5](https://github.com/bradjrenshaw/loadstar/tree/4127dc54f6f5146aea299a47a48f3b43b6376ff4).
 To rebuild them, install Rust with the x64 MSVC target, MSVC C++ tools, Git and the .NET SDK.
 Run `script/build-loadstar.ps1`, which uses an ignored checkout in `third_party/loadstar-build/`.
+It applies `continuous-loops.patch` for the native build and removes it afterward.
+Infinite loops with no gap interpolate from the last sample to the first and keep
+fractional playback position across wraps. The pinned version otherwise emits a
+silent frame on every wrap. The audio checks render both hazard bed channels for
+nine seconds at three pitches to catch discontinuities.
 Review dependency licenses when changing the pin. Fully deploy with the game closed after
 replacing either DLL. Module-only builds compare both installed hashes.
 

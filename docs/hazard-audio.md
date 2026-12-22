@@ -191,7 +191,7 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | OutsideGuidanceVolume | 0.35 | Relative outside tone/pulse level (0–1) |
 | InsideGuidanceVolume | 1 | Relative inside exit-pointer level (0–1); pointers also use a 0.7 trim |
 | BedVolume | 0.25 | Steady relative inside-bed level (0–1); damage changes pitch |
-| ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
+| ExitPulsePeriod | 0.2 | Target seconds between pulses in either inside mode. Each pitched clip finishes before the next pulse. |
 | ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
 | NearPeriod | 0.2 | Outside pulse interval near the danger boundary |
 | FarPeriod | 1.2 | Outside pulse interval at maximum range |
