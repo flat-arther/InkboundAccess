@@ -72,7 +72,7 @@ runtime sources and notices current when changing dependencies.
 ## Checks
 
 Run `./script/build-release.ps1` and then
-`dotnet run --project tests/InstallerTests -c Release -- tools/local/release/InkboundAccess-0.4.0-win-x64.zip stable (git rev-parse HEAD) 0.4.0`
+`dotnet run --project tests/InstallerTests -c Release -- tools/local/release/InkboundAccess-0.5.0-win-x64.zip stable (git rev-parse HEAD) 0.5.0`
 with the current version. Tests use a temporary Steam library and game directory. They cover
 translation keys and placeholders, release identity, package contents, updates, recovery, rollback,
 repair, conflicts and removal. For a published test, replace stable with its test tag and pass

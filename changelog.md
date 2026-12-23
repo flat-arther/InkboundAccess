@@ -6,6 +6,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - Added a Windows installer that finds Inkbound in your Steam libraries and lets you install, update, repair or uninstall the mod. Uninstall keeps your settings and custom key bindings unless you choose to remove them.
