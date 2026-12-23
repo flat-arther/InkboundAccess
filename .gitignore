@@ -18,3 +18,4 @@ script/local/
 *.key
 *.log
 third_party/loadstar-build/
+/docs/devlog.md
