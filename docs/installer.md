@@ -59,6 +59,9 @@ GitHub CLI with repository write access. Run from the repository root.
    its prepared draft cannot publish. If GitHub registers no tag run within one minute,
    the initiating script runs the same publisher locally. A queued or failed run prevents
    that fallback. Inspect the draft and workflow logs before retrying failures.
+   To retry an unpublished draft, run **Publish Inkbound Access** from main in GitHub Actions
+   and supply the existing annotated tag. The workflow checks out the tagged commit and
+   verifies the original package checksum. Keep the original tag and ZIP unchanged.
    On the exact release commit, `./script/publish-release.ps1 -Tag setup-test-1 -VerifyPublished`
    downloads and verifies an existing release without publishing anything.
 4. To retire a temporary release, delete its GitHub release and corresponding test tag.

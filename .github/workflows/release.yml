@@ -2,6 +2,12 @@ name: Publish Inkbound Access
 on:
   push:
     tags: ['v*.*.*', 'setup-test-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated release tag with an unpublished draft
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -9,17 +15,36 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
+    concurrency: publish-${{ inputs.tag || github.ref_name }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # A direct tag checkout can replace the annotated tag with its commit and lose the ZIP digest.
+      - uses: actions/checkout@v6
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - name: Select the annotated release commit
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ($tag -cnotmatch '^(v[0-9]+\.[0-9]+\.[0-9]+|setup-test-[0-9]+)$') { throw 'Invalid release tag' }
+          $ref = "refs/tags/$tag"
+          if ((git cat-file -t $ref) -ne 'tag') { throw 'Missing annotated tag' }
+          $commit = git rev-parse "$ref^{}"
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $commit -ne $env:GITHUB_SHA) { throw 'Tag changed' }
+          $branch = if ($tag.StartsWith('v')) { 'main' } else { 'beta' }
+          git merge-base --is-ancestor $commit "origin/$branch"
+          if ($LASTEXITCODE) { throw "Tag is not on $branch" }
+          git switch --detach $commit
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Verify tag, test package, build setup and publish draft
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./script/publish-release.ps1
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: ./script/publish-release.ps1 -Tag $env:RELEASE_TAG
