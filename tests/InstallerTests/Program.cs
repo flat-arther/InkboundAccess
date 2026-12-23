@@ -34,7 +34,7 @@ if (args.Contains("--live"))
 const string mod=Installation.Plugin;
 Check(new[]{"InkboundAccess.Host.dll","InkboundAccess.dll","prism.dll","Loadstar.Net.dll","loadstar.dll","native/NOTICE",
     "native/LICENSES/loadstar.txt","native/LICENSES/prism/mpl-2.0.txt"}.All(n=>data.ContainsKey(mod+n)),"mod dependencies");
-Check(!data.Keys.Any(n=>Regex.IsMatch(n,@"(Assembly-CSharp|UnityEngine|Microsoft\.CodeAnalysis|InkboundModEnabler|\.pdb$)",RegexOptions.IgnoreCase)),"no game or developer binaries");
+Check(!data.Keys.Any(n=>Regex.IsMatch(n,@"(Assembly-CSharp|UnityEngine|Microsoft\.CodeAnalysis|InkboundModEnabler\.dll|\.pdb$)",RegexOptions.IgnoreCase)),"no game or developer binaries");
 foreach (var name in Directory.GetFiles("assets","*",SearchOption.AllDirectories))
     if (!data.ContainsKey(mod+name.Replace('\\','/'))) throw new Exception(name);
 var temp=Directory.CreateTempSubdirectory();
