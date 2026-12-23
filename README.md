@@ -8,7 +8,7 @@ The mod supports speech and braille through [Prism](https://github.com/ethindp/p
 
 ## Installing the mod
 
-1. Close Inkbound and download `InkboundAccessSetup.exe` from the [latest release](https://github.com/flat-arther/InkboundAccess/releases).
+1. Download `InkboundAccessSetup.exe` from the [latest release](https://github.com/flat-arther/InkboundAccess/releases).
 2. Run the installer. It looks for the game folder automatically. If it can't find it, choose **Browse** and select the folder containing `Inkbound.exe`.
 3. Choose **Install**. Once it's finished, launch Inkbound as usual.
 
