@@ -30,7 +30,7 @@ try {
     dotnet run --project tests/InstallerTests -c Release -- $zip $mode $commit $version
     if ($LASTEXITCODE -or (git status --porcelain) -or (git rev-parse HEAD) -ne $commit) { throw 'Failed checks or checkout changed' }
     [IO.File]::WriteAllText((Join-Path $PWD 'tools/local/release/notes.md'),$notes)
-    gh release create $tag $zip --draft --target $commit --title "Inkbound Access $tag" --notes-file tools/local/release/notes.md @flags
+    gh release create $tag $zip --draft --target $branch --title "Inkbound Access $tag" --notes-file tools/local/release/notes.md @flags
     if ($LASTEXITCODE) { throw 'Draft upload failed' }
     git tag -a $tag $commit -m "Inkbound Access $tag" -m "SHA256 $hash"
     if ($LASTEXITCODE) { throw 'Tag creation failed' }

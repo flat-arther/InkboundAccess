@@ -21,7 +21,7 @@ if (!(Select-String -Path src/Host/PluginHost.cs -SimpleMatch -Pattern "ModVersi
 $expected = git for-each-ref '--format=%(contents:body)' "refs/tags/$tag" | Where-Object { $_ -cmatch '^SHA256 [0-9A-F]{64}$' }
 if (!$expected) { throw 'Use script/start-release.ps1 to prepare the package and tag' }
 $draft = gh release view $tag --json isDraft,isPrerelease,targetCommitish,assets | ConvertFrom-Json
-if (!$draft.isDraft -or $draft.isPrerelease -ne [bool]$testTag -or $draft.targetCommitish -ne $commit) { throw 'Wrong draft or target' }
+if (!$draft.isDraft -or $draft.isPrerelease -ne [bool]$testTag -or $draft.targetCommitish -ne $branch) { throw 'Wrong draft or target' }
 $zip = "InkboundAccess-$version-win-x64.zip"
 gh release download $tag --pattern $zip
 $hash = (Get-FileHash $zip).Hash
