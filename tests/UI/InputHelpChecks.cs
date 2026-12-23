@@ -475,7 +475,8 @@ public static class InputHelpChecks
         Check(menu is ListWidget && menu.GetLabel() == Plugin.Name + " " + Plugin.Version
             && menu.Children.All(w => w is Button && w.GetLabel().Length > 0)
             && menu.Children.Select(w => w.Id).SequenceEqual(new[] { "modmenu:settings", "modmenu:help",
-                "modmenu:glossary", "modmenu:bindings", "modmenu:discord" }), "Versioned menu and five actions");
+                "modmenu:glossary", "modmenu:bindings", "modmenu:thanks", "modmenu:discord", "modmenu:patreon" }),
+            "Versioned menu with credits, Discord and Patreon after key bindings");
         Check(manager.FocusedWidget == menu.Children[0], "Settings first");
         Check(manager.Get("modmenu:bindings").GetLabel() == "Key bindings" && Loc.T("inputhelp.title") == "Key bindings",
             "Menu and Ctrl+H share the Key bindings title");

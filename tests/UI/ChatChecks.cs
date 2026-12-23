@@ -411,6 +411,7 @@ public static class ChatChecks
             Check(chatBuffer.DefaultPosition == -1 && chatBuffer.RememberPosition, "Chat opts into bottom default and position memory");
             Check(chatBuffer.GetLineKeys().Count == chatBuffer.GetLines().Count, "Chat supplies stable IDs for every retained message");
             var eventSource = Adapter.Assembly.GetType("InkboundAccess.Events.GameEventLog");
+            eventSource.GetMethod("InitializeSettings", Static).Invoke(null, new object[] { loaded });
             var eventBuffer = ((System.Collections.Generic.IEnumerable<ReviewBuffer>)eventSource.GetMethod("Buffers", Static).Invoke(null, null)).Single();
             Check(eventBuffer.DefaultPosition == -1 && eventBuffer.RememberPosition && eventBuffer.GetLineKeys != null,
                 "Events opts into shared position memory with stable entry IDs");
@@ -425,7 +426,8 @@ public static class ChatChecks
             Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
                 && settingsTree.Children[1].Id.EndsWith(":chat"), "Mod Settings groups Events before Chat");
             var chatSettings = (Container)settingsTree.Children[1];
-            Check(chatSettings.Children.Count == 6 && chatSettings.Children.All(c => c is Dropdown), "Mod Settings exposes six chat dropdowns");
+            Check(chatSettings.Children.Count == 7 && chatSettings.Children.Take(6).All(c => c is Dropdown)
+                && chatSettings.Children.Last().Id == chatSettings.Id + ":reset", "Six chat dropdowns followed by reset");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
             var audioSettings = new Tree("chat-test-audio");
             foreach (var pair in loaded.Where(pair => pair.Key.Section == "Chat audio"))

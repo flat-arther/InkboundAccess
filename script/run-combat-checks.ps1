@@ -1,8 +1,9 @@
-# Compile engine-free combat fixtures with an installed SDK and matching reference pack.
+# Compile engine-free fixtures with an installed SDK and matching reference pack.
 param(
     [Parameter(Mandatory)][string]$Assembly,
     [Parameter(Mandatory)][string]$OutputDir,
-    [Parameter(Mandatory)][string[]]$Sources
+    [Parameter(Mandatory)][string[]]$Sources,
+    [string[]]$CheckArguments = @()
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
@@ -26,6 +27,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "$Assembly compilation failed" }
     @{ runtimeOptions = @{ tfm = $tfm; framework = @{ name = 'Microsoft.NETCore.App'; version = "$major.0.0" } } } |
         ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "$OutputDir/$Assembly.runtimeconfig.json" -Encoding UTF8
-    & dotnet "$OutputDir/$Assembly.dll"
+    & dotnet "$OutputDir/$Assembly.dll" @CheckArguments
     if ($LASTEXITCODE -ne 0) { throw "$Assembly failed" }
 } finally { Pop-Location }
