@@ -12,6 +12,7 @@ keyboard controls, world scanning, navigation, and audio feedback.
 | Path | Contents |
 | --- | --- |
 | `src/` | BepInEx plugin source, host and project files |
+| `installer/` | Accessible Windows installer and its five translations |
 | `assets/` | Localization, audio cues, and scanner data |
 | `third_party/loadstar/` | Loadstar audio engine, C# bindings and licenses |
 | `tools/` | Developer tools, .NET tool manifest and ignored local work products |
@@ -30,5 +31,5 @@ keyboard controls, world scanning, navigation, and audio feedback.
 - [Setup and deployment](docs/setup.md)
 - [Changelog](changelog.md)
 - [Architecture](docs/architecture.md)
-- [Development log](docs/devlog.md)
+- [Installer and releases](docs/installer.md)
 - [Planned work](docs/todo.md)

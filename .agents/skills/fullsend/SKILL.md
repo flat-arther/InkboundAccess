@@ -23,9 +23,9 @@ Merge only when all of these are true. If any is false, don't merge. Report like
 
 1. Switch to the default branch and run `git pull`.
 2. Run `git merge --no-ff <feature-branch>`. If there are conflicts, resolve them when the right result is clear, then rerun the proofs. If it isn't clear, run `git merge --abort` and report.
-3. Push with plain `git push`. If the push is refused by branch protection or required checks, don't bypass it. Report it and suggest a pull request instead.
+3. On the clean, versioned main merge commit, run `./script/start-release.ps1` to build and check the ZIP, upload the draft, and push main and its annotated version tag atomically. See `docs/installer.md`. If branch protection or required checks refuse the push, don't bypass them. Report it and suggest a pull request instead.
 4. Watch CI on the default branch the same way as `fullstop` section 5. If it fails, fix it with a new commit on the default branch and push. Never force-push or rewrite main. After 3 failed attempts, stop and report main as red.
-5. Delete the feature branch: `git branch -d <feature-branch>`, and `git push origin --delete <feature-branch>` if it was pushed.
+5. Keep the permanent beta branch. Verify the published release and its assets.
 
 ## 4. Report
 

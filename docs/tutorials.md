@@ -220,7 +220,6 @@ ignored without mapping them to new tutorials.
 - `script/test-hud.ps1`: Menu order and the installed files.
 
 Use an [isolated tutorial profile](tutorials.md) for live checks, never a normal save.
-See the [development log](devlog.md) for the latest results and untested cases.
 
 ## Testing the prologue with separate progress
 

@@ -103,8 +103,9 @@
     <ItemGroup>
       <DeployFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
       <DeployFiles Include="@(None->'$(TargetDir)%(Filename)%(Extension)')" Condition="'%(Extension)' == '.dll'" />
-      <DeployAssets Include="$(TargetDir)assets\**\*" />
-      <DeployLicenses Include="$(TargetDir)native\LICENSES\**\*" />
+      <DeployAssets Include="..\assets\**\*" />
+      <DeployLicenses Include="..\third_party\prism\LICENSES\**\*;..\third_party\loadstar\*.txt" />
+      <DeployLicenses Include="$(TargetDir)native\LICENSES\roslyn-runtime.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <PropertyGroup Condition="'$(ModuleOnly)' == 'true'">
@@ -114,6 +115,15 @@
     <Copy SourceFiles="@(DeployAssets)" DestinationFolder="$(PluginDir)\assets\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="@(DeployLicenses)" DestinationFolder="$(PluginDir)\native\LICENSES\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="$(TargetDir)native\NOTICE" DestinationFolder="$(PluginDir)\native" SkipUnchangedFiles="true" />
+    <!-- Only files selected by this build belong in a release, never the contents of a player's plugin directory. -->
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+      <PackageFile Include="InkboundAccess.Host.dll;native\NOTICE" />
+      <PackageFile Include="@(DeployFiles->'%(Filename)%(Extension)')" Condition="'%(DeployFiles.Extension)' != '.pdb'" />
+      <PackageFile Include="@(DeployAssets->'assets\%(RecursiveDir)%(Filename)%(Extension)')" />
+      <PackageFile Include="@(DeployLicenses->'native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <WriteLinesToFile Condition="'$(Configuration)' == 'Release'" File="$(IntermediateOutputPath)release-files.txt"
+                      Lines="@(PackageFile)" Overwrite="true" Encoding="UTF-8" />
     <PublishModule Source="$(ModuleTemporary)" Destination="$(PluginDir)\InkboundAccess.dll" Condition="'$(ModuleOnly)' == 'true'" />
     <Message Importance="high" Text="Deployed to $(PluginDir)" />
   </Target>

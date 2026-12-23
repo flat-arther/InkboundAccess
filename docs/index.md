@@ -86,7 +86,7 @@ Return to the [repository overview](../README.md).
 - [Game text and icons](text-formatting.md)
 - [Native UI text policy and audit](native-ui-text.md)
 - [Mod audio](audio.md)
-- [Development log](devlog.md)
+- [Installer and releases](installer.md)
 - [Planned work](todo.md)
 
 ## Supporting data
