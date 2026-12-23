@@ -58,7 +58,7 @@ shortcuts also work inside menus and text fields; sharing leaves focus and the c
 | Up / Down, Ctrl+Up / Down | Move by line or, in multiline fields, by paragraph |
 | Home / End, Ctrl+Home / End | Move to either end of the line or of the full text |
 | Shift with navigation, Ctrl+A | Extend a selection or select all |
-| Ctrl+C or Ctrl+Insert | Copy the selection, including in read-only text |
+| Ctrl+C | Copy the selection, including in read-only text |
 | Ctrl+X or Shift+Delete | Cut the selection in an editable field |
 | Ctrl+V or Shift+Insert | Paste at the caret or replace the selection in an editable field |
 | Backspace / Delete, Ctrl+Backspace / Delete | Delete a character, a word or the current selection |

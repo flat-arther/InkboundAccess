@@ -6,6 +6,12 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-23
+
+### Changed
+
+- Removed Ctrl+Insert from text fields. Ctrl+C still copies selected text.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
