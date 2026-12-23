@@ -142,13 +142,28 @@ sealed class MainForm : Form
         catch { ShowStatus(Texts.Get("error")); }
     }
 
+    internal static TaskDialogPage UninstallPrompt(string title) => new()
+    {
+        Caption = title,
+        Heading = Texts.Get("confirm"),
+        Verification = new TaskDialogVerificationCheckBox(Texts.Get("removeSettings")),
+        Buttons = { new TaskDialogButton(Texts.Get("uninstall")), TaskDialogButton.Cancel },
+        DefaultButton = TaskDialogButton.Cancel,
+        AllowCancel = true
+    };
+
     async Task Run(bool remove)
     {
         if (busy) return;
         if (Installation.Running) { ShowStatus(Texts.Get("running")); return; }
         var target=new Installation(PathText);
-        if (remove && MessageBox.Show(this,Texts.Get("confirm"),Text,MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        bool removeSettings = false;
+        if (remove)
+        {
+            var prompt = UninstallPrompt(Text);
+            if (TaskDialog.ShowDialog(this,prompt) != prompt.Buttons[0]) return;
+            removeSettings = prompt.Verification!.Checked;
+        }
         busy=true;
         status.Focus();
         folder.Enabled=browse.Enabled=install.Enabled=uninstall.Enabled=close.Enabled=false;
@@ -165,8 +180,8 @@ sealed class MainForm : Form
                 ShowStatus(Texts.Get(remove ? "removing" : "preparing"));
                 var bytes=remove ? null : await Releases.Download(releases?.FirstOrDefault(),Latest);
                 if (!remove) ShowStatus(Texts.Get("installing"));
-                await Task.Run(()=>target.Apply(bytes,Releases.TestTag,Latest));
-                message=remove ? "removed" : "done";
+                await Task.Run(()=>target.Apply(bytes,Releases.TestTag,Latest,removeSettings));
+                message=removeSettings ? "removedSettings" : remove ? "removed" : "done";
             }
         }
         catch (RuntimeConflict) { message="conflict"; }

@@ -24,6 +24,11 @@ Check(Texts.Locale(new("fr-CA"))=="fr-FR" && Texts.Locale(new("es-ES"))=="en-US"
 WindowsFormsSynchronizationContext.AutoInstall = false;
 using (var form = new MainForm())
 {
+    var prompt = MainForm.UninstallPrompt(form.Text);
+    Check(prompt.Verification is {Checked:false} && prompt.AllowCancel && prompt.Buttons.Count==2 &&
+        prompt.DefaultButton==prompt.Buttons[1],"uninstall starts unchecked and defaults to Cancel");
+    prompt.Verification!.Checked = true;
+    Check(!MainForm.UninstallPrompt(form.Text).Verification!.Checked,"uninstall choice resets after cancellation");
     var grid = (TableLayoutPanel)form.Controls[0];
     var controls = grid.Controls.Cast<Control>().OrderBy(c=>c.TabIndex)
         .SelectMany(c=>c is FlowLayoutPanel panel ? panel.Controls.Cast<Control>() : new[]{c})
@@ -66,8 +71,17 @@ try
     Directory.CreateDirectory(Path.Combine(temp.FullName,"steamapps"));
     File.WriteAllText(Path.Combine(temp.FullName,"steamapps/libraryfolders.vdf"),"\"path\" \""+library.Replace("\\","\\\\")+"\"");
     Check(Steam.Find(temp.FullName)==game,"secondary Steam library");
-    var target=new Installation(game);
-    Put("BepInEx/config/InkboundAccess/InputBindings.json","custom");
+    bool running = true;
+    var target=new Installation(game, () => running);
+    try { target.Apply(zip,tag); throw new Exception("running game was modified"); } catch(IOException) {}
+    Check(target.Installed==null,"running game blocks changes");
+    running = false;
+    string[] settings = ["BepInEx/config/inkbound.access.cfg","BepInEx/config/inkbound.access.cfg.bak",
+        "BepInEx/config/InkboundAccess/InputBindings.json","BepInEx/config/InkboundAccess/InputBindings.json.bak"];
+    foreach (var name in settings) Put(name,"custom");
+    string[] unrelated = ["BepInEx/config/Other.cfg","BepInEx/config/InkboundAccess/tutorial-profiles/test/save.json",
+        "BepInEx/config/InkboundAccess/InputBindings.json.extra","save-game/save.json"];
+    foreach (var name in unrelated) Put(name,"keep");
     target.Apply(zip,tag);
     Check(target.Installed?.Version==args[3] && File.ReadAllText(PathIn("doorstop_config.ini")).Contains(@"BepInEx\UnstrippedLibs"),"fresh install");
     var old=target.Installed!;
@@ -91,11 +105,20 @@ try
     target.Apply(zip,tag);
     target.Apply(null);
     Check(!File.Exists(PathIn("winhttp.dll")) && !File.Exists(PathIn(mod+"InkboundAccess.dll")) &&
-        File.ReadAllText(PathIn("BepInEx/config/InkboundAccess/InputBindings.json"))=="custom","uninstall preserves settings");
+        settings.All(n=>File.ReadAllText(PathIn(n))=="custom"),"uninstall preserves settings and backups by default");
     Put("doorstop_config.ini","enabled=false\ntarget_assembly=old\ndll_search_path_override=\ncustom=true");
     string original=File.ReadAllText(PathIn("doorstop_config.ini"));
     target.Apply(zip,tag);
-    target.Apply(null);
+    using (File.Open(PathIn(settings[^1]),FileMode.Open,FileAccess.Read,FileShare.Read))
+    {
+        try { target.Apply(null,removeSettings:true); throw new Exception("locked backup deleted"); }
+        catch(Exception e) when (e is IOException or UnauthorizedAccessException) {}
+    }
+    Check(target.Installed!=null && !target.Interrupted && settings.All(n=>File.ReadAllText(PathIn(n))=="custom"),
+        "failed uninstall restores settings and receipt");
+    target.Apply(null,removeSettings:true);
+    Check(settings.All(n=>!File.Exists(PathIn(n))) && unrelated.All(n=>File.ReadAllText(PathIn(n))=="keep"),
+        "opt-in reset removes only mod preferences, bindings and backups");
     Check(File.ReadAllText(PathIn("doorstop_config.ini"))==original,"Doorstop restoration");
     Put("winhttp.dll","foreign");
     try { target.Apply(zip,tag); throw new Exception("foreign runtime overwritten"); } catch(RuntimeConflict) {}

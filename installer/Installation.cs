@@ -10,11 +10,18 @@ namespace Setup;
 record Manifest(int Schema, string Version, string TestTag, string Commit, Dictionary<string,string> Files);
 record Receipt(string Version, Dictionary<string,string> Files, string? OriginalConfig);
 
-sealed class Installation(string root)
+sealed class Installation(string root, Func<bool> isRunning)
 {
+    public Installation(string root) : this(root, () => Running) { }
     internal const string Plugin = "BepInEx/plugins/InkboundAccess/";
     const string Config = "doorstop_config.ini";
     const string Record = Plugin + "installed.json";
+    static readonly string[] Settings = [
+        "BepInEx/config/inkbound.access.cfg",
+        "BepInEx/config/inkbound.access.cfg.bak",
+        "BepInEx/config/InkboundAccess/InputBindings.json",
+        "BepInEx/config/InkboundAccess/InputBindings.json.bak"
+    ];
     const string Pending = ".inkbound-access-transaction";
     static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
     public static bool Valid(string path) => Path.IsPathFullyQualified(path) &&
@@ -24,9 +31,10 @@ sealed class Installation(string root)
     public static bool Running => Process.GetProcessesByName("Inkbound").Length != 0;
 
     // Also validate paths loaded from an older installation or interrupted transaction.
-    string Resolve(string name)
+    string Resolve(string name, bool allowSettings = false)
     {
-        if (!(name is Config or "winhttp.dll" or ".doorstop_version" ||
+        if (!((allowSettings && Settings.Contains(name)) ||
+              name is Config or "winhttp.dll" or ".doorstop_version" ||
               name.StartsWith(Plugin, StringComparison.Ordinal) ||
               Regex.IsMatch(name, @"^BepInEx/(core|UnstrippedLibs)/[\w.-]+\.dll\z")))
             throw new InvalidDataException();
@@ -84,9 +92,9 @@ sealed class Installation(string root)
         return (manifest,data);
     }
 
-    public void Apply(byte[]? package, string testTag = "", string? expectedVersion = null)
+    public void Apply(byte[]? package, string testTag = "", string? expectedVersion = null, bool removeSettings = false)
     {
-        if (!Valid(root) || Running) throw new IOException();
+        if (!Valid(root) || isRunning()) throw new IOException();
         Recover();
         var old = Installed;
         var changes = new Dictionary<string,byte[]?>(IgnoreCase);
@@ -122,7 +130,13 @@ sealed class Installation(string root)
             changes[Record] = JsonSerializer.SerializeToUtf8Bytes(new Receipt(manifest.Version,owned,original));
         }
         else if (old == null) return;
-        else changes[Record] = null;
+        else
+        {
+            changes[Record] = null;
+            if (removeSettings)
+                foreach (var name in Settings)
+                    if (File.Exists(Resolve(name, allowSettings:true))) changes[name] = null;
+        }
 
         if (old != null)
         {
@@ -153,7 +167,10 @@ sealed class Installation(string root)
     // Publish the complete undo journal before touching any destination. Recovery is idempotent.
     void Commit(Dictionary<string,byte[]?> changes)
     {
-        var undo = changes.Keys.ToDictionary(n => n,n => File.Exists(Resolve(n)) ? File.ReadAllBytes(Resolve(n)) : null);
+        var undo = changes.Keys.ToDictionary(n => n,n => {
+            var path = Resolve(n, allowSettings:true);
+            return File.Exists(path) ? File.ReadAllBytes(path) : null;
+        });
         var journal = Path.Combine(root,Pending);
         var temp = journal + Guid.NewGuid().ToString("N");
         File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(undo));
@@ -168,7 +185,7 @@ sealed class Installation(string root)
 
     void Write(string name,byte[]? bytes)
     {
-        var path = Resolve(name);
+        var path = Resolve(name, allowSettings:true);
         if (bytes == null) { if (File.Exists(path)) File.Delete(path); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N");
@@ -180,10 +197,10 @@ sealed class Installation(string root)
     {
         var path = Path.Combine(root,Pending);
         if (!File.Exists(path)) return;
-        if (Running || !Valid(root)) throw new IOException();
+        if (isRunning() || !Valid(root)) throw new IOException();
         foreach (var (name,bytes) in Read<Dictionary<string,byte[]?>>(File.ReadAllBytes(path)))
         {
-            var destination = Resolve(name);
+            var destination = Resolve(name, allowSettings:true);
             if (bytes != null && File.Exists(destination) && File.ReadAllBytes(destination).SequenceEqual(bytes)) continue;
             Write(name,bytes);
         }

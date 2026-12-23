@@ -20,6 +20,10 @@ support selection and copying. Setup uses Windows accessibility and has no speec
 | Visit Patreon | Alt+P |
 | Close | Alt+L |
 
+Uninstall opens a confirmation dialog with **Also remove my mod settings and custom key bindings**
+unchecked. Press Space on the checkbox to toggle it. Choose Uninstall to confirm or press
+Escape to cancel. Cancel is the default button. Each new confirmation starts unchecked.
+
 For offline use put the matching release ZIP beside the EXE. Keep both filenames unchanged.
 The installer checks the local archive against the hash built into the EXE, or checks an online
 download against the release asset digest. Stable builds skip prereleases. A test build only
@@ -32,7 +36,9 @@ Setup merges the three required Doorstop settings and records ownership in
 `BepInEx/plugins/InkboundAccess/installed.json`. It rejects conflicting shared runtime binaries.
 Manual installations can be adopted by installing over them. Back up local mod edits first.
 Repair reinstalls package files. Updates remove obsolete owned files whose hashes still match.
-Removal keeps player settings, changed files and other plugins. Shared runtime files remain when
+Removal keeps player settings by default. Opting in deletes only `BepInEx/config/inkbound.access.cfg`,
+`BepInEx/config/InkboundAccess/InputBindings.json` and their `.bak` copies in the same transaction.
+Game saves, tutorial profiles and other mods stay intact. Shared runtime files remain when
 another plugin or patcher is present. If setup is interrupted, use Recover before continuing.
 The undo file in the game folder is removed after a successful operation.
 
