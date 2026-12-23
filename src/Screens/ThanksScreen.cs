@@ -187,7 +187,7 @@ namespace InkboundAccess.Screens
             }
             dialog = Dialog.Make("thanks", Loc.T("thanks.title"), rows, new[]
             {
-                new Button("thanks:patreon", () => ExternalLinks.OpenBrowser("https://patreon.com/flatarther")) { Label = Loc.T("thanks.patreon") },
+                new Button("thanks:patreon", () => ExternalLinks.OpenBrowser(ExternalLinks.Patreon)) { Label = Loc.T("thanks.patreon") },
                 new Button("thanks:discord", () => ExternalLinks.OpenBrowser(ExternalLinks.Discord)) { Label = Loc.T("thanks.discord") },
                 new Button("thanks:continue", Dismiss) { Label = Loc.T("tutorial.continue") }
             }, defaultButton: 2);

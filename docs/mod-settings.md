@@ -12,10 +12,11 @@ one. Escape closes the menu or returns from Settings, Help or Audio glossary to 
 - **Audio glossary** lists sounds to preview.
 - **Key bindings** closes the menu and opens [input help](help.md) for the original screen, just like Ctrl+H. To rebind keys, use Settings > Controls.
 - **Discord** opens [the community invite](https://discord.gg/3wrEKr75xA) in your browser.
+- **Visit Patreon** opens [the Patreon page](https://patreon.com/flatarther) in your browser.
 
 Ctrl+M acts on initial key-down and never duplicates the menu.
 
-Both Discord buttons and the game verification link announce “Opening in browser” when
+Discord, Patreon and game verification links announce “Opening in browser” when
 they hand the link to the browser. The main menu DLC button announces “Opening in Steam
 overlay” when Steam handles the link and “Opening in browser” otherwise.
 

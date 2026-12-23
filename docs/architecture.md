@@ -101,7 +101,7 @@
     using input bindings collected by `UI/InputHelp`. See [Help and input bindings](help.md).
     `Diagnostics/TutorialTestProfile` supplies opt-in offline save isolation for fresh testing.
     See [Tutorials](tutorials.md) and [Tutorial testing](tutorials.md).
-    `ModMenuScreen` opens the Ctrl+M list with Settings, Help, Audio glossary, Key bindings and Discord.
+    `ModMenuScreen` opens the Ctrl+M list with Settings, Help, Audio glossary, Key bindings, View credits, Discord and Visit Patreon.
     `ModSettingsScreen` builds the settings tree, reset action, audio previews and gameplay chord capture.
     `NotificationScreens` observes passive banners and timed rewards for the Events log and adapts
     rewards requiring confirmation using shared dialogs; see [Notifications](notifications.md).

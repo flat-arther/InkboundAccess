@@ -45,6 +45,7 @@ namespace InkboundAccess.Screens
             if (manager.Get("thanks") == null)
                 Add("thanks", "thanks.view", new ThanksScreen(menu).Open);
             Add("discord", "main_menu.discord", () => ExternalLinks.OpenBrowser(ExternalLinks.Discord));
+            Add("patreon", "thanks.patreon", () => ExternalLinks.OpenBrowser(ExternalLinks.Patreon));
             menu.Bind(new InputBinding
             {
                 Id = "Close", Key = Key.Escape, AllowRepeat = false, Description = "modmenu.close",
