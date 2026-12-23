@@ -38,6 +38,8 @@ jobs:
           $branch = if ($tag.StartsWith('v')) { 'main' } else { 'beta' }
           git merge-base --is-ancestor $commit "origin/$branch"
           if ($LASTEXITCODE) { throw "Tag is not on $branch" }
+          # Allow fixes to the publisher while always building and testing the tagged source.
+          Copy-Item ./script/publish-release.ps1 "$env:RUNNER_TEMP/publish-release.ps1"
           git switch --detach $commit
       - uses: actions/setup-dotnet@v5
         with:
@@ -47,4 +49,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-        run: ./script/publish-release.ps1 -Tag $env:RELEASE_TAG
+        run: '& "$env:RUNNER_TEMP/publish-release.ps1" -Tag $env:RELEASE_TAG'

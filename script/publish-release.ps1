@@ -37,7 +37,7 @@ Invoke-ReleaseCommand dotnet run --project tests/InstallerTests -c Release '--' 
 $exe = Join-Path $out 'InkboundAccessSetup.exe'
 $sums = Join-Path $out 'SHA256SUMS.txt'
 if (!$VerifyPublished) {
-    Invoke-ReleaseCommand dotnet publish installer -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true "-p:Version=$version" "-p:TestTag=$testTag" "-p:PackageHash=$hash" -o $out
+    Invoke-ReleaseCommand dotnet publish installer -c Release -r win-x64 --self-contained true '-p:PublishSingleFile=true' "-p:Version=$version" "-p:TestTag=$testTag" "-p:PackageHash=$hash" -o $out
     $exeHash = (Get-FileHash $exe).Hash
     Set-Content -Path $sums -Encoding ascii -Value @("$hash  $name","$exeHash  InkboundAccessSetup.exe")
     Invoke-ReleaseCommand gh release upload $tag $exe $sums --clobber
