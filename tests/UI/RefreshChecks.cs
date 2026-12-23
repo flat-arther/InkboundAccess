@@ -84,6 +84,7 @@ public static class RefreshChecks
         CheckDialogDefaults();
         CheckNameDialogTeardown();
         CheckThanksDialog();
+        CheckUpdateDialog();
         CheckDialogReopening();
         CheckLivePredicates();
         CheckScheduledUpdates();
@@ -1207,6 +1208,50 @@ public static class RefreshChecks
                 Check(dialog.Children[1].Id == "thanks:supporters", "Supporter row missing");
             }
             Check(dialog.Children[supporter ? 2 : 1].Id == "thanks:reopen", "Reopening instructions out of order");
+            manager.Destroy();
+        }
+    }
+
+    private static void CheckUpdateDialog()
+    {
+        var screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.UpdateScreen", true);
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var parse = screen.GetMethod("NewerVersion", flags);
+        string Read(string tag, string draft = "false", string preview = "false")
+        {
+            string json = "{\"tag_name\":\"" + tag + "\",\"draft\":" + draft + ",\"prerelease\":" + preview + "}";
+            return (string)parse.Invoke(null, new object[] { json, "0.9.9" });
+        }
+        Check(Read("v0.10.0") == "0.10.0" && Read("v1.0.0") == "1.0.0", "Numeric update comparison");
+        foreach (string tag in new[] { "v0.9.9", "v0.9.8", "v1.0.0-beta", "v1.00.0", "v1.0.0/path", "setup-test-1" })
+            Check(Read(tag) == null, "Unexpected update for " + tag);
+        Check(Read("v2.0.0", "true") == null && Read("v2.0.0", "false", "true") == null,
+            "Draft or prerelease announced");
+        var pending = screen.GetField("_pending", flags);
+        var show = screen.GetMethod("ShowWhenReady", flags);
+        foreach (var key in new[] { Key.Escape, Key.Enter })
+        {
+            var manager = new UIManager();
+            var menu = new Panel("mainmenu") { Hidden = true };
+            menu.Add(new Button("play"));
+            manager.Add(menu, announce: false);
+            pending.SetValue(null, "0.10.0");
+            void Present() => show.Invoke(null, new object[] { null, menu });
+            Present();
+            Check(manager.Get("update") == null, "Update interrupted gameplay");
+            menu.Hidden = false;
+            var welcome = new Dialog("welcome") { Layer = 1000 };
+            var intro = welcome.Add(new StaticText("intro"));
+            manager.Add(welcome, announce: false);
+            Present();
+            var dialog = (Dialog)manager.ActiveRoot;
+            Check(dialog.Id == "update" && dialog.GetLayer() == float.MaxValue &&
+                manager.FocusedWidget.Id == "update:message", "Update did not lead the startup dialogs");
+            Check(dialog.ButtonRow.Children[0].Id == "update:changes" && dialog.DefaultAction.Id == "update:continue",
+                "Update default must not open a browser");
+            Press(manager, key);
+            Present();
+            Check(manager.FocusedWidget == intro && manager.Get("update") == null, "Update repeated or lost underlying focus");
             manager.Destroy();
         }
     }

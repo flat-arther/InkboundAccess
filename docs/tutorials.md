@@ -22,6 +22,16 @@ decisions: direct and area attacks, and ground hazards.
 - Read the current code before changing a tutorial. Older tutorials, docs and locale keys may
   describe controls that have changed.
 
+## Update available
+
+At launch, Inkbound Access checks GitHub for a newer stable release in the background.
+If one is available, a dialog appears once per launch above Welcome and other main menu
+dialogs. A result received during gameplay waits for the next main menu visit.
+The message lists both versions and explains how to update. Choose **View changes on
+GitHub** to open the release notes in your browser without closing the dialog.
+Choose **Continue** or press Escape to dismiss it. To update, close the game and
+run the [installer](installer.md) again. An unavailable connection causes no prompt.
+
 ## Welcome dialog
 
 Alt+C presses Continue in the welcome, guided tutorial and explanation dialogs, including

@@ -1,4 +1,7 @@
 {
+  "update.title": "Mise à jour disponible",
+  "update.message": "Une nouvelle version d’Inkbound Access est disponible.\nVersion actuelle : {current}\nDernière version : {latest}\nRelancez le programme d’installation d’Inkbound Access pour effectuer la mise à jour.",
+  "update.changes": "Voir les changements sur GitHub",
   "AudioLootVaultName": "Choix de vestiges",
   "AudioLootVaultDesc": "Coffres proposant plusieurs vestiges au choix.",
   "AudioLootVestigeName": "Vestiges individuels",

@@ -32,6 +32,11 @@ namespace InkboundAccess.Screens
 
         internal static void RestoreAfterReload(MainMenuScreenVisual visual) => Build(visual);
 
+        internal static void ShowPendingUpdate()
+        {
+            if (_visual != null) UpdateScreen.ShowWhenReady(_visual, _root);
+        }
+
         private static void Build(MainMenuScreenVisual visual)
         {
             var manager = UIManager.Instance;

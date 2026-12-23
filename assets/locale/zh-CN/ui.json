@@ -1,4 +1,7 @@
 {
+  "update.title": "有可用更新",
+  "update.message": "Inkbound Access 有新版本可用。\n当前版本：{current}\n最新版本：{latest}\n请重新运行 Inkbound Access 安装程序进行更新。",
+  "update.changes": "在 GitHub 上查看更新内容",
   "AudioLootVaultName": "遗物选择",
   "AudioLootVaultDesc": "可从多件遗物中选择一件的宝箱提示音。",
   "AudioLootVestigeName": "单件遗物",

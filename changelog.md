@@ -10,6 +10,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added a background update check at launch. When a newer version is available, the main menu shows both versions, a link to the release notes and instructions for updating.
 - Added a Windows installer that finds Inkbound in your Steam libraries and lets you install, update, repair or uninstall the mod. Uninstall keeps your settings and custom key bindings unless you choose to remove them.
 - Added a one-time Thanks dialog with mod credits and links to Patreon and Discord. Press Ctrl+M and choose View credits to open it again, or choose Visit Patreon to open the page directly.
 - Added Quick Nav shortcuts across Game View, Chat, Events, Logbook, drafts, run results, mod settings and dialogs. Press Ctrl+H to find available shortcuts. Turn off shortcut announcements under Mod Settings > UI > Quick Nav shortcuts.

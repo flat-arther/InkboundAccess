@@ -1,4 +1,7 @@
 {
+  "update.title": "Update verfügbar",
+  "update.message": "Eine neue Version von Inkbound Access ist verfügbar.\nInstallierte Version: {current}\nNeueste Version: {latest}\nFühre das Installationsprogramm von Inkbound Access erneut aus, um das Update zu installieren.",
+  "update.changes": "Änderungen auf GitHub ansehen",
   "AudioLootVaultName": "Rudiment-Auswahl",
   "AudioLootVaultDesc": "Truhen mit mehreren Rudimenten zur Auswahl.",
   "AudioLootVestigeName": "Einzelne Rudimente",

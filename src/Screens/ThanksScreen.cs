@@ -72,6 +72,7 @@ namespace InkboundAccess.Screens
             bool visited = false;
             ScreenLifecycle.Track(visual, menu, () =>
             {
+                UpdateScreen.ShowWhenReady(visual, menu);
                 if (!visited || visual == null || visual.IsVisible()) return;
                 visited = false;
                 Prepare();
@@ -96,7 +97,7 @@ namespace InkboundAccess.Screens
                 else _automatic._ready = () =>
                 {
                     // Late results may go beneath Welcome, never over a menu already in use.
-                    if (manager.ActiveRoot?.Id == TutorialCatalog.Welcome) Present();
+                    if (manager.Get(TutorialCatalog.Welcome) != null) Present();
                 };
             }
 
