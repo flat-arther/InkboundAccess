@@ -1,4 +1,7 @@
 {
+  "update.title": "アップデートのお知らせ",
+  "update.message": "Inkbound Access の新しいバージョンが利用可能です。\n現在のバージョン：{current}\n最新バージョン：{latest}\n更新するには、Inkbound Access のインストーラーをもう一度実行してください。",
+  "update.changes": "GitHub で変更内容を確認",
   "AudioLootVaultName": "ヴェスティージ選択",
   "AudioLootVaultDesc": "ヴェスティージを選べる宝箱の音です。",
   "AudioLootVestigeName": "単体のヴェスティージ",
