@@ -98,9 +98,10 @@ namespace InkboundAccess.Screens
 
         private static void Teardown()
         {
+            // Remove the underlying menu before its dialogs so focus cannot return to Play.
+            if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             CloseResume();
             CloseNameDialog();
-            if (_root != null && !_root.Destroyed) _root.RemoveFromParent(destroy: true);
             _root = null;
             _visual = null;
         }
@@ -269,14 +270,13 @@ namespace InkboundAccess.Screens
             var container = _visual.inputFieldContainer;
             // Setting the text runs the game's listener, which prunes characters names can't contain.
             container.Text = _nameBox.Buffer;
+            if (_nameBox.Buffer != container.Text) _nameBox.SetText(container.Text);
             if (container.Text.Trim() == "")
             {
-                _nameBox.SetText(container.Text);
                 ScreenReader.Say(Loc.T("main_menu.name_required"));
                 return;
             }
-            CloseNameDialog();
-            // What Enter in the game's field does.
+            // Keep the dialog mounted through loading and available for retry on failure.
             _visual.InnerOnPlayerButtonSelected();
         }
 

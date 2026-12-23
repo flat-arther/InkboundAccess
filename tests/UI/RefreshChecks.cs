@@ -82,6 +82,7 @@ public static class RefreshChecks
         CheckPartyInviteIds(manager);
         CheckKeyDown(manager);
         CheckDialogDefaults();
+        CheckNameDialogTeardown();
         CheckThanksDialog();
         CheckDialogReopening();
         CheckLivePredicates();
@@ -105,6 +106,27 @@ public static class RefreshChecks
         WithTestLog(CheckOvertRefreshSpeech);
         CheckWidgetIdentity();
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckNameDialogTeardown()
+    {
+        var manager = new UIManager();
+        var menu = new Panel("mainmenu");
+        var play = menu.Add(new Button("mainmenu:play") { Enabled = false });
+        manager.Add(menu, announce: false);
+        var dialog = new Dialog("name");
+        var confirm = dialog.Add(new Button("name:confirm"));
+        manager.Add(dialog, announce: false);
+        Check(manager.FocusedWidget == confirm, "Name dialog did not cover Play");
+        bool returned = false;
+        play.OnFocus.Subscribe(e => returned = true);
+
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var screen = typeof(InkboundAccess.Screens.MainMenuScreen);
+        screen.GetField("_root", flags).SetValue(null, menu);
+        screen.GetField("_name", flags).SetValue(null, dialog);
+        screen.GetMethod("Teardown", flags).Invoke(null, null);
+        Check(menu.Destroyed && dialog.Destroyed && !returned, "Name teardown returned focus to disabled Play");
     }
 
     private static void CheckWidgetIdentity()

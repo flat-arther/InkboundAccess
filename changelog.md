@@ -71,6 +71,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed focus returning to the disabled Play button after you submit your first character name.
 - Fixed the scanner and cursor repeating "invulnerable" when inspecting Unstable Inkbombs and other invulnerable enemies.
 - Fixed a periodic click in looping hazard sounds and uneven pauses between exit pointer pulses.
 - Fixed mod sounds staying silent after reconnecting a Bluetooth headset.
