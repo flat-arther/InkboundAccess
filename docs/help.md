@@ -69,7 +69,7 @@ Events or repeat it with the tracked-quests binding (O by default).
 | Text field | Up/Down, Left/Right | Read by wrapped line or character |
 | Text field | Ctrl+Left/Right, Ctrl+Up/Down | Move by word or paragraph |
 | Text field | Home/End, Ctrl+Home/End | Move to the ends of the wrapped line or topic. At a soft wrap, End reads the first character of the next line. |
-| Text field | Shift with text navigation, Ctrl+A, Ctrl+C or Ctrl+Insert | Select text or copy the selection |
+| Text field | Shift with text navigation, Ctrl+A, Ctrl+C | Select text or copy the selection |
 | Text field | Shift+Tab | Return to the topic tree |
 | Text field | Tab | Go to the sound previews when available, otherwise return to the topics |
 | Sound previews | Up/Down, then Enter or Space | Choose and play a sound |

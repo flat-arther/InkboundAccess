@@ -718,7 +718,6 @@ namespace InkboundAccess.UI.Widgets
             BindEdit("SelectParagraphDown", Key.DownArrow, true, true, "action.select_paragraph_down", () => MoveParagraph(true, true), multiline: true);
 
             BindEdit("Copy", Key.C, false, true, "action.copy", () => Copy(), repeat: false);
-            BindEdit("CopyInsert", Key.Insert, false, true, "action.copy", () => Copy(), repeat: false);
             BindEdit("Cut", Key.X, false, true, "action.cut", () => Copy(cut: true), write: true, repeat: false);
             BindEdit("CutDelete", Key.Delete, true, false, "action.cut", () => Copy(cut: true), write: true, repeat: false);
             BindEdit("Paste", Key.V, false, true, "action.paste", Paste, write: true, repeat: false);
