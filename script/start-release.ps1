@@ -36,4 +36,15 @@ try {
     if ($LASTEXITCODE) { throw 'Tag creation failed' }
     git push --atomic origin "refs/heads/$branch" "refs/tags/$tag"
     if ($LASTEXITCODE) { throw 'Push failed. The draft and local tag remain for inspection.' }
+    # A newly added workflow may not yet be registered. Never bypass a queued or failed run.
+    for ($attempt = 0; $attempt -lt 6; $attempt++) {
+        Start-Sleep -Seconds 10
+        $runs = gh api "repos/{owner}/{repo}/actions/runs?head_sha=$commit&event=push" | ConvertFrom-Json
+        if ($LASTEXITCODE -or $null -eq $runs.workflow_runs) { throw 'Cannot establish workflow status' }
+        $run = $runs.workflow_runs | Where-Object { $_.path -eq '.github/workflows/release.yml' -and $_.head_branch -eq $tag }
+        if ($run) { Write-Host $run.html_url; return }
+    }
+    if ((git status --porcelain) -or (git rev-parse HEAD) -ne $commit) { throw 'Checkout changed' }
+    Write-Host 'No tag workflow registered within one minute. Running the same publication checks locally.'
+    & .\script\publish-release.ps1 -Tag $tag
 } finally { Pop-Location }

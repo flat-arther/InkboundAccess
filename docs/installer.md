@@ -50,7 +50,11 @@ GitHub CLI with repository write access. Run from the repository root.
 3. The tag workflow checks ancestry, version, source commit and the ZIP checksum in the tag.
    It runs the tests on GitHub Windows, publishes the self-contained x64 EXE, verifies all three
    assets, then makes the draft public. Only stable versions become latest. A bare tag without
-   its prepared draft cannot publish. Inspect the draft and workflow logs before retrying failures.
+   its prepared draft cannot publish. If GitHub registers no tag run within one minute,
+   the initiating script runs the same publisher locally. A queued or failed run prevents
+   that fallback. Inspect the draft and workflow logs before retrying failures.
+   On the exact release commit, `./script/publish-release.ps1 -Tag setup-test-1 -VerifyPublished`
+   downloads and verifies an existing release without publishing anything.
 4. To retire a temporary release, delete its GitHub release and corresponding test tag.
    Never reuse a published version tag.
 

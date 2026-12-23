@@ -20,6 +20,18 @@ foreach (string code in new[]{"en-US","fr-FR","de-DE","ja-JP","zh-CN"})
     Check(keys.Length==8 && keys.Distinct().Count()==8,code+" access keys");
 }
 Check(Texts.Locale(new("fr-CA"))=="fr-FR" && Texts.Locale(new("es-ES"))=="en-US","locale fallback");
+// Exercise the real WinForms controls without showing a window or moving desktop focus.
+WindowsFormsSynchronizationContext.AutoInstall = false;
+using (var form = new MainForm())
+{
+    var grid = (TableLayoutPanel)form.Controls[0];
+    var controls = grid.Controls.Cast<Control>().OrderBy(c=>c.TabIndex)
+        .SelectMany(c=>c is FlowLayoutPanel panel ? panel.Controls.Cast<Control>() : new[]{c})
+        .Where(c=>c.TabStop).ToArray();
+    Check(controls.Length==8 && controls[0] is TextBox {ReadOnly:false} && controls[1] is Button &&
+        controls[2] is TextBox {ReadOnly:true,Multiline:true} && controls[3] is TextBox {ReadOnly:true,Multiline:true} &&
+        controls.Skip(4).All(c=>c is Button) && controls[7]==form.CancelButton,"installer tab order and accessible readouts");
+}
 var zip=File.ReadAllBytes(args[0]);
 var (manifest,data)=Installation.Open(zip);
 var tag=args[1]=="stable" ? "" : args[1];
