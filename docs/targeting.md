@@ -88,10 +88,10 @@ it, and it only shows where the moved totem's aura will sit. It reads as the tot
 shield.
 
 K and automatic cursor distance/direction readouts use the current casting point by default,
-including the Shardglobe. F12 > Navigation > Use casting point for cursor distance switches these
+including the Shardglobe. Ctrl+M > Settings > Navigation > Use casting point for cursor distance switches these
 measurements to the character when turned off. Polar controls and native cast validation still
-use the actual casting point. Scanner distances and directions use the character by default;
-Navigation > Use cursor for scanner distance switches them to the cursor.
+use the actual casting point. Scanner distances and directions use the cursor by default. Turning off
+Navigation > Use cursor for scanner distance switches them to the character.
 
 Tap or hold arrows to step the combat cursor in grid or polar mode. Shift+P toggles the mode.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
@@ -103,7 +103,7 @@ Shift reduces polar steps to 5 degrees and 0.5 metres; Ctrl+Shift reduces them t
 and 0.1 metres (polar only). Grid steps are 0.5 metres,
 or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
 Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
-range by default. F12 > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
+range by default. Ctrl+M > Settings > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
 default) restricts grid and polar arrow adjustments to the active binding's range, including
 minimum placement distance where applicable; native unlimited targeting remains unrestricted.
 Leaving the binding's area plays OutOfBinding and returning plays InBinding, measured from the
@@ -151,7 +151,7 @@ compass direction and angle after rotation, or both coordinates when both were a
 Target and damage feedback still follows.
 The first binding preview, scanner placement, and K read both coordinates; polar distance is
 measured from the casting origin. Grid aiming reads signed X, Y coordinates in meters by default.
-Set F12 > Navigation > Relative coordinates to Off for straight-line distance and compass direction
+Set Ctrl+M > Settings > Navigation > Relative coordinates to Off for straight-line distance and compass direction
 during grid aiming, or Always to also use coordinates for other relative positions. The polar aiming
 cursor reads distance and angle. Shorten directions controls abbreviations in compass readouts.
 
@@ -182,9 +182,11 @@ Completed outcomes follow without repeating position. Automatic incoming forecas
 the pending cursor inspection. Stationary inspection checks every 150 ms; stationary hazard estimation
 retains its 250 ms limit. Menus and app focus loss suspend automatic feedback.
 
-Completed previews group targets with identical spoken outcomes.
-Retaliation comes first, ordinary binding outcomes next, and immune
-enemies last. For example:
+Completed previews announce retaliation first. The selected unit, initial bounce or spread
+target, or skill shot hit comes next, followed by other direct enemies, indirect recipients such as linked enemies,
+then yourself and allies. Immune bystanders come last. Within each group, targets are
+ordered by distance from impact, with entity ID breaking ties. Identical outcomes in
+the same group share one line. For example:
 
     You and Hamada: 4 retaliation damage from Razorshade Counter Stance
     Inkling 1: 12 damage and lethal
@@ -215,9 +217,29 @@ Subsequent completed previews announce changes only:
 
 Existing targets receive their complete new short outcome. There is no separate announcement for
 effects absent from that replacement preview. Guaranteed status changes include signed stack amounts:
-`+1 Threaded`, `+2 Burn`, `-1 Frostbite`. A loss reports the native number of stacks lost, even
-when other stacks remain; it never implies that the whole effect disappeared.
-target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
+`+1 Threaded`, `+2 Burn`, `-1 Frostbite`. Both short and detailed previews give the net
+guaranteed change per target and effect. Spending and replacing a Frostbite stack
+leaves its damage in the preview without a stack announcement. An unchanged Thread Count
+or Sentinel Drone alone adds no indirect recipient. Chance-based changes stay separate.
+Enemy previews keep named effects such as Phase Shift and omit their stat adjustments.
+Friendly stat adjustments, Will and Movement effects, cooldown changes and critical charges
+also appear on the affected unit. For example, Stimulate can read **+10 Omni Damage this
+turn**. A visible status covers its own stat adjustments. Mission Leader can read
+**shield 2, +1 Sentinel Drone, +1 Resistant, and +20 Omni Damage this turn**.
+Separate bonuses to the same stat remain audible. Each stat has its own place in
+the target's list, including its duration when known. Basic bindings with no cooldown
+do not announce readiness. Charge changes group matching bindings, as in **Zap and
+Bonk gain critical charge**. Only explicit charge effects appear. Automatic rolls after
+casting or coming off cooldown, casting costs and ordinary charge consumption stay silent.
+
+Displacement and object positions use the configured position readout. Pickups, totems
+and summons use native names. Summons omit positions and count repeated units of the
+same type without reserving scanner numbers. A swap is one result. The preview uses resolved positions
+and does not estimate a landing point for an action that supplied none. Eligible chance
+effects can also include stat adjustments, Will, Movement, cooldowns, critical charges
+and pickup creation. A possible pickup has no promised spawn position.
+
+Target membership uses “in” and “out”. An empty group reads its departing names once; Space explicitly
 reads “No targets”. A new binding resets the summary.
 
 Damage sums non-dodged damage events per target; zero damage stays explicit. Status-only recipients use
@@ -327,11 +349,11 @@ An unclassified native rejection retains the generic invalid-target message.
 including exact costs, discounts, increases, and native god mode bypass. It also checks radial
 range failures using temporary targeting fields restored before returning.
 
-Build/install with `scripts/deploy.ps1`. In a debug session loaded into gameplay, run:
+Build/install with `deploy.ps1`. In a debug session loaded into gameplay, run:
 
 ```powershell
-.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingPreview.cs
-.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\VerifyBindingAvailability.cs
+.\script\debug-game.ps1 -Command probe -ProbeSource .\script\probes\VerifyBindingPreview.cs
+.\script\debug-game.ps1 -Command probe -ProbeSource .\script\probes\VerifyBindingAvailability.cs
 ```
 
 The probe checks native catalog shape localization and copied-world damage, shields, lethality,
@@ -358,6 +380,14 @@ A hidden, muted offline Weaver encounter verified Thread statuses, Constrict gro
 Stitch lethality, in/out transitions, stationary silence, repeated Home silence, K, and hazard
 changes. Object cues reported playing with master volume zero. The encounter cleared on turn 6
 at 29/50 HP. Follow-up fixes remove empty-fragment localization warnings, combat-cleanup targets
-and duplicate K outcomes. Copied-world native checks in scripts/probes/VerifyHealingPreview.cs
+and duplicate K outcomes. Copied-world native checks in script/probes/VerifyHealingPreview.cs
 verify effective healing, shield grants, Full HP and cleanup filtering without changing live stats.
 Real ally targeting, boss immunity, dodge encounters and all mutations still need encounter coverage.
+
+## Preview implementation
+
+`BindingSimulation` owns copied native simulation outcomes, cast consequences and their
+`BindingAim` identity. `BindingPreview` rejects results whose identity no longer matches the
+current binding, turn, caster or coordinates. `BindingReadState` keeps pending cursor/scanner
+requests and detailed-read flags separate from simulation capture. The coordinator retains the
+existing settled-cursor and native-readiness gates, including held-arrow release and explicit rereads.

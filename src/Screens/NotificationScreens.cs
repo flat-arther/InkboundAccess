@@ -1,13 +1,17 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -19,9 +23,39 @@ namespace InkboundAccess.Screens
         {
             internal NotificationScreenVisual Banner;
             internal UnlockNotificationScreenVisual Reward;
-            internal bool Top, Intro, Finished;
+            internal bool Top, Intro, Finished, Pending;
             internal NotificationType Type;
             internal string Equipment;
+            internal RewardContent Content;
+        }
+
+        // Copy data references before the native queue releases its pooled notification info.
+        private sealed class RewardContent
+        {
+            internal Data.EquipmentData Equipment;
+            internal Data.CosmeticData Cosmetic;
+            internal Data.CosmeticBundleData Bundle;
+            internal string DescriptionKey;
+            internal ShinyShoe.Ares.EntityHandle Owner;
+
+            internal RewardContent(UnlockNotificationInfo info)
+            {
+                Equipment = info.EquipmentData;
+                Cosmetic = info.CosmeticData;
+                Bundle = info.CosmeticBundleData;
+                Owner = info.PlayerEntityHandle;
+                DescriptionKey = Cosmetic?.DescriptionKey ?? Bundle?.DescriptionKey;
+            }
+
+            internal RewardContent(Data.EquipmentData equipment, ShinyShoe.Ares.EntityHandle owner)
+            {
+                Equipment = equipment;
+                Owner = owner;
+            }
+
+            internal string Detail() => Equipment != null
+                ? ItemBufferSources.DescribeTooltip(new ItemBufferSources.Subject { Equipment = Equipment, Owner = Owner })
+                : CosmeticArtwork.Tooltip(Cosmetic, Bundle, GameText.Key(DescriptionKey), "normal");
         }
 
         // A season-reward vestige is shown by both the unlock reveal and the unlock banner; other
@@ -40,11 +74,14 @@ namespace InkboundAccess.Screens
         private sealed class RewardState
         {
             internal Dialog Root;
+            internal StaticText Item;
+            internal RewardContent Content;
             internal bool Active, Dirty;
         }
 
         // Set only during a native enumerator step, never across its yields.
         private static Presentation _advancing;
+        private static readonly HashSet<Presentation> Observers = new HashSet<Presentation>();
         private static readonly Dictionary<UnlockNotificationScreenVisual, RewardState> Rewards =
             new Dictionary<UnlockNotificationScreenVisual, RewardState>();
         private static int _nextId;
@@ -65,6 +102,7 @@ namespace InkboundAccess.Screens
 
         private static IEnumerator Observe(IEnumerator native, Presentation presentation)
         {
+            Observers.Add(presentation);
             try
             {
                 while (true)
@@ -76,8 +114,11 @@ namespace InkboundAccess.Screens
                     int count = queue?.Count ?? 0;
                     var nextType = count > 0 ? queue[0].NotificationType : NotificationType.NONE;
                     string nextEquipment = count > 0 ? queue[0].EquipmentData?.Guid : null;
+                    var nextBannerContent = count > 0 && queue[0].EquipmentData != null
+                        ? new RewardContent(queue[0].EquipmentData, queue[0].AddressableEntityHandle) : null;
                     var rewardQueue = presentation.Reward?.notifQueue;
                     int rewardCount = rewardQueue?.Count ?? 0;
+                    var nextContent = rewardCount > 0 ? new RewardContent(rewardQueue[0]) : null;
                     string nextRewardEquipment = rewardCount > 0 && rewardQueue[0].NotificationType == UnlockNotificationType.EquipmentData
                         ? rewardQueue[0].EquipmentData?.Guid : null;
                     presentation.Intro = presentation.Finished = false;
@@ -89,8 +130,19 @@ namespace InkboundAccess.Screens
                         more = native.MoveNext();
                     }
                     finally { _advancing = previous; }
-                    if (queue != null && queue.Count < count) { presentation.Type = nextType; presentation.Equipment = nextEquipment; }
-                    if (rewardQueue != null && rewardQueue.Count < rewardCount) presentation.Equipment = nextRewardEquipment;
+                    if (queue != null && queue.Count < count)
+                    {
+                        presentation.Type = nextType; presentation.Equipment = nextEquipment;
+                        presentation.Content = nextBannerContent;
+                        presentation.Pending = true;
+                    }
+                    if (rewardQueue != null && rewardQueue.Count < rewardCount)
+                    {
+                        presentation.Equipment = nextRewardEquipment;
+                        presentation.Content = nextContent;
+                        presentation.Pending = true;
+                    }
+                    if (presentation.Finished) presentation.Pending = false;
                     Guard(() =>
                     {
                         if (presentation.Banner != null && presentation.Intro) Record(presentation);
@@ -102,14 +154,16 @@ namespace InkboundAccess.Screens
                                 // Native text and skip policy are populated before this step yields.
                                 if (visual.canSkipCurrentNotification)
                                 {
-                                    if (FirstAnnouncement(presentation.Equipment)) GameEventLog.Notification(Message.Join("\n",
-                                        Message.Raw(GameText.Of(visual.titleLocEvent)),
-                                        Message.Raw(GameText.Of(visual.descriptionLocEvent))).Resolve(), LogCategory.Progression);
+                                    if (FirstAnnouncement(presentation.Equipment)) GameEventLog.Notification(
+                                        Loc.T("notification.unlock", new { heading = GameText.Of(visual.descriptionLocEvent),
+                                            name = GameText.Of(visual.titleLocEvent) }), LogCategory.Progression,
+                                        detail: presentation.Content?.Detail());
                                 }
                                 else
                                 {
                                     if (!Rewards.TryGetValue(visual, out var state))
                                         Rewards[visual] = state = new RewardState();
+                                    state.Content = presentation.Content;
                                     state.Active = state.Dirty = true; ScreenLifecycle.Schedule(Tick);
                                 }
                             }
@@ -120,7 +174,43 @@ namespace InkboundAccess.Screens
                     yield return native.Current;
                 }
             }
-            finally { (native as IDisposable)?.Dispose(); }
+            finally
+            {
+                Observers.Remove(presentation);
+                (native as IDisposable)?.Dispose();
+            }
+        }
+
+        internal static void ValidateReload(ClientApplicationState app)
+        {
+            // A dequeued banner can still be waiting for a blocker before its video starts.
+            // Do not retire that coroutine and lose the pending native notification.
+            if (Observers.Any(p => p.Pending && (p.Banner != null || p.Reward != null)))
+                throw new InvalidOperationException("Wait for queued notifications to finish before reloading.");
+            for (int i = 0; i < app.Screens.GetNumScreens(); i++)
+            {
+                var visual = app.Screens.GetScreenAtIndex(i).GetVisual();
+                if (visual is NotificationScreenVisual banner &&
+                    (banner.isVideoPlayingOrPausedTop || banner.isVideoPlayingOrPausedBottom)
+                    || visual is UnlockNotificationScreenVisual reward && reward.IsBlockingImageActive())
+                    throw new InvalidOperationException("Wait for the current notification to finish before reloading.");
+            }
+        }
+
+        // Native notification coroutines live for the scene, retaining the old module's Observe
+        // iterator after hotload. Recreate idle streams under the new module's patches.
+        internal static void RestoreAfterReload(NotificationScreenVisual visual)
+        {
+            if (visual.notifCoroutineTop == null && visual.notifCoroutineBottom == null) return;
+            visual.StopNotificationCoroutines();
+            visual.StartNotificationCoroutines();
+        }
+
+        internal static void RestoreAfterReload(UnlockNotificationScreenVisual visual)
+        {
+            if (visual.notifCoroutine == null) return;
+            visual.StopNotificationCoroutines();
+            visual.StartNotificationCoroutines();
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(VideoPlayerHelper), nameof(VideoPlayerHelper.PlayVideo))]
@@ -185,7 +275,9 @@ namespace InkboundAccess.Screens
                     // Only equipment unlocks carry an item; bindings and aspects always pass.
                     if (!FirstAnnouncement(presentation.Equipment)) return;
                     category = LogCategory.Progression; title = GameText.Of(visual.unlockTypeLabel);
-                    primary = GameText.Of(visual.unlockItemNameLabel); break;
+                    GameEventLog.Notification(Loc.T("notification.unlock", new { heading = title,
+                        name = GameText.Of(visual.unlockItemNameLabel) }), category, detail: presentation.Content?.Detail());
+                    return;
                 default: return;
             }
             string text = Message.Join("\n", Message.Raw(title), Message.Raw(primary), Message.Raw(secondary)).Resolve();
@@ -202,6 +294,7 @@ namespace InkboundAccess.Screens
         {
             if (state.Root != null)
             {
+                BindRewardItem(state);
                 state.Root.Refresh();
                 return;
             }
@@ -210,15 +303,31 @@ namespace InkboundAccess.Screens
             {
                 if (Usable(visual, state) && !visual.canSkipCurrentNotification) GameButtons.Click(visual.confirmButton);
             })) { Label = new Dynamic<string>(() => GameText.Label(visual.confirmButton)) }.Mirror(visual.confirmButton);
-            state.Root = Dialog.Make(id, new Dynamic<string>(() => GameText.Of(visual.titleLocEvent)),
-                new Widget[] { new StaticText(id + ":description")
-                    { Label = new Dynamic<string>(() => GameText.Of(visual.descriptionLocEvent)) } },
+            // Native title is the item name; native description is the unlock heading.
+            state.Item = new StaticText(id + ":item")
+            {
+                Label = new Dynamic<string>(() => GameText.Of(visual.titleLocEvent)),
+                Description = new Dynamic<string>(() => GameText.Key(state.Content?.DescriptionKey)),
+            };
+            BindRewardItem(state);
+            state.Root = Dialog.Make(id, new Dynamic<string>(() => GameText.Of(visual.descriptionLocEvent)),
+                new Widget[] { state.Item },
                 new[] { confirm }, 0);
+            state.Root.SetActionShortcuts(Key.C);
             state.Root.Layer = SimpleDialogScreen.Layer;
             state.Root.Hidden = new Dynamic<bool>(() => !Usable(visual, state));
             state.Root.BlockCancel();
             ScreenLifecycle.Track(visual, state.Root);
             UIManager.Instance.Add(state.Root);
+        }
+
+        private static void BindRewardItem(RewardState state)
+        {
+            ItemBufferSources.Detach(state.Item);
+            if (state.Content?.Equipment != null)
+                ItemBufferSources.Equipment(state.Item, () => state.Content?.Equipment, () => state.Content.Owner);
+            else if (state.Content?.Cosmetic != null || state.Content?.Bundle != null)
+                CosmeticArtwork.Bind(state.Item, () => state.Content?.Cosmetic, () => "normal", () => state.Content?.Bundle);
         }
 
         internal static void Tick()
@@ -270,10 +379,21 @@ namespace InkboundAccess.Screens
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(UnlockNotificationScreenVisual), nameof(UnlockNotificationScreenVisual.StopNotificationCoroutines))]
-        private static void Stopped(UnlockNotificationScreenVisual __instance) => Guard(() => Close(__instance));
+        private static void Stopped(UnlockNotificationScreenVisual __instance) => Guard(() =>
+        {
+            Observers.RemoveWhere(p => p.Reward == __instance);
+            Close(__instance);
+        });
+
+        [HarmonyPostfix, HarmonyPatch(typeof(NotificationScreenVisual), nameof(NotificationScreenVisual.StopNotificationCoroutines))]
+        private static void BannerStopped(NotificationScreenVisual __instance)
+            => Guard(() => Observers.RemoveWhere(p => p.Banner == __instance));
+
+        [HarmonyPostfix, HarmonyPatch(typeof(NotificationScreenVisual), "OnDestroyInternal")]
+        private static void BannerDestroyed(NotificationScreenVisual __instance) => BannerStopped(__instance);
 
         [HarmonyPostfix, HarmonyPatch(typeof(UnlockNotificationScreenVisual), "OnDestroy")]
-        private static void Destroyed(UnlockNotificationScreenVisual __instance) => Guard(() => Close(__instance));
+        private static void Destroyed(UnlockNotificationScreenVisual __instance) => Stopped(__instance);
 
         internal static void Shutdown()
         {

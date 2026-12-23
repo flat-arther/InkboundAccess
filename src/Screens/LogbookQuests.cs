@@ -44,6 +44,7 @@ namespace InkboundAccess.Screens
         private static void BuildQuests(TabPage page)
         {
             var tree = new Tree("logbook:quests:tree") { Label = GameText.Label(_visual.questsButton) };
+            Focus(tree, NativeTab.Quests);
             var wrapper = _screen.playerQuestsWrapper;
             foreach (var container in wrapper.questSetContainerWrappers)
             {
@@ -82,7 +83,10 @@ namespace InkboundAccess.Screens
             // list entry). The tracking result is reported first.
             var tracking = TrackingResult();
             if (tracking != null) ScreenReader.Say(tracking);
-            Replace(page, new Widget[] { tree, TrackedQuests(tree) });
+            var trackedList = TrackedQuests(tree);
+            ReplaceSection(page, 0, 2, new Widget[] { tree, trackedList });
+            tree.QuickNav(Key.Q);
+            trackedList.QuickNav(Key.T);
         }
 
         private sealed class TrackingRequest
@@ -116,6 +120,7 @@ namespace InkboundAccess.Screens
                 Label = max > 0 ? Loc.T("logbook.tracked_quests", new { count = tracked.Count, max })
                     : Loc.T("logbook.tracked_quests_unlimited", new { count = tracked.Count }),
             };
+            Focus(list, NativeTab.Quests);
             foreach (var info in tracked)
             {
                 var questData = info.QuestData;

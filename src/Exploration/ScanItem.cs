@@ -13,11 +13,13 @@ namespace InkboundAccess.Exploration
         public string State;
         public string Description;
         internal string HazardKey;
+        internal string LootCue;
         public string QuestMarker;
         public string PlayerActivity;
         internal string SpokenName => InkboundAccess.Localization.Message.Join("\n",
             InkboundAccess.Localization.Message.Raw(Name), InkboundAccess.Localization.Message.Raw(PlayerActivity),
             InkboundAccess.Localization.Message.Raw(QuestMarker)).Resolve();
+        internal PassageDestination.AudioEnds? PassageAudio;
         public bool IsZone;
         public bool IsHere;
         /// <summary>The object's anchor (centre). Cursor placement and walking target this point.</summary>
@@ -46,6 +48,6 @@ namespace InkboundAccess.Exploration
             => (float)Spatial.Distance(Position.x - point.x, Position.z - point.z) <= PointContactRadius
             || (Footprint != null && DistanceTo(point) <= 1e-4f);
 
-        public bool In(string key) => key == null || Nodes.Contains(key) || Nodes.Exists(n => ScanTaxonomy.Parent(n) == key);
+        public bool In(string key) => ScanTaxonomy.Includes(Nodes, key, isPlayer: false);
     }
 }

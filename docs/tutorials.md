@@ -18,19 +18,42 @@ decisions: direct and area attacks, and ground hazards.
 - Teach walking first, using the target's updated position. Automatic travel is only an alternative.
 - Item and screen tutorials cover only input bindings players wouldn't guess. Ctrl+H lists the rest.
 - Rebindable keys come from current bindings. Only fixed keys, such as Tab, Alt+arrows,
-  Ctrl+L, Ctrl+H, Shift+F1, F11 and F12, are written directly.
+  Ctrl+L, Ctrl+H, Shift+F1 and Ctrl+M, are written directly.
 - Read the current code before changing a tutorial. Older tutorials, docs and locale keys may
   describe controls that have changed.
 
 ## Welcome dialog
 
+Alt+C presses Continue in the welcome, guided tutorial and explanation dialogs, including
+from a sound preview. Native game tutorials use Alt+O for OK. Individual sound previews
+and static text have no Quick Nav shortcuts.
+
 **Welcome to Inkbound Access** opens when the main menu first receives focus. Its four rows cover
 Tab stops, lists and trees, activation, and how to find commands, tutorials, and Mod Settings.
-Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to
-the menu. The dismissal is saved once for the installation, across all characters.
+Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it.
+The dismissal is saved once for the installation, across all characters.
 
-The welcome is the first entry under Tutorials in F11 Help. **Tabs** and **Tables** are
+The welcome is the first entry under Tutorials in Ctrl+M > Help. **Tabs** and **Tables** are
 available in Help under **Screens and items**.
+
+## Thanks
+
+Thanks sits one layer above the main menu and one below Welcome. If the credits are ready
+when Welcome closes, focus goes straight to Special thanks. Existing players who already
+dismissed Welcome also get Thanks once. Up and Down move between Special thanks, the
+optional Patreon supporter row, the reopening instructions and the buttons.
+Left and Right move between Visit Patreon,
+Visit Discord and Continue. Enter on a text row chooses Continue. Enter on a link opens
+the browser and leaves Thanks open. Continue or Escape saves `ThanksAcknowledged` for
+the installation. Open Ctrl+M > View credits to read the credits again.
+
+The mod reads [credits.json](https://github.com/flat-arther/ModCredits/blob/main/credits.json)
+directly into memory during startup if Thanks is still due. Ready credits take focus
+before the menu is announced. A late response can still appear beneath Welcome, but
+once the player is using the menu it waits for the next visit.
+The dialog uses `games.inkbound.specialThanks` in order and omits the
+supporter row when `patreon` is empty. A failed automatic read leaves the menu available
+and retries on the next visit. A manual request reports failure in place.
 
 ## Guided prologue
 
@@ -52,7 +75,7 @@ tracked quests, whatever those settings are. "Prologue complete" has no header.
 6. **Movement:** how much is left, the movement anchor and what commits movement. There is no
    exercise. Continue leads straight to the next lesson.
 7. **Finding an enemy:** scanning an enemy completes it.
-8. **Using Bindings:** effects, Will costs and cooldowns. Selecting a binding and starting to aim
+8. **Using Bindings:** Shift+1 through Shift+5 for descriptions, effects, Will costs and cooldowns. Selecting a binding and starting to aim
    completes it.
 9. **Aiming:** moving the aim, previewing, invalid targets, warnings, using and canceling. A
    confirmed binding use completes it, even if it happens during an earlier lesson.
@@ -84,7 +107,7 @@ can open from the post-run Logbook.
 
 | ID | Shown when |
 | --- | --- |
-| `managingitems` | A consumable or vestige that can be dropped is focused in Equipment |
+| `managingitems` | A consumable or vestige that can be dropped is focused in Equipment. Covers Shift+6 and Shift+7 for consumable descriptions. |
 | `managingtrinkets` | A trinket that can be added to or removed from favorites is focused |
 | `appearance` | Focus first enters Appearance |
 | `trackingquests` | A quest that can be tracked or untracked is focused in the Logbook |
@@ -126,8 +149,9 @@ Wall tones, sizzles and both kinds of inside pulse have one button each. It play
 then west. Each direction gets 0.8 seconds for wall tones and sizzles, or 0.5 seconds for pulses. Other
 previews stop after 1.5 seconds.
 
-Up and Down reach these buttons like any other row. Enter or Space plays the sound without pressing
-Continue. The buttons are also in F11 Help, where Enter plays them. Directional previews match the
+In tutorial dialogs, Up and Down reach these buttons like any other row. Enter or Space plays the
+sound without pressing Continue. In Ctrl+M > Help, Tab from the topic text to Sound previews, use Up and
+Down to choose a sound, and press Enter or Space to play it. Directional previews match the
 direction and pitch used in play. Sonar previews play in the center at normal pitch. Previews follow their volume settings but are never
 quieter than 20%, before the master volume. They play even if wall tones are off. A preview also stops
 when another starts, when the popup or Help closes or is covered, or when the game loses focus. Nothing
@@ -135,9 +159,9 @@ plays automatically.
 
 Sonar previews use the chosen sounds and volumes: In run settings for Scanning and Exits, and Inside
 combat settings for enemies and orbs. Sounds that are off or silent have no button. The tracking sound
-and its explanation appear only when characters both loop and are tracked. The open passage sound
+and its explanation appear when character loops, focus cues or automatic tracking are enabled. The open passage sound
 appears only when exits use their default sound. Finding an enemy explains its repeating sound only
-when enemies are tracked and don't loop. See [Object sonar](sonar.md).
+when enemies don't loop. See [Object sonar](sonar.md).
 `TutorialRow` holds each row of text or sound, and `SoundPreview` plays the sounds.
 
 Hazard audio describes only the sounds that are turned on. The sound inside an area is called a
@@ -149,15 +173,15 @@ itself. For example, see the immediate activation warning in [Item swaps](item-s
 
 ## Reading tutorials again
 
-F11 opens [Help](help.md), which lists every tutorial from the start. The welcome and any contextual
-tutorial still appear automatically at their usual times if you read them in Help.
+Ctrl+M > Help opens [Help](help.md). The Tutorials branch lists every tutorial from the start. Focus one and
+press Enter or Tab to read its text. The welcome and any contextual tutorial still appear
+automatically at their usual times if you read them in Help.
 
 ## Implementation
 
-- `Tutorials/LessonProgress.cs`: lesson order, completion rules, saves and migration. It doesn't
+- `Tutorials/LessonProgress.cs`: lesson order, completion rules and current-format saves. It doesn't
   use game objects.
-- `Tutorials/TutorialCatalog.cs`: the other tutorials' IDs and priority, Help groups and migration of
-  older acknowledgements and pending IDs.
+- `Tutorials/TutorialCatalog.cs`: the other tutorials' current IDs, priority and Help groups.
 - `Screens/TutorialText.cs`: titles, text and objectives, all with current bindings. It also has the
   fallbacks for native titles and names.
 - `Screens/ModTutorialScreen.cs`: native events and state, guided lesson dialogs, objectives and
@@ -183,18 +207,111 @@ the installation. The following settings are separate for each player, character
 - `Explanations2.<profile>`: acknowledged IDs
 - `Pending2.<profile>`: IDs waiting to be shown
 
-Progress from versions 3 to 7 and the original prototype moves to the nearest current step.
-Finished material stays finished, removed steps cannot block progress and older acknowledgements
-carry over to matching new tutorials. Removed pending tutorials are dropped. Invalid progress
-starts the lessons again.
+Only the current progress format is supported. Unsupported or invalid records start the lessons
+again. Acknowledgements and pending queues retain only current tutorial IDs; removed IDs are
+ignored without mapping them to new tutorials.
 
 ## Verification
 
-- `scripts/test-tutorials.ps1`: lesson rules, interruptions, saves, migration, priorities, text
+- `script/test-tutorials.ps1`: lesson rules, interruptions, saves, unsupported-record resets, priorities, text
   limits, placeholders, binding IDs and locale keys.
-- `scripts/test-tutorial-isolation.ps1`: test profile isolation, native targets, the End turn
+- `script/test-tutorial-isolation.ps1`: test profile isolation, native targets, the End turn
   block, dialog refresh and focus, and the pending queue.
-- `scripts/test-hud.ps1`: Menu order and the installed files.
+- `script/test-hud.ps1`: Menu order and the installed files.
 
-Use an [isolated tutorial profile](tutorial-testing.md) for live checks, never a normal save.
-See the [development log](devlog.md) for the latest results and untested cases.
+Use an [isolated tutorial profile](tutorials.md) for live checks, never a normal save.
+
+## Testing the prologue with separate progress
+
+The mod provides opt-in, named offline test profiles. They use separate player,
+backup, run-save and native preferences directories. No normal player save is
+renamed, deleted, reset or copied. Test progress stays in its own folder when you
+return to normal play. The profile is fixed for the lifetime of the game process.
+
+### Starting fresh
+
+Close Inkbound, then run this from the repository:
+
+```powershell
+.\script\tutorial-profile.ps1 -Action New
+```
+
+This creates a uniquely named empty test directory and selects it for the next
+launch. Launch **through Steam**. The accessible main menu says **Tutorial test
+profile, offline**. Play loads the prologue with a fresh character built from the
+game's native default aspect, inventory and player-data factories, using the fixture
+name `InkboundAccessTest`. The game supplies its normal opening story and NPC.
+
+The new offline player is seeded before the offline backend reads it: the native
+offline client requires an existing player file and cannot reliably create one from
+an empty directory alone. Seed creation never replaces an existing test save or backup.
+On 2026-11-30, a hidden, muted session played the whole prologue, including a restart during the
+first fight. Audible tutorial pacing still needs checking.
+
+You can choose a memorable name instead:
+
+```powershell
+.\script\tutorial-profile.ps1 -Action New -Name tutorial-first
+```
+
+Names contain letters, digits, underscores and hyphens only, up to 64 characters.
+New refuses to overwrite an existing test profile. Use a new name to start fresh
+again; existing attempts remain available.
+
+### Returning to current progress
+
+Close Inkbound, then run:
+
+```powershell
+.\script\tutorial-profile.ps1 -Action Normal
+```
+
+Launch through Steam again. This removes only the test-selection marker. The game
+returns to its ordinary save paths and ordinary online/offline preference, using
+your existing progress. It does not upload or merge the test character.
+
+To resume an earlier test instead:
+
+```powershell
+.\script\tutorial-profile.ps1 -Action Use -Name tutorial-first
+```
+
+To inspect the selection without changing it:
+
+```powershell
+.\script\tutorial-profile.ps1 -Action Status
+```
+
+The script reads `GamePath.user.props` through MSBuild by default and also accepts
+`-GameDir`. Changes are rejected while Inkbound is running. The script does not
+launch, focus, stop or send input to the game.
+
+### Isolation details
+
+The startup marker is `<game>/BepInEx/config/InkboundAccess/tutorial-profile.txt`.
+Test data lives under `<game>/BepInEx/config/InkboundAccess/tutorial-profiles/<name>/`:
+
+| Native data | Test directory |
+| --- | --- |
+| Latest player save | `latest-player-save/` |
+| Player backups | `backup-player-save/` |
+| Run saves and failed-save copies | `save-game/` |
+| Native synced/local preferences | `preferences-synced/`, `preferences-local/` |
+
+`Diagnostics/TutorialTestProfile.cs` redirects the native path providers and forces
+the client offline. Online switching is disabled while the test profile is active;
+the normal StartOffline preference is not overwritten. Offline freshness bookkeeping
+has a profile-specific key. The game's normal log location is unchanged.
+
+The mod's existing control bindings, speech and audio settings stay available; these
+are shared mod preferences. Tutorial and explanation progress includes the selected
+test-profile root in its identity, so testing does not complete lessons for the
+normal character. No test save is ever offered to normal online synchronization:
+returning to normal mode restores the original paths instead.
+
+At startup, required isolation patches are checked. Incomplete isolation or an invalid
+marker closes the game before play; seed creation failure disables Play. If that
+happens, inspect BepInEx's log, close the game, and select Normal to return to normal
+play. Source/standalone checks verify routing and patch targets. The live session above also
+saved and resumed, and left every normal save, backup and preference file unchanged. The game's
+logs and replay recordings still use their normal folders.

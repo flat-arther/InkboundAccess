@@ -1,5 +1,110 @@
 # Frame hitch investigation
 
+## Hazard exit pointer cadence (2026-12-22)
+
+Recorded 3,276 frames in a hidden muted Steam session in Proving Grounds, inside
+an Inkling Slasher attack. Nearest mode, 200 ms period. Between two stationary
+captures, held A for 155 ms and returned with Alt+R twelve times. Verified the
+original position (49.09009, 21.79492) afterward. No casts or turn changes.
+
+The installed scheduler submitted 274 pointers. The 271 within-run intervals
+ranged from 181.70 to 205.75 ms. Seven intervals spanned 11 frames and the rest
+12. The largest hazard tick was 1.790 ms, closest-clear search 0.309 ms, pointer
+routine 0.044 ms and managed mixer start 0.008 ms. These are inclusive timings.
+GC coincided with some longer frames. No large submission stall was observed.
+
+Replaying the original 50 ms sample gate and 200 ms pointer deadline on the
+recorded Unity clock produced 96 of 246 gaps over 225 ms. The longest movement
+gap was 251.80 ms, with no collection and a longest frame of 19.967 ms. Testing
+the same deadline every frame instead gave zero gaps over 225 ms. A scan can
+land just before a pulse is due and defer it another three or four frames.
+This isolates a source of irregular cadence. The replay assumes continuous
+eligibility for an ordinary pointer, starts on the first captured frame and
+does not run the old binary. Neither trace measures audible WASAPI output.
+
+Run `python script/analyze-hazard-pointer.py` on the [frame data](data/hazard-pointer-2026-12-22.csv).
+For fresh captures install `script/probes/ProfileHazardPointer.cs` once through
+`script/invoke-http.ps1 -Source` in a muted session. Invoke the loaded
+`HazardTrace` type's static Start, Report and finally Remove via eval reflection.
+Report returns CSV for up to 60 seconds. Prefix rows with a trial name before
+combining. All times are microseconds. us and play_us share the stopwatch origin,
+unity_us and due_us share Unity time, gc is cumulative and zero play_us means no
+pointer submission. The other columns are per-frame callback durations.
+
+## VSync report: source audit and overhead reduction (2026-12-04)
+
+The reported slight lag with VSync enabled could not be reproduced by the requester. This
+pass reviewed current source and earlier captures; it did not measure current gameplay or
+VSync frame pacing. No live dev server was available and no game was launched. There is no
+mod reference to `vSyncCount` or `targetFrameRate`. That rules out a direct setting override,
+not a contribution to CPU work, allocation pressure or missed frame deadlines.
+
+A subsequent review-buffer change on the same date removed its periodic context reads and forced
+context checks on review keys. Selection now follows scanner/cursor actions and UI focus events;
+see [Review buffers](buffers.md). The buffer timing findings below describe the earlier code.
+
+### Audit findings
+
+- `Core/Ticker` dispatches gameplay work in Update and deferred UI work in LateUpdate.
+  `Scanner.Tick` checks context/category state; full world collection happens on scanner
+  gestures and through other consumers, including sonar and review buffers.
+- Sonar collections are limited to 0.1-second intervals. Wall clearance, character hazard
+  coverage and hazard guidance use the native simulation interval. Review-buffer context
+  reads use 0.15 seconds, and team-wide threat warnings use 0.25 seconds. These limits prevent
+  those collections scaling with render FPS, but several can still run in the same frame.
+  Character coverage and the active hazard bed copy world data; dense encounters remain a
+  profiling target. The bed's damage sampling is limited to 0.1-second intervals.
+- Binding inspection reacts to cursor revisions and uses a 0.15-second fallback refresh;
+  native simulation results have their own readiness checks. Incoming forecasts are requested
+  on a new player turn or explicit read, rather than simulated on every ticker call. The mod
+  preserves the native simulation throttle. Preview construction still runs on the game thread.
+- Screen adapters receive coalesced native refresh/lifecycle notifications. Ordinary root
+  content is not rebuilt every frame. Equipment's ticker only expires pending focus movement;
+  content refresh follows the native hand's changed-data gate. UI completion callbacks must
+  retain their next-frame ordering, modal holds and generation checks.
+- Input repeats do no work without held keys. Active travel searches have node and elapsed-time
+  budgets; a single native query is not preempted by that budget. Tutorial combat observations
+  are limited to 0.1 seconds and explanation checks are conditional on unacknowledged topics.
+- Prism availability detection reaches the ticker through an atomic dirty flag. Speech output
+  itself calls Prism synchronously, so backend latency cannot be excluded by source inspection.
+- Loadstar now queues mixer commands directly. Independent voices reuse catalog buffers,
+  removing the previous worker waits and per-voice decoding from this path. The historical
+  timings below predate the migration.
+- The file/HTTP diagnostic bridge is opt-in. Its frame methods return immediately when disabled;
+  an enabled bridge polls the mailbox at 0.1 seconds and executes requested queries on Unity's
+  thread. Query compilation/setup/reporting must stay outside gameplay timing windows.
+
+### Implemented reductions
+
+- Combined positional pan, pitch and volume into one audio-worker operation, preserving the
+  native setters and calculation order. Playback-state queries and voice lifetime are unchanged.
+- Skipped audio due-list allocation when the queue is empty or all entries are still waiting.
+  Due cues retain insertion order and are removed before playback, preserving callback safety.
+- Skipped lifecycle snapshots when no updates, roots or controls are pending.
+- Skipped completion-list snapshots on frames without UI completions. Pending focus speech
+  still runs, including when there are no completions.
+- Skipped Events-log aggregation when there are no immediate facts. Currency gains retain their
+  independent release deadline and are still flushed once released.
+
+These are reductions in demonstrable work, not measured FPS gains or a fix for the VSync report.
+The earlier captures below already show both mod overhead and native save/GC contributors;
+they used VSync disabled and cannot establish the cause of this report. A meaningful follow-up
+requires matched affected-machine captures with VSync on/off, mod callback timing, frame intervals
+and GC counts, keeping probe setup outside the recording. Rendering/presentation waits require
+engine or system profiling; mod callback timings alone cannot explain them.
+
+### Verification
+
+- Initial module-only deployment stopped because the installed host hash differed. With the
+  game already closed, full build/install succeeded with zero warnings/errors.
+- Muted standalone native-audio checks passed, including combined mixer round trips, positional
+  updates, listener loss and ordered due/future queues.
+- Passed 273 installed UI refresh/focus checks, 131 native refresh/lifecycle target and
+  installation checks, and 199 Events/turn checks. The Events fixture initially failed because
+  it loaded only `ui.json`; it now loads the complete English locale like production.
+- No live activation, audible pacing, current frame-time/GC benchmark or VSync comparison was
+  performed. No screen-reader output, desktop input, saved preferences or frame settings changed.
+
 ## Mod-only isolation and scoped buffer reads (2026-11-23)
 
 This change addresses mod buffer overhead. The larger native-game hitches are outside its scope.
@@ -192,7 +297,7 @@ Added five standalone diagnostic probes; no production behavior changed:
 
 Install work/native probes before starting the interval recorder; call their public
 `Start` methods for repeats and `Snapshot` methods to stop/report. Each source exposes
-`InkboundQuery.Run` for `dev-game.ps1 -Command eval -Source ...`. Stop the interval
+`InkboundQuery.Run` for `invoke-http.ps1 -Command eval -Source ...`. Stop the interval
 capture first, then the work capture, then run correlation before restarting either.
 The bounded call ring can fill during long detailed captures; prefer 20-second work
 windows and inspect `slowCallCount`/`capacity` before interpreting missing calls.
@@ -298,9 +403,9 @@ pacing were measured.
 With a muted development session already resumed into combat:
 
 ```powershell
-.\scripts\profile-gameplay.ps1 -OutputPath .\gameplay-capture.json
+.\script\profile-gameplay.ps1 -OutputPath .\gameplay-capture.json
 # Or repeat a subset without advancing the turn:
-.\scripts\profile-gameplay.ps1 -OutputPath .\walking-capture.json -Phases movement,aimingMovement
+.\script\profile-gameplay.ps1 -OutputPath .\walking-capture.json -Phases movement,aimingMovement
 ```
 
 The runner records native positions/HP/targeting, exact key sequences, inclusive method
@@ -421,7 +526,7 @@ sources, and no captured errors or exceptions.
 ### Repeat the UI investigation
 
 Use `ProfileFrameWork.cs` for frame captures as described below. Install
-`scripts/probes/ProfileCombatUi.cs` before the interaction sequence and invoke it
+`script/probes/ProfileCombatUi.cs` before the interaction sequence and invoke it
 again afterward to report inclusive timings and remove its patches. It records for
 up to 120 seconds and changes no focus or game actions itself. Its loaded
 `CombatUiBreakdown.Install()` method can reinstall it for another capture.
@@ -575,13 +680,13 @@ the first two recommendations. Leaner scanner collection remains potential futur
 With the development server enabled and a Steam-launched game running:
 
 ```powershell
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileFrameWork.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 # Leave the target scene active; the capture stops automatically after 20 seconds.
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileFrameWork.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileFrameWork.cs
 
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileWorldCollection.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 # Leave the target scene active for up to 20 seconds.
-.\scripts\dev-game.ps1 -Command eval -Source scripts/probes/ProfileWorldCollection.cs
+.\script\invoke-http.ps1 -Command eval -Source script/probes/ProfileWorldCollection.cs
 ```
 
 `ProfileFrameWork` reports callback distributions, frame intervals, GC counts and

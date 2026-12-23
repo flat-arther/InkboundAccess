@@ -54,7 +54,7 @@ namespace InkboundAccess.Screens
             [nameof(Lesson.FindNpc)] = 2, [nameof(Lesson.FindExit)] = 3, [nameof(Lesson.FindEnemy)] = 1, [nameof(Lesson.CollectOrb)] = 2,
         };
 
-        internal static string Binding(string id) => ModSettingsScreen.ChordText(
+        internal static string Binding(string id) => UIManager.ChordText(
             ModInput.GetActionBinding(id) ?? ModInput.GetActionBinding(id, 1));
 
         internal static string Title(string id) => NativeText.TryGetValue(id, out var native) && native.Title != null
@@ -105,7 +105,7 @@ namespace InkboundAccess.Screens
             return GameText.Key(Prefix + kind + "-" + id);
         }
 
-        private static object Arguments() => new
+        internal static object Arguments() => new
         {
             npc = ModTutorialScreen.NpcName ?? Loc.T("tutorial.opening_npc"),
             beginCombat = Or(GameText.Key("InteractableData_interactableName-DgcyuPnQ-571141a4b11559245b9556096b6ef6bf"), "tutorial.fallback.beginCombat"),
@@ -118,20 +118,32 @@ namespace InkboundAccess.Screens
             fineWest = Binding("CursorWestFine"), fineEast = Binding("CursorEastFine"),
             preciseNorth = Binding("CursorNorthPrecise"), preciseSouth = Binding("CursorSouthPrecise"),
             preciseWest = Binding("CursorWestPrecise"), preciseEast = Binding("CursorEastPrecise"),
+            beacon = Binding("ScannerBeacon"), toggleTracking = Binding("ScannerToggleTracking"),
+            loopEnemies = Binding("ScannerLoopEnemies"), loopAllies = Binding("ScannerLoopAllies"),
+            loopLoot = Binding("ScannerLoopLoot"), loopCharacters = Binding("ScannerLoopCharacters"),
+            loopTravel = Binding("ScannerLoopTravel"), loopQuests = Binding("ScannerLoopQuestObjectives"),
             next = Binding("ScannerNextItem"), previous = Binding("ScannerPreviousItem"),
             categoryNext = Binding("ScannerNextCategory"), categoryPrevious = Binding("ScannerPreviousCategory"),
             subsetNext = Binding("ScannerNextSubcategory"), subsetPrevious = Binding("ScannerPreviousSubcategory"),
             enemiesNext = Binding("ScannerReviewNextEnemies"),
+            playersNext = Binding("ScannerReviewNextPlayers"), combatNext = Binding("ScannerReviewNextCombat"),
             charactersNext = Binding("ScannerReviewNextCharacters"), itemsNext = Binding("ScannerReviewNextItems"),
             travelNext = Binding("ScannerReviewNextTravel"),
+            playersPrevious = Binding("ScannerReviewPreviousPlayers"), enemiesPrevious = Binding("ScannerReviewPreviousEnemies"),
+            charactersPrevious = Binding("ScannerReviewPreviousCharacters"), itemsPrevious = Binding("ScannerReviewPreviousItems"),
+            travelPrevious = Binding("ScannerReviewPreviousTravel"), combatPrevious = Binding("ScannerReviewPreviousCombat"),
             home = Binding("ScannerMoveToTarget"), targetPosition = Binding("ScannerTargetPosition"),
             travel = Binding("CursorMove"), reset = Binding("CursorReset"),
+            cursorPosition = Binding("CursorReadPosition"), listener = Binding("ListenerToggle"),
             confirm = Binding("WorldConfirm"), cancel = Binding("WorldCancel"), end = Binding("WorldEndTurn"),
             modeToggle = Binding("CursorModeToggle"),
+            readBinding = Binding("ReadBinding1"), readLastBinding = Binding("ReadBinding5"),
+            readConsumable = Binding("ReadConsumable1"), readSecondConsumable = Binding("ReadConsumable2"),
             binding = Binding("AimAbility1"), lastBinding = Binding("AimAbility5"),
             consumable = Binding("UseConsumable1"), secondConsumable = Binding("UseConsumable2"),
             preview = Binding("BindingReadPreview"), previewDetails = Binding("BindingReadDetailedPreview"),
             zones = Binding("CursorReadZones"),
+            zonesDetailed = Binding("CursorReadZonesDetailed"),
             incoming = Binding("IncomingSummary"), details = Binding("IncomingDetails"),
             movement = Binding("ReadMovement"), anchor = Binding("ReadMovementAnchor"), back = Binding("ReturnMovementAnchor"),
             will = Binding("ReadWill"), health = Binding("ReadHealth"), effects = Binding("ReadEffects"),

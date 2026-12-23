@@ -46,23 +46,25 @@ namespace InkboundAccess.Screens
         private static void Build()
         {
             int generation = ++_generation;
-            var root = new Panel("bindingswap")
+            bool first = _root == null;
+            var root = _root ?? new Panel("bindingswap")
             {
                 Layer = 50,
                 Label = GameText.Of(_visual.abilitySwapLabel),
             };
-            var list = root.Add(new ListWidget("bindingswap:choices"));
+            var list = first ? root.Add(new ListWidget("bindingswap:choices")) : (ListWidget)root.Children[0];
+            var rows = new System.Collections.Generic.List<Widget>();
             var incoming = _visual.GetAbilityCardUI();
-            var readout = UpgradeDraftScreen.BindingCard(incoming);
-            list.Add(new StaticText("bindingswap:incoming")
+            var readout = ItemPresentation.Card(incoming, _comps);
+            rows.Add(new StaticText("bindingswap:incoming")
             {
                 Label = Message.Join("\n", Message.Raw(Loc.T("swap.incoming_binding")), Message.Raw(readout.label)).Resolve(),
                 Description = readout.description,
             });
-            BindingArtwork.BindCard(list.Children[0], () => _visual == null ? null : _visual.GetAbilityCardUI());
+            BindingArtwork.BindCard(rows[0], () => _visual == null ? null : _visual.GetAbilityCardUI());
             foreach (var ui in _hand.handPileUI.AbilityUIs)
             {
-                if (ui == null || ui.AbilityData == null || !UpgradeDraftScreen.CanReplace(ui.AbilityLocationIndex)) continue;
+                if (ui == null || ui.AbilityData == null || !DraftReplacement.CanReplace(ui.AbilityLocationIndex)) continue;
                 int slot = ui.AbilityLocationIndex;
                 var handle = ui.AbilityHandle;
                 var player = _comps.networkRo.LocalEntityHandleInWorld;
@@ -73,11 +75,11 @@ namespace InkboundAccess.Screens
                 description = GameText.BindingKeywords(description, ui.AbilityData, player, _comps.worldStateRo, _comps.assetLibrary);
                 var button = new Button("bindingswap:slot:" + slot, () => Guard(() =>
                 {
-                    if (!Ready || generation != _generation || !UpgradeDraftScreen.CanReplace(slot)) return;
+                    if (!Ready || generation != _generation || !DraftReplacement.CanReplace(slot)) return;
                     var current = Resolve(slot);
                     if (current == null || current.AbilityHandle != handle || !current.GetGameUIButton().CanBeActivated()) return;
                     DraftPresentation.PrepareForAction(_visual);
-                    if (Ready && generation == _generation && UpgradeDraftScreen.CanReplace(slot)
+                    if (Ready && generation == _generation && DraftReplacement.CanReplace(slot)
                         && Resolve(slot)?.AbilityHandle == handle) GameButtons.Click(Resolve(slot).GetGameUIButton());
                 }))
                 {
@@ -85,16 +87,22 @@ namespace InkboundAccess.Screens
                     Description = Message.Join("\n", Message.Raw(GameText.WillCost(WillCost(ui))),
                         Message.Raw(GameText.Cooldown(ui.AbilityData.CooldownTurnCount)),
                         Message.Raw(description)).Resolve(),
-                    Enabled = new Dynamic<bool>(() => Ready && generation == _generation && UpgradeDraftScreen.CanReplace(slot)
+                    Enabled = new Dynamic<bool>(() => Ready && generation == _generation && DraftReplacement.CanReplace(slot)
                         && Resolve(slot)?.AbilityHandle == handle && Resolve(slot).GetGameUIButton().CanBeActivated()),
                 };
                 button.SetFocusSound(() => Resolve(slot)?.GetGameUIButton().PlayHoverAudio());
                 BindingArtwork.Bind(button, () => Resolve(slot)?.AbilityData,
                     () => BindingArtwork.Alternate(Resolve(slot)?.AbilityData, _comps.networkRo.LocalEntityHandleInWorld, _comps.worldStateRo),
                     () => _comps.networkRo.LocalEntityHandleInWorld, () => Resolve(slot)?.AbilityHandle ?? Handle<AbilityInUse>.Invalid);
-                list.Add(button);
+                rows.Add(button);
             }
             list.DefaultIndex = 1;
+            list.ReplaceChildren(rows, announce: false);
+            if (!first)
+            {
+                _dirty = false;
+                return;
+            }
             root.Add(new Button("bindingswap:cancel", () => Guard(Cancel))
             {
                 Label = new Dynamic<string>(() => GameText.DialogOption("Cancel")),
@@ -106,16 +114,6 @@ namespace InkboundAccess.Screens
                 When = e => Ready && !_visual.requireModificationTaken,
                 Action = e => { e.Prevent(); Guard(Cancel); },
             });
-            if (_root != null)
-            {
-                var children = list.GetChildren();
-                list.ClearChildren(destroy: false);
-                _root.Children[0].ReplaceChildren(children, announce: false);
-                _root.Label = root.Label;
-                root.Destroy();
-                _dirty = false;
-                return;
-            }
             ScreenLifecycle.Track(_visual, root);
             try { UIManager.Instance.Add(root); }
             catch { if (root.Manager != null) root.RemoveFromParent(destroy: true); throw; }

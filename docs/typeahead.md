@@ -10,6 +10,8 @@ or timeout: the query stays active until cleared or until an interaction ends it
   start a query; they can be added after it starts.
 - Continue typing to narrow the query. Spaces can separate abbreviated word prefixes: `obj son`
   finds Object sonar.
+- With a Windows input method, compose and choose a candidate as usual. Enter adds the
+  committed text to the query. Escape cancels composition and keeps any existing query.
 - Up/Down browse matches and wrap at either end. Grid/table vertical navigation also browses
   matches. Moving into a matched control's children retains its place in the result sequence.
 - Repeating a single ASCII letter cycles its matches rather than extending the query. Repeated
@@ -59,6 +61,6 @@ non-focusable groups but only returns focusable labelled controls, respecting lo
 their own candidates and text. Grid and DataTable implement their reference-specific providers.
 Candidates are collected from current widgets for every operation rather than retained after refresh.
 
-Run `scripts/test-typeahead.ps1` for matcher, Unicode, ranking, provider and lifecycle checks.
-`scripts/probes/VerifyTypeahead.cs` verifies the installed UI on the game thread in a muted
+Run `script/test-typeahead.ps1` for matcher, Unicode, ranking, provider and lifecycle checks.
+`script/probes/VerifyTypeahead.cs` verifies the installed UI on the game thread in a muted
 development session without desktop input.

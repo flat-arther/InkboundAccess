@@ -56,7 +56,7 @@ namespace InkboundAccess.Exploration
         private static WorldState _bedWorld;
         private static int _bedDamage;
         private static float _nextBedSample, _lastBedUpdate;
-        private static ConfigEntry<bool> _enabled, _ground, _bed, _stackedTransitions;
+        private static ConfigEntry<bool> _enabled, _bed, _stackedTransitions;
         private static ConfigEntry<HazardAudioMode> _outsideMode, _insideMode;
         private static ConfigEntry<float> _range, _volume, _nearPeriod, _farPeriod, _bedVolume, _outsideGuidanceVolume, _insideGuidanceVolume,
             _exitPeriod, _roundGap, _transitionVolume;
@@ -68,31 +68,30 @@ namespace InkboundAccess.Exploration
         private static Point _nearestExit;
         private static bool _hasNearestExit;
 
+        internal static ConfigEntryBase[] Settings => new ConfigEntryBase[]
+        {
+            _enabled, _outsideMode, _insideMode, _bed, _stackedTransitions,
+            _volume, _outsideGuidanceVolume, _insideGuidanceVolume, _bedVolume, _transitionVolume,
+            _range, _nearPeriod, _farPeriod, _exitPeriod, _roundGap
+        };
+
         internal static void Initialize(ConfigFile config)
         {
             _enabled = config.Bind("Hazard audio", "Enabled", true, "Enable hazard guidance, the inside bed and entry/leave cues.");
-            _ground = config.Bind("Hazard audio", "GroundHazards", true, "Include visible ground gunk and combat blight with enemy telegraphs.");
             _outsideMode = config.Bind("Hazard audio", "OutsideMode", HazardAudioMode.Tones,
                 new ConfigDescription("Outside danger: directional sizzles, a danger-boundary pulse, or disabled.",
                     new OutsideGuidanceModes()));
             _insideMode = config.Bind("Hazard audio", "InsideMode", HazardAudioMode.Nearest,
-                new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled. Legacy tone selections use nearest clear point.",
+                new ConfigDescription("Inside danger: nearest clear point, four-area sweep, or disabled.",
                     new InsideGuidanceModes()));
             _bed = config.Bind("Hazard audio", "InsideBed", true, "Play a wide, low thrum inside danger, rising in pitch with estimated area damage, independently of guidance mode.");
             _stackedTransitions = config.Bind("Hazard audio", "StackedTransitions", true, "Play an entry/leave sound for each hazard entered or left, with pitch following the overlap count. Disable to hear a sound only when entering danger or leaving all hazards.");
-            _transitionVolume = Number(config, "TransitionVolume", .5f, 0, 1);
+            _transitionVolume = Number(config, "TransitionVolume", .75f, 0, 1);
             _range = config.Bind("Hazard audio", "Range", 15f, new ConfigDescription("Hazard detection and clearance range in meters. Exit surveys cover up to 15 meters.", new AcceptableValueRange<float>(.5f, 40)));
             _volume = config.Bind("Hazard audio", "Volume", 1f, new ConfigDescription("Overall hazard audio volume.", new AcceptableValueRange<float>(0, 1)));
-            // Seed both relative levels from the former shared guidance level, then drop it.
-            var legacyGuidance = config.Bind("Hazard audio", "GuidanceVolume", 1f, "Legacy shared guidance volume.");
-            float guidance = Mathf.Clamp01(legacyGuidance.Value);
-            config.Remove(legacyGuidance.Definition);
-            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", 1, 0, 1);
+            _outsideGuidanceVolume = Number(config, "OutsideGuidanceVolume", .35f, 0, 1);
             _insideGuidanceVolume = Number(config, "InsideGuidanceVolume", 1, 0, 1);
-            // Only a changed legacy level needs carrying over; defaults stay at full for Reset settings.
-            if (guidance != 1) _outsideGuidanceVolume.Value = _insideGuidanceVolume.Value = guidance;
-            config.Save();
-            _bedVolume = Number(config, "BedVolume", .4f, 0, 1);
+            _bedVolume = Number(config, "BedVolume", .35f, 0, 1);
             _exitPeriod = Number(config, "ExitPulsePeriod", .2f, .1f, 2);
             _roundGap = Number(config, "ExitRoundGap", .35f, 0, 3);
             _nearPeriod = config.Bind("Hazard audio", "NearPeriod", .2f, new ConfigDescription("Pulse interval near a danger boundary, in seconds.", new AcceptableValueRange<float>(.15f, 2)));
@@ -100,7 +99,7 @@ namespace InkboundAccess.Exploration
             config.SettingChanged += (s, e) => { if (e.ChangedSetting.Definition.Section == "Hazard audio") Reset(); };
             ModInput.RegisterGameAction(new InputBinding
             {
-                Id = "HazardAudioToggle", Key = Key.F2, Ctrl = true, Description = "hazard_audio.action.toggle",
+                Id = "HazardAudioToggle", Key = Key.B, Ctrl = true, Shift = true, Description = "hazard_audio.action.toggle",
                 When = e => WorldModel.Available,
                 Action = e =>
                 {
@@ -176,7 +175,8 @@ namespace InkboundAccess.Exploration
                 var units = world.GetUnitCombatDBRo();
                 var combatZone = units.GetCombatZoneEntityHandle(local);
                 if (units.GetIsDead(local) || units.GetHasEndedTurnState(local)
-                    || WorldEngineHelper.GetTurnPhase(world, local) != TurnPhase.PlayerTurn)
+                    || WorldEngineHelper.GetTurnPhase(world, local) != TurnPhase.PlayerTurn
+                    || !Combat.TurnStatus.HazardReady(world, local))
                 { Reset(); return; }
                 if (!world.GetCombatZoneDBRo().TryGetCombatStateRo(combatZone, out var combat)) { Reset(); return; }
                 string context = world.GetWorldGenerationDBRo().GetStageGuid() + ":" + local.Handle + ":" + combatZone.Handle
@@ -184,7 +184,9 @@ namespace InkboundAccess.Exploration
                     + ":" + NavigationCursor.FollowCursor;
                 if (context != _context) { Reset(); _context = context; }
                 _active = true;
-                if (Time.unscaledTime < _nextSample) { PlayTransition(); return; }
+                // Revalidate a due exit on this frame even between ordinary field samples.
+                bool pointerDue = _inside && _pulseActive && Time.unscaledTime >= _nextPulse;
+                if (!pointerDue && Time.unscaledTime < _nextSample) { PlayTransition(); return; }
                 _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                 var center = NavigationCursor.AudioCenter;
                 var point = new Point(center.X.ToFloat(), center.Y.ToFloat());
@@ -295,8 +297,7 @@ namespace InkboundAccess.Exploration
             if (length < .001) return;
             string cue = commitWarning ? "HazardExitCommitWarning" : "HazardExitPointer";
             float pitch = (float)Math.Pow(2, delta.Z / length);
-            // The warning's complete premixed buzzer must finish even at the low south pitch.
-            _nextPulse = Time.unscaledTime + Math.Max(_exitPeriod.Value, commitWarning ? .22f / pitch + .025f : 0);
+            _nextPulse = HazardPointerTiming.Next(Time.unscaledTime, _nextPulse, _exitPeriod.Value, pitch, commitWarning);
             Plugin.Audio.Stop(commitWarning ? "HazardExitPointer" : "HazardExitCommitWarning");
             Plugin.Audio.SetVolume(cue, .7f * _volume.Value * _insideGuidanceVolume.Value);
             _pulseActive = Plugin.Audio.Play(cue, new PlaybackOptions {
@@ -372,7 +373,7 @@ namespace InkboundAccess.Exploration
                     }
             }
             foreach (var threat in Combat.ThreatZones.Collect(world, local))
-                if (!threat.TeamWide && (!threat.Ground || _ground.Value))
+                if (!threat.TeamWide)
                 {
                     int start = field.Shapes.Count;
                     TelegraphBoundary.AddFootprint(world, threat.Owner, local,
@@ -406,7 +407,7 @@ namespace InkboundAccess.Exploration
                 _bedWorld.GetWorldBoardDB().SetEntityPosition(local, center);
                 long damage = 0;
                 foreach (var threat in Combat.ThreatZones.Collect(_bedWorld, local))
-                    if (!threat.TeamWide && (!threat.Ground || _ground.Value)
+                    if (!threat.TeamWide
                         && Combat.ThreatZones.Covers(threat, _bedWorld, local, center))
                         damage += Combat.CursorZones.EstimateDamage(threat.Intent, _bedWorld, local);
                 _bedDamage = (int)Math.Min(int.MaxValue, damage);

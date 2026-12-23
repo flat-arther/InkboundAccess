@@ -11,6 +11,7 @@ using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -21,10 +22,62 @@ namespace InkboundAccess.Screens
             = new System.Runtime.CompilerServices.ConditionalWeakTable<LogbookScreenVisual, SeasonLevel>();
         private sealed class MilestoneRow
         {
-            internal string Guid, Name, Progress, Xp;
-            internal int Index;
+            internal string Guid, Name, Progress;
+            internal int Index, XpAmount;
             internal double? ProgressFraction;
-            internal int? XpAmount;
+        }
+        private static MilestoneRow[] _milestoneRows = Array.Empty<MilestoneRow>();
+        private static int _milestoneSort;
+
+        private static int? SharedMilestoneXp() => _milestoneRows.Length > 0
+            && _milestoneRows.All(row => row.XpAmount == _milestoneRows[0].XpAmount) ? _milestoneRows[0].XpAmount : (int?)null;
+        private static MilestoneRow Milestone(string guid) => _milestoneRows.FirstOrDefault(row => row.Guid == guid);
+
+        private static void RefreshMilestoneList(ListWidget list, bool background)
+        {
+            IEnumerable<MilestoneRow> ordered = _milestoneRows;
+            if (_milestoneSort == 1)
+                ordered = _milestoneRows.OrderBy(row => !row.ProgressFraction.HasValue)
+                    .ThenByDescending(row => row.ProgressFraction).ThenBy(row => row.Index);
+            else if (_milestoneSort == 2)
+                ordered = _milestoneRows.OrderBy(row => !row.ProgressFraction.HasValue)
+                    .ThenBy(row => row.ProgressFraction).ThenBy(row => row.Index);
+            var rows = ordered.ToArray();
+            var ids = new HashSet<string>(rows.Select(row => list.Id + ":" + row.Guid));
+            var manager = list.Manager;
+            var capture = manager?.CaptureFocus(list);
+            void Update()
+            {
+                foreach (var child in list.GetChildren())
+                    if (!ids.Contains(child.Id)) list.RemoveChild(child, destroy: true);
+                for (int index = 0; index < rows.Length; index++)
+                {
+                    string guid = rows[index].Guid, id = list.Id + ":" + guid;
+                    var item = list.GetChildById(id);
+                    if (item == null)
+                    {
+                        item = new StaticText(id)
+                        {
+                            Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(Milestone(guid)?.Name),
+                                Message.Raw(Milestone(guid)?.Progress)).Resolve()),
+                            Description = new Dynamic<string>(() => SharedMilestoneXp().HasValue ? ""
+                                : Loc.T("logbook.xp_amount", new { amount = Milestone(guid)?.XpAmount.ToString("N0") })),
+                        };
+                        Focus(item, () =>
+                        {
+                            var row = Milestone(guid);
+                            if (row == null) return;
+                            var area = _visual.milestonesInnerAreaUI;
+                            area.paginationHelper.SetPage(row.Index / area.paginationHelper.ItemsPerPage, forceRender: true);
+                            area.RenderCurrentPage();
+                        }, NativeTab.Milestones);
+                        list.AddChild(item, index);
+                    }
+                    else if (item.IndexInParent != index) list.ReorderChild(item, index);
+                }
+                if (capture != null) manager.RestoreFocus(list, capture, announce: background ? (bool?)false : null);
+            }
+            if (manager != null) manager.Batch(Update, announce: !background); else Update();
         }
 
         private static void BuildMilestones(TabPage page)
@@ -33,9 +86,11 @@ namespace InkboundAccess.Screens
             var section = area.milestoneCategoryWrapper;
             if (section == null)
             {
-                Replace(page, new[] { new ListWidget("logbook:milestones:unavailable") });
-                var list = (ListWidget)page.Children[0];
-                list.Add(new StaticText("logbook:milestones:message") { Label = SettingsControls.TextUnder(area.upsellContainer.transform) });
+                _milestoneRows = Array.Empty<MilestoneRow>();
+                var unavailable = new ListWidget("logbook:milestones:unavailable") { Label = GameText.Label(_visual.milestonesButton) };
+                unavailable.Add(new StaticText("logbook:milestones:message") { Label = SettingsControls.TextUnder(area.upsellContainer.transform) });
+                ReplaceSection(page, 2, 2, new[] { unavailable });
+                unavailable.QuickNav(Key.M);
                 return;
             }
             var rows = new List<MilestoneRow>();
@@ -50,28 +105,49 @@ namespace InkboundAccess.Screens
                     if (QuestItemUI.TryGetProgressIfOnlyOneSubObjective(info, out int current, out int required))
                         progress = Math.Max(0d, Math.Min(1d, (double)current / Math.Max(1, required)));
                     rows.Add(new MilestoneRow { Guid = info.QuestData.Guid, Name = GameText.Of(ui.titleLocEvent),
-                        Progress = GameText.Of(ui.progressLocEvent), Xp = ui.xpContainer.activeSelf ? GameText.Of(ui.xpLocEvent) : "",
-                        Index = i, ProgressFraction = progress, XpAmount = ui.xpContainer.activeSelf ? info.QuestData.CompletionXPReward : (int?)null });
+                        Progress = GameText.Of(ui.progressLocEvent), Index = i, ProgressFraction = progress,
+                        XpAmount = info.QuestData.CompletionXPReward });
                 }
             }
             finally { area.RenderCurrentPage(); }
-            var table = Table("logbook:milestones:table", GameText.Label(_visual.milestonesButton), rows,
-                r => ((MilestoneRow)r).Guid, r => ((MilestoneRow)r).Name,
-                Column("name", "milestone", r => ((MilestoneRow)r).Name, sort: r => ((MilestoneRow)r).Name),
-                Column("progress", "progress", r => ((MilestoneRow)r).Progress, sort: r => ((MilestoneRow)r).ProgressFraction),
-                Column("xp", "xp", r => ((MilestoneRow)r).Xp, sort: r => ((MilestoneRow)r).XpAmount));
-            table.OnRowFocus.Subscribe(e =>
+            _milestoneRows = rows.ToArray();
+            var list = page.GetChildById("logbook:milestones:list") as ListWidget;
+            if (list == null)
             {
-                if (!(e.Row is MilestoneRow row) || !Ready) return;
-                Guard(() => { area.paginationHelper.SetPage(row.Index / area.paginationHelper.ItemsPerPage, forceRender: true); area.RenderCurrentPage(); });
-            });
-            Replace(page, new[] { table });
+                list = new ListWidget("logbook:milestones:list")
+                {
+                    Label = new Dynamic<string>(() => SharedMilestoneXp() is int xp
+                        ? Loc.T("logbook.milestone_label", new { name = GameText.Label(_visual.milestonesButton), amount = xp.ToString("N0") })
+                        : GameText.Label(_visual.milestonesButton)),
+                };
+                Focus(list, area.RenderCurrentPage, NativeTab.Milestones);
+                var sort = new Dropdown("logbook:milestones:sort")
+                {
+                    Label = new Dynamic<string>(() => T("milestone_sort")),
+                    Enabled = new Dynamic<bool>(() => Ready),
+                    ValueSetter = value => Guard(() =>
+                    {
+                        if (!Ready) return;
+                        _milestoneSort = (int)value;
+                        RefreshMilestoneList(list, background: false);
+                    }),
+                };
+                sort.SetOptions(new[] { "sort_default", "sort_progress_desc", "sort_progress_asc" }.Select((key, index) =>
+                    new DropdownOption { Id = index.ToString(), Value = index, Label = new Dynamic<string>(() => T(key)) }));
+                sort.SetSelectedIndex(_milestoneSort, silent: true);
+                RefreshMilestoneList(list, background: true);
+                ReplaceSection(page, 2, 2, new Widget[] { list, sort });
+                list.QuickNav(Key.M);
+                sort.QuickNav(Key.S);
+            }
+            else RefreshMilestoneList(list, background: true);
         }
 
         private static void BuildSeason(TabPage page)
         {
             var area = _visual.seasonInnerAreaUI;
             var list = new ListWidget("logbook:season:list");
+            Focus(list, NativeTab.Season);
             list.Add(new StaticText("logbook:season:progress") { Label = new Dynamic<string>(() => Message.Join("\n", new[] {
                 Loc.T("logbook.season_level", new { level = CurrentSeasonLevel() }),
                 area.seasonXpLocEvent.gameObject.activeSelf ? Loc.T("logbook.season_xp", new { progress = GameText.Of(area.seasonXpLocEvent) }) : "",
@@ -89,7 +165,8 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => GameText.Label(area.returnHomeButton)),
                 Hidden = new Dynamic<bool>(() => !area.returnHomeContainer.activeSelf),
             });
-            Replace(page, new[] { list });
+            ReplaceSection(page, 0, 1, new[] { list });
+            list.QuickNav(Key.P, label: page.GetLabel);
             RefocusClaimed();
         }
 
@@ -222,10 +299,21 @@ namespace InkboundAccess.Screens
 
         private static IEnumerable<ActiveQuestInfo> VictoryQuests() => QuestSets().Where(s => s.ContainsSeasonAchievements())
             .SelectMany(s => s.questCategoryWrappers).SelectMany(c => c.activeQuestInfos);
+        private static VictoryReward[] _victoryRewards = Array.Empty<VictoryReward>();
+
         private static string VictoryProgress()
         {
             var quests = VictoryQuests().ToArray();
-            return Loc.T("logbook.victory_objectives", new { complete = quests.Count(q => q.IsComplete), total = quests.Length });
+            var parts = new List<Message> { Message.Raw(Loc.T("logbook.victory_objectives",
+                new { complete = quests.Count(q => q.IsComplete), total = quests.Length })) };
+            foreach (var reward in _victoryRewards.Where(VictoryClaimable))
+                parts.Add(Message.Raw(Loc.T("logbook.victory_ready", new { name = VictoryRewardName(reward) })));
+            var next = _victoryRewards.FirstOrDefault(row => !VictoryClaimed(row) && !VictoryClaimable(row));
+            if (next != null)
+                parts.Add(Message.Raw(Loc.T("logbook.victory_next_reward", new { name = VictoryRewardName(next), required = next.Threshold })));
+            else if (_victoryRewards.Length > 0 && _victoryRewards.All(VictoryClaimed))
+                parts.Add(Message.Raw(T("victory_all_claimed")));
+            return Message.Join("\n", parts.ToArray()).Resolve();
         }
 
         private sealed class VictoryReward
@@ -238,76 +326,108 @@ namespace InkboundAccess.Screens
             .FirstOrDefault(r => r != null && r.gameObject.activeSelf && r.seasonRewardData?.Guid == guid);
         private static bool VictoryClaimable(VictoryReward row) => _context.World.GetSeasonDBRo().IsSeasonRewardClaimed(_context.Player, row.Guid)
             && _context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid) && VictoryQuests().Count(q => q.IsComplete) >= row.Threshold;
-        // The native board highlights the next reward to earn only with colour and frame art.
-        private static string VictoryRewardState(VictoryReward row) => T(VictoryClaimable(row) ? "claimable"
-            : _context.World.GetSeasonDBRo().IsSeasonRewardClaimed(_context.Player, row.Guid)
-                && !_context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid) ? "claimed"
-            : ResolveReward(row.Guid)?.completionState == VictoryGridRewardUI.CompletionState.NextToComplete ? "next_to_unlock" : "locked");
-        // The native progress label, hidden once the reward is earned.
-        private static string VictoryRewardProgress(VictoryReward row)
-        {
-            var label = ResolveReward(row.Guid)?.progressLocEvent;
-            return label != null && label.gameObject.activeSelf ? GameText.Of(label) : "";
-        }
+        private static bool VictoryClaimed(VictoryReward row) => _context.World.GetSeasonDBRo().IsSeasonRewardClaimed(_context.Player, row.Guid)
+            && !_context.World.GetSeasonDBRo().IsSeasonRewardPending(_context.Player, row.Guid);
+        private static string VictoryRewardState(VictoryReward row) => T(VictoryClaimable(row) ? "claimable" : VictoryClaimed(row) ? "claimed" : "locked");
         private static string VictoryRewardName(VictoryReward row) => GameText.Key(RewardData(row.Guid)?.CosmeticData?.NameKey);
+        private static string VictoryRewardLabel(VictoryReward row) => Message.Join("\n",
+            Message.Raw(VictoryRewardName(row)), Message.Raw(VictoryRewardState(row)),
+            Message.Raw(Loc.T("logbook.victory_required", new
+            { complete = Math.Min(VictoryQuests().Count(q => q.IsComplete), row.Threshold), required = row.Threshold }))).Resolve();
+
+        private static Button VictoryRewardButton(VictoryReward row)
+        {
+            var button = new Button("logbook:victory:rewards:" + row.Guid, () => Guard(() =>
+            {
+                if (!Ready || _pending || !VictoryClaimable(row)) return;
+                var data = RewardData(row.Guid);
+                if (data?.CosmeticData == null) return;
+                PrepareNativePage();
+                _pending = true;
+                _visual.OnVictoryBoardRewardSelected?.Invoke(data, data.CosmeticData);
+            }))
+            {
+                Label = new Dynamic<string>(() => VictoryRewardLabel(row)),
+                Description = new Dynamic<string>(() => Message.Join("\n", CosmeticLines(RewardData(row.Guid)).Select(line => Message.Raw(line)).ToArray()).Resolve()),
+                Enabled = new Dynamic<bool>(() => Ready && !_pending && VictoryClaimable(row)),
+            };
+            Focus(button, () => Highlight(ResolveReward(row.Guid)?.Item.GetGameUIButton()));
+            return button;
+        }
 
         private static void BuildVictory(TabPage page)
         {
-            var objectives = new Tree("logbook:victory:objectives") { Label = new Dynamic<string>(VictoryProgress) };
-            var complete = Node(objectives, "complete", T("complete"));
-            var incomplete = Node(objectives, "incomplete", T("incomplete"));
-            foreach (var info in VictoryQuests())
-            {
-                var item = Node(info.IsComplete ? complete : incomplete, info.QuestData.Guid, GameText.Key(info.QuestData.NameKey));
-                item.FocusKey = "logbook:victory:objective:" + info.QuestData.Guid;
-                Focus(item, () =>
-                {
-                    var ui = _visual.victoryBoardInnerAreaUI.victoryGridButtons.FirstOrDefault(b => b.Item.VictoryBoardQuestData?.Guid == info.QuestData.Guid);
-                    Highlight(ui?.Item.GetGameUIButton());
-                });
-            }
             var thresholds = _context.Assets.GetOrLoadGlobalGameData().GetCurrentSeasonData().SeasonAchievementRewardListData.SeasonRewardsForAchievementLevel;
-            var rows = thresholds.Where(t => t.GetReward()?.CosmeticData != null).Select(t => new VictoryReward { Guid = t.GetReward().Guid, Threshold = t.Level }).ToArray();
-            var rewards = Table("logbook:victory:rewards", T("rewards"), rows,
-                r => ((VictoryReward)r).Guid, r => VictoryRewardName((VictoryReward)r),
-                Column("name", "reward", r => VictoryRewardName((VictoryReward)r),
-                    r => Message.Join("\n", CosmeticLines(RewardData(((VictoryReward)r).Guid)).Select(line => Message.Raw(line)).ToArray()).Resolve(),
-                    sort: r => VictoryRewardName((VictoryReward)r)),
-                Column("state", "state", r => VictoryRewardState((VictoryReward)r), sort: r => VictoryRewardState((VictoryReward)r)),
-                Column("threshold", "required_completions", r => ((VictoryReward)r).Threshold.ToString(), sort: r => ((VictoryReward)r).Threshold),
-                Column("progress", "progress", r => VictoryRewardProgress((VictoryReward)r), sort: r => ((VictoryReward)r).Threshold));
-            rewards.OnRowFocus.Subscribe(e =>
-            { if (e.Row is VictoryReward row && Ready) Guard(() => Highlight(ResolveReward(row.Guid)?.Item.GetGameUIButton())); });
-            rewards.OnRowActivation.Subscribe(e =>
+            _victoryRewards = thresholds.Where(t => t.GetReward()?.CosmeticData != null).OrderBy(t => t.Level).Select(t =>
             {
-                if (!(e.Row is VictoryReward row) || !Ready || _pending) return;
-                Guard(() =>
-                {
-                    if (!VictoryClaimable(row)) return;
-                    var data = RewardData(row.Guid);
-                    if (data?.CosmeticData == null) return;
-                    _pending = true;
-                    _visual.OnVictoryBoardRewardSelected?.Invoke(data, data.CosmeticData);
-                });
-            });
-            void SetAvailability()
+                var row = _victoryRewards.FirstOrDefault(r => r.Guid == t.GetReward().Guid)
+                    ?? new VictoryReward { Guid = t.GetReward().Guid };
+                row.Threshold = t.Level;
+                return row;
+            }).ToArray();
+            var rewards = page.Children.OfType<ListWidget>().FirstOrDefault();
+            var objectives = page.Children.OfType<Tree>().FirstOrDefault();
+            if (rewards == null)
             {
-                foreach (var row in rewards.Children.OfType<DataTableRow>().Where(r => r.Row is VictoryReward))
+                rewards = page.Add(new ListWidget("logbook:victory:rewards") { Label = new Dynamic<string>(() => T("rewards")) });
+                objectives = page.Add(new Tree("logbook:victory:objectives") { Label = new Dynamic<string>(VictoryProgress) });
+                rewards.QuickNav(Key.R);
+                objectives.QuickNav(Key.O);
+                Node(objectives, "incomplete", T("incomplete")).Label = new Dynamic<string>(() => T("incomplete"));
+                Node(objectives, "complete", T("complete")).Label = new Dynamic<string>(() => T("complete"));
+            }
+            var rewardIds = _victoryRewards.Select(row => rewards.Id + ":" + row.Guid).ToArray();
+            if (!rewards.Children.Select(child => child.Id).SequenceEqual(rewardIds))
+                rewards.ReplaceChildren(_victoryRewards.Select(VictoryRewardButton));
+            foreach (var button in rewards.Children)
+            {
+                var row = _victoryRewards.First(r => button.Id == rewards.Id + ":" + r.Guid);
+                ItemBufferSources.AttachSnapshot(button, new[] { new ReviewBuffer("item", VictoryRewardName(row),
+                    () => new[] { VictoryRewardName(row) }.Concat(CosmeticLines(RewardData(row.Guid))).ToArray()) });
+            }
+            var quests = VictoryQuests().ToArray();
+            var manager = objectives.Manager;
+            var capture = manager?.CaptureFocus(objectives);
+            void UpdateObjectives()
+            {
+                foreach (var group in objectives.Children.Cast<TreeItem>())
                 {
-                    row.Enabled = new Dynamic<bool>(() => Ready && !_pending && VictoryClaimable((VictoryReward)row.Row));
-                    var reward = (VictoryReward)row.Row;
-                    ItemBufferSources.AttachSnapshot(row, new[] { new ReviewBuffer("item", VictoryRewardName(reward),
-                        () => new[] { VictoryRewardName(reward) }.Concat(CosmeticLines(RewardData(reward.Guid))).ToArray()) });
+                    bool completed = group.Id.EndsWith(":complete");
+                    var entries = quests.Where(info => info.IsComplete == completed).ToArray();
+                    if (group.Children.Select(child => child.Id).SequenceEqual(entries.Select(info => group.Id + ":" + info.QuestData.Guid))) continue;
+                    var staging = new TreeItem(group.Id);
+                    foreach (var info in entries)
+                    {
+                        var data = info.QuestData;
+                        var item = Node(staging, data.Guid, "");
+                        item.Label = new Dynamic<string>(() => GameText.Key(data.NameKey));
+                        item.FocusKey = "logbook:victory:objective:" + data.Guid;
+                        Focus(item, () =>
+                        {
+                            var ui = _visual.victoryBoardInnerAreaUI.victoryGridButtons.FirstOrDefault(b => b.Item.VictoryBoardQuestData?.Guid == data.Guid);
+                            Highlight(ui?.Item.GetGameUIButton());
+                        });
+                    }
+                    var children = staging.GetChildren();
+                    foreach (var child in children) staging.RemoveChild(child);
+                    staging.Destroy();
+                    group.ReplaceChildren(children, announce: false);
+                }
+                if (capture != null)
+                {
+                    var target = manager.FindByFocusKey(objectives, capture.Key);
+                    for (var ancestor = target?.Parent; ancestor is TreeItem branch; ancestor = ancestor.Parent)
+                        branch.Expand(silent: true, skipAnnouncement: true);
+                    manager.RestoreFocus(objectives, capture, announce: false);
                 }
             }
-            rewards.OnRebuilt.Subscribe(e => SetAvailability());
-            SetAvailability();
-            Replace(page, new Widget[] { objectives, rewards });
+            if (manager != null) manager.Batch(UpdateObjectives, announce: false); else UpdateObjectives();
         }
 
         private static void BuildStatistics(TabPage page)
         {
-            var tree = new Tree("logbook:statistics:tree");
+            var tree = new Tree("logbook:statistics:tree") { Label = GameText.Label(_visual.superlativesButton) };
+            Focus(tree, NativeTab.Superlatives);
             foreach (var set in _screen.playerSuperlativesWrapper.superlativeSetWrappers)
             {
                 var group = Node(tree, set.superlativeSetData.Guid, GameText.Key(set.superlativeSetData.NameKey));
@@ -315,7 +435,7 @@ namespace InkboundAccess.Screens
                 {
                     _screen.playerSuperlativesWrapper.SelectSuperlativeSet(set.superlativeSetData);
                     _visual.superlativesInnerAreaUI.Set(_screen.playerSuperlativesWrapper);
-                });
+                }, NativeTab.Superlatives);
                 foreach (var value in set.superlativeItemWrappers)
                 {
                     var item = Node(group, value.superlativeData.Guid, Loc.T("logbook.stat", new { name = GameText.Key(value.superlativeData.NameKey), amount = value.value }));
@@ -323,10 +443,11 @@ namespace InkboundAccess.Screens
                     {
                         _screen.playerSuperlativesWrapper.SelectSuperlativeSet(set.superlativeSetData);
                         _visual.superlativesInnerAreaUI.Set(_screen.playerSuperlativesWrapper);
-                    });
+                    }, NativeTab.Superlatives);
                 }
             }
-            Replace(page, new[] { tree });
+            ReplaceSection(page, 1, 1, new[] { tree });
+            tree.QuickNav(Key.R);
         }
     }
 }

@@ -13,11 +13,13 @@ namespace InkboundAccess.UI
         internal static readonly Dictionary<SpeechElement, ConfigEntry<bool>> Announcements = new Dictionary<SpeechElement, ConfigEntry<bool>>();
         internal static readonly Dictionary<SpeechElement, Dictionary<string, ConfigEntry<bool>>> PerRole = new Dictionary<SpeechElement, Dictionary<string, ConfigEntry<bool>>>();
         internal static ConfigEntry<bool> FocusTabs, TreeLevelEdges, SimpleTrees, TreeCounts;
-        internal static ConfigEntry<int> ReviewLength;
+        private const int DefaultReviewLength = 120;
+        private static ConfigEntry<int> _reviewLength;
+        internal static int ReviewLength => _reviewLength?.Value ?? DefaultReviewLength;
 
         internal static void Initialize(ConfigFile config)
         {
-            foreach (var element in new[] { SpeechElement.Description, SpeechElement.Position, SpeechElement.Role })
+            foreach (var element in new[] { SpeechElement.Description, SpeechElement.Position, SpeechElement.Shortcut, SpeechElement.Role })
             {
                 string section = "UI " + element;
                 Announcements[element] = config.Bind(section, "Enabled", true, "Include this element in UI announcements.");
@@ -29,8 +31,9 @@ namespace InkboundAccess.UI
             TreeLevelEdges = config.Bind("UI navigation", "TreeHomeEndCurrentDepth", true, "Home/End stay at the current tree level.");
             SimpleTrees = config.Bind("UI navigation", "SimplifyTreeNavigation", false, "Right expands and enters in one step; Left returns and collapses the parent.");
             TreeCounts = config.Bind("UI navigation", "SpeakTreeItemCount", true, "Include child counts in expanded tree rows.");
-            ReviewLength = config.Bind("UI navigation", "TokenSplitLength", 75,
-                new ConfigDescription("Target character count for Interface review-buffer sections.", new AcceptableValueRange<int>(20, 1000)));
+            _reviewLength = config.Bind("UI navigation", "TokenSplitLength", DefaultReviewLength,
+                new ConfigDescription("Target character count for Interface review sections and read-only text lines.",
+                    new AcceptableValueRange<int>(20, 1000)));
         }
 
         internal static bool Allows(SpeechElement element, string role)

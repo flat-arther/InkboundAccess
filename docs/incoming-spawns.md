@@ -11,7 +11,7 @@ count, as does the automatic turn summary.
 
 ## Incoming readouts
 
-**I** (`IncomingSummary`) ends with **Incoming spawns: N**, including zero. **Alt+I**
+**I** (`IncomingSummary`) ends with **Incoming spawns: N**, including zero. **Shift+I**
 (`IncomingDetails`) includes the same final total. The count describes currently revealed pending
 markers in the current world, not activated units in the end-turn simulation or all future waves.
 It is still supplied when damage simulation is disabled or unavailable. Automatic turn summaries
@@ -42,7 +42,7 @@ paths; these markers do not make assumptions about those effects.
 
 ## Verification
 
-`tests/Hazards/test-telegraphs.ps1` exercises installed production code with isolated native worlds,
+`script/test-hazards-telegraphs.ps1` exercises installed production code with isolated native worlds,
 including current-arena filtering, hidden initial waves, suspension/death/despawn, marker geometry,
 stable labels, materialization, zero totals, final summary placement and combat completion.
 Combat transition tests check overlapping non-danger zones,

@@ -26,7 +26,9 @@ namespace InkboundAccess.Screens
             public StaticText Line, Title;
             public Button Advance, Accept, TurnIn;
             public bool Dirty, Voiced, Usable, Pending;
-            public string BodyKey, SpeakerId, QuestId, QuestDescriptionKey;
+            public string BodyKey, SpeakerId, QuestId;
+            public ShinyShoe.Ares.SharedSOs.QuestData QuestData;
+            public bool HasPage;
             public NpcDialogueType Type;
             public bool Waiting;
         }
@@ -53,11 +55,12 @@ namespace InkboundAccess.Screens
             state.Line = state.List.Add(new StaticText(id + ":line")
             {
                 Label = new Dynamic<string>(() => Line(visual)),
+                Hidden = new Dynamic<bool>(() => visual.isDazzle),
             });
             state.Title = state.List.Add(new StaticText(id + ":title")
             {
                 Label = new Dynamic<string>(() => GameText.Of(visual.questTitleLabelLocEvent)),
-                Description = new Dynamic<string>(() => GameText.Key(state.QuestDescriptionKey)),
+                Description = new Dynamic<string>(() => QuestDescription(state.QuestData)),
                 Hidden = new Dynamic<bool>(() => !Quest(visual) || visual.isDazzle),
             });
             state.List.Add(new StaticText(id + ":rewards")
@@ -109,9 +112,27 @@ namespace InkboundAccess.Screens
                 ? (visual.DialogueType.IsQuestComplete() ? state.TurnIn : state.Accept)
                 : visual.DialogueType.IsDialogue() ? state.Advance : null;
 
+        private static string QuestDescription(ShinyShoe.Ares.SharedSOs.QuestData quest)
+        {
+            if (quest == null) return "";
+            var registry = Exploration.WorldModel.Application?.AssetLibrary?.GetQuestRegistry();
+            // Logbook's QuestCategoryUI takes the story from the section. A populated
+            // key can still localize to empty text, so check the resolved strings.
+            if (registry != null && registry.TryGetQuestSetSectionForQuest(quest, out var section))
+            {
+                string story = GameText.Key(section.DescriptionKey);
+                if (!string.IsNullOrWhiteSpace(story)) return story;
+            }
+            if (registry != null && registry.TryGetQuestSetForQuest(quest, out var set))
+            {
+                string description = GameText.Key(set.DescriptionKey);
+                if (!string.IsNullOrWhiteSpace(description)) return description;
+            }
+            return GameText.Key(quest.QuestLogDescriptionText);
+        }
+
         private static string Line(NpcDialogueScreenVisual visual)
         {
-            if (visual.isDazzle) return Loc.T("conversation.waiting");
             string text = GameText.Of(Quest(visual) ? visual.questBodyLabelLocEvent : visual.dialogueBodyLabelLocEvent);
             string speaker = GameText.Of(visual.speakerTitleLabelLocEvent);
             return speaker == "" || text == "" ? text : Loc.T("conversation.line", new { speaker, text });
@@ -169,28 +190,34 @@ namespace InkboundAccess.Screens
             if (!state.Dirty && state.Usable == usable) return;
             if (state.List == null) Build(visual, state);
             state.Usable = usable;
-            Widget target = visual.isDazzle ? state.Line : Quest(visual) ? state.Title :
+            FocusPage(manager, state);
+            state.Dirty = false;
+        }
+
+        private static void FocusPage(UIManager manager, Conversation state)
+        {
+            // The spinner has no content. Keep the modal list in place until Set supplies a page.
+            Widget target = state.Waiting ? (Widget)state.List : state.Type.IsQuest() ? state.Title :
                 state.Voiced ? (Widget)state.Advance : state.Line;
+            bool announce = target != state.Advance || !state.HasPage;
+            state.HasPage |= !state.Waiting;
             manager.Batch(() =>
             {
                 if (state.List.Manager == null)
                 {
                     manager.PrepareFocus(state.List, target.EffectiveFocusKey);
-                    manager.Add(state.List, focusTarget: target);
+                    manager.Add(state.List, announce: announce, focusTarget: target);
                 }
                 else if (state.Dirty)
                 {
                     if (manager.GetTop() == state.List)
                     {
-                        // New text/pages intentionally reread a focused text row. An already-focused
-                        // Advance stays silent while the actor speaks.
-                        if (target.HasFocus && target != state.Advance) manager.Refocus(target);
-                        else target.Focus();
+                        if (!target.HasFocus) target.Focus(announce: announce);
+                        else if (target == state.Line || target == state.Title) manager.Refocus(target);
                     }
                     else manager.PrepareFocus(state.List, target.EffectiveFocusKey);
                 }
             });
-            state.Dirty = false;
         }
 
         private static void Close(NpcDialogueScreenVisual visual)
@@ -218,12 +245,7 @@ namespace InkboundAccess.Screens
             state.BodyKey = bodyTextKey;
             state.SpeakerId = npcData?.Guid;
             state.QuestId = questData?.Guid;
-            state.QuestDescriptionKey = questData?.QuestLogDescriptionText;
-            var assets = Exploration.WorldModel.Application?.AssetLibrary;
-            if (questData != null && assets != null
-                && assets.GetQuestRegistry().TryGetQuestSetForQuest(questData, out var questSet)
-                && !string.IsNullOrWhiteSpace(questSet.DescriptionKey))
-                state.QuestDescriptionKey = questSet.DescriptionKey;
+            state.QuestData = questData;
             state.Type = __instance.DialogueType;
             state.Waiting = __instance.isDazzle;
             state.Pending = false;

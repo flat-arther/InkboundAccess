@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
 using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
+using ShinyShoe.Ares;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -31,19 +36,15 @@ namespace InkboundAccess.Screens
             if (Usable) GameButtons.Click(_visual.closeButton);
         }
 
-        private static void Show(RunStartScreenVisual visual)
+        private static void Show(RunStartScreenVisual visual, IReadOnlyList<Data.HelperData> helpers)
         {
             if (visual != _visual || !visual.IsVisible() || UIManager.Instance == null || _root != null) return;
+            GameText.Localization = WorldModel.Application.GetLocalizationRo();
             // Only the input-layer notification depends on intro completion. Complete it once when
             // data is ready; leave the independent fade running until closure or destruction.
             visual.OnIntroAnimationCompleted?.Invoke();
             var rows = new List<Widget>
             {
-                new StaticText("run-start:type")
-                {
-                    Label = new Dynamic<string>(() => GameText.Of(visual.titleLocEvent)),
-                    Hidden = new Dynamic<bool>(() => !visual.titleLocEvent.gameObject.activeSelf),
-                },
                 new StaticText("run-start:rank")
                 {
                     Label = new Dynamic<string>(() => GameText.Of(visual.runRankUI.rankLocEvent)),
@@ -52,9 +53,11 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < visual.effectDisplays.Count; i++)
             {
                 var effect = visual.effectDisplays[i];
+                var helper = i < helpers.Count ? helpers[i] : null;
                 rows.Add(new StaticText("run-start:effect:" + i)
                 {
-                    Label = new Dynamic<string>(() => GameText.Of(effect.descriptionLocalizeStringEvent)),
+                    Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(helper?.NameKey)),
+                        Message.Raw(GameText.Of(effect.descriptionLocalizeStringEvent))).Resolve()),
                     Hidden = new Dynamic<bool>(() => effect == null || !effect.gameObject.activeSelf),
                 });
             }
@@ -64,6 +67,7 @@ namespace InkboundAccess.Screens
             }.Mirror(visual.closeButton);
             _root = Dialog.Make("run-start", new Dynamic<string>(() => { string title = GameText.Of(visual.titleLocEvent);
                 return title.Length > 0 ? title : Loc.T("run_start.title"); }), rows, new[] { close });
+            _root.SetActionShortcuts(Key.X);
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>
@@ -116,10 +120,13 @@ namespace InkboundAccess.Screens
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.SetRankedRun))]
-        private static void Ranked(RunStartScreenVisual __instance) => Guard(() => Show(__instance));
+        private static void Ranked(RunStartScreenVisual __instance, Data.DifficultyTierData difficultyTierData,
+            Data.ChallengeRunData optionalChallengeRunData) => Guard(() => Show(__instance,
+                optionalChallengeRunData?.HelperDatas ?? difficultyTierData.HelperDatas));
 
         [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.SetDailyChallenge))]
-        private static void Daily(RunStartScreenVisual __instance) => Guard(() => Show(__instance));
+        private static void Daily(RunStartScreenVisual __instance, ActiveDailyChallengeWrapper dailyChallengeWrapper) =>
+            Guard(() => Show(__instance, dailyChallengeWrapper.StageMutators.Select(modifier => modifier.HelperData).ToArray()));
 
         [HarmonyPostfix, HarmonyPatch(typeof(RunStartScreenVisual), nameof(RunStartScreenVisual.OnDestroyInternal))]
         private static void Destroy(RunStartScreenVisual __instance) => Guard(() =>

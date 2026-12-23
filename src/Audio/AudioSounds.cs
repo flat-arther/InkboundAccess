@@ -2,6 +2,10 @@ namespace InkboundAccess.Audio
 {
     public static class AudioSounds
     {
+        // Clockwise from the front, matching the glossary and history previews.
+        internal static readonly string[] WallTones = { "WallNorth", "WallEast", "WallSouth", "WallWest" };
+        internal static readonly string[] HazardTones = { "HazardNorth", "HazardEast", "HazardSouth", "HazardWest" };
+
         public static readonly SoundDefinition[] All =
         {
             // Clearance to Inkbound movement boundaries, with perceived-loudness trims.
@@ -31,19 +35,29 @@ namespace InkboundAccess.Audio
             new SoundDefinition("OutOfBindingRange", "General", "OutOfBindingRange.wav", "AudioOutOfBindingRangeName", "AudioOutOfBindingRangeDesc", 0f),
             new SoundDefinition("ObjectTracking", "General", "tracking.wav", "sonar.tracking_name", "sonar.tracking_desc", 0f),
             new SoundDefinition("HazardZone", "hazard", "hazard-zone.wav", "AudioHazardZoneName", "AudioHazardZoneDesc", 0f),
-            new SoundDefinition("Mechanism", "interactables", "mechanism.wav", "AudioMechanismName", "AudioMechanismDesc", 0f),
+            new SoundDefinition("Mechanism", "interactables", "object.wav", "AudioMechanismName", "AudioMechanismDesc", -5f),
             new SoundDefinition("Transition", "interactables", "exit.wav", "AudioTransitionName", "AudioTransitionDesc", 0f),
-            new SoundDefinition("Passage", "interactables", "passage.wav", "AudioPassageName", "AudioPassageDesc", 0f),
-            new SoundDefinition("LootChest", "interactables", "loot-chest.wav", "AudioLootChestName", "AudioLootChestDesc", 0f),
-            new SoundDefinition("LootEnvironment", "interactables", "loot-environment.wav", "AudioLootEnvironmentName", "AudioLootEnvironmentDesc", 0f),
-            new SoundDefinition("LootGeneric", "interactables", "loot-generic.wav", "AudioLootGenericName", "AudioLootGenericDesc", 0f),
-            new SoundDefinition("LootSingle", "interactables", "loot-single.wav", "AudioLootSingleName", "AudioLootSingleDesc", 0f),
+            new SoundDefinition("Passage", "interactables", "bridge.wav", "AudioPassageName", "AudioPassageDesc", 0f),
+            new SoundDefinition("LootVault", "interactables", "loot-vault.wav", "AudioLootVaultName", "AudioLootVaultDesc", 0f),
+            new SoundDefinition("LootVestige", "interactables", "loot-vestige.wav", "AudioLootVestigeName", "AudioLootVestigeDesc", 0f),
+            new SoundDefinition("LootBinding", "interactables", "loot-binding.wav", "AudioLootBindingName", "AudioLootBindingDesc", 0f),
+            new SoundDefinition("LootGlyphs", "interactables", "loot-gliffs.wav", "AudioLootGlyphsName", "AudioLootGlyphsDesc", -2f),
+            new SoundDefinition("LootKwillings", "interactables", "loot-quillings.wav", "AudioLootKwillingsName", "AudioLootKwillingsDesc", -6f),
+            new SoundDefinition("LootPotionStand", "interactables", "loot-potion-stand.wav", "AudioLootPotionStandName", "AudioLootPotionStandDesc", -4f),
+            new SoundDefinition("LootPotion", "interactables", "loot-potion.wav", "AudioLootPotionName", "AudioLootPotionDesc", -4f),
+            new SoundDefinition("LootFishingSpot", "interactables", "loot-fishing-spot.wav", "AudioLootFishingSpotName", "AudioLootFishingSpotDesc", -7f),
+            new SoundDefinition("LootFish", "interactables", "loot-fish.wav", "AudioLootFishName", "AudioLootFishDesc", -3f),
+            new SoundDefinition("LootCombat", "interactables", "loot-combat.wav", "AudioLootCombatName", "AudioLootCombatDesc", 4.3f),
+            new SoundDefinition("LootLoose", "interactables", "loot-generic.wav", "AudioLootLooseName", "AudioLootLooseDesc", 0f),
+            new SoundDefinition("LootEnvironment", "interactables", "loot-breakable.wav", "AudioLootEnvironmentName", "AudioLootEnvironmentDesc", 0f),
+            new SoundDefinition("LootSingle", "interactables", "loot-healing.wav", "AudioLootSingleName", "AudioLootSingleDesc", -4f),
             new SoundDefinition("UnitsAlly", "interactables", "units-ally.wav", "AudioUnitsAllyName", "AudioUnitsAllyDesc", 0f),
             new SoundDefinition("UnitsEnemy", "interactables", "units-enemy.wav", "AudioUnitsEnemyName", "AudioUnitsEnemyDesc", 0f),
             new SoundDefinition("UnitsNeutral", "interactables", "units-neutral.wav", "AudioUnitsNeutralName", "AudioUnitsNeutralDesc", 0f),
-            new SoundDefinition("Unknown", "interactables", "unknown.wav", "AudioUnknownName", "AudioUnknownDesc", 0f),
             // Generated digital click when menu or scanner navigation wraps past an end.
             new SoundDefinition("NavigationWrap", "ui", "wrap-click.wav", "AudioNavigationWrapName", "AudioNavigationWrapDesc", -9f),
+            new SoundDefinition("ChatLocal", "ui", "chat-local.wav", "chat.audio.local_name", "chat.audio.local_desc"),
+            new SoundDefinition("ChatParty", "ui", "chat-party.wav", "chat.audio.party_name", "chat.audio.party_desc"),
         };
     }
 }

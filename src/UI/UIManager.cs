@@ -64,7 +64,6 @@ namespace InkboundAccess.UI
         private List<Widget> _currentPath = new List<Widget>();
         private List<Change> _changes = new List<Change>();
         private List<Completion> _completions = new List<Completion>();
-        private readonly Dictionary<Widget, int> _completionHolds = new Dictionary<Widget, int>();
         private FocusAnnouncement _focusAnnouncement;
         private PendingFocusRequest _pendingFocus;
         private Widget _topRoot;
@@ -92,6 +91,9 @@ namespace InkboundAccess.UI
         public UIManager()
         {
             Instance = this;
+            BindGesture(new InputBinding { Id = "UI.ReadPath", Key = Key.F2, Shift = true,
+                Phase = InputPhase.Press, AllowRepeat = false, Description = "input.read_focus_path",
+                Action = e => { e.Prevent(); ReadPath(); } });
             TypeToFind = new TypeToFind(this);
             Bind(new InputBinding { Id = "Search.Clear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "modsettings.search_clear", When = e => TypeToFind.HasQuery,
@@ -172,6 +174,7 @@ namespace InkboundAccess.UI
 
         internal void Attach(Widget widget)
         {
+            widget.ClearDetachedIds();
             var mounted = new List<Widget>();
             foreach (var node in widget.Walk())
             {
@@ -362,7 +365,7 @@ namespace InkboundAccess.UI
                 if (existing.Parent != null) throw new InvalidOperationException($"ID {root.Id} already belongs to a child");
                 return existing;
             }
-            Widget.ValidateTree(root, _widgetsById.ToDictionary(p => p.Key, p => p.Value));
+            Widget.ValidateTree(root, _widgetsById);
             root.GetLayer();
             var oldTop = GetTop();
             Batch(() =>
@@ -432,7 +435,28 @@ namespace InkboundAccess.UI
             _inputSubscription = ModInput.Input.Subscribe(Dispatch);
             _resetSubscription = ModInput.Reset.Subscribe(_ => CancelEnterKeyOwnership());
             _charSubscription = ModInput.CharInput.Subscribe(DispatchChar);
+            UpdateImeTarget();
             Emit(_started, new WidgetEvent());
+        }
+
+        internal void UpdateImeTarget()
+        {
+            ModInput.SetImeTarget(Running ? ImeTargetForFocus() : null);
+        }
+
+        internal Func<string, bool> ImeTargetForFocus()
+        {
+            for (int i = _currentPath.Count - 1; i >= 0; i--)
+            {
+                var widget = _currentPath[i];
+                if (widget is IKeyCapture) return null;
+                if (widget is Widgets.EditBox editor && editor.IsEditing)
+                    return editor.CanCompose ? editor.UpdateComposition : (Func<string, bool>)null;
+                if (widget is Widgets.Container scope && TypeToFind.CanSearch(scope))
+                    return scope.UpdateSearchComposition;
+                if (widget.TrapInput && widget is ICharInputHandler) break;
+            }
+            return null;
         }
 
         public void Stop()
@@ -443,6 +467,7 @@ namespace InkboundAccess.UI
             _resetSubscription?.Dispose();
             _charSubscription?.Dispose();
             _inputSubscription = _resetSubscription = _charSubscription = null;
+            ModInput.SetImeTarget(null);
             Clear();
             ClearBindings();
             _gestures.Clear();
@@ -510,6 +535,7 @@ namespace InkboundAccess.UI
                     path[i].EmitEvent(path[i].OnFocusSource, new FocusEvent
                     { When = EventWhen.Before, Direction = FocusDirection.Enter, OldPath = oldPath, Path = path });
                 }
+                if (Running) UpdateImeTarget();
                 Emit(_focusChanged, new FocusChangedEvent
                 { When = EventWhen.Before, OldPath = oldPath, Path = path, FocusedWidget = path.LastOrDefault() });
             }
@@ -722,24 +748,28 @@ namespace InkboundAccess.UI
             });
         }
 
-        /// <summary>Delays completions and focus announcements for this widget's root until the returned action runs.</summary>
-        public Action HoldCompletion(Widget widget)
-        {
-            var root = widget.Root;
-            if (root.Manager != this) throw new InvalidOperationException("Completion holds require a mounted widget");
-            _completionHolds.TryGetValue(root, out var count);
-            _completionHolds[root] = count + 1;
-            return root.Own(() =>
-            {
-                if (--_completionHolds[root] == 0) _completionHolds.Remove(root);
-            }, mounted: true);
-        }
-
         /// <summary>Start of a frame, before input.</summary>
         public void BeginTick() => _completionTick++;
 
         /// <summary>End of a frame: runs due completions, then the pending focus announcement.</summary>
         public void EndTick()
+        {
+            // Focus announcements still run on idle frames; completion snapshots are only
+            // needed when there is work whose callbacks can mutate the pending queue.
+            if (_completions.Count > 0) RunCompletions();
+
+            var announcement = _focusAnnouncement;
+            if (announcement == null || announcement.Tick > _completionTick) return;
+            if (announcement.Revision != _focusRevision || !PathValid(_currentPath))
+            {
+                _focusAnnouncement = null;
+                return;
+            }
+            _focusAnnouncement = null;
+            SpeakPath(_currentPath, announcement.Divergence);
+        }
+
+        private void RunCompletions()
         {
             var pending = _completions;
             var waiting = new List<Completion>();
@@ -752,7 +782,7 @@ namespace InkboundAccess.UI
                     valid = valid && !widget.Destroyed && widget.Manager == completion.Manager
                         && widget.MountRevision == completion.MountRevision && widget.Root == completion.Root;
                 if (!valid || (completion.Manager != null && GetTop() != completion.Root)) continue;
-                if (completion.Tick > _completionTick || (completion.Root != null && _completionHolds.ContainsKey(completion.Root)))
+                if (completion.Tick > _completionTick)
                     waiting.Add(completion);
                 else
                     Run(completion.Callback, widget?.Id);
@@ -760,17 +790,6 @@ namespace InkboundAccess.UI
             var queued = _completions;
             _completions = waiting.Where(c => c.Generation == _completionGeneration).ToList();
             _completions.AddRange(queued);
-
-            var announcement = _focusAnnouncement;
-            if (announcement == null || announcement.Tick > _completionTick) return;
-            if (announcement.Revision != _focusRevision || !PathValid(_currentPath))
-            {
-                _focusAnnouncement = null;
-                return;
-            }
-            if (_currentPath.Count > 0 && _completionHolds.ContainsKey(_currentPath[0])) return;
-            _focusAnnouncement = null;
-            SpeakPath(_currentPath, announcement.Divergence);
         }
 
         private static void Run(Action callback, string owner)
@@ -845,6 +864,14 @@ namespace InkboundAccess.UI
         }
 
         public bool ReadPath() => SpeakPath(_currentPath, 0);
+
+        internal static string ChordText(InputBinding binding)
+        {
+            if (binding == null) return Loc.T("modsettings.unbound");
+            return Loc.T("modsettings.chord", new { ctrl = binding.Ctrl ? Loc.T("modsettings.ctrl") : "",
+                alt = binding.Alt ? Loc.T("modsettings.alt") : "", shift = binding.Shift ? Loc.T("modsettings.shift") : "",
+                gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
+        }
 
         public static string KeyName(Key key)
         {

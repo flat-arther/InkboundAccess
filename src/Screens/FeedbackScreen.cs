@@ -157,6 +157,9 @@ namespace InkboundAccess.Screens
             cancel.SetFocusSound(() => { if (Usable) visual.cancelButton.PlayHoverAudio(); });
             _root = Dialog.Make("feedback", new Dynamic<string>(() => GameText.UI("UI_FeedbackScreen_Title")),
                 new Widget[] { _input, replay, offline }, new[] { submit, cancel });
+            _input.QuickNav(Key.F);
+            replay.QuickNav(Key.R);
+            _root.SetActionShortcuts(Key.S, Key.X);
             _root.Layer = 90;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>

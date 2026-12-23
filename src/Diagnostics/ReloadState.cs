@@ -36,16 +36,19 @@ namespace InkboundAccess.Diagnostics
         }
 
         private static Tuple<ClientApplicationState, string, string> CaptureFocus(ClientApplicationState app, UIManager manager)
-            => Tuple.Create(app, manager.ActiveRoot?.Id, manager.FocusedWidget?.EffectiveFocusKey);
+        {
+            UIAdapter.NotificationScreens.ValidateReload(app);
+            return Tuple.Create(app, manager.ActiveRoot?.Id, manager.FocusedWidget?.EffectiveFocusKey);
+        }
 
         internal static void Restore(object state)
         {
-            // The first host version handed the application state directly to the incoming module.
-            var saved = state as Tuple<ClientApplicationState, string, string>;
-            var app = saved?.Item1 ?? (ClientApplicationState)state;
+            var saved = (Tuple<ClientApplicationState, string, string>)state;
+            var app = saved.Item1;
             var gameState = app.GetGameFsmRo().GetGameState();
             WorldModel.Application = app;
             UIAdapter.GameText.Localization = app.GetLocalizationRo();
+            UIAdapter.KeywordCatalog.Restore(app);
             var manager = UIManager.Instance;
             manager.Batch(() =>
             {
@@ -71,6 +74,12 @@ namespace InkboundAccess.Diagnostics
             if (!(screen.GetVisual() is BaseScreenVisual visual) || visual == null) return;
             switch (visual)
             {
+                case NotificationScreenVisual notifications:
+                    UIAdapter.NotificationScreens.RestoreAfterReload(notifications);
+                    break;
+                case UnlockNotificationScreenVisual unlocks:
+                    UIAdapter.NotificationScreens.RestoreAfterReload(unlocks);
+                    break;
                 case MainMenuScreenVisual main:
                     UIAdapter.MainMenuScreen.RestoreAfterReload(main);
                     break;

@@ -10,7 +10,7 @@ namespace InkboundAccess.Screens
     // One line of text, or a button that plays sounds described just before it.
     internal sealed class TutorialRow
     {
-        internal string Label, SoundId;
+        internal string Label, SoundId, Description;
         // Read on each press, so previews use the current volumes.
         internal Func<PreviewTone[]> Tones;
 

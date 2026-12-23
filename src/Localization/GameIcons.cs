@@ -149,6 +149,8 @@ namespace InkboundAccess.Localization
         }
 
         public static string Format(string text) => FormatCore(text, null);
+        internal static string DamageSchool(string tagId) => tagId == "IfpqPcVw" ? Resolve("DamageType_Magical").Name
+            : tagId == "zeqa7QsK" ? Resolve("DamageType_Physical").Name : null;
         public static string WillName => Resolve("Resource_Mana").Name ?? Loc.T("icon.will");
 
         internal static string CurrencyName(string sprite, long amount) =>

@@ -104,6 +104,23 @@ This follows the template's `CaptureFocusKey`/`RestoreFocus` in
 Inkbound's corresponding implementation is `src/UI/UIManager.cs`. Keep this policy in `AGENTS.md`
 for future screen work.
 
+## Widget identity validation
+
+Mounted mutations validate incoming IDs directly against `UIManager.WidgetsById`, without copying
+that registry or scanning existing roots. Detached roots maintain a separate ID dictionary,
+updated as children are added, removed or reparented; mounting retires it in favor of the manager's
+registry. Validation still walks the incoming subtree, rejects destroyed/owned widgets and cycles,
+and detects duplicate IDs both within that subtree and across the target namespace.
+
+Bulk additions validate every incoming subtree before attaching any. Replacements exclude only
+the outgoing widget instances when checking existing IDs, so removed IDs can be reused while
+conflicts elsewhere still fail before any children are removed. The manager registry continues
+to follow actual attach/detach lifecycle changes. This does not alter focus or navigation policy.
+
+`script/test-ui-refresh.ps1` includes duplicate, atomic bulk-add/replacement, detach, reparent and
+remount checks in its installed-widget suite. `script/test-typeahead.ps1` independently covers
+matching, ranking, provider traversal and search lifecycle behavior.
+
 ## Screen audit (2026-11-15)
 
 | Screens | Refresh behavior |
@@ -155,7 +172,7 @@ from UI availability: they neither snapshot predicates nor periodically rebuild 
 
 ## Verification
 
-`scripts/test-ui-refresh.ps1` compiles and runs managed checks against the installed widget
+`script/test-ui-refresh.ps1` compiles and runs managed checks against the installed widget
 implementation without Unity, input, or speech. It covers root/container retention, stable-key and
 positional restoration, nested tree focus, modal/sibling focus protection, and dialog button refresh
 and reordering. Continuous modal refresh checks capture speech log output without initializing
@@ -164,18 +181,23 @@ screen timing or audible output.
 
 The same checks cover silent background updates before repeated dialog openings, live hidden and
 disabled predicates without a refresh, input-time focus repair, preservation of pending speech,
-coalescing native updates and shutdown cleanup. `scripts/test-screen-updates.ps1` validates every
+coalescing native updates and shutdown cleanup. `script/test-screen-updates.ps1` validates every
 configured native refresh method and lifecycle target against the installed game, verifies callback
 methods in the mod and checks the installed DLL. This validates binding coverage, not runtime
 Harmony execution or audible output.
 
-`scripts/probes/VerifyUpgradeDraft.cs` additionally includes isolated Unity fixtures for repeated draft
+`script/probes/VerifyUpgradeDraft.cs` additionally includes isolated Unity fixtures for repeated draft
 Set updates, replacement inventory refresh, temporary invisibility, stale callbacks and closing.
 These fixtures require a live development session. The development log records what actually ran.
 
-`scripts/test-ui-transitions-live.ps1` requires an authorized hidden development game at Game View
+`script/test-ui-transitions-live.ps1` requires an authorized hidden development game at Game View
 with default menu hotkeys and English speech. It checks simplified-tree Left speech and three
 open/close cycles for Emotes, Mod Settings, Chat, Events and Cosmetic Vault, including enabled
 Game View readouts and unchanged reported focus. It also checks the remembered settings row
-after closing the glossary, a confirmation and binding capture, with exactly one return readout.
+after closing a confirmation and binding capture, with exactly one return readout.
 It uses game-thread input, not desktop input.
+
+Replacement screens retain the mounted panel, Cancel control and choices container while
+repopulating the changed choices through `ReplaceChildren`. Only a list/tree mode change replaces
+the choices container, using scoped focus capture/restoration. No temporary panel is constructed
+for a content refresh. Background inventory updates restore silently.

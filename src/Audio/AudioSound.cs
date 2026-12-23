@@ -1,90 +1,84 @@
-using System;
-using UnityEngine;
+﻿using System;
+using Loadstar;
+using Loadstar.Audio;
 
 namespace InkboundAccess.Audio
 {
-    public enum AttenuationModel { None, Inverse, Linear, Exponential }
-
-    /// <summary>A decoded sound owned by an AudioPlayer. Dispose releases its decoder and encoded data.</summary>
+    // One independently controlled playback of a shared catalog buffer.
     public sealed class AudioSound : IDisposable
     {
-        private readonly AudioPlayer _player;
-        internal IntPtr Handle;
+        private readonly LoadstarMixer _mixer;
+        private readonly uint _buffer;
+        private SourceDesc _source;
+        private bool _disposed;
 
-        internal AudioSound(AudioPlayer player, IntPtr handle)
+        internal AudioSound(LoadstarMixer mixer, uint buffer)
         {
-            _player = player;
-            Handle = handle;
+            _mixer = mixer;
+            _buffer = buffer;
+            _source = SourceDesc.Buffer_(0, buffer, Bounds.Point(default)).Relative(0);
         }
 
-        private T Read<T>(Func<IntPtr, T> action) => _player.WithSound(this, action);
-        private void Write(Action<IntPtr> action) => _player.WithSound(this, h => { action(h); return 0; });
-
-        public float Volume
-        {
-            get => Read(Miniaudio.ia_sound_get_volume);
-            set => Write(h => Miniaudio.ia_sound_set_volume(h, value));
-        }
-        public float Pitch
-        {
-            get => Read(Miniaudio.ia_sound_get_pitch);
-            set => Write(h => Miniaudio.ia_sound_set_pitch(h, value));
-        }
-        public float Pan
-        {
-            get => Read(Miniaudio.ia_sound_get_pan);
-            set => Write(h => Miniaudio.ia_sound_set_pan(h, value));
-        }
-        public float MinDistance
-        {
-            get => Read(Miniaudio.ia_sound_get_min_distance);
-            set => Write(h => Miniaudio.ia_sound_set_min_distance(h, value));
-        }
-        public float MaxDistance
-        {
-            get => Read(Miniaudio.ia_sound_get_max_distance);
-            set => Write(h => Miniaudio.ia_sound_set_max_distance(h, value));
-        }
+        internal AudioSound CreateVoice() => new AudioSound(_mixer, _buffer);
+        public float Volume { get => _source.Gain; set { _source.Gain = value; Refresh(); } }
+        public float Pitch { get => _source.Pitch; set { _source.Pitch = value; Refresh(); } }
+        public float Pan { get; private set; }
         public bool Looping
         {
-            get => Read(h => Miniaudio.ia_sound_get_looping(h) != 0);
-            set => Write(h => Miniaudio.ia_sound_set_looping(h, value ? 1 : 0));
+            get => _source.RepeatCount == 0;
+            set { _source.RepeatCount = (ushort)(value ? 0 : 1); Refresh(); }
         }
-        public bool Spatialized
+        internal bool HasSource => _source.Id != 0;
+        public bool IsPlaying { get { _mixer.Drain(); return HasSource; } }
+
+        internal void SetMix(float pan, float pitch, float volume)
         {
-            get => Read(h => Miniaudio.ia_sound_get_spatialized(h) != 0);
-            set => Write(h => Miniaudio.ia_sound_set_spatialized(h, value ? 1 : 0));
-        }
-        public bool IsPlaying => Read(h => Miniaudio.ia_sound_get_playing(h) != 0);
-        public Vector3 Position
-        {
-            get => Read(h =>
-            {
-                Miniaudio.ia_sound_get_position(h, out float x, out float y, out float z);
-                return new Vector3(x, y, z);
-            });
-            set => Write(h => Miniaudio.ia_sound_set_position(h, value.x, value.y, value.z));
-        }
-        public Vector3 Direction
-        {
-            set => Write(h => Miniaudio.ia_sound_set_direction(h, value.x, value.y, value.z));
-        }
-        public Vector3 Velocity
-        {
-            set => Write(h => Miniaudio.ia_sound_set_velocity(h, value.x, value.y, value.z));
-        }
-        public AttenuationModel Attenuation
-        {
-            set
-            {
-                if (!Enum.IsDefined(typeof(AttenuationModel), value)) throw new ArgumentOutOfRangeException(nameof(value));
-                Write(h => Miniaudio.ia_sound_set_attenuation(h, (int)value));
-            }
+            if ((_source.Flags & SourceFlags.Relative) != 0 && Pan == pan && Pitch == pitch && Volume == volume) return;
+            Pan = pan;
+            _source = _source.Relative(pan);
+            _source.Pitch = pitch;
+            _source.Gain = volume;
+            Refresh();
         }
 
-        public void Play() => Write(h => AudioPlayer.Check(Miniaudio.ia_sound_play(h)));
-        public void Pause() => Write(h => AudioPlayer.Check(Miniaudio.ia_sound_pause(h)));
-        public void Stop() => Write(h => AudioPlayer.Check(Miniaudio.ia_sound_stop(h)));
-        public void Dispose() => _player.Destroy(this);
+        internal void SetSonar(float east, float north, float distance, float volume)
+        {
+            const float width = 1.5f;
+            if (distance <= .01f) east = north = 0;
+            // Expose effective pan to diagnostics. Loadstar receives the full bearing
+            // so it can distinguish front from back even at identical lateral offsets.
+            Pan = east / Math.Max(width, distance);
+            _source.Flags &= ~SourceFlags.Relative;
+            _source.Bounds = Bounds.Point(new Vec3(east, 0, -north));
+            _source.PanWidth = width;
+            _source.Pitch = 1;
+            _source.Gain = volume;
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            if (_source.Id != 0 && IsPlaying) _mixer.Update(_source);
+        }
+
+        public void Play()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(AudioSound));
+            Stop();
+            _source.Id = _mixer.Start(this, _source);
+        }
+
+        public void Stop()
+        {
+            if (_source.Id == 0) return;
+            _mixer.Remove(_source.Id);
+            _source.Id = 0;
+        }
+
+        public void Dispose()
+        {
+            Stop();
+            _disposed = true;
+        }
     }
 }

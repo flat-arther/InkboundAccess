@@ -3,7 +3,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>InkboundAccess</AssemblyName>
     <RootNamespace>InkboundAccess</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -20,7 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Host\**\*.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
+    <None Remove="Host\**\*" />
+    <Compile Remove="Host\**\*.cs;Diagnostics\CSharpEvaluator.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
     <ProjectReference Include="Host\InkboundAccess.Host.csproj" />
   </ItemGroup>
 
@@ -37,11 +38,36 @@
     <Reference Include="Cinemachine" HintPath="$(GameManaged)\Cinemachine.dll" Private="false" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <None Include="$(NuGetPackageRoot)system.runtime.interopservices.runtimeinformation\4.3.0\runtimes\win\lib\net45\System.Runtime.InteropServices.RuntimeInformation.dll" CopyToOutputDirectory="PreserveNewest" Link="System.Runtime.InteropServices.RuntimeInformation.dll" />
+    <None Include="..\third_party\roslyn\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
-    <None Include="native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
-    <None Update="native\NOTICE;native\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="Loadstar.Net" HintPath="..\third_party\loadstar\Loadstar.Net.dll" Private="false" />
+    <None Include="..\third_party\loadstar\Loadstar.Net.dll;..\third_party\loadstar\loadstar.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\third_party\loadstar\*.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(Filename)%(Extension)" />
+    <None Include="..\third_party\prism\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\third_party\NOTICE" CopyToOutputDirectory="PreserveNewest" Link="native\NOTICE" />
+    <None Include="..\third_party\roslyn\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\roslyn-runtime.txt" />
+    <None Include="..\third_party\prism\LICENSES\**\*" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\assets\**\*" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="CheckLoadstarInstall" BeforeTargets="DeployToGame" Condition="'$(ModuleOnly)' == 'true'">
+    <ItemGroup>
+      <LoadstarPair Include="loadstar.dll;Loadstar.Net.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(PluginDir)\%(LoadstarPair.Identity)')"
+           Text="Loadstar is missing. Close Inkbound and run a full deployment." />
+    <GetFileHash Files="@(LoadstarPair->'$(PluginDir)\%(Identity)')">
+      <Output TaskParameter="Items" ItemName="InstalledLoadstar" />
+    </GetFileHash>
+    <GetFileHash Files="@(LoadstarPair->'$(TargetDir)%(Identity)')">
+      <Output TaskParameter="Items" ItemName="BuiltLoadstar" />
+    </GetFileHash>
+    <Error Condition="'@(InstalledLoadstar->'%(FileHash)')' != '@(BuiltLoadstar->'%(FileHash)')'"
+           Text="Loadstar changed. Close Inkbound and run a full deployment." />
+  </Target>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="Exists('$(GameDir)\BepInEx')">
     <PropertyGroup>
@@ -57,21 +83,29 @@
     </GetFileHash>
     <Error Condition="'$(ModuleOnly)' == 'true' and '$(NewHostHash)' != '$(InstalledHostHash)'"
            Text="The host changed. Close Inkbound and run a full deployment before using module-only builds." />
+    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+      <CompilerDependencies Include="$(TargetDir)System.Runtime.InteropServices.RuntimeInformation.dll;$(TargetDir)System.ValueTuple.dll;$(TargetDir)netstandard.dll;$(TargetDir)Microsoft.CodeAnalysis*.dll;$(TargetDir)System.Collections.Immutable.dll;$(TargetDir)System.Reflection.Metadata.dll;$(TargetDir)System.Memory.dll;$(TargetDir)System.Runtime.CompilerServices.Unsafe.dll;$(TargetDir)System.Threading.Tasks.Extensions.dll;$(TargetDir)System.Text.Encoding.CodePages.dll;$(TargetDir)System.Buffers.dll;$(TargetDir)System.Numerics.Vectors.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CompilerDependencies)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <Copy SourceFiles="$(HostBinary)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <!-- Retire exact unused files from older deployments and incremental output. -->
     <ItemGroup>
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
       <RetiredAudio Include="hazard\stack-enter.wav;hazard\stack-leave.wav" />
-      <RetiredAudio Include="interactables\transition.wav" />
+      <RetiredAudio Include="interactables\transition.wav;interactables\mechanism.wav;interactables\passage.wav;interactables\loot-chest.wav;interactables\loot-environment.wav;interactables\loot-single.wav;interactables\unknown.wav" />
+      <RetiredBackend Include="inkbound_miniaudio.dll;native\LICENSES\miniaudio.txt;native\LICENSES\stb_vorbis.txt" />
       <RetiredAudio Include="ui\menu_wrap.wav" />
+      <RetiredAudio Include="chat\local.wav;chat\party.wav" />
       <RetiredAudio Include="General\compass_north.wav;General\control_gained.wav;General\control_lost.wav;General\fog_enter.wav;General\fog_exit.wav;General\surface_enter.wav;General\surface_exit.wav;interactables\trap-zone.wav;interactables\trap.wav;interactables\door.wav;interactables\door_open.wav;interactables\loot-corpse.wav;interactables\loot-stash.wav" />
     </ItemGroup>
+    <Delete Files="@(RetiredBackend->'$(TargetDir)%(Identity)');@(RetiredBackend->'$(PluginDir)\%(Identity)')" Condition="'$(ModuleOnly)' != 'true'" />
     <Delete Files="@(RetiredAudio->'$(TargetDir)assets\audio\%(Identity)');@(RetiredAudio->'$(PluginDir)\assets\audio\%(Identity)')" />
     <ItemGroup>
       <DeployFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
       <DeployFiles Include="@(None->'$(TargetDir)%(Filename)%(Extension)')" Condition="'%(Extension)' == '.dll'" />
-      <DeployAssets Include="$(TargetDir)assets\**\*" />
-      <DeployLicenses Include="$(TargetDir)native\LICENSES\**\*" />
+      <DeployAssets Include="..\assets\**\*" />
+      <DeployLicenses Include="..\third_party\prism\LICENSES\**\*;..\third_party\loadstar\*.txt" />
+      <DeployLicenses Include="$(TargetDir)native\LICENSES\roslyn-runtime.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <PropertyGroup Condition="'$(ModuleOnly)' == 'true'">
@@ -81,6 +115,15 @@
     <Copy SourceFiles="@(DeployAssets)" DestinationFolder="$(PluginDir)\assets\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="@(DeployLicenses)" DestinationFolder="$(PluginDir)\native\LICENSES\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy Condition="'$(ModuleOnly)' != 'true'" SourceFiles="$(TargetDir)native\NOTICE" DestinationFolder="$(PluginDir)\native" SkipUnchangedFiles="true" />
+    <!-- Only files selected by this build belong in a release, never the contents of a player's plugin directory. -->
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+      <PackageFile Include="InkboundAccess.Host.dll;native\NOTICE" />
+      <PackageFile Include="@(DeployFiles->'%(Filename)%(Extension)')" Condition="'%(DeployFiles.Extension)' != '.pdb'" />
+      <PackageFile Include="@(DeployAssets->'assets\%(RecursiveDir)%(Filename)%(Extension)')" />
+      <PackageFile Include="@(DeployLicenses->'native\LICENSES\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <WriteLinesToFile Condition="'$(Configuration)' == 'Release'" File="$(IntermediateOutputPath)release-files.txt"
+                      Lines="@(PackageFile)" Overwrite="true" Encoding="UTF-8" />
     <PublishModule Source="$(ModuleTemporary)" Destination="$(PluginDir)\InkboundAccess.dll" Condition="'$(ModuleOnly)' == 'true'" />
     <Message Importance="high" Text="Deployed to $(PluginDir)" />
   </Target>

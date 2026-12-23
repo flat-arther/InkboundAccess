@@ -29,7 +29,7 @@ namespace InkboundAccess.Buffers
         }
     }
 
-    public enum BufferCommand { Previous, Next, PreviousLine, NextLine, FirstLine, LastLine }
+    public enum BufferCommand { Previous, Next, PreviousLine, NextLine, FirstLine, LastLine, CurrentLine }
 
     // This order also fixes the cycle's first three sources and final three sources.
     public enum BufferSlot { Player, Scanner, NavigationCursor, Other, Run, Chat, Events }

@@ -25,7 +25,28 @@ namespace InkboundAccess.Combat
         public bool Hit, Kills, Despawns, Dodges, Immune, HealingAttempt, ShieldChanged, PercentHealth;
         public readonly SortedDictionary<string, PreviewStatus> Effects = new SortedDictionary<string, PreviewStatus>();
         public readonly SortedDictionary<string, string> Consequences = new SortedDictionary<string, string>();
-        internal bool HasBindingEffect => Hit || Dodges || HealingAttempt || ShieldGain > 0 || Effects.Count > 0;
+        internal readonly List<CombatOutcome> Changes = new List<CombatOutcome>();
+        internal bool HasBindingEffect => Hit || Dodges || HealingAttempt || ShieldGain > 0 || Effects.Count > 0
+            || CombatOutcome.Preview(Changes).Any();
+
+        private static string StatusKey(string id, bool removed, int chance)
+            => chance < 100 ? id + ":chance:" + removed + ":" + chance : id;
+
+        internal void AddStatus(string id, string name, int amount, bool removed, int chance = 100)
+        {
+            // A possible proc must never cancel a guaranteed change or a different roll.
+            if (chance < 100)
+            {
+                Effects[StatusKey(id, removed, chance)] =
+                    new PreviewStatus { Name = name, Amount = amount, Removed = removed, Chance = chance };
+                return;
+            }
+            int delta = removed ? -amount : amount;
+            if (Effects.TryGetValue(id, out var previous))
+                delta += previous.Removed ? -previous.Amount : previous.Amount;
+            if (delta == 0) Effects.Remove(id);
+            else Effects[id] = new PreviewStatus { Name = name, Amount = System.Math.Abs(delta), Removed = delta < 0 };
+        }
 
         /// <param name="empty">Locale key read when the cast changes nothing for the unit.</param>
         internal string Describe(bool detailed = false, bool includeConsequences = true, string empty = "preview.affects")
@@ -48,11 +69,16 @@ namespace InkboundAccess.Combat
                 if (detailed && (Shield > 0 || ShieldGain > 0 || ShieldChanged))
                     parts.Add(Message.Localized(Loc.Table, "preview.shield_after", new { amount = Shield }));
             }
-            if (detailed || (!Kills && !Despawns))
+            bool showStatuses = detailed || (!Kills && !Despawns);
+            if (showStatuses)
                 foreach (var effect in Effects.Values)
                 {
                     parts.Add(effect.Describe());
                 }
+            // Filter before adding stat deltas together. An independent bonus to
+            // the same stat must survive even if a visible effect also grants it.
+            parts.AddRange(CombatOutcome.Preview(Changes.Where(c => !showStatuses || c.StatusId == null
+                || !Effects.ContainsKey(StatusKey(c.StatusId, c.StatusRemoved, c.Chance)))));
             if (parts.Count == 0) return Loc.T(empty);
             return (parts.Count < 2 ? Message.Join("", parts.ToArray()) : Message.Localized(Loc.Table,
                 parts.Count == 2 ? "log.list_pair" : "log.list_last", new

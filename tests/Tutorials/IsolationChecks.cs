@@ -57,30 +57,9 @@ public static class IsolationChecks
             checks += CheckDialogs(assembly, repository);
             checks += CheckWelcome(assembly, repository);
             checks += CheckResultsState(assembly);
-            checks += CheckSharedLives(assembly);
             Console.WriteLine("PASS: " + checks + " isolated-save, native target, tutorial dialog and pending explanation checks");
         }
         finally { field.SetValue(null, original); }
-    }
-
-    private static int CheckSharedLives(Assembly assembly)
-    {
-        var type = assembly.GetType("InkboundAccess.Buffers.GameBufferSources", true);
-        var read = type.GetMethod("SharedLives", BindingFlags.Static | BindingFlags.NonPublic);
-        var units = new ShinyShoe.Ares.UnitCombatDB();
-        var resolver = Message.LocalizationResolver;
-        Message.LocalizationResolver = (table, key) => key == "buffers.shared_lives" ? "Shared lives remaining: {count}" : key;
-        try
-        {
-            foreach (int count in new[] { 4, 2, 0 })
-            {
-                units.SetLifePoints(count);
-                if ((string)read.Invoke(null, new object[] { units }) != "Shared lives remaining: " + count)
-                    throw new Exception("Run details retained a stale life count or omitted zero");
-            }
-            return 3;
-        }
-        finally { Message.LocalizationResolver = resolver; }
     }
 
     private static int CheckResultsState(Assembly assembly)
@@ -354,18 +333,15 @@ public static class IsolationChecks
         queue.Invoke(null, new object[] { "reviewbuffers" });
         expect("An acknowledged tutorial returned or displaced another", new[] { "crit" });
 
-        var migration = new ConfigFile(Path.ChangeExtension(path, ".migration.cfg"), true);
-        migration.Bind("Tutorial progress", "Pending2.old", "creepingblight|groundeffects|attackareas|shields|attackareas|fish|panels|tabs|tables");
-        set.Invoke(null, new object[] { migration, "old" });
-        expect("Old pending tutorials did not migrate", new[] { "areaattacks", "hazardaudio", "fish" });
-        migration.Bind("Tutorial progress", "Explanations2.read", "attackareas|groundeffects|screen.stats");
-        migration.Bind("Tutorial progress", "Pending2.read", "attackareas|crit");
+        var savedTopics = new ConfigFile(Path.ChangeExtension(path, ".topics.cfg"), true);
+        savedTopics.Bind("Tutorial progress", "Pending2.current", "fish|removed-topic|fish|crit");
+        savedTopics.Bind("Tutorial progress", "Explanations2.current", "crit|removed-topic");
         for (int i = 0; i < 2; i++)
         {
-            set.Invoke(null, new object[] { migration, "read" });
-            expect("A tutorial read in the old format returned", new[] { "crit" });
-            foreach (string id in new[] { "areaattacks", "hazardaudio", "groundhazards", "stats", "attackareas", "screen.stats" })
-                if (!(bool)seen.Invoke(null, new object[] { id })) throw new Exception("Old acknowledgement was lost: " + id);
+            set.Invoke(null, new object[] { savedTopics, "current" });
+            expect("Current topics did not retain order, deduplicate and exclude seen/unknown IDs", new[] { "fish" });
+            if (!(bool)seen.Invoke(null, new object[] { "crit" }) || (bool)seen.Invoke(null, new object[] { "removed-topic" }))
+                throw new Exception("Current acknowledgements must retain known IDs only");
         }
         return checks;
     }

@@ -2,9 +2,10 @@
 
 - Work on the `beta` branch. When the user requests wrapup, review and commit the completed work on `beta`. Merge into `main` only when the user explicitly requests it.
 - Read [README.md](README.md) for the repository overview and [docs/architecture.md](docs/architecture.md) for source layout.
-- Keep topic documentation in `docs/`, with one Markdown file per topic. Keep `README.md` as an overview and `AGENTS.md` as instructions only.
-- Update [docs/devlog.md](docs/devlog.md) when making development changes. Record actual work and verification; do not invent past history.
-- Maintain a concise, player-facing [changelog](docs/changelog.md), using past tense for the change verb (Added, Changed, Fixed, etc.) while describing current behavior in present tense. Order categories `Added`, `Changed`, then `Fixed`; omit empty categories and include removals under `Changed`. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable.
+- Keep topic documentation in `docs/`, with one Markdown file per topic. Combine a topic's implementation, testing and audit documentation in that file rather than maintaining separate guides. Keep `README.md` as an overview and `AGENTS.md` as instructions only. Keep the player-facing changelog at root `changelog.md`.
+- Update the local, ignored `docs/devlog.md` when making development changes. Never commit or publish it. Group all changes for a date under one `## YYYY-MM-DD` header, with `###` topic headings. Keep dates newest first. Record actual work and verification; do not invent past history.
+- Keep developer tools in `tools/`, downloaded libraries and vendored sources in `third_party/`, and scripts in `script/`. Root `deploy.ps1` is the only script exception. Store documentation CSV evidence in `docs/data/`. Write text as UTF-8 and check changed documentation for garbled characters.
+- Maintain a concise, player-facing [changelog](changelog.md), using past tense for the change verb (Added, Changed, Fixed, etc.) while describing current behavior in present tense. Order categories `Added`, `Changed`, then `Fixed`; omit empty categories and include removals under `Changed`. When the user asks to wrap up, add the completed player-visible changes to `Unreleased`; merge similar entries and replace older entries that conflict with the final behavior. Only edit `Unreleased` during development; released sections are immutable.
 - Describe player-visible behavior in the changelog; omit referenced project names and implementation provenance.
 - Increment the SemVer version only when the user requests merging and pushing to `main`, including `fullsend`. At that point, assign the appropriate version and date to the accumulated Unreleased changes, retain an empty `Unreleased` section, and keep the plugin and project versions in sync. Wrapup and other development work keep entries in `Unreleased` without changing versions.
 - Document every added or rebound player control in its relevant topic under `docs/` in the same change.
@@ -49,29 +50,36 @@
 - Protect the user's desktop and screen reader: do not steal focus or send synthetic input to the real desktop
   during background testing. If the user is playing, wait for them to hand control over before launching,
   stopping or driving the game.
-- Build and install directly with `.\scripts\deploy.ps1`; it checks that the game is closed and BepInEx is present.
-  It honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
-- Run `dotnet build` from the repo root when using the build command directly. It builds and copies the DLL, PDB and `prism.dll` to
-  `<game>\BepInEx\plugins\InkboundAccess\`. Close the game first, or the copy fails on the locked DLL.
+- Keep a running game open when the change can be hotloaded. Debug hosts automatically start the
+  loopback HTTP server at `http://127.0.0.1:8771` on every normal Steam launch. Check `/health`, install
+  with `.\deploy.ps1 -ModuleOnly`, POST `/reload` at a safe point, and verify GET `/module`.
+  No enable script or special debug launch is needed. See [the hotload workflow](docs/debugging.md).
+  Host/native changes still need a restart; leave an existing player session open until handed over.
+- For host, native library or other changes that require a restart, use `.\deploy.ps1` with the game closed.
+  It checks for BepInEx and honors `GamePath.user.props` by default, or accepts `-GameDir`, `-Configuration` and `-NoRestore`.
+  A plain `dotnet build` from the repo root also performs a full deployment to `<game>\BepInEx\plugins\InkboundAccess\`
+  and requires the game to be closed.
 - Every build must install directly into the game. Do not override `PluginDir` to stage locally. If deployment
   is blocked, report the blocker; a staged build does not fulfill the build/install request.
 - Override the game directory in `GamePath.user.props` when needed; it defaults to `C:\Program Files (x86)\Steam\steamapps\common\Inkbound`.
 - Launch Inkbound through Steam, including development sessions; do not launch `Inkbound.exe` directly.
-- For arbitrary live game-state queries use `scripts\dev-game.ps1 -Command eval -Code 'return ...;'`.
-  Enable the server while closed with `-Enable`, then launch from Steam. See `docs/dev-server.md`.
-- Prefer live queries through `scripts\dev-game.ps1`; `-Start -Background` requests a Steam debug launch.
-  The existing `scripts\debug-game.ps1` also provides `state`, `tree`, `key`, `text`, `speech`, `logs` and `probe`.
-  Bring the window to the foreground only when screenshots or physical
-  keyboard/mouse testing require it, using Computer Use. The bridge is opt-in and runs commands on Unity's thread.
-  Debug launches automatically hide the game's own window. Keep it hidden for background work; do not minimize it.
-  Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden` afterward.
-  Check `state.windowVisibility` and `state.windowFocused` when verifying background behavior.
-- Wait for actual state changes rather than fixed sleeps: e.g. `-Command key -Key Enter -WaitForRoot settings`,
-  or `-Command wait -WaitForFocus mainmenu:play`. Use `-Since` with `speech`/`logs` to collect new output.
+- For arbitrary live queries POST plain C# to `http://127.0.0.1:8771/eval`; POST a boolean expression
+  to `/wait` for actual state changes. The in-process Roslyn session retains variables between calls
+  and resets on module reload. Use GET `/state`, `/tree`, `/speech?since=N` and `/logs?since=N` to inspect.
+- Prefer direct HTTP for live testing. POST `/input` with JSON `key` and optional modifiers to drive
+  mod input without desktop input. POST `/window` with `visibility` set to `hidden` or `visible`.
+  Bring the game forward only for screenshots or physical keyboard/mouse checks using Computer Use.
+  Check `state.windowVisibility` and `state.windowFocused` for background behavior. Hide, never minimize.
+  Normal launches stay visible and audible. `script/debug-game.ps1 -Start` is optional for a new hidden
+  Steam test session; remove its `devserver.hidden` marker afterward. `script/invoke-http.ps1` remains an
+  optional adapter for repository tools and saved probes; it does not enable or launch the server.
+- `INKBOUND_NO_DEV=1` disables the Debug server; `INKBOUND_DEV_PORT` overrides 8771. Release hosts do
+  not start the server. Never restart an existing player session merely to attach the dev interface.
 - Check results in `<game>\BepInEx\LogOutput.log` (mod/BepInEx) and
   `%USERPROFILE%\AppData\LocalLow\Shiny Shoe\Inkbound\Player.log` (Unity, exceptions).
   A `<game>\preloader_*.log` file means BepInEx crashed before loading plugins.
-- Stop the game with `Stop-Process -Name Inkbound` when done.
+- Stop Inkbound with `Stop-Process -Name Inkbound` when you finish a development session you launched for testing.
+  Leave the user's existing session running unless they authorize stopping it.
 
 ## Writing mod code
 
@@ -134,8 +142,8 @@
 - `UnityEngine.InputSystem.InputBinding` clashes with ours; files that import both alias
   `using InputBinding = InkboundAccess.Input.InputBinding;`.
 - Don't edit files in `decompiled/`; they're overwritten on regeneration.
-- Rebuild native audio changes with `scripts\build-miniaudio.ps1`, then deploy. Vendored miniaudio 0.11.25
-  and stb_vorbis live in `native/miniaudio/vendor/`; the included x64 DLL uses a static CRT.
+- Rebuild the pinned Loadstar audio library and companion with `script\build-loadstar.ps1`.
+  Keep the pair in `third_party/loadstar/` together and fully deploy after changing either DLL.
 
 ## Repository skills
 

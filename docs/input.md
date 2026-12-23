@@ -1,5 +1,14 @@
 # Keyboard input and remapping
 
+Inside a tab control, Ctrl+1 through Ctrl+9 select the first nine tabs and Ctrl+0
+selects the tenth. Use the number row. Hidden and disabled tabs keep their positions
+and cannot be selected. Direct selection follows Ctrl+Tab focus behavior. From the
+strip it stays on the strip, and from a page it enters the destination's remembered
+control. Ctrl+Tab and Ctrl+Shift+Tab continue to cycle through available tabs.
+
+Press either Ctrl key anywhere in the game to stop current speech. Holding Ctrl
+leaves new announcements audible. This shortcut is fixed and works alongside Ctrl combinations.
+
 Global review shortcuts: Alt+1 selects Player, Alt+2 Scanner, Alt+3 Navigation cursor,
 and Alt+4–9 the first six other active buffers. Alt+0 selects Run details, Alt+Minus Chat,
 and Alt+Equals Events. Missing sources announce which buffer is inactive. These fixed
@@ -24,12 +33,47 @@ passage) at the character and Z and Shift+Z the zone at the cursor, or "No zone"
 preview, including predicted remaining HP and shields. Ctrl+Space retains End turn/Resume turn. Rebinding Space's action changes both readout uses;
 menus retain their own Space activation. See [Movement](movement.md).
 
-Single-line edit boxes reject newline input, including line breaks in pasted text, while preserving
-normal typing, selection, clipboard and cursor commands. Up/Down stay editing commands while
-the field is active; use Tab/Shift+Tab to leave it. A newline-only insertion preserves the selection.
-Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors all
-read their character limits from their corresponding native input field; zero means unlimited.
-The same limit applies to typing and paste, including selection replacement.
+## Dialog shortcuts
+
+Alt shortcuts apply throughout the active dialog, including while reading text or editing
+a field. Buttons activate once per press. Static text, titles and timers have no shortcuts.
+Enter and Escape keep their dialog-specific behavior. Ctrl+H lists available shortcuts.
+
+- Resume run uses Alt+R for Resume and Alt+A for Abandon.
+- Character creation uses Alt+N for the name field and Alt+P for Play.
+- Generic game prompts use Alt+A for Accept or Abandon, Alt+X for Cancel,
+  Alt+Y for Yes, Alt+N for No and Alt+S for Submit. The native option ID determines
+  the key on each opening. Unmapped actions remain accessible by normal navigation.
+
+## Text fields
+
+Shift+F2 reads the current focus path from the root to the focused control, using the usual
+focus announcements. Shift+F3 sends the focused control's label, value and description to
+Party chat. Shift+F4 sends the current review buffer entry to Party chat. These fixed global
+shortcuts also work inside menus and text fields; sharing leaves focus and the chat draft intact.
+
+| Control | Action |
+| --- | --- |
+| Left / Right, Ctrl+Left / Right | Move by character or word, including across tabs and line breaks |
+| Up / Down, Ctrl+Up / Down | Move by line or, in multiline fields, by paragraph |
+| Home / End, Ctrl+Home / End | Move to either end of the line or of the full text |
+| Shift with navigation, Ctrl+A | Extend a selection or select all |
+| Ctrl+C or Ctrl+Insert | Copy the selection, including in read-only text |
+| Ctrl+X or Shift+Delete | Cut the selection in an editable field |
+| Ctrl+V or Shift+Insert | Paste at the caret or replace the selection in an editable field |
+| Backspace / Delete, Ctrl+Backspace / Delete | Delete a character, a word or the current selection |
+| Ctrl+Z, Ctrl+Y | Undo or redo an edit |
+| Tab / Shift+Tab | Move to the next or previous control |
+
+The read-only Help reader groups complete sentences using the [review section length](mod-settings.md).
+Selections and copied text preserve the article's authored line breaks. Editable fields use
+authored lines. Single-line fields remove line breaks from pasted text. Pasting only line
+breaks preserves the selection. Up/Down stay editing commands while the field is active.
+Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors
+read their character limits from their corresponding native input field. Zero means unlimited.
+The limit applies to typing and paste, including when replacing a selection.
+
+## Gameplay and menus
 
 During the prologue's first fight, End turn is blocked on the first turn until a binding is
 used. Selecting or aiming one doesn't count. Nothing else is blocked. See [Tutorials](tutorials.md).
@@ -37,14 +81,12 @@ used. Selecting or aiming one doesn't count. Nothing else is blocked. See [Tutor
 Objectives are added to Events and spoken according to the Progression/Self output settings.
 Each starts with "Tutorial objective". O (`ReadTrackedQuests`) repeats the current one.
 
-F11 opens Help, Ctrl+H lists and runs the input bindings available now, and Shift+F1 reads the focused
-control's. All three are fixed. See [Help and input bindings](help.md).
+Ctrl+M opens the [accessibility menu](mod-settings.md) with Settings, Help, Audio glossary,
+Key bindings and Discord. Key bindings and Ctrl+H both list commands available on the original screen. Shift+F1 reads
+the focused control’s bindings. All three shortcuts are fixed. See [Help and input bindings](help.md).
 
-F12 globally opens [Mod Settings](mod-settings.md). It contains one settings tree, then
-Audio glossary, Help and Reset settings buttons reached with Tab/Shift+Tab. Escape clears
-an active search before cancelling the current dropdown or closing the panel. Closing restores
-the previous focus. Holding F12 does not
-reopen or duplicate the panel. The Controls branch supports immediate rebinding, unbinding and
+In Settings, Tab and Shift+Tab move between the tree and Reset settings. Escape clears an active
+search before cancelling the current dropdown or closing the panel. The Controls branch supports immediate rebinding, unbinding and
 restoring defaults for both binding slots of gameplay actions. Press the new chord during capture;
 Escape cancels. The last row in Controls resets both slots of all known actions after confirmation.
 
@@ -83,20 +125,20 @@ supported when an action requires them.
 
 F3 opens [Emotes](emotes.md) (`OpenEmotes`); the configured chord or Escape closes its direct
 list. Up/Down browses and Enter/Space plays an equipped emote. Manage equipped emotes opens
-[Cosmetics](cosmetics.md) at the Emotes category. Object sonar is configured through F12.
+[Cosmetics](cosmetics.md) at the Emotes category. Object sonar is configured through Ctrl+M > Settings.
 Game View's Tab order is gameplay, Equipment, Party, then the [Menu list](hud-menu.md), which
 includes Chat, Events and an always-present End turn button/status as its last row.
 
 F4 opens the [cosmetic store](store.md) (`OpenStore`); its configured chord or Escape closes it.
 The panel has a catalogue tree and type/aspect/ownership filters. Focus previews visually;
-Enter on an available item opens purchase confirmation. Object sonar is configured through F12.
+Enter on an available item opens purchase confirmation. Object sonar is configured through Ctrl+M > Settings.
 
 F2 opens [Player Stats](player-stats.md) from gameplay or equipment focus
 (`OpenPlayerStats`). The configured chord or Escape closes it. Up/Down browse its
 stat tree and Right/Left expand or collapse categories.
 
 Focused bindings, ascensions, augments, vestiges, consumables and trinkets use
-[custom item buffers](item-buffers.md) through the existing Alt review controls.
+[custom item buffers](buffers.md) through the existing Alt review controls.
 They replace Interface for that item. F2 does not read artwork.
 
 F1 opens the [Logbook](logbook.md) from gameplay or equipment focus (`OpenLogbook`). F1/Escape closes
@@ -144,7 +186,7 @@ Either slot can be `false` to unbind it; omitting a slot keeps its default. Lega
 remain the primary binding. Mod Settings calls the slots Primary binding and Secondary binding
 and includes both current chords in each action's label. Symbol keys use localized words such as
 Backslash and Left bracket in shortcut readouts; numpad keys retain their Numpad prefix.
-F12 edits apply immediately, including shortcuts copied to other UI scopes;
+Mod Settings edits apply immediately, including shortcuts copied to other UI scopes;
 manual file edits still require reload/restart. Reset controls removes only known action overrides,
 preserving unknown actions and unrelated JSON properties.
 
@@ -175,16 +217,18 @@ it remains available. Turn starts and enemy phases are Events entries; forecasts
 See [turns](turns.md) for state, synchronization and announcement behavior.
 
 See [scanner.md](scanner.md), [movement.md](movement.md), [wall-tones.md](wall-tones.md) and
-[hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+F2 toggles hazard
-audio (`HazardAudioToggle`); Ctrl+F1 toggles wall tones (`WallTonesToggle`).
+[hazard-audio.md](hazard-audio.md) for action IDs and default controls. Ctrl+Shift+B toggles hazard
+audio (`HazardAudioToggle`); Ctrl+Shift+X toggles wall tones (`WallTonesToggle`).
 The former Ctrl+F3 (`SonarToggle`) and Ctrl+F4 (`SonarSelectedOnlyToggle`) actions are retired.
-Configure sonar profiles and independent focus, loop and tracking preferences through F12.
-Tracking follows scanner focus automatically when enabled for that category; no separate key is needed.
+Configure sonar profiles and independent focus, loop and tracking preferences through Ctrl+M > Settings.
+Semicolon plays the tracking sound once at the selected object and Shift+semicolon toggles tracking. Automatic tracking is off by default.
+Ctrl+Shift+. toggles enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M all items and services reviewed with M, Ctrl+Shift+N characters, Ctrl+Shift+V exits and Ctrl+Shift+C quest interactions in the active profile.
 See [sonar.md](sonar.md) for selection pings, tracking and configuration.
 
 The [Equipment HUD](equipment-hud.md) is reachable with Tab from gameplay. It owns the existing
-1â€“5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
-(`UseConsumable1` / `UseConsumable2`). Tree rows activate on Enter/Space; consumable slots use
+1–5 binding actions (`AimAbility1` through `AimAbility5`) and adds 6/7 for consumable slots
+(`UseConsumable1` / `UseConsumable2`). Shift+1 through Shift+7 read the corresponding slot
+without changing focus or selection. Tree rows activate on Enter/Space; consumable slots use
 Shift+Up/Down to exchange adjacent occupied slots. Delete drops the focused consumable or vestige
 when the game allows it.
 

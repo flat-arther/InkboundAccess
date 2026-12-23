@@ -1,5 +1,8 @@
 # Feedback
 
+Alt+F focuses the feedback field. Alt+R focuses Include replay without changing it.
+Alt+S submits when available. Alt+X cancels.
+
 F8 opens the native feedback form while online, and closes it while it owns focus.
 The game can also open it from the desync reporting flow. Opening preserves the
 native screenshot capture before the accessible dialog mounts. Delayed native
@@ -12,6 +15,7 @@ includes a screenshot and diagnostic data. The game also attaches available play
 state, save and log data; the checkbox controls the additional replay upload.
 
 - Tab/Shift+Tab move between controls. Up/Down navigate lines inside the editor.
+- The editor supports the shared [text editing shortcuts](input.md#text-fields).
 - Enter in the editor inserts a newline; it never submits. Held Enter does not repeat.
 - Enter/Space on the checkbox toggle it through the native handler.
 - Enter/Space on Submit submit through the native button after synchronizing text.
@@ -33,8 +37,8 @@ Clear and editor events schedule updates; shutdown releases the UI. No pooled ca
 announce successful delivery merely because the native form closes: sending is
 asynchronous and the native service owns the result.
 
-`scripts/test-pause.ps1` audits declared Harmony targets/injections, localization and
-the installed DLL. `scripts/test-feedback.ps1` exercises installed editing, Enter
+`script/test-pause.ps1` audits declared Harmony targets/injections, localization and
+the installed DLL. `script/test-feedback.ps1` exercises installed editing, Enter
 repeat/release handling, character limits, whitespace rejection and focus/lifecycle
 behavior without Unity, speech, desktop input or feedback submission. Live screenshot
 timing, F8/native transitions, replay toggling, desync cancellation, delivery and

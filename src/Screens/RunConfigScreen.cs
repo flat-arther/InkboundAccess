@@ -20,10 +20,10 @@ namespace InkboundAccess.Screens
         private static RunDetailsScreenVisual _visual;
         private static Panel _root;
         private static readonly Dropdown[] Choices = new Dropdown[2];
-        private static ListWidget _details;
+        private static Tree _details;
         private static Data.DifficultyTierData _rank, _maxRank;
         private static Data.ChallengeRunData _challenge;
-        private static bool _dirty, _closing;
+        private static bool _dirty, _closing, _overt;
         private static bool _pending, _requestHandled, _refreshCompleted;
         private static int _requestGeneration, _requestedTier;
         private static string _requestedChallenge;
@@ -41,6 +41,7 @@ namespace InkboundAccess.Screens
         private static bool CanSelect => Ready && Leader && !_pending && !WorldModel.Application.Party.RankedModeOverrideProcessing
             && WorldGenerationHelper.IsCurrentWorldHub(WorldModel.Application.WorldClient.GetWorldStateRo().GetWorldGenerationDBRo());
         private static bool ChallengesAvailable => _visual != null && _visual.rankChoiceOptions.Count > 2;
+        private static bool AuthoredChallengeSelected => _challenge != null && Entry(_challenge.Guid) != null;
         private static string RankId(Data.DifficultyTierData rank, Data.ChallengeRunData challenge) => rank.Guid + ":" + (challenge?.Guid ?? "");
         private static AuthoredChallengeEntryUI Entry(string id) => _visual?.authoredChallengeUI.prefabPoolingHelper?.GetInstances()
             .FirstOrDefault(entry => entry != null && entry.gameObject.activeSelf && entry.challengeRunDataGuid == id);
@@ -50,13 +51,16 @@ namespace InkboundAccess.Screens
             return WorldModel.Application.AssetLibrary.TryGetData<Data.ChallengeRunData>(id, out var data) ? data : null;
         }
 
-        private static string Effects(IEnumerable<Data.HelperData> helpers)
+        private static string Effects(IEnumerable<Data.HelperData> helpers, bool heading = false, bool names = false)
         {
             if (!WorldModel.Available) return "";
             var app = WorldModel.Application;
             var context = new GenericLocalizationContext(app.GetNetworkRo().LocalEntityHandleInWorld,
                 DamagePreviewType.StageMutator, app.WorldClient.GetWorldStateRo(), app.AssetLibrary);
-            return Message.Join("\n", helpers.Select(helper => Message.Raw(GameText.Format(helper.DescriptionKey, context))).ToArray()).Resolve();
+            string text = Message.Join("\n", helpers.Select(helper => Message.Join("\n",
+                Message.Raw(names ? GameText.Key(helper.NameKey) : ""),
+                Message.Raw(GameText.Format(helper.DescriptionKey, context)))).ToArray()).Resolve();
+            return heading && !string.IsNullOrEmpty(text) ? Loc.T("run_config.modifiers", new { text }) : text;
         }
 
         private static string ChallengeDescription(string id)
@@ -66,8 +70,28 @@ namespace InkboundAccess.Screens
             if (data == null || entry == null) return "";
             return Message.Join("\n",
                 Message.Raw(Loc.T("run_config.required_rank", new { rank = data.TierDefinition })),
-                Message.Raw(Effects(data.HelperDatas)), Message.Raw(GameText.Of(entry.currencyLocEvent)),
+                Message.Raw(Effects(data.HelperDatas, heading: true, names: true)),
                 Message.Raw(entry.rewardCheckmark.gameObject.activeSelf ? Loc.T("run_config.claimed") : "")).Resolve();
+        }
+
+        private static string ChallengeReward(Data.ChallengeRunData data) => data?.OptionalSeasonRewardData != null
+            ? Loc.T("run_config.completion_reward", new {
+                amount = data.OptionalSeasonRewardData.CurrencyAmount,
+                currency = GameText.UI("UI_Currency_VaultDust") }) : "";
+
+        private static string ChoiceDescription(int index)
+        {
+            var reward = index == 1 ? _visual?.authoredChallengeUI.prefabPoolingHelper?.GetInstances()
+                .Where(entry => entry != null && entry.gameObject.activeSelf)
+                .Select(entry => Challenge(entry.challengeRunDataGuid)?.OptionalSeasonRewardData)
+                .FirstOrDefault(data => data != null) : null;
+            return Message.Join("\n",
+                Message.Raw(!Leader ? Loc.T("run_config.leader_only") : ""),
+                Message.Raw(index == 0 ? Message.Join("\n",
+                    Message.Raw(GameText.UI("UI_RunDetailsScreen_MaxRank")),
+                    Message.Raw(GameText.Key(_maxRank?.NameKey))).Resolve() : ""),
+                Message.Raw(reward != null ? Loc.T("run_config.challenge_rewards", new {
+                    amount = reward.CurrencyAmount, currency = GameText.UI("UI_Currency_VaultDust") }) : "")).Resolve();
         }
 
         private static bool EligibleChallenge(string id)
@@ -102,6 +126,7 @@ namespace InkboundAccess.Screens
 
         private static void BeginLoading(int tier, string challenge)
         {
+            _overt = true;
             _pending = true;
             _requestHandled = _refreshCompleted = false;
             _requestGeneration++;
@@ -109,9 +134,12 @@ namespace InkboundAccess.Screens
             _requestedChallenge = challenge ?? "";
             UIManager.Instance.Batch(() =>
             {
-
-                _details.ReplaceChildren(new[] { new StaticText(_details.Id + ":loading")
-                { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) } });
+                foreach (var row in _details.Children) row.Hidden = new Dynamic<bool>(() => _pending);
+                var loading = _details.Children.FirstOrDefault(row => row.Id == _details.Id + ":loading")
+                    ?? _details.Add(new TreeItem(_details.Id + ":loading")
+                    { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) });
+                loading.Hidden = new Dynamic<bool>(() => !_pending);
+                if (loading.IndexInParent != 0) _details.ReorderChild(loading, 0);
             });
         }
 
@@ -137,11 +165,22 @@ namespace InkboundAccess.Screens
         {
             if (UIManager.Instance == null || _root != null) return;
             _visual = visual;
+            // Reload can reattach an existing visual without replaying SetRankedRun.
+            // Seed the adapter from the same authoritative party state as the native screen.
+            var app = WorldModel.Application;
+            var party = app.GetPartyRo();
+            int difficulty = DifficultyHelper.CalculateTeamRunDifficultyLevel(party.PartyId,
+                party.GetNumPartyMembers(), party.RankedModeDifficultyLevelOverride, app.WorldClient.GetWorldStateRo());
+            _rank = DifficultyHelper.GetDifficultyTierData(app.AssetLibrary.GetOrLoadGlobalGameData(), difficulty, out _);
+            _challenge = DifficultyHelper.GetChallengeRunData(party.OptionalChallengeRunDataGuid, app.AssetLibrary);
+            _maxRank = visual.rankChoiceOptions.LastOrDefault().difficultyTierData;
             _root = new Panel("run-config")
             {
                 Label = new Dynamic<string>(() => GameText.UI("UI_RunDetailsScreen_HeaderLabel")), Layer = 70, TrapInput = true,
                 Hidden = new Dynamic<bool>(() => !Ready),
             };
+            _details = _root.Add(new Tree("run-config:details")
+            { Label = new Dynamic<string>(() => Loc.T("run_config.current_configuration")) });
             for (int i = 0; i < 2; i++)
             {
                 int index = i;
@@ -151,8 +190,9 @@ namespace InkboundAccess.Screens
                     Value = new Dynamic<string>(() => GameText.Key(index == 0 ? (_challenge == null ? _rank?.NameKey :
                         _visual.rankChoiceOptions.Any(o => o.optionalChallengeRunData?.Guid == _challenge.Guid) ? _challenge.NameKey : null)
                         : _challenge?.NameKey)),
-                    Hidden = new Dynamic<bool>(() => !Leader || (index == 1 && !ChallengesAvailable)),
+                    Hidden = new Dynamic<bool>(() => index == 1 && !ChallengesAvailable),
                     Enabled = new Dynamic<bool>(() => CanSelect),
+                    Description = new Dynamic<string>(() => ChoiceDescription(index)),
                     // The list stays open until the party request resolves, so focus returns
                     // once to the enabled dropdown with the applied value.
                     CloseOnSelect = false,
@@ -163,8 +203,6 @@ namespace InkboundAccess.Screens
                     },
                 });
             }
-            _details = _root.Add(new ListWidget("run-config:details")
-            { Label = new Dynamic<string>(() => Loc.T("run_config.details")) });
             _root.Bind(new InkboundAccess.Input.InputBinding
             {
                 Id = "Cancel", Key = UnityEngine.InputSystem.Key.Escape,
@@ -172,10 +210,8 @@ namespace InkboundAccess.Screens
                 Action = e => { e.Prevent(); Close(); },
             });
             SyncData();
-            Widget target = Choices[visual.authoredChallengeUI.gameObject.activeSelf && ChallengesAvailable ? 1 : 0];
-            if (target.IsLocallyHidden()) target = _details;
             ScreenLifecycle.Track(visual, _root);
-            UIManager.Instance.Add(_root, focusTarget: target);
+            UIManager.Instance.Add(_root, focusTarget: _details);
         }
 
         private static void SyncData()
@@ -191,7 +227,7 @@ namespace InkboundAccess.Screens
                 return new DropdownOption
                 {
                     Id = id, Value = id, Label = new Dynamic<string>(() => GameText.Key(challenge?.NameKey ?? rank.NameKey)),
-                    Description = new Dynamic<string>(() => Effects(challenge?.HelperDatas ?? rank.HelperDatas)),
+                    Description = new Dynamic<string>(() => Effects(challenge?.HelperDatas ?? rank.HelperDatas, heading: true, names: true)),
                     Enabled = new Dynamic<bool>(() => CanSelect && _visual.rankChoiceOptions.Any(o => RankId(o.difficultyTierData, o.optionalChallengeRunData) == id)),
                 };
             }));
@@ -214,38 +250,50 @@ namespace InkboundAccess.Screens
             SyncSelection();
             if (!_pending)
             {
-                var list = _details;
                 var rows = new List<(string Id, Dynamic<string> Text)>
                 {
-                    ("current", new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.UI("UI_RunDetailsScreen_SelectedRank")),
-                        Message.Raw(GameText.Of(_visual.currentDiveLocEvent)),
-                        Message.Raw(_challenge != null && Entry(_challenge.Guid) != null ? GameText.Key(_challenge.NameKey) : null)).Resolve())),
-                    ("max", new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.UI("UI_RunDetailsScreen_MaxRank")),
-                        Message.Raw(GameText.Of(_visual.maxRankLocEvent))).Resolve())),
+                    ("current", new Dynamic<string>(() => Message.Join("\n",
+                        Message.Raw(AuthoredChallengeSelected ? Loc.T("run_config.selected_challenge") : GameText.UI("UI_RunDetailsScreen_SelectedRank")),
+                        Message.Raw(GameText.Key(_challenge?.NameKey ?? _rank?.NameKey)),
+                        Message.Raw(AuthoredChallengeSelected ? Loc.T("run_config.required_rank", new { rank = _challenge.TierDefinition }) : ""),
+                        Message.Raw(AuthoredChallengeSelected ? ChallengeReward(_challenge) : ""),
+                        Message.Raw(AuthoredChallengeSelected && Entry(_challenge.Guid)?.rewardCheckmark.gameObject.activeSelf == true
+                            ? Loc.T("run_config.claimed") : "")).Resolve())),
                 };
-                if (_challenge != null && Entry(_challenge.Guid) != null)
-                    rows.Add(("challenge-info", new Dynamic<string>(() => Message.Join("\n",
-                        Message.Raw(Loc.T("run_config.required_rank", new { rank = _challenge.TierDefinition })),
-                        Message.Raw(GameText.Of(Entry(_challenge.Guid)?.currencyLocEvent)),
-                        Message.Raw(Entry(_challenge.Guid)?.rewardCheckmark.gameObject.activeSelf == true
-                            ? Loc.T("run_config.claimed") : "")).Resolve())));
-                foreach (var helper in _challenge?.HelperDatas ?? _rank?.HelperDatas ?? Array.Empty<Data.HelperData>())
-                    rows.Add(("effect:" + helper.Guid, new Dynamic<string>(() => Effects(new[] { helper }))));
-                var wanted = rows.Select(row => list.Id + ":" + row.Id).ToArray();
-                bool changed = !list.Children.Select(row => row.Id).SequenceEqual(wanted);
-                var focus = changed ? UIManager.Instance.CaptureFocus(list) : null;
-                for (int i = 0; i < rows.Count; i++)
+                var effects = (_challenge?.HelperDatas ?? _rank?.HelperDatas ?? Array.Empty<Data.HelperData>()).ToArray();
+                if (effects.Length > 0)
+                    rows.Add(("modifiers", new Dynamic<string>(() => Loc.T("run_config.modifiers_heading"))));
+                SyncTreeRows(_details, rows);
+                var modifiers = _details.Children.OfType<TreeItem>().FirstOrDefault(row => row.Id == _details.Id + ":modifiers");
+                if (modifiers != null)
                 {
-                    var row = list.Children.FirstOrDefault(widget => widget.Id == wanted[i]);
-                    if (row == null) row = list.Add(new StaticText(wanted[i]));
-                    row.Label = rows[i].Text;
-                    if (row.IndexInParent != i) list.ReorderChild(row, i);
+                    modifiers.Description = new Dynamic<string>(() => Message.Join("\n",
+                        effects.Select(helper => Message.Raw(GameText.Key(helper.NameKey))).ToArray()).Resolve());
+                    SyncTreeRows(modifiers, effects.Select(helper => ("effect:" + helper.Guid,
+                        new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)),
+                            Message.Raw(Effects(new[] { helper }))).Resolve()))).ToArray());
                 }
-                foreach (var row in list.GetChildren())
-                    if (!wanted.Any(id => id == row.Id)) { list.Remove(row, destroy: true); }
-                if (focus != null) UIManager.Instance.RestoreFocus(list, focus, announce: false);
+                _overt = false;
             }
             _dirty = false;
+        }
+
+        private static void SyncTreeRows(Container parent, IReadOnlyList<(string Id, Dynamic<string> Text)> rows)
+        {
+            var wanted = rows.Select(row => parent.Id + ":" + row.Id).ToArray();
+            bool changed = !parent.Children.Select(row => row.Id).SequenceEqual(wanted);
+            var focus = changed ? UIManager.Instance.CaptureFocus(parent) : null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = parent.Children.FirstOrDefault(widget => widget.Id == wanted[i]);
+                if (row == null) row = parent.Add(new TreeItem(wanted[i]));
+                row.Label = rows[i].Text;
+                row.Hidden = new Dynamic<bool>(() => _pending);
+                if (row.IndexInParent != i) parent.ReorderChild(row, i);
+            }
+            foreach (var row in parent.GetChildren())
+                if (!wanted.Any(id => id == row.Id)) parent.Remove(row, destroy: true);
+            if (focus != null) UIManager.Instance.RestoreFocus(parent, focus, announce: _overt);
         }
 
         private static void SyncSelection()
@@ -277,7 +325,7 @@ namespace InkboundAccess.Screens
             _root = null; _visual = null; _details = null; _rank = _maxRank = null; _challenge = null;
             _rankOptions = _challengeOptions = null;
             _pending = _requestHandled = _refreshCompleted = false; _requestedChallenge = null; _requestGeneration++;
-            Array.Clear(Choices, 0, 2); _dirty = _closing = false;
+            Array.Clear(Choices, 0, 2); _dirty = _closing = _overt = false;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(RunDetailsScreenVisual), nameof(RunDetailsScreenVisual.SetRankedRun))]

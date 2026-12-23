@@ -31,16 +31,31 @@ animations, and observes the intro after native text has been populated. A prese
 flushes pending Events entries before and after its own entry to preserve ordering.
 No pooled notification data survives an enumerator step.
 
+Hotload recreates idle native banner/reward coroutine streams under the new module's patches.
+Otherwise those scene-long enumerators retain the previous module's observer while video hooks
+belong to the replacement module, silently losing both announcements and Events entries.
+Reload waits until dequeued notifications and native presentations finish, including banners
+waiting for screen blockers, so restarting the streams cannot discard a pending reward.
+Stopped streams remain stopped and native queues remain intact.
+
 ## Reward popups
 
+Alt+C presses Confirm on a reward popup that requires acknowledgement.
+
 Reward popups use `UnlockNotificationScreenVisual`. Timed rewards create one Events entry
-under **Progression** when their intro starts, using the native localized title and description
-separated by a newline. They follow the Events filters and automatic speech settings, create no
+under **Progression** when their intro starts, with the native unlock heading followed by the item
+name (for example, "Vestige unlocked: name"). Unlock banners use the same format.
+Vestige and cosmetic entries also snapshot the item's usual description into the Events row's
+description, including shared keyword/artwork text. This detail is available in the Events UI;
+automatic announcements and the Events review buffer retain the short heading/name text.
+They follow the Events filters and automatic speech settings, create no
 accessible dialog and do not move accessible focus. The game retains its timer and queue behavior.
 
 Rewards that require confirmation and have no automatic timeout remain accessible dialogs:
-native localized title and description, then a shared dialog button row with the native confirmation
-button. Native visibility and interaction blocking remain authoritative. The adapter follows each
+the native unlock heading as the dialog title, an item-name text row, then a shared dialog button
+row with the native confirmation button. The item row carries the normal vestige tooltip/review
+buffers or native cosmetic/bundle description and shared artwork description.
+Native visibility and interaction blocking remain authoritative. The adapter follows each
 queued confirmation reward, closes at the native outro, and cleans up on stopped coroutines,
 destruction and shutdown. The shared UI manager restores underlying focus. Confirmation rewards
 are not also added to Events.
@@ -50,17 +65,24 @@ are not also added to Events.
 | Up/Down | Navigate dialog content and actions |
 | Left/Right in the action row | Navigate available actions |
 | Enter | Activate the native confirmation button |
+| Ctrl+Enter on a vestige row | Use the native item ping action when available (`PingEquipment`) |
 | Escape | Cannot skip a reward requiring confirmation |
 
 These controls apply only to confirmation dialogs. Timed rewards have no mod dialog controls.
 Mandatory confirmation mirrors and submits the native button; it never forces the notification's
 skip flags. Shared widget defaults and input speech policy apply.
 
+The native reveal's field names describe its visual layout: `titleLocEvent` contains the item
+name and `descriptionLocEvent` contains the unlock heading. The adapter maps these to their
+accessible roles explicitly. It copies the reward's data references and owner identity before
+advancing the native enumerator, retaining no pooled notification info. Queued rewards update
+the existing item row and its description renderer in place.
+
 ## Verification
 
-`scripts/test-events.ps1` checks notification text, category, ordering and independent history IDs
-alongside existing combat aggregation. `scripts/test-notifications.ps1` validates declared native
+`script/test-events.ps1` checks notification text, category, ordering and independent history IDs
+alongside existing combat aggregation. `script/test-notifications.ps1` validates declared native
 Harmony targets, injected parameter types, localized keys and installed artifact identity.
 These offline checks do not establish runtime animation timing or focus behavior.
-While the game is running, `scripts/test-notifications.ps1 -SourceOnly` checks source patch
+While the game is running, `script/test-notifications.ps1 -SourceOnly` checks source patch
 targets, required native fields and localization without building or checking installation.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using InkboundAccess.Exploration;
 
@@ -10,8 +11,9 @@ namespace InkboundAccess.Localization
 {
     internal static class Loc
     {
-        private static readonly Dictionary<string, string> Strings = JsonSerializer.Deserialize<Dictionary<string, string>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ui.json")));
+        private static readonly Dictionary<string, string> Strings = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "locale"), "*.json")
+            .SelectMany(path => JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
         public static string T(string key, object args = null)
         {
             string text = Strings[key];
@@ -35,6 +37,28 @@ internal static class Program
     public static void Main()
     {
         CheckInteractableLifecycle();
+        foreach (var (east, north) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
+        {
+            var min = new ZoneBoundary.Point(10, 17);
+            var max = new ZoneBoundary.Point(14, 29);
+            var start = new ZoneBoundary.Point(12 - east * 2, 23 - north * 6);
+            var end = new ZoneBoundary.Point(12 + east * 2, 23 + north * 6);
+            var first = new PassageDestination.AudioEnds(min, max, east, north, false, false, false);
+            var second = new PassageDestination.AudioEnds(min, max, east, north, false, true, true);
+            Equal(start, first.Start.Value, "Source room hears centered bridge entrance");
+            Equal(false, first.End.HasValue, "Source room excludes far end");
+            Equal(end, second.End.Value, "Destination room hears its own entrance");
+            Equal(false, second.Start.HasValue, "Destination room excludes far end");
+            Equal(start, first.Beacon, "Room beacon matches source entrance");
+            Equal(end, second.Beacon, "Return beacon matches destination entrance");
+            foreach (bool back in new[] { false, true })
+            {
+                var crossing = new PassageDestination.AudioEnds(min, max, east, north, true, false, back);
+                Equal(start, crossing.Start.Value, "Crossing retains source end");
+                Equal(end, crossing.End.Value, "Crossing retains destination end");
+                Equal(back ? start : end, crossing.Beacon, "Single beacon follows the named room");
+            }
+        }
         Equal(1, PassageDestination.RoomNumber(0), "first run room is one-based");
         Equal(13, PassageDestination.RoomNumber(12), "native numbering survives stage changes and old room pruning");
         Equal(0, PassageDestination.RoomNumber(-1), "missing native room is not assigned a number");
@@ -141,6 +165,12 @@ internal static class Program
         Equal(false, selection.Selected.HasValue, "empty review clears identity");
 
         Equal("units", ScanTaxonomy.Categories[0].Key, "Units is the character category root");
+        var allyNodes = new List<string> { "units.allies" };
+        Equal(false, ScanTaxonomy.Includes(allyNodes, "units", true), "Player alone cannot make Units browsable");
+        Equal(false, ScanTaxonomy.Includes(allyNodes, null, true), "All excludes the local player");
+        Equal(true, ScanTaxonomy.Includes(allyNodes, "units.allies", true), "Direct Allies review includes the player");
+        Equal(true, ScanTaxonomy.Includes(allyNodes, "units", false), "A teammate makes Units browsable");
+        Equal(true, ScanTaxonomy.Includes(new List<string> { "units.enemies" }, "units", false), "An enemy makes Units browsable");
         var progressRead = new InkboundAccess.Screens.QuestProgress(3, 5, false, false, true);
         Equal(null, progressRead.StatusKey, "partial objective has no status, like the native HUD");
         Equal(3, progressRead.Current, "partial progress stays current");
@@ -171,6 +201,13 @@ internal static class Program
         Equal(7, ScanTaxonomy.CategoryCount(false), "exploration has Everything and six categories");
         Equal(8, ScanTaxonomy.CategoryCount(true), "aiming adds a category even without eligible units");
         int validCategory = ScanTaxonomy.ValidTargetsCategory;
+        ScanTaxonomy.ReviewCategory("units.characters", true, out int reviewCategory, out int reviewChild);
+        Equal(validCategory, reviewCategory, "character review switches to valid targets while aiming");
+        Equal(0, reviewChild, "valid target review clears the previous subcategory");
+        ScanTaxonomy.ReviewCategory("units.characters", false, out reviewCategory, out reviewChild);
+        Equal("units.characters", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "character review outside aiming");
+        ScanTaxonomy.ReviewCategory("units.enemies", true, out reviewCategory, out reviewChild);
+        Equal("units.enemies", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "enemy review remains available while aiming");
         Equal("validTargets", ScanTaxonomy.CategoryKey(validCategory), "aiming category is after quest interactions");
         for (int flags = 0; flags < 64; flags++)
         {

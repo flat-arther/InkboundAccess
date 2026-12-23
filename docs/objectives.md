@@ -41,12 +41,12 @@ itself rather than the tab strip. If the quest is no longer available, normal ta
 
 ## Sonar for quest destinations
 
-F12 > Audio cues > Object sonar includes **Quest objectives**, matching the existing quest and
+Ctrl+M > Settings > Audio cues > Object sonar includes **Quest objectives**, matching the existing quest and
 available-dialogue marker filter below. It uses the object's ordinary sound and category loop interval rather than a new
-quest cue. It loops by default in the Atheneum, all categories except Allies loop by default in a run, and no
+quest cue. It loops by default in the Atheneum, all categories except Allies and Characters loop by default in a run, and no
 categories loop by default inside combat. Generic Interaction available prompts are excluded.
 Each marked object sounds once per cycle; marker clearing restores its ordinary sonar category.
-Loops default to 40 m; loop range does not restrict scanner tracking or focus cues.
+Loops default to 25 m. Loop range does not restrict scanner tracking or focus cues.
 See [Object sonar](sonar.md) for overrides and migration of existing preferences.
 
 ## World markers
@@ -98,11 +98,11 @@ unlock-availability icon is outside this quest/dialogue adapter.
 
 `dotnet run --project tests/Scanner/ScannerChecks.csproj --no-restore` checks category navigation,
 localization, all 64 marker-priority combinations, progress capping, completion blockers, hidden
-objective/count handling and existing scanner/navigation helpers. `scripts/test-party.ps1` audits
+objective/count handling and existing scanner/navigation helpers. `script/test-party.ps1` audits
 party Harmony targets, quest localization and the installed DLL. Runtime focus, quest transitions,
 redirected marker navigation and O speech require in-game verification; see the devlog for actual work.
 
-`scripts/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
+`script/probes/VerifyQuestMarkerEvents.cs` checks initial marker parity against native refreshes,
 copied pooled-event lifetime, clears, redirected destinations, despawn removal, foreign-player
 isolation and world-context invalidation in a loaded world. Synthetic events are not queued and
 the original marker projection is restored. See [performance](performance.md) for measurements.

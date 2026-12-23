@@ -6,8 +6,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../../src/Combat/CombatOutcome.cs" Link="CombatOutcome.cs" />
+    <Compile Include="../../src/Buffers/BufferValues.cs" Link="BufferValues.cs" />
     <Compile Include="../../src/Events/EventJournal.cs" Link="EventJournal.cs" />
+    <Compile Include="../../src/Events/DamageSummary.cs" Link="DamageSummary.cs" />
     <Compile Include="../../src/Events/EventOutput.cs" Link="EventOutput.cs" />
+    <Compile Include="../../src/Events/EventOrder.cs" Link="EventOrder.cs" />
+    <Compile Include="../../src/Events/EventTypes.cs" Link="EventTypes.cs" />
+    <Compile Include="../../src/Events/CurrencyBurst.cs" Link="CurrencyBurst.cs" />
     <Compile Include="../../src/Combat/TurnAnnouncementState.cs" Link="TurnAnnouncementState.cs" />
     <Compile Include="../../src/Localization/Message.cs" Link="Message.cs" />
     <Compile Include="../../src/Localization/Loc.cs" Link="Loc.cs" />

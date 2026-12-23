@@ -68,6 +68,21 @@ namespace InkboundAccess.UI.Widgets
                     if (page != null && page.HasFocus && Manager.SetFocus(_pages[ActiveIndex].Tab)) e.Prevent();
                 },
             });
+            var digits = new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5,
+                Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
+            for (int i = 0; i < digits.Length; i++)
+            {
+                int index = i;
+                bool Present() => index < PageCount && !GetTab(index).IsHidden();
+                Bind(new InputBinding
+                {
+                    Id = "SelectPage." + index, Key = digits[index], Ctrl = true, AllowRepeat = false,
+                    Group = InputBindingGroups.Navigation, When = e => Present(),
+                    Available = () => Present() && GetTab(index).IsEnabled(),
+                    HelpText = () => Loc.T("input.select_tab", new { label = GetTab(index).GetLabel() }),
+                    Action = e => { e.Prevent(); if (index != ActiveIndex) SetActivePage(index); },
+                });
+            }
             Bind(new InputBinding { Id = "NextPage", Key = Key.Tab, Ctrl = true, Description = "action.next_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(1)) e.Prevent(); } });
             Bind(new InputBinding { Id = "PreviousPage", Key = Key.Tab, Ctrl = true, Shift = true, Description = "action.previous_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(-1)) e.Prevent(); } });
         }

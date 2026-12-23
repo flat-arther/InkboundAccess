@@ -21,8 +21,73 @@ internal static class PreviewChecks
         { Id = id, Name = "Inkling " + id, Result = result };
     public static void Main()
     {
-        using var locale = JsonDocument.Parse(File.ReadAllText("assets/locale/en-US/ui.json"));
-        Message.LocalizationResolver = (table, key) => locale.RootElement.GetProperty(key).GetString();
+        var locale = new Dictionary<string, string>();
+        foreach (var path in Directory.GetFiles("assets/locale/en-US", "*.json"))
+        {
+            using var part = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var property in part.RootElement.EnumerateObject()) locale[property.Name] = property.Value.GetString();
+        }
+        Message.LocalizationResolver = (table, key) => locale[key];
+        var leader = new PreviewOutcome { ShieldGain = 2 };
+        leader.AddStatus("drone", "Sentinel Drone", 1, false);
+        leader.AddStatus("resistant", "Resistant", 1, false);
+        leader.Changes.Add(new CombatOutcome { Kind = "stat", Id = "resist", StatusId = "resistant",
+            Name = "Damage Resist", Amount = 25, Duration = "turn" });
+        leader.Changes.Add(new CombatOutcome { Kind = "stat", Id = "omni", StatusId = "offensive",
+            Name = "Omni Damage", Amount = 20, Duration = "turn", StatSource = "Mission Leader" });
+        Equal("shield 2, +1 Sentinel Drone, +1 Resistant, and +20 Omni Damage this turn", leader.Describe());
+        Equal("shield 2, 0 shield after, +1 Sentinel Drone, +1 Resistant, and +20 Omni Damage this turn", leader.Describe(true));
+        leader.Changes.Add(new CombatOutcome { Kind = "stat", Id = "resist", Name = "Damage Resist", Amount = 5, Duration = "turn" });
+        Equal("shield 2, +1 Sentinel Drone, +1 Resistant, +20 Omni Damage this turn, and +5 Damage Resist this turn", leader.Describe());
+        var resist = new PreviewOutcome();
+        resist.AddStatus("resistant", "Resistant", 1, true);
+        resist.Changes.Add(new CombatOutcome { Kind = "stat", Id = "resist", StatusId = "resistant",
+            StatusRemoved = true, Name = "Damage Resist", Amount = -25 });
+        Equal("-1 Resistant", resist.Describe());
+        var possibleResist = new PreviewOutcome();
+        possibleResist.AddStatus("resistant", "Resistant", 1, false, 25);
+        possibleResist.Changes.Add(new CombatOutcome { Kind = "stat", Id = "resist", StatusId = "resistant",
+            Name = "Damage Resist", Amount = 25, Chance = 25 });
+        Equal("25% Resistant chance", possibleResist.Describe());
+        possibleResist.Changes.Add(new CombatOutcome { Kind = "stat", Id = "omni", StatusId = "stimulate",
+            Name = "Omni Damage", Amount = 10, Duration = "turn" });
+        Equal("25% Resistant chance and +10 Omni Damage this turn", possibleResist.Describe());
+        var bonuses = new PreviewOutcome();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "summoned", Name = "Ink Slapper", Id = "slapper" });
+        Equal("summoned Ink Slapper", bonuses.Describe());
+        bonuses.Changes.Add(new CombatOutcome { Kind = "summoned", Name = "Ink Slapper", Id = "slapper" });
+        Equal("Ink Slapper, 2 summoned", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "stat", Id = "omni", Name = "Omni Damage", Duration = "turn", Amount = 10 });
+        Equal("+10 Omni Damage this turn", bonuses.Describe());
+        bonuses.Changes.Add(new CombatOutcome { Kind = "will", Amount = 1 });
+        bonuses.Changes.Add(new CombatOutcome { Kind = "ready", Name = "Bonk" });
+        Equal("+10 Omni Damage this turn, +1 Will, and Bonk ready", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "charge", Name = "Zap", Amount = 1 });
+        Equal("Zap gains critical charge", bonuses.Describe());
+        bonuses.Changes.Add(new CombatOutcome { Kind = "charge", Name = "Bonk", Amount = 1 });
+        Equal("Zap and Bonk gain critical charge", bonuses.Describe());
+        foreach (var bonus in bonuses.Changes) bonus.Amount = -1;
+        Equal("Zap and Bonk lose critical charge", bonuses.Describe());
+        bonuses.Changes.RemoveAt(1);
+        Equal("Zap loses critical charge", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "movement", Amount = 20 });
+        bonuses.Changes.Add(new CombatOutcome { Kind = "movement", Amount = -20 });
+        Equal("False", bonuses.HasBindingEffect.ToString());
+        bonuses.Changes.Add(new CombatOutcome { Kind = "will", Amount = 1, Chance = 30 });
+        Equal("30% chance: +1 Will", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "created", Name = "Celestial Spear", Position = "2 east" });
+        Equal("Celestial Spear created, 2 east", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "stat", Name = "Crit Chance", Id = "crit", Amount = 3, Percent = true });
+        Equal("+3% Crit Chance", bonuses.Describe());
+        bonuses.Changes.Clear();
+        bonuses.Changes.Add(new CombatOutcome { Kind = "cooldown", Name = "Zap", Amount = -2 });
+        bonuses.Changes.Add(new CombatOutcome { Kind = "cooldown", Name = "Bonk", Amount = -2 });
+        Equal("Zap and Bonk cooldowns -2", bonuses.Describe());
         Equal("", Message.Raw(null).Resolve());
         Equal("24 damage", Message.Join("\n", Message.Raw(null), Message.Raw("24 damage")).Resolve());
         var hazardTargets = new List<PreviewReadout.Target>
@@ -130,10 +195,47 @@ internal static class PreviewChecks
         Equal("-3 Marked", outcome.Describe());
         // A partial native stack loss is a signed delta, not removal of the whole effect.
         outcome.Effects.Clear();
-        outcome.Effects.Add("frostbite:loss", new PreviewStatus { Name = "Frostbite", Amount = 1, Removed = true });
+        outcome.AddStatus("frostbite", "Frostbite", 1, true);
         Equal("-1 Frostbite", outcome.Describe());
-        outcome.Effects.Add("frostbite:gain", new PreviewStatus { Name = "Frostbite", Amount = 2 });
-        Equal("+2 Frostbite and -1 Frostbite", outcome.Describe());
+        outcome.AddStatus("frostbite", "Frostbite", 2, false);
+        Equal("+1 Frostbite", outcome.Describe());
+        outcome.AddStatus("frostbite", "Frostbite", 3, true);
+        Equal("-2 Frostbite", outcome.Describe());
+        outcome.AddStatus("frostbite", "Frostbite", 1, false, 30);
+        Equal("-2 Frostbite and 30% Frostbite chance", outcome.Describe());
+
+        var self = new PreviewOutcome();
+        self.AddStatus("drone", "Sentinel Drone", 1, false);
+        self.AddStatus("drone", "Sentinel Drone", 1, true);
+        self.AddStatus("thread", "Thread Count", 4, true);
+        self.AddStatus("thread", "Thread Count", 4, false);
+        Equal("False", self.HasBindingEffect.ToString());
+        self.AddStatus("thread", "Thread Count", 4, true);
+        self.AddStatus("thread", "Thread Count", 5, false);
+        Equal("+1 Thread Count", self.Describe());
+
+        var slapper = new PreviewOutcome { Hit = true, Damage = 618 };
+        slapper.AddStatus("frost", "Frostbite", 1, false);
+        slapper.AddStatus("frost", "Frostbite", 1, true);
+        slapper.AddStatus("shock", "Shocked", 1, false);
+        var boss = new PreviewOutcome { Hit = true, Damage = 1403 };
+        boss.AddStatus("frost", "Frostbite", 1, true);
+        boss.AddStatus("frost", "Frostbite", 1, true);
+        var linked = new PreviewReadout.Target { Id = 1, Name = "Argolath", Result = boss.Describe() };
+        var aimed = new PreviewReadout.Target { Id = 2, Name = "Ink Slapper 2", Result = slapper.Describe() };
+        linked.SetBindingOrder(false, false, false, false, 1);
+        aimed.SetBindingOrder(true, true, false, false, 0);
+        var cast = new PreviewReadout();
+        Equal("Ink Slapper 2: 618 damage and +1 Shocked\nArgolath: 1403 damage and -2 Frostbite",
+            cast.Read(new[] { linked, aimed }, true));
+        var far = Target(3, "4 damage");
+        var near = Target(4, "5 damage");
+        var friendly = Target(5, "shield 2");
+        far.SetBindingOrder(false, true, false, false, 16);
+        near.SetBindingOrder(false, true, false, false, 4);
+        friendly.SetBindingOrder(false, true, true, false, 0);
+        Equal("Inkling 4 in: 5 damage\nInkling 3 in: 4 damage\nInkling 5 in: shield 2",
+            cast.Read(new[] { linked, aimed, far, near, friendly }, false));
 
         // Automatic grouping ignores remaining HP; explicit inspection separates unequal HP.
         var first = new PreviewOutcome { Hit = true, Damage = 24, Hp = 16, MaxHp = 40 };

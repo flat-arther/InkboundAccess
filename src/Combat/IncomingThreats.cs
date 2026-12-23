@@ -80,7 +80,7 @@ namespace InkboundAccess.Combat
             if (playerTurn && identity != _turnIdentity)
             {
                 // The real turn-start Events entry must precede its independent forecast.
-                if (!TurnStatus.ForecastReady(world, player)) return;
+                if (!TurnStatus.PlayerTurnReady(world, player)) return;
                 _turnIdentity = identity;
                 if (!_requested) Request(false, automatic: true);
             }

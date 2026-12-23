@@ -1,17 +1,20 @@
 # Party HUD
 
+Press **Alt+P** anywhere in Game View to enter the Party tree at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
 See [Player visibility](player-visibility.md) for the native distinction between
 nearby Atheneum players, loaded party members and roster-only identities, including aspects.
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 `Screens/PartyHud.cs` adds a Party tree immediately after Equipment in Game View. It combines
-the native party panel's current information with teammate build inspection. Members appear with
-the local player first and other members alphabetically, followed by Invite players and Cancel
+the native party panel's current information with teammate build inspection. Run details appears
+first, followed by the local player and other members alphabetically, then Invite players and Cancel
 matchmaking when their native controls are visible. The combined tree needs no separate Party
 Details button. Native run-results Party Details remains a separate end-run view.
 
@@ -31,14 +34,13 @@ Missing world characters expose their
 name and an unavailable-information tooltip rather than retained run stats.
 
 Your own entry expands into [Tracked quests](objectives.md), then Vestige sets. Tracked quests
-contains individual quest leaves. Run details is a shared top-level branch after the members,
-before invitation controls, with one read-only row per entry in the
+contains individual quest leaves. Run details is the first shared top-level branch, before members
+and invitation controls, with one read-only row per entry in the
 [Run details buffer](buffers.md), in the same order and with the same complete readout. Both
 views use the same live data, including location/room, encounters, difficulty/challenge information,
 modifiers and keys when applicable. Personal Kwillings/Glyphs belong to the Player buffer
-and member summaries. During a run, Run details also includes Shared lives remaining,
-read live from the same native pool as the review buffer, including zero. It keeps
-the stable `lives` row as the value changes. Rows refresh in place and retain focus as values
+and member summaries. Modifiers shared between challenge rules and active stage
+modifiers appear once per native helper GUID in both views. Rows refresh in place and retain focus as values
 change. Use the existing Right/Left and Up/Down Party controls to expand and browse the category.
 Vestige sets contains one leaf for every set with a positive
 total count, including sets below their first bonus threshold and sets contributed entirely by
@@ -113,6 +115,7 @@ native chat handles invitation responses, without a second set of announcements.
 | --- | --- |
 | Left / Right on the tab strip | Select Parties / Friends |
 | Ctrl+Tab / Ctrl+Shift+Tab | Switch pages from anywhere in the window |
+| Ctrl+1 / Ctrl+2 | Select Parties or Friends directly in the invite window |
 | Tab / Shift+Tab | Move between the tab strip and page controls; Parties groups Run types and Party sizes separately, Friends groups its friend list |
 | Up / Down | Browse the current checkbox or friend list |
 | Enter / Space | Activate a button, toggle a checkbox, or invite an eligible friend |
@@ -124,7 +127,7 @@ do not speak or interrupt. Lifecycle work runs through Ticker and leaves startup
 
 ## Verification
 
-`scripts/test-party.ps1` checks declared Harmony targets, injected parameters, localization
+`script/test-party.ps1` checks declared Harmony targets, injected parameters, localization
 and the directly installed DLL without launching the game. It does not verify runtime focus,
 native menu transitions, multiplayer refresh or actual invitations/matchmaking. See the devlog
 for the verification performed in this change.

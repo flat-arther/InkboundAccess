@@ -35,7 +35,7 @@ Mastery is a tooltip heading, not a Mastered state. Parameterized currency/party
 cannot serve as a bare caption without the required context. Accessible composition templates
 that combine native data remain distinct from native labels.
 
-`scripts/test-native-ui-text.ps1` validates native caption keys/parameter requirements, serialized
+`script/test-native-ui-text.ps1` validates native caption keys/parameter requirements, serialized
 cosmetic-slot mappings, settings coverage and the fields with absent titles. Screen-specific
 checks validate Harmony targets and installed files. They do not launch Unity; live language
 switching, native visuals and audible pacing remain to be verified in an authorized game session.

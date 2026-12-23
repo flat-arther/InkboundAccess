@@ -15,6 +15,13 @@ static class HazardExitChecks
 
     internal static void Run()
     {
+        float due = 1;
+        for (int i = 0; i < 50; ++i)
+            due = HazardPointerTiming.Next(due + .016f, due, .2f, 1, false);
+        Check(Math.Abs(due - 11) < .001f, "Frame delays do not accumulate across exit pulses");
+        Check(Math.Abs(HazardPointerTiming.Next(2, 1, .2f, 1, false) - 2.2f) < .001f, "No catch-up burst after a stall");
+        Check(HazardPointerTiming.Next(1, 1, .1f, .5f, false) >= 1.18f, "South pointer finishes at minimum period");
+        Check(HazardPointerTiming.Next(1, .99f, .2f, .5f, true) >= 1.465f, "South warning retains its tail and gap");
         var field = new HazardField();
         var search = new HazardExitSearch();
         var origin = new Point(0, 0);

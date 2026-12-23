@@ -48,7 +48,6 @@ namespace InkboundAccess
             Run(Screens.StartupNotice.Tick, "startup-notice");
             Run(Screens.ModTutorialScreen.Tick, "tutorial");
             Run(Events.GameEventLog.Tick, "events-log");
-            Run(() => manager.ReviewBuffers?.Tick(), "review-buffers");
             // End this frame's completions, then open the next frame: work deferred during frame N runs at the
             // end of frame N + 1.
             Run(manager.EndTick, "ui");
@@ -74,9 +73,11 @@ namespace InkboundAccess
             Run(Screens.DesyncDialogScreen.Shutdown, "desync-shutdown");
             Run(Screens.LoginQueueScreen.Shutdown, "login-queue-shutdown");
             Run(Screens.StartupNotice.Shutdown, "startup-notice-shutdown");
+            Run(Screens.ThanksScreen.Shutdown, "thanks-shutdown");
             Run(Screens.LoadingNotice.Shutdown, "loading-notice-shutdown");
             Run(Screens.FeedbackScreen.Shutdown, "feedback-shutdown");
             Run(Screens.LogbookScreen.Shutdown, "logbook-shutdown");
+            Run(Screens.KeywordCatalog.Shutdown, "keyword-catalog-shutdown");
             Run(Screens.StatDetailsScreen.Shutdown, "stats-shutdown");
             Run(Screens.TrinketsScreen.Shutdown, "trinkets-shutdown");
             Run(Screens.PartyMenus.Shutdown, "party-menus-shutdown");

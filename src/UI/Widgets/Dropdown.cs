@@ -40,6 +40,8 @@ namespace InkboundAccess.UI.Widgets
         public Dropdown(string id = null, IEnumerable<DropdownOption> options = null) : base(id, navigation: false)
         {
             Role = "dropdown";
+            // The options list already announces the dropdown label when entered directly.
+            Speech.IgnoreWhenNotFocused = true;
             List = AddChild(new ListWidget(Id + ":options")
             {
                 Label = new Dynamic<string>(() => GetLabel()),
@@ -141,6 +143,26 @@ namespace InkboundAccess.UI.Widgets
             }
         }
 
+        private UIManager.FocusCapture _quickNavReturn;
+
+        protected override string QuickNavHelp => "input.open_dropdown";
+        protected override bool CanQuickNav(bool exact) =>
+            !IsOpen && IsEnabled() && List.Children.Any(row => !row.IsLocallyHidden());
+
+        protected override bool PerformQuickNav(InputEvent input, bool exact)
+        {
+            var manager = Manager;
+            var origin = manager.CaptureFocus(input.CurrentTarget ?? Root);
+            if (!Open()) return false;
+            // Enter the choices directly, without a stop on the closed control.
+            var row = List.GetChildById(RowId(SelectedId ?? ""));
+            if (row == null || row.IsHidden()) row = List.GetVisibleChildren().FirstOrDefault();
+            _quickNavReturn = origin;
+            if (row != null && manager.SetFocus(row)) return true;
+            Close(restoreFocus: false, silent: true);
+            return false;
+        }
+
         public bool Open()
         {
             if (IsOpen || !IsEnabled() || _options.Count == 0) return false;
@@ -167,8 +189,17 @@ namespace InkboundAccess.UI.Widgets
                 if (e.Prevented || Destroyed) return false;
             }
             IsOpen = false;
+            var origin = _quickNavReturn;
+            _quickNavReturn = null;
             int revision = ++_openRevision;
-            (Manager ?? UIManager.Instance).Defer(this, () =>
+            var manager = Manager ?? UIManager.Instance;
+            if (origin != null && restoreFocus && HasFocus && manager.ActiveRoot == Root)
+            {
+                // Return before focus repair can land on the now-closed dropdown.
+                if (!manager.RestoreFocus(origin.Root, origin, announce: true)) manager.SetFocus(this);
+                restoreFocus = false;
+            }
+            manager.Defer(this, () =>
             {
                 if (_openRevision != revision || IsOpen) return;
                 if (!silent) Emit(_closed, new ActionEvent { When = EventWhen.After });

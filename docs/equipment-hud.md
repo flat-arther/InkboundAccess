@@ -1,6 +1,9 @@
 # Equipment HUD
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Press **Alt+E** anywhere in Game View to enter the Equipment tree at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -15,7 +18,7 @@ Content follows the native hand's changed-content `UpdatePile`, inventory `SetIt
 and world/locale events. The every-frame `UpdateAbilities` wrapper schedules no accessible work.
 The root and surviving rows stay mounted; focus is captured/restored only when slot identities
 or detail children change. Live input/transaction locks still govern activation. The two-call
-`scripts/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
+`script/probes/VerifyHudRefreshEvents.cs` probe forces native hand invalidation and checks that
 one refresh repairs current text without replacing controls or capturing/moving focus.
 
 The tree has three initially collapsed categories followed by a trinket leaf, in this order:
@@ -43,6 +46,8 @@ The tree has three initially collapsed categories followed by a trinket leaf, in
 | Shift+Up / Shift+Down on a consumable | Move toward the previous/next consumable slot |
 | Delete on an occupied consumable or vestige slot | Drop through the native inventory handler |
 | Escape in Equipment | Return to gameplay |
+| Shift+1 through Shift+5 | Read the binding name and description without selecting it (`ReadBinding1` through `ReadBinding5`) |
+| Shift+6 / Shift+7 | Read the consumable name and description without selecting it (`ReadConsumable1` / `ReadConsumable2`) |
 | 1 through 5 in gameplay | Select binding slots 1 through 5 (`AimAbility1` through `AimAbility5`) |
 | 6 / 7 in gameplay | Select consumable slots 1 / 2 (`UseConsumable1` / `UseConsumable2`) |
 | Enter in gameplay with a consumable selected | Use it (`WorldConfirm`) |
@@ -95,7 +100,7 @@ In-game dialogs/settings retain their own higher roots and own focus while open.
 
 ## Verification
 
-`scripts/probes/VerifyEquipmentHud.cs` exercises isolated native visual/model fixtures: Game View
+`script/probes/VerifyEquipmentHud.cs` exercises isolated native visual/model fixtures: Game View
 menu/world/transition/exit/remount lifecycle, slot counts and Tab navigation, binding row/number
 selection, augment activation bubbling, consumable rows/6/7, native select/hover cue calls, silent
 focus return, Delete drop, directional swaps and moved-item focus, stable expansion, and stale

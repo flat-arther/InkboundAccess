@@ -152,6 +152,10 @@ namespace InkboundAccess.Screens
             _history = _root.Add(new ListWidget("chat:history") { Label = new Dynamic<string>(() => Loc.T("chat.history")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
             var filters = _root.Add(new ListWidget("chat:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            _input.QuickNav(Key.M);
+            _channel.QuickNav(Key.C);
+            _history.QuickNav(Key.H);
+            filters.QuickNav(Key.F);
             foreach (Category category in Enum.GetValues(typeof(Category)))
             {
                 var type = category;
@@ -194,6 +198,27 @@ namespace InkboundAccess.Screens
             _input.SetText("");
             _visual.inputFieldContainer.Clear();
         }
+
+        internal static void SendPartyText(string text) => Guard(() =>
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var app = Exploration.WorldModel.Application;
+            var party = app?.GetPartyRo();
+            var messaging = app?.Messaging;
+            var playerAccount = app?.GetPlayerAccountRo();
+            // Sharing does not operate the chat editor. Covering menus may hide or
+            // lock that visual while the independent messaging connection stays ready.
+            if (messaging == null || !messaging.IsWebSocketAvailable() || playerAccount == null
+                || string.IsNullOrWhiteSpace(party?.PartyId))
+            {
+                ScreenReader.Say(Loc.T("chat.unavailable"));
+                return;
+            }
+            // Send literal text through the native channel transport. It must not be
+            // interpreted as a slash command or change the player's channel/draft.
+            messaging.SendChannelMessage(WebSocketMessage.ChatMode.Party, party.PartyId,
+                playerAccount.CurrentCharacterDisplayName, playerAccount.PlayerId, text.Trim(), null);
+        });
 
         private static void Close()
         {
@@ -389,10 +414,24 @@ namespace InkboundAccess.Screens
             string text = FormatMessage(chatUiEntry, category.Value, body => localizationRo.Localize(body));
             if (string.IsNullOrWhiteSpace(text)) return;
             Record(category.Value, text, chatUiEntry);
+            // Includes our native send echo. Sound is independent of history/speech filters.
+            string cue = PlayerMessageCue(chatUiEntry, category.Value);
+            float volume = category == Category.Local ? LocalSoundVolume?.Value ?? 1f : PartySoundVolume?.Value ?? 1f;
+            if (cue != null && volume > 0 && Plugin.Audio != null)
+            {
+                Plugin.Audio.SetVolume(cue, volume);
+                Plugin.Audio.Play(cue);
+            }
             // The conversation adapter already reads unvoiced panel text when it focuses the line.
             if (Spoken(category.Value) && (category.Value != Category.NpcUnvoiced || _incomingNpc != NpcPresentation.UnvoicedPanel))
                 ScreenReader.Say(text);
         });
+
+        private static string PlayerMessageCue(ChatUIEntry entry, Category category)
+        {
+            if (string.IsNullOrWhiteSpace(entry.fromPlayerId) || entry.fromPlayerId == "FROM_NPC") return null;
+            return category == Category.Local ? "ChatLocal" : category == Category.Party ? "ChatParty" : null;
+        }
 
         [HarmonyPostfix, HarmonyPatch(typeof(BaseScreenVisual), "OnDestroy")]
         private static void Destroy(BaseScreenVisual __instance) => Guard(() =>

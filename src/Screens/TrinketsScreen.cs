@@ -207,7 +207,7 @@ namespace InkboundAccess.Screens
             return category;
         }
 
-        private static string TreeLabel() => Message.Join("\n", Message.Raw(GameText.UI("UI_TrinketsScreen_Title")),
+        private static string TreeLabel() => Message.Join("\n",
             Message.Raw(Loc.T(_visual.lastCurrencyAmount == 1 ? "trinkets.keys_one" : "trinkets.keys",
                 new { count = _visual.lastCurrencyAmount })),
             Message.Raw(TextUtil.StripRichText(_visual.keyDescriptionLocString.GetLocalizedString()))).Resolve();

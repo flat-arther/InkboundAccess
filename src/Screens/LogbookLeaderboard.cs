@@ -11,6 +11,7 @@ using ShinyShoe.Ares.Networking;
 using GameScreen = ShinyShoe.LogbookScreen;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -26,6 +27,7 @@ namespace InkboundAccess.Screens
         private static string _leaderPlayerId;
         private static int _leaderCount, _leaderPageSize, _leaderRequest = -1, _leaderWanted = -1, _leaderVersion;
         private static bool _leaderError, _replaying, _allowNativeRequest;
+        private static int _leaderDataRevision, _leaderRenderedRevision = -1;
 
         private static void ClearLeaderboard()
         {
@@ -33,6 +35,7 @@ namespace InkboundAccess.Screens
             _leaderFilter = null; _leaderCount = 0; _leaderPageSize = 0;
             _leaderRequest = -1; _leaderWanted = -1; _leaderError = false; _replaying = false;
             ++_leaderVersion;
+            ++_leaderDataRevision; _leaderRenderedRevision = -1;
         }
 
         private static string LeaderFilter(int players, bool today, bool friends) => players + ":" + today + ":" + friends;
@@ -42,12 +45,25 @@ namespace InkboundAccess.Screens
             return LeaderFilter(area.playerCountDropdown.CurrentOptionIndex + 1, area.timeFilterDropdown.CurrentOptionIndex == 0, area.onlySteamFriendsCheckbox.IsChecked);
         }
 
+        private static void PrimeLeaderboardFilters()
+        {
+            // Native initialization leaves Solo selected until a response is applied. Direct links
+            // can request another party size/date, so establish those filters before mounting and
+            // before the guarded initial request compares its response with the current selection.
+            var area = _visual.leaderboardInnerAreaUI;
+            var options = _screen.openParams;
+            area.playerCountDropdown.SetCurrentOption((options?.LeaderboardPlayerCountOption ?? 1) - 1);
+            area.timeFilterDropdown.SetCurrentOption((options?.DailyChallengeOffset ?? 0) == 0 ? 0 : 1);
+            area.onlySteamFriendsCheckbox.Set(false);
+        }
+
         private static void BuildLeaderboard(TabPage page)
         {
             var area = _visual.leaderboardInnerAreaUI;
             if (page.Children.Count == 0)
             {
                 var filters = page.Add(new ListWidget("logbook:leaderboard:filters") { Label = T("filters") });
+                filters.QuickNav(Key.F);
                 Action changed = () =>
                 {
                     ClearLeaderboard();
@@ -59,52 +75,76 @@ namespace InkboundAccess.Screens
                 Choice(filters, "leaderboard:date", T("date"), area.timeFilterDropdown, changed);
                 Check(filters, "leaderboard:friends", T("friends_only"), area.onlySteamFriendsCheckbox, changed);
             }
+            var table = page.GetChildById("logbook:leaderboard:table") as DataTable;
             var rows = new List<LeaderRow>();
+            if (table == null || _leaderRenderedRevision != _leaderDataRevision)
             for (int i = 0; i < _leaderCount; i++)
             {
                 int pageIndex = i / Math.Max(1, _leaderPageSize), slot = i % Math.Max(1, _leaderPageSize);
                 rows.Add(new LeaderRow { Index = i, Entry = LeaderPages.TryGetValue(pageIndex, out var data) && slot < data.leaderboardEntries.Length ? data.leaderboardEntries[slot] : null });
             }
             string Name(LeaderRow row) => row.Entry == null ? LoadingPage(row.Index) : Message.Join("\n", row.Entry.partyMemberCharacterDisplayNames.Select(name => Message.Raw(name)).ToArray()).Resolve();
-            var table = Table("logbook:leaderboard:table", GameText.Label(_visual.leaderboardButton), rows,
-                r => ((LeaderRow)r).Index, r => Name((LeaderRow)r),
-                Column("rank", "rank", r => ((LeaderRow)r).Entry?.rank.ToString() ?? T("loading"), sort: r => ((LeaderRow)r).Entry?.rank),
-                Column("name", "player_names", r => Name((LeaderRow)r), sort: r => ((LeaderRow)r).Entry == null ? null : Name((LeaderRow)r)),
-                Column("score", "score", r => ((LeaderRow)r).Entry?.score.ToString() ?? T("loading"), sort: r => ((LeaderRow)r).Entry?.score),
-                Column("time", "time", r => ((LeaderRow)r).Entry == null ? T("loading") : TimeSpan.FromSeconds(((LeaderRow)r).Entry.durationSeconds).ToString(@"hh\:mm\:ss"),
-                    sort: r => ((LeaderRow)r).Entry?.durationSeconds));
-            table.Description = T("cached_sort");
-            table.OnRowFocus.Subscribe(e =>
+            if (table == null)
             {
-                if (!(e.Row is LeaderRow row) || !Ready) return;
-                Guard(() => FocusLeaderboard(row.Index / Math.Max(1, _leaderPageSize)));
-            });
-            var status = new ListWidget("logbook:leaderboard:status")
+                table = Table("logbook:leaderboard:table", GameText.Label(_visual.leaderboardButton), rows,
+                    r => ((LeaderRow)r).Index, r => Name((LeaderRow)r),
+                    Column("rank", "rank", r => ((LeaderRow)r).Entry?.rank.ToString() ?? T("loading"), sort: r => ((LeaderRow)r).Entry?.rank),
+                    Column("name", "player_names", r => Name((LeaderRow)r), sort: r => ((LeaderRow)r).Entry == null ? null : Name((LeaderRow)r)),
+                    Column("score", "score", r => ((LeaderRow)r).Entry?.score.ToString() ?? T("loading"), sort: r => ((LeaderRow)r).Entry?.score),
+                    Column("time", "time", r => ((LeaderRow)r).Entry == null ? T("loading") : TimeSpan.FromSeconds(((LeaderRow)r).Entry.durationSeconds).ToString(@"hh\:mm\:ss"),
+                        sort: r => ((LeaderRow)r).Entry?.durationSeconds));
+                table.Label = new Dynamic<string>(() => GameText.Label(_visual.leaderboardButton));
+                foreach (var column in table.Columns)
+                {
+                    string key = column.Key == "name" ? "player_names" : column.Key;
+                    column.Header = new Dynamic<string>(() => T(key));
+                }
+                table.Hidden = new Dynamic<bool>(() => _leaderError);
+                table.Description = new Dynamic<string>(() => Message.Join("\n",
+                    Message.Raw(_leaderRequest >= 0 || !area.hasReceivedFirstSet ? T("loading") : _leaderCount == 0 ? T("no_results") : ""),
+                    Message.Raw(T("cached_sort"))).Resolve());
+                table.OnRowFocus.Subscribe(e =>
+                {
+                    if (!(e.Row is LeaderRow row) || !Ready) return;
+                    Guard(() => FocusLeaderboard(row.Index / Math.Max(1, _leaderPageSize)));
+                });
+                page.Add(table).QuickNav(Key.R);
+                _leaderRenderedRevision = _leaderDataRevision;
+            }
+            var retry = page.GetChildById("logbook:leaderboard:retry") as Button;
+            if (retry == null)
             {
-                Label = T("status"),
-                Hidden = new Dynamic<bool>(() => !_leaderError && _leaderRequest < 0 && area.hasReceivedFirstSet && _leaderCount > 0),
-            };
-            status.Add(new StaticText("logbook:leaderboard:message")
-            {
-                Label = new Dynamic<string>(() => _leaderError ? T("error") : _leaderRequest >= 0 || !area.hasReceivedFirstSet ? T("loading") : _leaderCount == 0 ? T("no_results") : ""),
-                Hidden = new Dynamic<bool>(() => !_leaderError && _leaderRequest < 0 && area.hasReceivedFirstSet && _leaderCount > 0),
-            });
-            status.Add(new Button("logbook:leaderboard:retry", () => Guard(() =>
-            {
-                _leaderError = false;
-                RequestLeaderboard(Math.Max(0, _leaderWanted));
-            })) { Label = T("retry"), Hidden = new Dynamic<bool>(() => !_leaderError) });
-            // Keep filters mounted while replacing their sibling results/status.
+                retry = page.Add(new Button("logbook:leaderboard:retry", () => Guard(() =>
+                {
+                    if (!Ready || !_leaderError || _leaderRequest >= 0) return;
+                    _leaderError = false;
+                    RequestLeaderboard(Math.Max(0, _leaderWanted));
+                    MarkDirty(NativeTab.Leaderboard);
+                }))
+                {
+                    Label = new Dynamic<string>(() => T("retry")), Description = new Dynamic<string>(() => T("error")),
+                    Hidden = new Dynamic<bool>(() => !_leaderError),
+                    Enabled = new Dynamic<bool>(() => Ready && _leaderError && _leaderRequest < 0),
+                });
+            }
             var manager = page.Manager;
-            var capture = manager?.CaptureFocus(page);
-            Action replace = () =>
+            bool tableHadFocus = table.HasFocus, retryHadFocus = retry.HasFocus;
+            void Refresh()
             {
-                foreach (var child in page.Children.Skip(1).ToArray()) page.RemoveChild(child, destroy: true);
-                page.Add(table);
-                page.Add(status);
-                if (capture != null) manager.RestoreFocus(page, capture, announce: false);
-            };
-            if (manager != null) manager.Batch(replace, announce: false); else replace();
+                if (_leaderRenderedRevision != _leaderDataRevision)
+                {
+                    var snapshot = rows.ToArray();
+                    table.RowsProvider = () => snapshot;
+                    table.Rebuild();
+                    _leaderRenderedRevision = _leaderDataRevision;
+                }
+                // A failed focused result becomes Retry; retrying returns to the remembered table row.
+                // Filters and unrelated roots retain their own focus throughout background requests.
+                if (manager != null && tableHadFocus && _leaderError) manager.SetFocus(retry);
+                else if (manager != null && retryHadFocus && !_leaderError) manager.SetFocus(table);
+                table.Refresh(); retry.Refresh();
+            }
+            if (manager != null) manager.Batch(Refresh); else Refresh();
         }
 
         private static string LoadingPage(int index) => Loc.T("logbook.loading_page", new { amount = index / Math.Max(1, _leaderPageSize) + 1 });
@@ -167,6 +207,7 @@ namespace InkboundAccess.Screens
                 }
                 _leaderPageSize = entriesPerPage;
                 _leaderRequest = page; _leaderError = false;
+                _visual.SetLeaderboardSpinnerActive(true);
                 int generation = _generation, version = ++_leaderVersion;
                 var screen = _screen;
                 var friends = onlySteamFriends ? comps.platform.GetFriends().Select(f => f.playerId).ToArray() : null;
@@ -209,6 +250,7 @@ namespace InkboundAccess.Screens
             _leaderPageSize = area.GetNumUIEntriesPerPage(playerCountOption);
             _leaderCount = checked((int)wrapper.leaderboardEntryCount);
             LeaderPages[wrapper.currentPage] = wrapper;
+            ++_leaderDataRevision;
             _leaderRequest = -1; _leaderError = false;
             MarkDirty(NativeTab.Leaderboard);
         });

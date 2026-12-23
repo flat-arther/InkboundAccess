@@ -1,5 +1,7 @@
 # Cosmetic Vault
 
+In the purchase confirmation dialog, Alt+P confirms the purchase and Alt+X cancels.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
@@ -75,14 +77,14 @@ checkbox callback.
 | Escape in confirmation | Cancel and restore the store selection |
 | Escape in the store, or Close | Close the preview and store through native handlers |
 
-Object sonar modes are configured through F12; its former Ctrl+F4 toggle is retired.
+Object sonar modes are configured through Ctrl+M > Settings; its former Ctrl+F4 toggle is retired.
 Roots, filters, set branches and surviving item/content rows remain mounted. Reconciliation uses
 stable set/item GUID paths and scoped silent focus restoration, preserving surviving expansion,
 selection and modal focus. Balance/ownership updates refresh labels and availability in place.
 Native scene destruction clears cached references. Preview updates never open another native
 layer while a different accessible modal owns focus. No pooled Components are retained.
 
-`scripts/test-hud.ps1` audits native patches, layout types, localization and installation; exercises
+`script/test-hud.ps1` audits native patches, layout types, localization and installation; exercises
 the real F4 binding; and runs `tests/UI/StoreChecks.cs` against the installed managed catalogue
 rules and store row. Checks cover labels, affordability/readiness combinations, native prices,
 type/aspect intersections, bundles, changed quotes, disabled-bundle inspection and modal focus.

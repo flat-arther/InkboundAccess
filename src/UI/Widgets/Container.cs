@@ -26,6 +26,7 @@ namespace InkboundAccess.UI.Widgets
         }
 
         public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
+        internal bool UpdateSearchComposition(string text) => Manager?.TypeToFind.UpdateComposition(this, text) == true;
 
         public bool TypeToFindEnabled { get; set; }
         /// <summary>Inclusive descent depth; list default 2, tree default 3, other containers 5.</summary>

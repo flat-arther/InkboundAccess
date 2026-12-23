@@ -76,6 +76,8 @@ a nonempty replacement. Result feedback and changes to odds still need handling.
 
 ## Accessible dialog
 
+Alt+L presses Leave when available. Individual choices and story text have no shortcuts.
+
 The adapter uses one modal dialog above Game View with:
 
 1. Native event title as the dialog label.
@@ -169,7 +171,7 @@ event/reward sequencing, audible pacing or the rendered composition:
 - Exercise a choice that opens a reward/selection screen and verify focus restoration.
 - Check state refresh, unavailable/disappearing choices, locking/unlocking, closing,
   reopening and scene teardown without stale handles or retained pooled state.
-- Build/install directly with `scripts/deploy.ps1` while the game is closed. Live
+- Build/install directly with `deploy.ps1` while the game is closed. Live
   testing must use Steam and the opt-in hidden bridge after a user handoff; inspect
   logs and background window visibility/focus. Audible pacing and visual composition
   remain live checks.

@@ -22,6 +22,8 @@ namespace InkboundAccess.Buffers
         private readonly Func<string, string> _filterLine;
         private string _key;
         private int _line;
+        // Non-history automatic selections leave their first entry pending for review.
+        private bool _autoSelected;
         private sealed class Position { internal int Index; internal string LineKey; }
         private readonly Dictionary<string, Position> _positions = new Dictionary<string, Position>();
 
@@ -164,7 +166,7 @@ namespace InkboundAccess.Buffers
         {
             var entry = FindShortcut(shortcut);
             if (entry == null) return null;
-            _key = entry.Buffer.Key; _line = StartingPosition(entry.Buffer, entry.LineKeys);
+            _key = entry.Buffer.Key; _line = StartingPosition(entry.Buffer, entry.LineKeys); _autoSelected = false;
             Remember(entry.Buffer, entry.LineKeys);
             return new BufferReadout { Label = entry.Buffer.Label, Text = entry.Lines[_line], IncludeLabel = true };
         }
@@ -183,7 +185,7 @@ namespace InkboundAccess.Buffers
                 .Skip(slot == BufferSlot.Other ? shortcut - 3 : 0).FirstOrDefault();
         }
 
-        private void ClearSelection() { _key = null; _line = 0; }
+        private void ClearSelection() { _key = null; _line = 0; _autoSelected = false; }
         public void Reset() { ClearSelection(); _positions.Clear(); }
 
         private int StartingPosition(ReviewBuffer buffer, string[] lineKeys)
@@ -208,8 +210,9 @@ namespace InkboundAccess.Buffers
             var buffers = Collect();
             var preferred = Preferred(buffers, preferredKey);
             if (preferred == null) { ClearSelection(); return; }
-            if (_key != preferred.Buffer.Key)
+            if (_key != preferred.Buffer.Key || !preferred.Buffer.RememberPosition)
             { _key = preferred.Buffer.Key; _line = StartingPosition(preferred.Buffer, preferred.LineKeys); }
+            _autoSelected = !preferred.Buffer.RememberPosition;
         }
 
         // Null means no available buffers. Selection itself never changes UI focus or activates anything.
@@ -238,14 +241,15 @@ namespace InkboundAccess.Buffers
                 _line = Math.Max(0, Math.Min(_line, lines.Length - 1));
                 switch (command)
                 {
-                    case BufferCommand.PreviousLine: _line--; break;
-                    case BufferCommand.NextLine: _line++; break;
+                    case BufferCommand.PreviousLine: if (!_autoSelected) _line--; break;
+                    case BufferCommand.NextLine: if (!_autoSelected) _line++; break;
                     case BufferCommand.FirstLine: _line = 0; break;
                     case BufferCommand.LastLine: _line = lines.Length - 1; break;
                 }
             }
             _line = Math.Max(0, Math.Min(_line, lines.Length - 1));
             Remember(buffer, selected.LineKeys);
+            _autoSelected = false;
             return new BufferReadout { Label = buffer.Label, Text = lines[_line], IncludeLabel = entering };
         }
     }

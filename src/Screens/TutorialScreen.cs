@@ -5,6 +5,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -44,6 +45,7 @@ namespace InkboundAccess.Screens
                         Label = new Dynamic<string>(() => GameText.Of(display.bodyLabelLocEvent)),
                     },
                 }, new[] { button });
+            dialog.SetActionShortcuts(Key.O);
             dialog.Layer = 80;
             dialog.Hidden = new Dynamic<bool>(() => !Usable(visual));
             // The game offers confirmation only; Escape must not dismiss or advance the tutorial.

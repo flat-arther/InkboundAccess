@@ -184,6 +184,7 @@ namespace InkboundAccess.Screens
             })) { Label = new Dynamic<string>(label) }.Mirror(gameButton);
             widget.Enabled = new Dynamic<bool>(() => !_rerollPending && Ready && CanAct(gameButton));
             root.Add(widget);
+            if (id == "reroll") widget.QuickNav(Key.R);
         }
 
         private static void Activate(GameUIButton button)
@@ -355,128 +356,17 @@ namespace InkboundAccess.Screens
 
         private static void Read(Choice choice, CardUI card, bool comparison)
         {
-            var player = card.OwnerEntHandle;
-            var parts = new List<Message> { Message.Raw(GameText.Of(card.titleLabel)) };
-            if (comparison) parts.Insert(0, Message.Raw(GameText.Key("UI_UpgradeDraftScreen_CurrentBinding")));
-            var rarity = card.AbilityUpgradeData?.Rarity ?? card.ItemData?.Rarity ?? card.AbilityData?.Rarity;
-            // Passive draft rarity is assigned independently from the effect's data.
-            if (card.PassiveStatusEffectData != null && card.AbilityUpgradeData == null)
-            {
-                // Preserve the rarity at this card position, including duplicate passive choices.
-                int position = _visual.cards.IndexOf(card);
-                if (position >= 0 && position < _passiveRarities.Count) rarity = _passiveRarities[position];
-            }
-            if (rarity.HasValue)
-            {
-                var name = card.rarityVisualData.GetNameKey(rarity.Value);
-                if (name != null) parts.Add(Message.Raw(TextUtil.StripRichText(name.GetLocalizedString())));
-            }
-            if (card.HasCostArea()) parts.Add(Message.Raw(GameText.Of(card.costLocEvent)));
-            if (card.soldBanner.activeSelf) parts.Add(Message.Raw(Banner(card.soldBanner)));
-            else if (card.disabledBanner.activeSelf && !comparison) parts.Add(Message.Raw(Banner(card.disabledBanner)));
-            if (card.questIcon.activeSelf) parts.Add(Message.Raw(Loc.T("draft.quest")));
-            if (card.AbilityUpgradeData != null && AbilityDBHelper.TryGetAbilityInUse(player, card.AbilityInUseHandle,
-                _comps.abilityDbRo, _comps.assetLibrary, out var binding))
-                parts.Add(Message.Raw(GameText.Key(binding.NameKey)));
-            choice.Label = Message.Join("\n", parts.ToArray()).Resolve();
-
-            string description;
-            if (card.PassiveStatusEffectData != null)
-            {
-                using (StatusEffectDataLocalizationContext.GetFromPool(card.PassiveStatusEffectData, player, player,
-                    _comps.worldStateRo, _comps.assetLibrary, out var context))
-                    description = GameText.Prepared(card.descriptionLabel.text, context);
-            }
-            else if (card.AbilityData != null)
-            {
-                using (AbilityDataLocalizationContext.GetFromPool(card.AbilityData, ShinyShoe.Ares.WorldHandle.Handle<AbilityInUse>.Invalid,
-                    player, player, DamagePreviewType.AbilityData, _comps.worldStateRo, _comps.localizationRo,
-                    _comps.assetLibrary, out var context))
-                    description = GameText.Prepared(card.descriptionLabel.text, context);
-            }
-            else if (card.ItemData is ShinyShoe.Ares.SharedSOs.EquipmentData equipment)
-            {
-                using (EquipmentDataLocalizationContext.GetFromPool(player, equipment, card.ItemEntityHandle,
-                    DamagePreviewType.EquipmentData, _comps.worldStateRo, _comps.assetLibrary, out var context))
-                    description = GameText.Prepared(card.descriptionLabel.text, context);
-            }
-            else if (card.ItemData != null)
-            {
-                using (GenericItemDataLocalizationContext.GetFromPool(card.ItemData, card.ItemEntityHandle, out var context))
-                    description = GameText.Prepared(card.descriptionLabel.text, context);
-            }
-            else description = GameText.Of(card.descriptionLabel);
-            if (card.PassiveStatusEffectData != null)
-                description = GameText.EffectKeywords(description, card.PassiveStatusEffectData, player, _comps.worldStateRo, _comps.assetLibrary);
-            else if (card.AbilityData != null)
-                description = GameText.BindingKeywords(description, card.AbilityData, player, _comps.worldStateRo, _comps.assetLibrary);
-            else if (card.ItemData is ShinyShoe.Ares.SharedSOs.EquipmentData itemData)
-                description = GameText.EquipmentKeywords(description, itemData, player, _comps.worldStateRo, _comps.assetLibrary);
-            choice.Description = Message.Join("\n",
-                Message.Raw(card.abilityAreaParent.activeSelf && card.AbilityData != null
-                    ? GameText.WillCost(card.AbilityData.GetUnadjustedCostForResource(ResourceType.ManaPoints)) : ""),
-                Message.Raw(card.cooldownArea.activeSelf && card.AbilityData != null
-                    ? GameText.Cooldown(card.AbilityData.CooldownTurnCount) : ""),
-                Message.Raw(description)).Resolve();
-            if (choice.Widget is TreeItem item) ReadVestigeSets(choice, item, card);
-        }
-
-        private static void ReadVestigeSets(Choice choice, TreeItem item, CardUI card)
-        {
-            choice.Description = Message.Join("\n", Message.Raw(choice.Description),
-                Message.Raw(ReadVestigeSets(item, card, _comps))).Resolve();
-        }
-
-        internal static string ReadVestigeSets(TreeItem item, CardUI card, DraftReadContext context)
-            => ReadVestigeSets(item, card.VestigeIcons.Where(icon => icon != null && icon.gameObject.activeSelf
-                && icon.VestigeSetState != null).Select(icon => icon.VestigeSetState), card.OwnerEntHandle, context);
-
-        internal static string ReadVestigeSets(TreeItem item, IEnumerable<VestigeSetState> states,
-            EntityHandle owner, DraftReadContext context)
-        {
-            var names = new List<Message>();
-            int index = 0;
-            foreach (var state in states)
-            {
-                string id = item.Id + ":set:" + state.vestigeSetData.Guid;
-                TreeItem set;
-                if (index < item.Children.Count && item.Children[index].Id == id)
-                    set = (TreeItem)item.Children[index];
-                else
-                {
-                    // Membership is stable for a card; discard only a changed suffix on a native refresh.
-                    while (item.Children.Count > index) item.Remove(item.Children[index], destroy: true);
-                    set = item.Add(new TreeItem(id));
-                }
-                string name = GameText.Key(state.vestigeSetData.HelperData.NameKey);
-                names.Add(Message.Raw(name));
-                set.Label = name;
-                var data = state.vestigeSetData;
-                InkboundAccess.Buffers.ItemBufferSources.Set(set, () => data, () => owner);
-                index++;
-            }
-            while (item.Children.Count > index) item.Remove(item.Children[index], destroy: true);
-            if (names.Count > 0) names.Insert(0, Message.Raw(Loc.T("items.sets_header")));
-            return Message.Join("\n", names.ToArray()).Resolve();
+            int position = _visual.cards.IndexOf(card);
+            RarityType? rarity = position >= 0 && position < _passiveRarities.Count ? _passiveRarities[position] : (RarityType?)null;
+            var text = ItemPresentation.Card(card, _comps, comparison, rarity);
+            choice.Label = text.label;
+            choice.Description = text.description;
+            if (choice.Widget is TreeItem item)
+                choice.Description = Message.Join("\n", Message.Raw(choice.Description),
+                    Message.Raw(ItemPresentation.ReadVestigeSets(item, card))).Resolve();
         }
 
         private static readonly List<RarityType> _passiveRarities = new List<RarityType>();
-        internal static bool CanReplace(int slot) => _screen != null && _comps != null && _screen.chosenAbilityForDraft != null
-            && Enumerable.Contains(_comps.abilityDraftDbRo.GetAllowedLocationIndicesForAbilityUnlockDraft(_comps.networkRo.LocalEntityHandleInWorld,
-                _screen.pendingChooseAbilityInteractable, _screen.chosenAbilityForDraft.Guid), slot);
-
-        internal static (string label, string description) BindingCard(CardUI card)
-        {
-            var choice = new Choice();
-            Read(choice, card, false);
-            return (choice.Label, choice.Description);
-        }
-        private static string Banner(UnityEngine.GameObject banner)
-        {
-            var parts = new List<Message>();
-            foreach (var text in banner.GetComponentsInChildren<TMPro.TMP_Text>()) parts.Add(Message.Raw(GameText.Of(text)));
-            return Message.Join("\n", parts.ToArray()).Resolve();
-        }
 
         internal static void Tick() => Guard(() =>
         {

@@ -1,0 +1,10 @@
+﻿.NET compatibility assemblies for the Debug-only Roslyn REPL
+
+Source: Microsoft .NET SDK 10.0.404, Microsoft.NET.Build.Extensions/net461/lib.
+The checked-in assemblies are runtime compatibility facades plus the IncrementalHash
+implementation required by Roslyn on Inkbound's Unity Mono runtime. They do not replace
+the game's BCL. System.ValueTuple and RuntimeInformation implementations and Roslyn
+itself are restored from the pinned NuGet references in the host project.
+
+SDK-distributed binaries are covered by the accompanying Microsoft .NET Library license.
+See docs/debugging.md for usage and runtime integration.

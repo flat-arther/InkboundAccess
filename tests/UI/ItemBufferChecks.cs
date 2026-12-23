@@ -361,14 +361,14 @@ public static class ItemBufferChecks
         var embeddedSet = new List<string>();
         addSetDetails.Invoke(null, new object[] { embeddedSet, set, 4, null, true });
         Check(embeddedSet.Single() == "Bastion\n" + string.Join("\n", setEntries), "Embedded set bonuses share one entry");
-        var draftSets = assembly.GetType("InkboundAccess.Screens.UpgradeDraftScreen").GetMethods(Static)
-            .Single(method => method.Name == "ReadVestigeSets" && method.GetParameters().Length == 4);
+        var draftSets = assembly.GetType("InkboundAccess.Screens.ItemPresentation").GetMethods(Static)
+            .Single(method => method.Name == "ReadVestigeSets" && method.GetParameters().Length == 3);
         var vestige = new TreeItem("vestige");
         var state = new VestigeSetState(set, null);
         var owner = EntityHandle.InvalidEntity;
-        Check((string)draftSets.Invoke(null, new object[] { vestige, new[] { state }, owner, null }) == "Sets:\nBastion",
+        Check((string)draftSets.Invoke(null, new object[] { vestige, new[] { state }, owner }) == "Sets:\nBastion",
             "Vestige descriptions must introduce their set names with a header");
-        Check((string)draftSets.Invoke(null, new object[] { vestige, Array.Empty<VestigeSetState>(), owner, null }) == "",
+        Check((string)draftSets.Invoke(null, new object[] { vestige, Array.Empty<VestigeSetState>(), owner }) == "",
             "Vestiges without sets must omit the header");
         var collection = new BufferCollection();
         var buffers = new[] {

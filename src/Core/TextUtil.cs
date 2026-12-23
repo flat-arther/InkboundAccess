@@ -13,18 +13,33 @@ namespace InkboundAccess
         {
             if (string.IsNullOrWhiteSpace(text)) yield break;
             foreach (var paragraph in StripRichText(text).Split('\n'))
+                foreach (var (start, end) in ReviewSectionRanges(paragraph, maxLength))
+                    yield return paragraph.Substring(start, end - start);
+        }
+
+        private static readonly Regex Sentence = new Regex(
+            @".*?(?:[.!?][""')\]]*(?=\s|$)|[。！？]+[」』）】]*\p{M}*|$)", RegexOptions.Compiled);
+
+        /// <summary>Group whole sentences from one paragraph, returning offsets into the input text.</summary>
+        internal static IEnumerable<(int Start, int End)> ReviewSectionRanges(string paragraph, int maxLength)
+        {
+            int sectionStart = -1, sectionEnd = 0;
+            foreach (Match match in Sentence.Matches(paragraph))
             {
-                string pending = "";
-                foreach (Match match in Regex.Matches(paragraph, @".*?(?:[.!?][\""')\]]*(?=\s|$)|$)"))
+                int start = match.Index, end = start + match.Length;
+                while (start < end && char.IsWhiteSpace(paragraph[start])) start++;
+                while (end > start && char.IsWhiteSpace(paragraph[end - 1])) end--;
+                if (start == end) continue;
+
+                if (sectionStart >= 0 && end - sectionStart > maxLength)
                 {
-                    string sentence = match.Value.Trim();
-                    if (sentence.Length == 0) continue;
-                    if (pending.Length > 0 && pending.Length + sentence.Length + 1 > maxLength)
-                    { yield return pending; pending = ""; }
-                    pending = pending.Length == 0 ? sentence : pending + " " + sentence;
+                    yield return (sectionStart, sectionEnd);
+                    sectionStart = -1;
                 }
-                if (pending.Length > 0) yield return pending;
+                if (sectionStart < 0) sectionStart = start;
+                sectionEnd = end;
             }
+            if (sectionStart >= 0) yield return (sectionStart, sectionEnd);
         }
         // Sub/superscripts are decorative; drop the tag and its content.
         private static readonly Regex SubSup =

@@ -17,7 +17,8 @@ namespace InkboundAccess.Combat
     {
         internal static string Read(EntityHandle owner, WorldState.IReadonly world)
         {
-            if (GameBufferSources.InvulnerableEnemy(owner, world)) return Loc.T("preview.immune");
+            // Scanner and cursor already report invulnerability in place of health.
+            if (GameBufferSources.InvulnerableEnemy(owner, world)) return null;
             var library = WorldModel.Application.AssetLibrary;
             var local = NavigationCursor.Player;
             var intent = IncomingThreats.GetIntent(owner, world, library, local);

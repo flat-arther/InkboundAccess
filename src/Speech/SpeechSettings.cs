@@ -94,11 +94,13 @@ namespace InkboundAccess.Speech
             _volume = null; _rate = null; _voice = null; VoiceNames.Clear();
             if (_settings == null || _backend == IntPtr.Zero) return;
             string section = "Speech " + ActiveReader;
+            bool sapi = ActiveReader == "SAPI";
+            bool oneCore = ActiveReader == "OneCore";
             if (Supports(10) && Supports(11) && Prism.prism_backend_get_volume(_backend, out float volume) == Prism.Error.Ok)
-                _volume = _settings.Bind(section, "Volume", volume,
+                _volume = _settings.Bind(section, "Volume", sapi || oneCore ? 1f : volume,
                     new ConfigDescription("Speech volume.", new AcceptableValueRange<float>(0, 1)));
             if (Supports(12) && Supports(13) && Prism.prism_backend_get_rate(_backend, out float rate) == Prism.Error.Ok)
-                _rate = _settings.Bind(section, "Rate", rate,
+                _rate = _settings.Bind(section, "Rate", sapi ? .7f : oneCore ? .5f : rate,
                     new ConfigDescription("Speech speed.", new AcceptableValueRange<float>(0, 1)));
             if (Supports(17) && Supports(18) && Supports(20) && Supports(21)
                 && Prism.prism_backend_count_voices(_backend, out var count) == Prism.Error.Ok)
@@ -110,6 +112,8 @@ namespace InkboundAccess.Speech
                     VoiceNames.Add(result == Prism.Error.Ok ? Prism.FromUtf8(name) : "");
                 }
                 string initial = current.ToUInt64() < (ulong)VoiceNames.Count ? VoiceNames[(int)current.ToUInt64()] : "";
+                string preferred = sapi ? "Microsoft David Desktop - English (United States)" : oneCore ? "Microsoft David" : null;
+                if (preferred != null && VoiceNames.Contains(preferred)) initial = preferred;
                 _voice = _settings.Bind(section, "Voice", initial, "Voice name; session-local voice indices are not persisted.");
             }
             ApplyParameters();

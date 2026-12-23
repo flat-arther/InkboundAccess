@@ -242,9 +242,9 @@ namespace InkboundAccess.Screens
                     var text = GameText.Format(data.UnlockDescriptionKey, null);
                     if (text != "") details.Unlock = Loc.T("class_select.unlock", new { text });
                 }
-                details.Passive = Passive(data, out details.PassiveName);
+                details.Passive = AspectPresentation.Passive(data, _comps.player, _comps.worldStateRo, _comps.assetLibrary, out details.PassiveName);
                 foreach (var ability in data.StarterAbilities)
-                    details.Abilities.Add(ability == null ? "" : Ability(ability));
+                    details.Abilities.Add(ability == null ? "" : AspectPresentation.Ability(ability, _comps.player, _comps.worldStateRo, _comps.localizationRo, _comps.assetLibrary));
             }
             catch (Exception e)
             {
@@ -273,57 +273,6 @@ namespace InkboundAccess.Screens
                 if (value != "") parts.Add(value);
             }
             return Message.Join("\n", parts.Select(part => Message.Raw(part)).ToArray()).Resolve();
-        }
-
-        /// <summary>The class's passive: its first default status effect the UI shows, as the class icon tooltip does.</summary>
-        private static string Passive(CharacterClassData data, out string name)
-        {
-            name = "";
-            var player = _comps.player;
-            foreach (var effect in data.DefaultStatusEffects)
-            {
-                var statusEffect = effect.StatusEffectData;
-                if (statusEffect == null || statusEffect.GetVisualizeInUILocation() == VisualizeInUILocation.None) continue;
-                using (StatusEffectDataLocalizationContext.GetFromPool(statusEffect, player, player, _comps.worldStateRo, _comps.assetLibrary, out var context))
-                {
-                    name = Loc.T("class_select.passive_name", new { name = GameText.Format(statusEffect.NameKey, context) });
-                    var text = Loc.T("class_select.passive", new
-                    {
-                        name = GameText.Format(statusEffect.NameKey, context),
-                        description = GameText.Format(statusEffect.DescriptionKey, context),
-                    });
-                    return GameText.WithKeywords(text, statusEffect.GetAdditionalHelperDatas(), context);
-                }
-            }
-            return "";
-        }
-
-        /// <summary>A starter binding's Will cost, cooldown, base description and keywords.</summary>
-        private static string Ability(AbilityData ability)
-        {
-            var player = _comps.player;
-            int mana = 0;
-            foreach (var cost in ability.GetResourceCosts())
-            {
-                if (cost.ResourceType != ResourceType.ManaPoints) continue;
-                mana = cost.Amount;
-                break;
-            }
-            var name = GameText.Key(ability.NameKey);
-            int cooldown = ability.CooldownTurnCount;
-            using (AbilityDataLocalizationContext.GetFromPool(ability, Handle<AbilityInUse>.Invalid, player, player, DamagePreviewType.AbilityData,
-                       _comps.worldStateRo, _comps.localizationRo, _comps.assetLibrary, out var context))
-            {
-                context.SetUseBaseAmount(setUseBaseAmount: true);
-                var description = GameText.Format(ability.DescriptionKey, context);
-                var text = cooldown > 0
-                    ? Loc.T("class_select.ability_cooldown", new { name, mana, cooldown, description })
-                    : Loc.T("class_select.ability", new { name, mana, description });
-                // The keywords the card's hover tooltip explains, such as a status effect it inflicts.
-                var helpers = new List<HelperData>();
-                StatusEffectHelper.PopulateAdditionalHelperDatasFromAbilityData(ability, player, _comps.statusEffectDbRo, helpers);
-                return GameText.WithKeywords(text, helpers, context, sourceKey: ability.DescriptionKey, assets: _comps.assetLibrary);
-            }
         }
 
         // Patches.

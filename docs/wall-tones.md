@@ -3,7 +3,7 @@
 Separate [hazard tones](hazard-audio.md) use Grimdark's directional sizzles outside
 marked danger and a distinct hollow warble inside. Outside levels describe approaching danger;
 inside levels describe clearance to reachable clear ground. Ordinary wall tone levels
-describe nearby movement obstructions. Ctrl+F2 controls hazard audio independently.
+describe nearby movement obstructions. Ctrl+Shift+B controls hazard audio independently.
 
 Wall tones use WotR's tone set 1 to indicate movement clearance in four compass directions when the
 camera follows the character. Each direction predicts held-key movement using the game's collision
@@ -22,7 +22,7 @@ North and south are centered; east is heard on the right and west on the left. T
 boundary approaches, using the original squared distance curve and loudness balance. The center is the
 character when the camera follows the character, or the navigation cursor when it follows the cursor.
 The same choice applies outside combat. Menus, focus loss, and cinematics silence the tones.
-Ctrl+F1 toggles wall tones (`WallTonesToggle` in InputBindings.json). They start enabled, at 60% volume,
-with a range of 4.572 meters (15 feet). Change Enabled, Range (meters), and Volume (0 to 1) in the
+Ctrl+Shift+X toggles wall tones (`WallTonesToggle` in InputBindings.json). They start enabled, at 40% volume,
+with a range of 6.072 meters (about 20 feet). Change Enabled, Range (meters), and Volume (0 to 1) in the
 `[Wall tones]` section of `BepInEx/config/inkbound.access.cfg`. Obstacles and floor edges use the same tone set.
 Changing the feedback does not change movement: the game's normal wall sliding remains active.

@@ -9,18 +9,18 @@ The list follows `LogbookScreen.InitializeInternal` through each loot ticket's
 equipment reference. It excludes quest-only and other equipment definitions
 outside that list. Consumables have a [separate artwork audit](consumable-artwork.md).
 
-The [description catalog](vestige-artwork-descriptions.csv) records native names,
+The [description catalog](data/vestige-artwork-descriptions.csv) records native names,
 stable item IDs, large sprite names and the authored English text. The
-[image mapping](vestige-artwork-player-art.csv) records all 496 normal/large
+[image mapping](data/vestige-artwork-player-art.csv) records all 496 normal/large
 references, original sprite GUIDs, extracted paths and SHA-256 hashes. All
 references resolve, and the 248 large crops have distinct hashes. These are
 distinct files; that does not establish that every visual detail is unique.
 
 ## Extraction and visual review
 
-Run `scripts/inventory-vestige-artwork.ps1` from the repository root. It writes
+Run `script/inventory-vestige-artwork.ps1` from the repository root. It writes
 the mapping, PNG crops, native-size large review sheets and small/large comparison
-sheets into `.local-tools/vestige-artwork/`. Regeneration does not overwrite the
+sheets into `tools/local/vestige-artwork/`. Regeneration does not overwrite the
 authored descriptions or documentation catalogs.
 
 The extractor reads the native English equipment table as UTF-8, validates each
@@ -47,7 +47,7 @@ received threefold nearest-neighbor enlargement. Enlargement makes the source
 pixels easier to inspect; it does not recover additional detail. This is a
 second review by the same assistant, not an independent visual assessment.
 
-The [audit record](vestige-artwork-audit.csv) identifies each inspected item and
+The [audit record](data/vestige-artwork-audit.csv) identifies each inspected item and
 source crop hash, the inspection method, and whether a correction was identified.
 For all 48 revised entries it preserves the previous wording, revised wording
 and the reason for the change. The other 200 entries had no correction identified
@@ -69,7 +69,7 @@ remain pending.
 
 ## In-game readout
 
-The existing [item review buffer](item-buffers.md) resolves
+The existing [item review buffer](buffers.md) resolves
 `artwork.vestige.<native item ID>` in `assets/locale/en-US/ui.json`. Each
 description accompanies rarity in the first entry. The shared adapter reuses
 it across equipment, drafts, replacements, party/results builds and Logbook

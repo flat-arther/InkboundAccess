@@ -1,6 +1,6 @@
 # Logbook
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -11,6 +11,10 @@ button, preserving unlock/tutorial restrictions. The game action is `OpenLogbook
 `InputBindings.json` at startup. F1 or Escape closes the Logbook through its native close handler;
 In the post-run flow, closing returns to the hub.
 
+The accessible tabs are **Quests and Milestones**, **Progression**, **Glossary**, **Victory Board**
+and **Leaderboard**. Leaderboard is hidden offline. Milestones shares the Quests page; the Records
+tree shares Progression. The seven native page identifiers remain unchanged internally.
+
 Left/Right on the tab strip selects a tab. Tab enters its content; Shift+Tab returns to the strip.
 Ctrl+Tab / Ctrl+Shift+Tab switch tabs from within a page. Quests, Season and Victory Board announce
 the native "Needs attention" state, including when the selected tab's visual gleam is hidden.
@@ -18,18 +22,40 @@ the native "Needs attention" state, including when the selected tab's visual gle
 Logbook's opening/closing fades and post-run reward animation sequence are disabled while
 the mod is enabled. Native scene loading and data initialization still run normally; current
 quest, season and collection values are presented directly without rewinding for animations.
-Daily challenges retain their leaderboard request and destination. Other modal screens and
+Daily challenges retain their leaderboard request and destination. Before mounting, the Logbook
+primes its party-size/date/friends controls from the native opening parameters so the initial
+response agrees with the visible filters, including non-Solo Daily Challenge links. Mod-owned
+requests set the native spinner while pending and retain stale-response guards.
+Other modal screens and
 native action locks still apply. Other menu fades are also disabled; their content animations remain enabled.
 Opening timestamps appear under `[screen-opening]` in the mod log.
 
-Vestige set rows in Collection read their current counts, thresholds and bonuses; item buffers
+Vestige set rows in Glossary read their current counts, thresholds and bonuses; item buffers
 add further keyword explanations. Tracking quests has its own tutorial. The first visit to each of
 the Progression and Victory Board tabs explains how to read its progress and claim rewards,
 including when the Logbook opens after a run. See [Tutorials](tutorials.md).
 
+## Direct navigation
+
+Use Ctrl with the number row to switch pages. Alt shortcuts apply within the active
+page's content. They return to remembered rows and leave the review buffer keys free.
+
+| Key | Tab | Quick Nav |
+| --- | --- | --- |
+| Ctrl+1 | Quests and Milestones | Alt+Q Quests, Alt+T Tracked quests, Alt+M Milestones, Alt+S Sort order |
+| Ctrl+2 | Progression | Alt+P Progression, Alt+R Records |
+| Ctrl+3 | Glossary | Alt+G Glossary tree, Alt+A Aspect, Alt+M Only Mastered |
+| Ctrl+4 | Victory Board | Alt+R Rewards, Alt+O Objectives |
+| Ctrl+5 | Leaderboard (online) | Alt+F Filters, Alt+R Results |
+
+Alt+S and Alt+A open the choices directly. Select with Enter or cancel with Escape
+to return to your previous row. Alt+M in Glossary focuses the checkbox for inspection.
+Space toggles it. Alt+R on Victory Board focuses a reward without claiming it.
+
 ## Pages
 
-- **Quests:** tree of available native groups, sets, sections and quests. Distinct single-child levels
+- **Quests and Milestones:** quest tree, Tracked quests list, Milestones list, then its sort dropdown.
+  The quest tree contains available native groups, sets, sections and quests. Distinct single-child levels
   remain explicit; identical consecutive headings share a row. Unnamed binding sections use the
   native binding name, such as Bonk or Leaping Strike. Native-hidden groups and empty resolved
   objective text are omitted. Only active native status fields supply group tooltips.
@@ -79,6 +105,20 @@ including when the Logbook opens after a run. See [Tutorials](tutorials.md).
   Daily group tooltips read the native countdown without unsolicited timer announcements.
   Binding unlock quests remain separate even where the native visual combines them into one card.
   Direct links expand the ancestor path to their target quest.
+  The **Milestones** list follows Tracked quests. Its label includes the shared native XP reward:
+  **Milestones, each awards 7,000 XP**. Each read-only row contains its native name and progress
+  (or Complete), with no repeated XP column or row description. The shared reward comes from
+  current milestone data; if a future catalogue has differing rewards, each row reads its own XP.
+  A **Sort order** dropdown follows the list, with **Default order**, **Progress descending** and
+  **Progress ascending**. Progress uses the clamped native completion ratio rather than raw counts;
+  equal ratios keep native order, and unknown progress sorts last in either direction. Default
+  order restores the native sequence. Sorting reorders mounted rows in place, keeps dropdown focus
+  and remembers the previously focused milestone. Native data refreshes retain the list, sort
+  control, chosen order and surviving rows. A new Logbook starts in Default order.
+  Tab/Shift+Tab moves between the list and sort control. Enter/Space opens the dropdown, arrows
+  browse choices, Enter selects and Escape dismisses the options. Direct native milestone openings
+  land in the list. Row focus selects the matching original native page even after sorting, while
+  the accessible tab stays Quests and Milestones.
 - **Progression** (native `Season` adapter): flat list of explicitly labeled level/XP, progression/cosmetic rewards, solo/group ranks and rewards, and
   Return Home when present. Enter/Space claims an available reward; focus then rereads the row, which
   now shows the next reward. Each reward's tooltip gives its description (vestiges and other items add
@@ -89,41 +129,69 @@ including when the Logbook opens after a run. See [Tutorials](tutorials.md).
   rewards. With all four reward tracks present, there are five focus stops (six with Return Home).
   A rank with no next reward remains visible as read-only text.
   Post-run values are shown immediately, without the native reward animation sequence.
-- **Milestones:** one sortable table containing all native milestone entries, with name,
-  progress and XP reward. Progress sorts by the native completion ratio (clamped to 0Ã¢â‚¬â€œ100%),
-  rather than the displayed count text; XP sorts numerically. Blank values sort last.
-- **Collection:** native type/aspect/rarity/mastered-only filters, then an item tree directly in the tab page.
-  There is no accessible search field or intermediate results panel. Binding
-  Will cost, cooldown and description are the binding row's tooltip. In Bindings mode, ascensions
-  are children with their own tooltips; in Augments mode, augment children have their effect tooltips.
-  Equipment stats and descriptions are tooltips on the item, with vestige sets and mastered lore as
-  children. Consumables and bindings without child entries are leaves. There are no description rows.
-  Tooltips also include the native binding-type label and supplementary keyword/stat explanations.
-  These use native helper lists and conditions, without adding tree rows.
-  Escape closes the Logbook unless consumed by an open dropdown. Type/aspect/rarity dropdowns open with Enter
-  or Space; Enter selects an option and Escape closes the options. Space/Enter toggles mastered-only.
-  Filters retain their native applicability. Lore remains limited to mastered vestiges as in the game.
-- **Victory Board:** an Objectives tree labelled `Objectives, 24 of 108 complete`, with Complete and
-  Incomplete categories, followed by a sortable Reward / State / Required completions / Progress table.
-  The native highlight of the next reward reads as the `Next to unlock` state; Progress is the native
-  `24/36` count, shown until the reward is earned. Name cell tooltips give the reward's artwork
-  description, which each row also adds as a review buffer. Enter/Space on a claimable reward row
-  claims it; objective rows are read-only.
+  The **Records** category tree follows this list in the Tab sequence, with named numerical
+  records as children and native category labels. Its focus selects the matching native Records
+  visual/category while the accessible tab stays Progression. Shift+Tab returns to the progression
+  list. Native reward eligibility, pending requests and modal locks still govern reward actions.
+- **Glossary** (native `Collection` adapter): one unlabeled tree followed directly by the **Aspect**
+  dropdown and **Only Mastered** checkbox. The tab supplies the Glossary name. The tree has four collapsed top-level branches: **Bindings**, **Vestiges**,
+  **Consumables** and **Keywords**. Bindings are alphabetical; each binding expands into nonempty
+  **Ascensions** and **Augments** branches containing their named entries. Ascensions are leaves
+  with their own descriptions; they do not contain further upgrade branches. Binding rows read
+  their type, Will cost, cooldown and effect in their tooltip; ascensions and augments read their own effects. Augment labels include rarity.
+  Vestiges and consumables are grouped by native rarity, lowest first, with alphabetical items
+  within each group. Vestiges retain their set children and mastered lore. Item details and artwork
+  remain available through the shared review buffers. There are no description rows.
+  **Keywords** is one alphabetical list of native status, stat and mechanic definitions reachable
+  through the game's registered keyword replacements, with duplicate names merged. It excludes
+  item-specific helpers and set-tier text that are not keyword definitions. Definitions resolve
+  native localization parameters when read; unavailable or blank definitions are omitted.
+  Aspect uses the game's All, No Aspect and individual aspect options. It filters bindings (with
+  their ascensions and augments) and vestiges; consumables and keywords are unaffected. Only Mastered
+  has the description **Hides unmastered vestiges.** It affects only the Vestiges branch. Both controls
+  remain available while browsing any category. An empty filtered category keeps a **No entries** leaf.
+  There are no type or rarity dropdowns and no intermediate results panel or search edit field.
+  Tree navigation uses the shared arrows and type-to-find controls; Enter also expands/collapses.
+  Tab moves from the tree to Aspect, then Only Mastered; Shift+Tab reverses that order.
+  Enter/Space opens Aspect, Enter selects and Escape closes its options. Enter/Space toggles
+  Only Mastered. Escape otherwise closes the Logbook. Filter changes retain the mounted tree,
+  controls and unaffected branches, restoring expansion and remembered focus within changed branches.
+  Equivalent focus restoration is silent; a filter that removes the focused row announces its replacement.
+- **Victory Board:** a **Rewards** list in ascending native requirement order, followed by the
+  objectives tree. Each reward reads its native name, **Claimed**, **Claimable** or **Locked**, then
+  **27 of 36 required objectives**. Progress is capped at that reward's requirement, so a completed
+  reward reads **18 of 18 required objectives** even when the overall count is higher. The reward's
+  description and item review buffer retain its cosmetic description/artwork. There are no sortable
+  reward columns. Enter/Space claims an eligible reward through the native handler; locked, claimed
+  and transaction-blocked rows remain readable but cannot activate.
+  The tree label is the summary: **27 of 108 completed objectives**, followed by any **[name] ready
+  to claim** lines and **Next reward: [name], requires 36 completed objectives.** Once all listed
+  rewards are claimed, it reads **All rewards claimed.** Totals and thresholds come from current
+  native data. All completed objectives contribute to the same count; specific objectives are not
+  assigned to individual rewards. The tree contains **Incomplete**, then **Complete** categories;
+  objective rows remain read-only. Tab/Shift+Tab moves between the list and tree using their
+  remembered focus paths. Native refreshes keep both mounted controls and unchanged reward/objective
+  rows, preserving focus and expanded categories. An objective moving between categories keeps its
+  stable focus key; the destination path is prepared when restoring the focused objective.
 - **Reward reveals:** the timed reveal after claiming a reward no longer blocks the Logbook; it
   closes on its own and ignores input. A vestige shown by both the reveal and the unlock banner is
   announced once.
-- **Leaderboard:** party-size/date/Steam-friends filters, one sortable Rank / Player names /
-  Score / Time table, and a status list, all directly under the tab page. Player names are
-  the character display names of the party members in that ranked run, matching the native row.
-  The status list reports loading, no results or errors and supplies Retry; it is hidden
-  when there is no status to show. Rank, score and duration sort numerically. Loading,
-  empty and failure states are readable; failed requests offer Retry. Cached results retain the local
-  player's native highlight. The tab is hidden offline; native tab indices remain stable when it is skipped.
-- **Statistics:** category tree with named numerical values as children, using native category labels.
+- **Leaderboard:** party-size/date/Steam-friends filters and one sortable Rank / Player names /
+  Score / Time table, all directly under the tab page. Player names are the character display names
+  of the party members in that ranked run, matching the native row. There is no separate status
+  area. Loading and no-results text are part of the table tooltip, alongside the cached-sort scope.
+  A failed request hides the table and shows a standalone **Retry** button whose tooltip is the
+  native failure text. Enter/Space retries the requested page with the current filters. Retry is
+  hidden while requesting/results are available, and a pending request cannot be submitted twice.
+  The table, filters and Retry remain mounted; failure/loading transitions preserve cached table
+  rows and success rebuilds only changed result data. If the failed table held focus, focus moves
+  to Retry; retrying returns to the table's remembered row/column. Filters and other roots retain
+  their focus during background failures. Cached results retain the local player's native highlight.
+  Rank, score and duration sort numerically. The tab is hidden offline.
 
 ## Continuous navigation
 
-There are no accessible pagination controls. Milestone and collection focus selects the corresponding
+There are no accessible pagination controls. Milestone and Glossary item focus selects the corresponding
 native page. The leaderboard represents every result in the selected slice in one table; unloaded rows
 announce `Loading page N`, using the native page size and a one-based page number.
 Focusing them requests their native page, updates the continuous table,
@@ -137,9 +205,8 @@ this scope. Sorting and row/column focus survive result refreshes, and filters s
 Tables use the shared navigation: arrows move by row/column, Home/End selects the first/last data row,
 Shift+Home/End moves along the current row, and Ctrl+Home/End selects table corners. Trees use Up/Down,
 Left/Right, Home/End within the current level and Ctrl+Home/End across the tree.
-Enter or Space on a Milestones, Victory rewards or Leaderboard column header cycles
-descending, ascending and natural order. Ctrl+Left/Right moves between headers.
-Victory reward activation remains disabled for locked/claimed/pending entries after sorting.
+Enter or Space on a Leaderboard column header cycles descending, ascending and natural order. Ctrl+Left/Right moves between headers.
+Victory reward activation remains disabled for locked, claimed and transaction-blocked entries.
 
 ## Implementation and verification
 
@@ -164,14 +231,25 @@ Quest direct links also pass the prepared quest's focus key to `UIManager.Add`, 
 the quest itself the initial focus target. Expanding its path alone does not choose
 the mount target, because ordinary logbook entry intentionally focuses the tab strip.
 
+Accessible tab order is mapped explicitly instead of treating native enum values as accessible
+indices. Native Milestones maps to Quests and Milestones; native Records (`Superlatives`) maps to
+Progression. Selecting native content within either combined page does not switch the accessible
+page. Native direct openings for Milestones/Records target that content on the combined page;
+quest links retain their exact prepared quest target. Each section refreshes in place independently,
+retaining the shared root/page and the other section's controls. Scoped replacement preserves tree
+expansion, remembered paths, focused milestone row and milestone sort selection.
+
 The adapter lives in `src/Screens/Logbook*.cs`. Harmony hooks attach after native registration and
 mark affected pages dirty on native updates. Native callbacks perform tracking, reward claims, closing
 and remote requests; independent read services are captured instead of pooled screen Components.
 Native wrapper/tab/result changes schedule synchronization through the game-thread dispatcher;
 shutdown still runs through `Core/Ticker.cs`. Widget predicates are read live without state scans.
 
-Collection rows calculate and cache their tooltip on first read, independently of expansion.
-Sets, lore and binding ascension/augment children load when expanded. All matching item
+Glossary rows calculate and cache their tooltip on first read, independently of expansion.
+Sets, lore and binding ascension/augment children load when expanded. The complete original native
+catalogue supplies all categories together. Focusing an item prepares the matching native visual
+mode and page by its stable data GUID; this presentation change does not rebuild the accessible tree.
+Aspect and mastery are independent of the native mode-specific control availability. All matching item
 names are present immediately for navigation. Quests initially builds group/set headings; expanding a set loads its native
 categories, quests, objectives and rewards. Existing expansion and focus survive data
 refreshes, and quest links still open the ancestor path. This uses the shared tree's
@@ -181,9 +259,45 @@ the local player: the native equipment context requires an equipment entity, whi
 catalogue entries do not have. Native helpers still resolve equipment, action and
 status-effect parameters. No controls were added or rebound.
 
-`scripts/test-logbook.ps1` checks declared Harmony targets/injection signatures, localization, the native
+`script/test-logbook.ps1` checks declared Harmony targets/injection signatures, localization, the native
 tab mapping and the installed DLL hash without launching the game. It does not verify live focus,
 speech, visual synchronization, reward responses or network pagination.
+
+### Glossary preparation and ID validation (2026-12-04)
+
+`KeywordCatalog` prepares the complete ordered keyword catalogue from the authoritative native
+resource registry after both localized tables and the replacement-string lookup are ready. Native
+localization initialization, resource readiness and completed language changes schedule preparation
+through the existing game-thread lifecycle dispatcher; hotload restoration supplies those same
+independent services when startup has already finished. No per-frame readiness scan is used.
+
+The cache contains definition references and localized names, and is keyed by asset library,
+replacement resource and language. It survives Logbook closure. Locale changes wait for the native
+table-loading completion event, rebuild the cache, and refresh the mounted keyword rows in place;
+shutdown clears the cache and shared keyword lookup. Definitions containing current player values
+remain formatted in the row's existing read context, rather than stored as static catalogue text.
+If the tab is reached before queued preparation runs, it completes preparation synchronously and
+still builds the full existing catalogue. No additional branch construction is deferred: all
+previously present binding, vestige, consumable and keyword names remain available to typeahead.
+
+The shared widget implementation now uses its maintained ID registries instead of rescanning and
+copying existing trees for every added row; see [Widget identity validation](ui-refresh.md#widget-identity-validation).
+Incoming subtree, bulk-operation and replacement safeguards remain intact.
+
+Verification in the existing hidden-from-focus session found the English 68-entry cache ready
+before the Logbook opened and before any Glossary widgets existed. Every one of the 375 base
+catalogue/keyword row names was immediately present in the typeahead candidate set; entering Burn
+focused its definition. All 68 English descriptions remained readable. A real native locale change
+to German produced 64 named definitions (native translations can merge names or omit descriptions),
+retained the mounted root/tree, then restored the original 68 English names. Reopening the Logbook
+reused the same prepared catalogue instance.
+
+Uninstrumented first Glossary switches measured 35.53 ms after hotload and 20.22 ms in a subsequent
+new Logbook instance. The earlier diagnostic build measured 117.01 ms with Harmony timing hooks,
+including 39.99 ms in 463 occupied-ID scans; those instrumented timings are not a controlled
+benchmark against the later measurements. The build/install passed without warnings/errors,
+with 298 widget refresh/identity checks, 133 typeahead checks, 83 item-buffer checks and 73 static
+Logbook/keyword patch-target, locale and installation checks passing.
 
 ### Performance investigation (2026-10-30)
 
@@ -226,7 +340,7 @@ then restores the selected set. Its 321 ms build and native initialization expla
 smaller opening hitches in this session; an 11-second initial-open freeze was not
 observed. Production behavior has not been changed by this investigation.
 
-Run `scripts/dev-game.ps1 -Command eval -Source scripts/probes/InspectLogbookPerformance.cs`
+Run `script/invoke-http.ps1 -Command eval -Source script/probes/InspectLogbookPerformance.cs`
 before opening the logbook, then again to read cumulative method timings. The probe
 only instruments methods; it does not navigate or send input. Instrumentation ends
 when the game exits. The corrective work should resolve catalogue parameters with
@@ -242,7 +356,7 @@ focus change), and Quests built in 1.71 ms. Native initialization remained about
 instrumented session measurements, not timing guarantees. Restoring expanded rows
 also restores their details, so refresh costs increase with the number expanded.
 
-`scripts/probes/VerifyLogbookPerformance.cs`, run through `dev-game.ps1 -Command eval
+`script/probes/VerifyLogbookPerformance.cs`, run through `invoke-http.ps1 -Command eval
 -Source ...` with the logbook open, passed 735 checks covering every collection mode,
 nonempty descriptions, deferred construction, expansion/focus restoration, factory
 retry/caching, deferred quest sets, key release and repeat deadlines. It simulates a
@@ -283,10 +397,10 @@ native group availability and only read applicable visible status fields. Named
 story sections, native quest identities, tracking and obscured objectives must remain
 intact. No production UI change was made during this audit.
 
-`scripts/probes/InspectQuestTree.cs`, run with `dev-game.ps1 -Command eval -Source`,
+`script/probes/InspectQuestTree.cs`, run with `invoke-http.ps1 -Command eval -Source`,
 expands and returns the full widget tree and matching native quest data. It changes
 browsing state only and does not activate tracking or rewards. The local snapshot is
-`.local-tools/diagnostics/quests-tree.json`. Game audio was muted through FMOD's master
+`tools/local/diagnostics/quests-tree.json`. Game audio was muted through FMOD's master
 bus, mod audio volume set to zero, and diagnostic speech output suppressed; FMOD mute
 was rechecked after navigation. No saved-run progress was advanced. The game was
 closed after inspection.
@@ -307,13 +421,13 @@ The corrected snapshot contains 408 nodes, three available groups, all 43 quests
 blank labels or empty groups. Daily Quests retains its live countdown and description;
 Orders of the Inkbound and Aspects read their native available-quest counts.
 
-`scripts/test-quest-tree.ps1` expands the entire live tree and passed 933 checks for
+`script/test-quest-tree.ps1` expands the entire live tree and passed 933 checks for
 labels, availability, native quest coverage, binding headings and duplicate levels.
-`scripts/probes/VerifyQuestLinks.cs` verified all 43 direct links, focus preservation
+`script/probes/VerifyQuestLinks.cs` verified all 43 direct links, focus preservation
 through refresh, and restoration of 120 expanded branches. The updated
 `VerifyLogbookPerformance.cs` also passed its 735 loading/repeat checks; collection
-filter builds in that run took 4.89Ã¢â‚¬â€œ25.09 ms. Live internal arrow navigation confirmed
-Bonk Ã¢â€ â€™ Leaping Strike Ã¢â€ â€™ Smash. No new warnings/errors appeared after the existing
+filter builds in that run took 4.89–25.09 ms. Live internal arrow navigation confirmed
+Bonk → Leaping Strike → Smash. No new warnings/errors appeared after the existing
 FMOD-listener startup warning. Deployment and all 59 static installation audits passed.
 
 Verification used a muted hidden Steam session with diagnostic speech suppressed.
@@ -332,7 +446,7 @@ available before expansion. Existing type filter semantics and controls are pres
 The updated `VerifyLogbookPerformance.cs` passed 2,797 checks in a muted hidden Steam
 session. Across all four types it verified parent tooltips before expansion, no description
 rows, native ascension/augment child counts, child labels/tooltips, consumable leaves,
-filter refresh/focus restoration and repeat behavior. Page builds took 3.71Ã¢â‚¬â€œ23.32 ms.
+filter refresh/focus restoration and repeat behavior. Page builds took 3.71–23.32 ms.
 A native query confirmed Bonk's tooltip contained Will/damage, with nine augment children
 and effect tooltips. All 59 static installation audits passed; the final build/install had
 zero warnings/errors. No new warnings/errors followed the existing FMOD startup warning.
@@ -422,7 +536,7 @@ The tree structure and controls are unchanged. No leaderboard jump action was ad
 `VerifyCollectionHelpers.cs` passed 2,298 checks covering 210 binding/ascension readouts,
 378 augments, 42 stat explanations and 1,013 keyword explanations; 20 conditional helpers
 remained hidden. The existing 2,805 Collection/loading/repeat and 42 layout checks also
-passed in the muted hidden Steam session. Builds measured 3.13Ã¢â‚¬â€œ34.58 ms across collection
+passed in the muted hidden Steam session. Builds measured 3.13–34.58 ms across collection
 types. The final build/install had zero warnings/errors and all 66 installation audits
 passed. No new warnings/errors followed the existing FMOD startup warning. The saved run
 was not advanced; no reward/item actions were activated. The session was closed afterward.
@@ -431,6 +545,76 @@ was not opened in the saved run.
 
 ## Opening performance
 
-See [opening measurements](logbook-performance.md) for the native scene-loading,
+See [opening measurements](logbook.md) for the native scene-loading,
 tab-initialization and accessible-focus timing breakdown measured on 2026-11-05.
 
+## Logbook opening performance
+
+### Live measurements (2026-11-05)
+
+Measured five openings in a Steam-launched hidden development session, then removed
+the diagnostic Harmony patches and measured five more openings using the existing
+production opening logs. Entered the Atheneum without advancing a run, claiming rewards
+or changing tracking. Speech output was disabled during the measurements; desktop
+keyboard/mouse input was not synthesized. This measures accessible focus readiness,
+not audible speech latency. The game was closed afterward.
+
+The extended `script/probes/InspectLogbookPerformance.cs` times native wrapper setup,
+all seven tab initializers, native visual initialization, accessible construction and
+presentation. Its timeline starts at native `ScreenSystem.OpenScreen`, records the
+scene-load request and Unity `sceneLoaded`, then records registration and presentation
+completion. This excludes any input-to-event delay before `OpenScreen`.
+
+| Opening | Before scene request | Scene load/activation | Scene loaded to registration complete | Registration to presentation complete | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 53.80 ms | 235.75 ms | 146.44 ms | 66.41 ms | 502.40 ms |
+| Repeat 1 | 39.43 ms | 222.70 ms | 95.41 ms | 59.62 ms | 417.16 ms |
+| Repeat 2 | 39.66 ms | 249.29 ms | 115.39 ms | 57.67 ms | 462.01 ms |
+| Repeat 3 | 39.87 ms | 239.59 ms | 106.94 ms | 64.60 ms | 451.00 ms |
+| Repeat 4 | 39.88 ms | 228.03 ms | 97.01 ms | 60.37 ms | 425.29 ms |
+
+These timeline columns partition elapsed opening time. The method timings below are
+nested within those intervals and must not be added to them or to their parent methods.
+
+| Timed method | First opening | Repeated openings |
+| --- | ---: | ---: |
+| Native `LogbookScreen.InitializeInternal` (wrappers/data) | 44.80 ms | 32.65–33.10 ms |
+| Native `LogbookScreenVisual.Initialize` (all tabs and initial values) | 91.55 ms | 63.06–81.30 ms |
+| Accessible `LogbookScreen.Build` (root/tab structure) | 3.38 ms | 0.28–0.79 ms |
+| Accessible `LogbookScreen.Present` (selected page, mount and focus) | 21.88 ms | 16.74–19.93 ms |
+
+Across five openings, native tab initializer means were: Quests 24.17 ms, Collection
+10.63 ms, Statistics 11.19 ms, Victory Board 6.16 ms, Leaderboard 3.20 ms, Milestones
+1.38 ms and Progression 0.85 ms. These exclude additional wrapper application within
+the parent visual initializer. Method totals include diagnostic overhead; some shared
+text/widget methods also run outside Logbook opening, so their session totals should
+not be attributed entirely to Logbook.
+
+After removing the diagnostic patches, five opening-to-focus measurements were
+493.5, 420.3, 444.2, 411.7 and 409.8 ms (435.9 ms mean). The instrumented mean was
+451.6 ms. These are separate samples, not a paired overhead measurement. They confirm
+the same approximate opening cost without the detailed method patches. Earlier user
+session logs measured 594–681 ms; the hidden test environment does not reproduce that
+exact range, so these results should not be treated as a measured improvement.
+
+Scene loading/activation is the largest measured interval and occurs on every opening.
+Source confirms normal closure unloads the Logbook scene; opening loads it again.
+The scene interval includes Unity loading, object activation and native lifecycle work,
+not just disk reads. Per-object activation costs have not been separated further.
+
+The 58–66 ms after registration is **not all accessible UI construction**: actual
+presentation took 17–22 ms, with the remaining roughly 40–45 ms outside that method
+in event/frame handoffs and readiness scheduling. Removing fades does not remove these
+handoffs, scene loading or native initialization.
+
+No production behavior was changed for this investigation. The next performance target
+is scene lifecycle/loading, followed by unnecessary hidden-tab initialization. Deferring
+tabs alone cannot remove the larger scene interval. Reusing a loaded scene would need
+fresh native callbacks/data, correct resource ownership and teardown verification.
+
+The bridge reported the game window hidden with background updates enabled; Unity's
+`windowFocused` flag remained true. There were no new gameplay exceptions in the bridge
+log. One test-harness timeout occurred while initially waiting for an incorrect root ID
+(`game` instead of `gameview`); subsequent waits used actual focus/root IDs. The existing
+FMOD listener startup warning was also present. Raw snapshots are local ignored artifacts
+under `tests/LogbookPerformance/bin/`.

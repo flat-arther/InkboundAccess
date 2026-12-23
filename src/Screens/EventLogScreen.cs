@@ -37,6 +37,8 @@ namespace InkboundAccess.Screens
             _events = _root.Add(new ListWidget("events:list") { Label = new Dynamic<string>(() => Loc.T("log.entries")),
                 WrapAround = false, ConsumeNavigationAtBoundary = true });
             var filters = _root.Add(new ListWidget("events:filters") { Label = new Dynamic<string>(() => Loc.T("log.filters")) });
+            _events.QuickNav(Key.E);
+            filters.QuickNav(Key.F);
             foreach (var type in EventTypes.All)
             {
                 var category = type;
@@ -92,7 +94,10 @@ namespace InkboundAccess.Screens
                 var entry = entries[index];
                 string id = "events:entry:" + entry.Id;
                 var row = _events.Children.FirstOrDefault(c => c.Id == id);
-                if (row == null) row = _events.Add(new StaticText(id) { Label = entry.Text, Description = entry.Detail });
+                if (row == null) row = _events.Add(new StaticText(id)
+                {
+                    Label = new Dynamic<string>(() => entry.Review(GameEventLog.PanelDetails.Value))
+                });
                 if (row.IndexInParent != index) _events.ReorderChild(row, index);
             }
             if (entries.Length == 0 && !_events.Children.Any())

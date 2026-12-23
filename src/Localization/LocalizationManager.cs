@@ -81,9 +81,6 @@ namespace InkboundAccess.Localization
             return value;
         }
 
-        /// <summary>Like <see cref="Get"/> but quiet, returning <paramref name="fallback"/> on a miss.</summary>
-        public static string GetOrDefault(string table, string key, string fallback) => Find(table, key) ?? fallback;
-
         public static bool Has(string table, string key) => Find(table, key) != null;
 
         private static string Find(string table, string key)
@@ -113,20 +110,29 @@ namespace InkboundAccess.Localization
                 Plugin.Log.LogInfo($"[loc] no locale dir: {dir}");
                 return;
             }
+            var merged = new Dictionary<string, string>();
             foreach (var file in Directory.GetFiles(dir, "*.json"))
             {
                 try
                 {
                     if (!(Json.Parse(File.ReadAllText(file)) is Dictionary<string, object> obj))
                         throw new FormatException("expected a JSON object");
-                    var entries = obj.ToDictionary(p => p.Key, p => p.Value as string);
-                    if (entries != null) target[Path.GetFileNameWithoutExtension(file)] = entries;
+                    foreach (var p in obj)
+                    {
+                        if (p.Value is string s)
+                        {
+                            if (merged.ContainsKey(p.Key))
+                                Plugin.Log.LogWarning($"[loc] duplicate key '{p.Key}' in {file}");
+                            merged[p.Key] = s;
+                        }
+                    }
                 }
                 catch (Exception e)
                 {
                     Plugin.Log.LogError($"[loc] failed to load {file}: {e.Message}");
                 }
             }
+            target[Loc.Table] = merged;
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Audio;
+using InkboundAccess.Localization;
 using InkboundAccess.UI;
 using UnityEngine;
 
@@ -19,6 +20,22 @@ namespace InkboundAccess.Screens
     // cues and their volumes don't change. A new preview replaces the last one.
     internal static class SoundPreview
     {
+        internal static string Name(SoundDefinition sound)
+        {
+            // Resolve the same native interaction names as the scanner when available.
+            string key = sound.Id switch
+            {
+                "LootFishingSpot" => "InteractableData_interactableName-LDX6WaVW-a752f0860de2c2c4d9d15e199e04f4e6",
+                "LootFish" => "mLGulyIb-693fce06fe107c040bed7caca5a197c4",
+                "LootPotionStand" => "InteractableData_interactableName-KEvrvvKH-1fa90e71bb48d0641bf4eb2b507d5d44",
+                "LootGlyphs" => "InteractableData_interactableName-tkNnEHz6-dc9a79bc917bae041be841d596464e6c",
+                "LootKwillings" => "InteractableData_interactableName-Ynnl0hqx-90795700de1c0cb44a0be8211ce6352b",
+                _ => null
+            };
+            string native = GameText.Key(key);
+            return string.IsNullOrEmpty(native) ? Loc.T(sound.Name) : native;
+        }
+
         private const string Voice = "sound-preview:";
         // Tutorial previews follow the player's volumes, but can always be heard.
         private const float TutorialMinimum = .2f;
@@ -57,7 +74,7 @@ namespace InkboundAccess.Screens
                 var tone = Pending.Dequeue();
                 // Voices are panned by position. The range is long enough that distance doesn't lower the volume.
                 Plugin.Audio.PlayVoiceAt(Voice + _voices++, tone.Cue, new Vector3(tone.Pan * Plugin.Audio.PanDistance, 0, 0),
-                    tone.Volume, new PlaybackOptions { Listener = Vector3.zero, Pitch = tone.Pitch, MaxDistance = float.MaxValue });
+                    tone.Volume, new PlaybackOptions { Preview = true, Listener = Vector3.zero, Pitch = tone.Pitch, MaxDistance = float.MaxValue });
             }
         }
 

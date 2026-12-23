@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 
 namespace InkboundAccess.Diagnostics
 {
-    /// <summary>Opt-in local mailbox. All commands and probes execute on Unity's game thread.</summary>
+    /// <summary>Development HTTP server and local mailbox. All commands and probes execute on Unity's game thread.</summary>
     public static partial class DebugBridge
     {
         private static string _directory;
@@ -34,15 +34,19 @@ namespace InkboundAccess.Diagnostics
         {
             _loader = loader;
             _log = log;
-            bool http = File.Exists(Path.Combine(Paths.ConfigPath, "InkboundAccess", "devserver.enabled"));
-            if (!http && Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") != "1") return;
+#if !DEBUG
+            return;
+#else
+            if (Environment.GetEnvironmentVariable("INKBOUND_NO_DEV") == "1") return;
             try
             {
                 var directory = Path.Combine(Paths.ConfigPath, "InkboundAccess", "debug",
                     Process.GetCurrentProcess().Id + "-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(directory);
                 _directory = directory;
-                DebugWindow.Configure(Environment.GetEnvironmentVariable("INKBOUND_ACCESS_DEBUG") == "1" ||
+                // Inkbound strips the setter from its Unity assembly; avoid a direct missing-method call.
+                typeof(Application).GetProperty("runInBackground")?.GetSetMethod()?.Invoke(null, new object[] { true });
+                DebugWindow.Configure(Environment.GetEnvironmentVariable("INKBOUND_DEV_HIDDEN") == "1" ||
                     File.Exists(Path.Combine(Paths.ConfigPath, "InkboundAccess", "devserver.hidden")));
                 _logListener = new BridgeLogListener();
                 BepInEx.Logging.Logger.Listeners.Add(_logListener);
@@ -52,13 +56,14 @@ namespace InkboundAccess.Diagnostics
                     "protocol", 1, "pid", Process.GetCurrentProcess().Id, "directory", directory,
                     "startedUtc", DateTime.UtcNow.ToString("o")));
                 _log.LogInfo("[debug] Local bridge ready: " + directory);
-                if (http) StartServer(directory);
+                StartServer(directory);
             }
             catch (Exception e)
             {
                 Shutdown();
                 _log.LogError("[debug] Startup failed: " + e);
             }
+#endif
         }
 
         private sealed class BridgeLogListener : ILogListener
@@ -267,6 +272,7 @@ namespace InkboundAccess.Diagnostics
         {
             _server?.Dispose();
             _server = null;
+            ResetEvaluator();
             if (_directory == null) return;
             ReleaseKeys();
             DetachLogs();

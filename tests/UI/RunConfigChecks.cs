@@ -22,8 +22,10 @@ public static class RunConfigChecks
         var manager = new UIManager();
         var root = new Panel("config-test");
         var choice = root.Add(new Button("choice"));
-        var details = root.Add(new ListWidget("details"));
-        var oldRow = details.Add(new StaticText("old") { Label = "old details" });
+        var details = root.Add(new Tree("details"));
+        var oldRow = details.Add(new TreeItem("details:modifiers") { Label = "old details" });
+        var oldChild = oldRow.Add(new TreeItem("details:modifiers:effect"));
+        oldRow.Expand(silent: true);
         Field("_details").SetValue(null, details);
         Field("_root").SetValue(null, root);
         manager.Add(root, announce: false);
@@ -31,9 +33,20 @@ public static class RunConfigChecks
         Call("BeginLoading", 0, "casual");
         Check(manager.FocusedWidget == choice, "Loading stole dropdown focus");
         Check(!root.Destroyed && root.Manager == manager, "Loading unmounted the panel");
-        Check(details.Children.Count == 1 && details.Children[0] is StaticText
+        Check(details.GetVisibleChildren().Count == 1 && details.Children[0] is TreeItem
             && details.Children[0].Id == details.Id + ":loading", "Missing single loading text row");
-        Check(oldRow.Destroyed, "Stale details survived loading");
+        Check(!oldRow.Destroyed && oldRow.IsLocallyHidden() && oldRow.Expanded && oldRow.Children[0] == oldChild,
+            "Loading must hide stale details while retaining the modifier branch and expansion path");
+        Call("FinishLoading");
+        Check(!oldRow.IsLocallyHidden() && oldRow.Expanded, "Completion lost the retained modifier expansion");
+        manager.SetFocus(oldChild, announce: false);
+        Call("SyncTreeRows", details, new (string, Dynamic<string>)[] { ("current", "Summary"), ("modifiers", "Modifiers") });
+        Call("SyncTreeRows", oldRow, new (string, Dynamic<string>)[] { ("effect", "Updated effect") });
+        Check(details.Children[1] == oldRow && oldRow.Expanded && oldRow.Children[0] == oldChild,
+            "Tree reconciliation replaced the modifier branch, child or expansion path");
+        Check(manager.FocusedWidget == oldChild && oldChild.GetLabel() == "Updated effect",
+            "Equivalent modifier refresh lost focus or failed to update text");
+        manager.SetFocus(choice, announce: false);
         details.ClearChildren();
         Call("BeginLoading", 0, "casual");
         Check(details.Children.Count == 1 && details.Children[0].Id == details.Id + ":loading",

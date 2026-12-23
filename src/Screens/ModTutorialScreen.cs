@@ -15,6 +15,7 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -106,13 +107,11 @@ namespace InkboundAccess.Screens
                 using (var hash = SHA256.Create())
                 {
                     string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(profile))).Replace("-", "");
-                    var previous = _config.Bind("Tutorial progress", "Prologue2." + key, "", "Previous guided prologue progress.");
-                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, LessonProgress.MigratePrototype(previous.Value),
+                    _saved = _config.Bind("Tutorial progress", "Prologue3." + key, "",
                         "Guided exploration/combat progress for this player and character.");
                     TutorialExplanations.SetProfile(_config, key);
                 }
                 _lesson = LessonProgress.Load(_saved.Value);
-                foreach (string tip in _lesson.LegacyTips) TutorialExplanations.Acknowledge(tip);
                 Save();
                 _npc = EntityHandle.InvalidEntity; _npcName = null; _lastObjective = _objectiveStep = _lastCombatState = null;
                 _guardianObjectiveAt = null;
@@ -331,6 +330,7 @@ namespace InkboundAccess.Screens
             if (rows.Length == 0) return; // Native text is not loaded yet.
             _dialog = Dialog.Make("modtutorial", new Dynamic<string>(() => TutorialText.Title(step)), rows,
                 new[] { new Button("modtutorial:continue", Acknowledge) { Label = new Dynamic<string>(() => Loc.T("tutorial.continue")) } });
+            _dialog.SetActionShortcuts(Key.C);
             _dialog.Layer = Math.Max(80, owner.GetLayer() + 1);
             _dialog.BlockCancel();
             _covered = false;
@@ -410,8 +410,7 @@ namespace InkboundAccess.Screens
         {
             if (!WorldModel.Available || !ev.PredictionFlowType.IsRealAny() || ev.WorldStateChange.PlayerEntHandle != Player) return;
             var assets = WorldModel.Application.AssetLibrary;
-            if (assets.TryGetData<Data.LootListData>("BhXuVmxK", out var fish)
-                && LootHelper.DoesLootListContainLoot(fish, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
+            if (WorldModel.IsFish(assets, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
             if (assets.TryGetData<Data.EquipmentData>(ev.WorldStateChange.ItemDataId, out var item, false)
                 && item.EquipmentType == EquipmentType.Accessory) TutorialExplanations.Queue("vestiges");
         });

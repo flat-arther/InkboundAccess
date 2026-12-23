@@ -3,11 +3,11 @@
 During combat, the scanner and navigation cursor only report objects whose world positions are
 inside or on the current combat fence. Exploration objects become available again when combat ends.
 
-Scanner distances, compass directions, nearest-first ordering and "here" checks use the character
-as their origin by default, independently of camera follow. F12 > Navigation > Use cursor for scanner
-distance switches the origin to the navigation cursor. Zone boundary destinations use the selected
+Scanner distances, compass directions, nearest-first ordering and "here" checks use the navigation cursor
+as their origin by default, independently of camera follow. Ctrl+M > Settings > Navigation > Use cursor for scanner
+distance switches the origin to the character when disabled. Zone boundary destinations use the selected
 origin too. K reads the cursor's distance/direction from the character, or from the current
-casting point while aiming when F12 > Navigation > Use casting point for cursor distance is enabled
+casting point while aiming when Ctrl+M > Settings > Navigation > Use casting point for cursor distance is enabled
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
 
@@ -15,9 +15,9 @@ End or apostrophe (`'`) reads the selected scanner item's distance and direction
 configured origin. Shift+End or Shift+apostrophe reads it from the other origin: your character
 when cursor distances are enabled, or the cursor when they are disabled. This does not change
 the setting, selection or cursor position. Footprint coverage and zone boundary destinations
-are recalculated from the readout's origin. Both actions can be rebound under F12 > Controls.
+are recalculated from the readout's origin. Both actions can be rebound under Ctrl+M > Settings > Controls.
 
-F12 > Navigation > Navigation cursor follows scanner is off by default. When enabled,
+Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 Page-key item, category and subcategory browsing and quick review keys place the navigation cursor
 on the selected object or zone, using the same placement and inspection as Home. While aiming,
 selected units receive aim tracking. Empty groups leave the navigation cursor in place.
@@ -58,6 +58,9 @@ Breakables with empty native names use the same stable-ID fallback map: book sta
 barrels, pottery, training dummies and training targets have specific labels. Other authored
 breakable variants use "Breakable object" rather than guessing their appearance from internal
 asset names. Two unnamed narrator-only Sea Breach characters use "Sea Breach character".
+
+Daily Challenge selectors use the localized aspect name. When the game supplies a paired
+trinket, the scanner also reads its name and effect from the same data as the overhead display.
 
 Use the scanner to find the Sea Breach event interaction. Its choices appear in the event dialog
 with their costs and consequences. The scanner, navigation cursor and object sonar skip the
@@ -117,19 +120,20 @@ locked, pruned and nonadjacent connections are excluded. Usable pending entrance
 stage exits remain objects scoped to their owning room.
 
 Rooms and passages use nearest navigation-boundary points for scanner distance/direction and
-Home. Here follows the same native room query as game audio. Moving the navigation cursor
+Home. [Passage audio](sonar.md) uses the centered entrance in a room and loops at both ends
+on the bridge. Here follows the same native room query as game audio. Moving the navigation cursor
 between these zones announces the covering room/passage, and **X** repeats it alongside any
 combat zones. They do not become hover objects or interaction targets. Passages use the Travel
 sonar cue for selection and pulses; rooms remain silent.
 The existing scanner category keys, Home and X are unchanged. The Run details buffer still
 includes the current room number.
 
-Selections automatically track the focused object when its category enables [object sonar](sonar.md)
-tracking. Browsing another object replaces the target. Tracking uses the extra tracking cue when
-looping is on, or the category sound when looping is off, with distance-responsive timing. With
-tracking and looping off, the focus-cue preference controls a single category sound. The initial
-focus sound also serves as the first tracking pulse; it is not played twice. There are no separate
-tracking keys. F12 > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
+Selecting a supported object plays one [sonar beacon](sonar.md) by default. Semicolon
+plays the tracking sound once even when loops are off. Shift+semicolon starts or stops tracking. Changing targets ends tracking
+of the old selection. Automatic tracking on focus is optional per category. Ctrl+Shift+. toggles
+enemy loops, Ctrl+Shift+, players, Ctrl+Shift+M all items and services reviewed with M, Ctrl+Shift+N characters, Ctrl+Shift+V exits and
+Ctrl+Shift+C quest interactions. Each shortcut affects only the current gameplay profile.
+Ctrl+M > Settings > Audio cues > Object sonar starts with a Global/Atheneum/In run/Inside combat
 profile dropdown followed by that profile's settings. The former Ctrl+F3/Ctrl+F4 toggles remain retired.
 
 The scanner adapts the category/subcategory review system from `D:\games\wotr-access` to Inkbound's live
@@ -183,7 +187,7 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Shift+Page Down / Shift+Page Up | `ScannerNextSubcategory` / `ScannerPreviousSubcategory` | Browse subcategories |
 | Comma / Shift+Comma | `ScannerReviewNextPlayers` / `ScannerReviewPreviousPlayers` | Review allies: you, other players and allied totems |
 | Period / Shift+Period | `ScannerReviewNextEnemies` / `ScannerReviewPreviousEnemies` | Review enemies |
-| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review NPC characters |
+| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review valid targets while aiming, NPC characters otherwise |
 | M / Shift+M | `ScannerReviewNextItems` / `ScannerReviewPreviousItems` | Review items and services |
 | V / Shift+V | `ScannerReviewNextTravel` / `ScannerReviewPreviousTravel` | Review portals and route choices |
 | B / Shift+B | `ScannerReviewNextCombat` / `ScannerReviewPreviousCombat` | Review combat areas, hazards, blight, auras and telegraph zones |
@@ -196,7 +200,7 @@ baseline; regular movement and polling announce changes only. K repeats position
 | X | `ScannerDescribeTarget` | Describe how the selected object looks |
 | Ctrl+K | `ScannerPosition` | Read character position relative to the area's coordinate origin |
 
-Rebind either slot immediately in F12, Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`
+Rebind either slot immediately in Ctrl+M > Settings > Controls, or edit `BepInEx/config/InkboundAccess/InputBindings.json`
 and restart. Existing `ScannerJumpToTarget` overrides migrate to Binding 2, preserving old Slash remaps.
 For example: `{"GameActions":{"ScannerNextItem":{"Key":"F6"}}}`.
 Bindings apply through Game View; menus with their own focus take precedence. Empty ordinary categories are skipped.
@@ -225,9 +229,9 @@ uses the same edge distance. The cursor, Home and walking still target an object
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
-With F12 > Navigation > Relative coordinates at its Grid aiming only default, scanner positions use
-signed X, Y coordinates such as “-4, 5.3” while grid aiming, matching the cursor. Always also uses
-coordinates outside grid aiming. Coordinates are in meters, with up to one decimal place and zero
+With Ctrl+M > Settings > Navigation > Relative coordinates at its Always default, scanner positions use
+signed X, Y coordinates such as “-4, 5.3” both in and outside grid aiming. Grid aiming only
+limits coordinates to grid aiming. Coordinates are in meters, with up to one decimal place and zero
 spoken for either axis as needed (for example, “0, 5”). If both axes round to zero, the position
 reads “here”. Shorten directions is enabled by default. Turn it off to hear full compass names in
 distance and direction readouts.
@@ -238,7 +242,9 @@ speeds are about 10.3 m/s outside combat and 8.7 m/s in combat: roughly 0.515 m 
 at full input, before fixed-point rounding, acceleration, movement limits, and collision. A keyboard tap can span
 multiple ticks. The scanner reads actual world positions and does not convert meters into guessed steps.
 
-Units contains Characters, Allies, and Enemies. Allies lists you by your display name, other players and
+Units contains Characters, Allies, and Enemies. Category navigation skips Units when you are the
+only unit present. You can still review yourself directly with Comma or Shift+Comma.
+Allies lists you by your display name, other players and
 allied totems; you appear only there and under Valid targets, not in All or Units. Reviewing yourself plays no sonar sound. Characters are identified by their NPC dialogue definitions;
 the broad NPC-interactable flag is also set on battle route markers and is not used for character classification.
 The six main categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
@@ -301,7 +307,7 @@ claiming a safe boundary. Incoming spawns have a separate subcategory with one i
 per revealed reinforcement marker. Labels stay generic and stable; distance and Home use the pending
 enemy's native footprint edge around its intended position. B/Shift+B includes team effects, auras
 and incoming spawns. See [Incoming enemy spawns](incoming-spawns.md). These entries apply during
-the player turn and do not enter the interaction or object-hover lists. I and Alt+I provide the aggregate forecast and source details;
+the player turn and do not enter the interaction or object-hover lists. I and Shift+I provide the aggregate forecast and source details;
 see [telegraphs-hazards.md](telegraphs-hazards.md).
 
 Interactable visibility also checks NPC hiding/dismissal states and the optional body object's active state.

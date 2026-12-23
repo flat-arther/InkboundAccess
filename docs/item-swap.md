@@ -1,6 +1,8 @@
 # Vestige replacement, extraction and consumable replacement
 
-Focused item details use [custom review buffers](item-buffers.md) with the existing
+In the destruction or extraction confirmation, Alt+C confirms and Alt+X cancels.
+
+Focused item details use [custom review buffers](buffers.md) with the existing
 Alt controls. Artwork is included there; set breakdowns stay out of tooltips.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
@@ -29,14 +31,18 @@ vestige. Ineligible vestiges remain present for inspection with activation disab
 
 Up/Down browse rows, and Right/Left expand, enter, collapse or return through sets. Enter/Space
 on a vestige or one of its set rows selects that vestige. Destructive services open a confirmation
-dialog, with focus on the question. The Vestige Extractor lists the permanent points gained for
+dialog titled "Destroy [vestige name]?" The Vestige Extractor focuses a text row listing the permanent points gained for
 each set, combining repeated contributions. It gives a resulting total when the player has points
-in that set from other sources. Use the usual Alt review controls on the question to read each
+in that set from other sources. Use the usual Alt review controls on the gains row to read each
 affected set's current count and bonus thresholds.
 
-In the dialog, Tab or Down moves from the question to the buttons. Left/Right moves between
+Enter on the gains row confirms destruction. Tab or Down moves to the buttons. When no
+summary is available, focus starts on Confirm. Left/Right moves between
 Confirm and Cancel. Enter/Space activates the focused button. Cancel or Escape returns to
 the selected row without using the service, including when the service requires a selection.
+Confirm keeps focus in the dialog while the game processes the request. When the service
+ends, the extractor closes before the dialog so focus returns directly to Game View.
+If another selection is available, the dialog closes over the refreshed choices.
 
 In the modification panel, Tab and Shift+Tab move between the tree and Cancel. Enter/Space
 on Cancel or Escape invokes native cancellation when the service allows it. Required selections
@@ -76,13 +82,15 @@ Replacement resolves the current slot and checks both inventory and entity handl
 highlight filter, button availability, and screen/hand readiness before submitting its game button.
 Disabled equipped items remain inspectable. Inventory identity or eligibility changes silently refresh
 the choices inside the existing panel and choices container, preserving focus and invalidating old
-callbacks. This prevents inventory updates just before a native close from reopening the panel.
+callbacks. Refresh builds only the replacement rows, without constructing a temporary panel or
+action controls. The choices container is replaced only when switching between a list and a tree.
+This prevents inventory updates just before a native close from reopening the panel.
 Temporary native invisibility retains the mounted panel with actions disabled; local opens and
 closes invalidate old callbacks. World commands
 are blocked while the item swap is visible, including its opening period. Native pooled callback
 components are not retained; read-only services are captured independently.
 
-`scripts/probes/VerifyUpgradeDraft.cs` includes isolated game-thread fixtures for both modes,
+`script/probes/VerifyUpgradeDraft.cs` includes isolated game-thread fixtures for both modes,
 incoming labels and structure, descriptions and sets, incoming activation safety, equipped set input bubbling, native button
 submission, disabled/stale choices, opening/lock gates, cancellation, and inventory refresh.
 It also covers the modification tree without incoming cards, initial eligibility, set-row native

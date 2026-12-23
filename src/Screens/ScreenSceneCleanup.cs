@@ -22,8 +22,29 @@ namespace InkboundAccess.Screens
             ["ClassSelect"] = new[] { ScreenName.ClassSelect },
             ["CharacterCustomization"] = new[] { ScreenName.CharacterCustomization },
             ["EndRun"] = new[] { ScreenName.EndRun },
+            ["DailyChallengeDetails"] = new[] { ScreenName.DailyChallengeDetails },
+            ["RunDetails"] = new[] { ScreenName.RunDetails },
         };
         private static readonly HashSet<string> Pending = new HashSet<string>();
+
+        // Native world cleanup omits these independently loaded screens. A lobby disconnect
+        // unloads their visuals but otherwise leaves the screens registered, so Resume reuses
+        // empty screens instead of initializing and loading fresh ones.
+        [HarmonyPrefix, HarmonyPatch(typeof(WorldScreen), "DeinitializeInternal")]
+        private static void IncludeMissingWorldScreens()
+        {
+            try
+            {
+                if (!WorldScreen.OwnSceneWorldScreens.Contains(ScreenName.DailyChallengeDetails))
+                    WorldScreen.OwnSceneWorldScreens.Add(ScreenName.DailyChallengeDetails);
+                if (!WorldScreen.OwnSceneWorldScreens.Contains(ScreenName.RunDetails))
+                    WorldScreen.OwnSceneWorldScreens.Add(ScreenName.RunDetails);
+            }
+            catch (Exception error) { Plugin.Log.LogError($"[ScreenSceneCleanup] {error}"); }
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(WorldScreen), "HandleEventRequestCleanupOwnSceneWorldScreens")]
+        private static void BeforeOwnSceneCleanup() => IncludeMissingWorldScreens();
 
         private static bool HasOwner(ScreenSystem.State screens, string scene) =>
             Owners.TryGetValue(scene, out var owners) && owners.Any(name => screens.FindScreen(name) != null);

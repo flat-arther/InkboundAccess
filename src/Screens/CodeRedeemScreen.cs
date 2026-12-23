@@ -6,6 +6,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -66,6 +67,8 @@ namespace InkboundAccess.Screens
             }.Mirror(visual.xButton);
             _root = Dialog.Make("redeem", new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
                 new Widget[] { _code }, new[] { redeem, close });
+            _code.QuickNav(Key.C);
+            _root.SetActionShortcuts(Key.R, Key.X);
             _root.Layer = 70;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.OnCancel.Subscribe(e =>

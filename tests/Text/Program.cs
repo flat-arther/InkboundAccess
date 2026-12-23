@@ -44,12 +44,15 @@ internal static class Program
     private static void Run(string[] args)
     {
         string root = args.Length == 0 ? Directory.GetCurrentDirectory() : Path.GetFullPath(args[0]);
-        var ui = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(root, "assets/locale/en-US/ui.json")));
+        var ui = new Dictionary<string, object>();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "assets/locale/en-US"), "*.json"))
+            foreach (var pair in (Dictionary<string, object>)Json.Parse(File.ReadAllText(file)))
+                ui.Add(pair.Key, pair.Value);
         Message.LocalizationResolver = (table, key) => ui.TryGetValue(key, out var value) ? (string)value : null;
         GameIcons.Initialize(Path.Combine(root, "assets/text-icons.json"));
         Equal(Format("Will<br><br>Collecting an Orb"), "Will\n\nCollecting an Orb", "TMP breaks separate trinket effects");
         Equal(Format("A<BR />B"), "A\nB", "TMP line break variants");
-        native = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(root, ".local-tools/icon-audit/results/native-text.json")));
+        native = (Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(root, "tools/local/icon-audit/results/native-text.json")));
         GameIcons.NativeText = Native;
 
         Equal(Format("Restore 4 <sprite name=\"Stat_Heal\">HP to yourself or an Ally."), "Restore 4 HP to yourself or an Ally.", "Restoration");
@@ -145,7 +148,7 @@ internal static class Program
             }
         }
         int corpus = 0, completePhrases = 0, sourceRequired = 0;
-        using (var csv = new TextFieldParser(Path.Combine(root, ".local-tools/icon-audit/results/entries.csv")))
+        using (var csv = new TextFieldParser(Path.Combine(root, "tools/local/icon-audit/results/entries.csv")))
         {
             csv.SetDelimiters(","); csv.HasFieldsEnclosedInQuotes = true; csv.TrimWhiteSpace = false;
             csv.ReadFields();

@@ -1,14 +1,16 @@
 # Settings
 
-This topic covers native game settings. F12 opens the separate [Mod Settings panel](mod-settings.md),
-with one settings tree followed by Audio glossary and Reset settings buttons. Escape closes it.
+Within the game settings tabs, Ctrl+1 through Ctrl+3 select the corresponding page in tab order.
+
+This topic covers native game settings. Ctrl+M > Settings opens the separate [Mod Settings panel](mod-settings.md),
+with one settings tree followed by a Reset settings button. Escape closes it.
 
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 Settings uses a tab control with the native Display, Audio and Other pages. Use Left/Right on the tab strip or
 Ctrl+Tab/Ctrl+Shift+Tab to change pages, Tab to enter a page, and Up/Down to move through its settings.
-Initial entry follows F12, UI, Navigation, Focus tabs on first entry; its default opens the prepared page.
+Initial entry follows Ctrl+M > Settings, UI, Navigation, Focus tabs on first entry; its default opens the prepared page.
 Enter/Space toggles checkboxes and opens dropdowns; Enter selects a dropdown option and Escape cancels.
 Volume sliders use Left/Right for 1 percent, Page Up/Down for 10 percent, and Home/End for minimum/maximum.
 Each adjustment plays the game's slider sound.

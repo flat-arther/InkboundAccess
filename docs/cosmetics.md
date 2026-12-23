@@ -54,7 +54,7 @@ locks and the active root. No pooled Components are retained. Native screen clos
 removes the accessible root. Native Set/display-item/lifecycle events schedule updates through
 the shared game-thread dispatcher; shutdown releases the adapter.
 
-`scripts/test-hud.ps1` checks native patch targets and exercises the actual owned/slot/aspect
+`script/test-hud.ps1` checks native patch targets and exercises the actual owned/slot/aspect
 eligibility query against managed native cosmetic data, native None rules and the shared
 tree/dropdown interaction: direct focus, browsing without assignment, cancellation, explicit
 selection and modal focus protection. It does not execute native visual handlers or save changes.

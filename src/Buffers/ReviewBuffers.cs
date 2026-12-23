@@ -8,7 +8,6 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using InkboundAccess.Exploration;
 using InkboundAccess.Screens;
-using UnityEngine;
 using UnityEngine.InputSystem;
 using InputBinding = InkboundAccess.Input.InputBinding;
 
@@ -19,10 +18,6 @@ namespace InkboundAccess.Buffers
     {
         private readonly UIManager _manager;
         private readonly IDisposable _focusSubscription;
-        private string _context;
-        private int? _scanner, _navigation;
-        private int _cursorRevision = -1;
-        private float _nextCheck;
         private static readonly Key[] ShortcutKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5,
             Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
         public BufferCollection Collection { get; }
@@ -58,10 +53,12 @@ namespace InkboundAccess.Buffers
                         && previous.EffectiveFocusKey == e.FocusedWidget.EffectiveFocusKey) return;
                     using var read = GameBufferSources.BeginRead();
                     string preferred = null;
-                    if (GameBufferSources.Available && e.FocusedWidget?.Id == "navigation" && NavigationCursor.InitializedForWorld)
+                    if (GameBufferSources.Available && e.FocusedWidget?.Id == "scanner" && Scanner.SelectedId.HasValue)
+                        preferred = GameBufferSources.ScannerKey(Scanner.SelectedId.Value);
+                    else if (GameBufferSources.Available && e.FocusedWidget?.Id == "navigation" && NavigationCursor.InitializedForWorld)
                     {
                         var item = GameBufferSources.NavigationSubject();
-                        if (item != null) preferred = GameBufferSources.NavKey(item.Id);
+                        if (item != null) preferred = GameBufferSources.NavKey(item);
                     }
                     Collection.AutoSelect(preferred);
                 }
@@ -73,6 +70,29 @@ namespace InkboundAccess.Buffers
             Bind(BufferCommand.FirstLine, Key.Home, "buffers.first_line");
             Bind(BufferCommand.LastLine, Key.End, "buffers.last_line");
             for (int i = 0; i < ShortcutKeys.Length; i++) BindShortcut(i);
+            manager.BindGesture(new InputBinding {
+                Id = "Buffers.ShareFocus", Key = Key.F3, Shift = true, AllowRepeat = false,
+                Description = "chat.share_focus", Action = e => {
+                    e.Prevent();
+                    var info = _manager.FocusedWidget?.GetInfo();
+                    if (info == null) return;
+                    ChatScreen.SendPartyText(Message.Join("\n", Message.Raw(info.Label),
+                        Message.Raw(info.Value), Message.Raw(info.Description)).Resolve());
+                },
+            });
+            manager.BindGesture(new InputBinding {
+                Id = "Buffers.ShareEntry", Key = Key.F4, Shift = true, AllowRepeat = false,
+                Description = "chat.share_buffer", Action = e => {
+                    e.Prevent();
+                    BufferReadout readout;
+                    using (GameBufferSources.BeginRead())
+                    {
+                        readout = Collection.Run(BufferCommand.CurrentLine);
+                    }
+                    if (readout == null) ScreenReader.Say(Loc.T("buffers.none"));
+                    else ChatScreen.SendPartyText(readout.Text);
+                },
+            });
         }
 
         private void BindShortcut(int shortcut)
@@ -89,7 +109,6 @@ namespace InkboundAccess.Buffers
                     BufferReadout readout;
                     using (GameBufferSources.BeginRead())
                     {
-                        Tick(force: true);
                         readout = Collection.SelectShortcut(shortcut);
                     }
                     string unavailable = shortcut < 3 ? Loc.T("buffers.no_active." + (BufferSlot)shortcut)
@@ -123,40 +142,26 @@ namespace InkboundAccess.Buffers
                 var info = widget.GetInfo();
                 return new[] { info.Label, info.Value, info.Description }
                     .Concat(widget.ReviewDetails?.Invoke() ?? Array.Empty<string>())
-                    .SelectMany(text => TextUtil.ReviewSections(text, UIPreferences.ReviewLength?.Value ?? 75)).ToArray();
+                    .SelectMany(text => TextUtil.ReviewSections(text, UIPreferences.ReviewLength)).ToArray();
             });
         }
 
-        internal void Tick(bool force = false)
+        // Called by scanner actions, including reselecting the same object while UI focus stays put.
+        internal void SelectScanner()
         {
-            if (!force && Time.unscaledTime < _nextCheck) return;
-            _nextCheck = Time.unscaledTime + .15f;
-            if (!GameBufferSources.Available)
-            {
-                if (_context != null) Collection.AutoSelect();
-                _context = null; _scanner = _navigation = null;
-                _cursorRevision = -1;
-                return;
-            }
+            if (!GameBufferSources.Available || GameViewScreen.View?.HasFocus != true) return;
             using var read = GameBufferSources.BeginRead();
-            string context = GameBufferSources.Context;
-            int? scanner = Scanner.SelectedId;
-            bool inspectCursor = force || context != _context || _cursorRevision != NavigationCursor.CursorRevision;
-            int? navigation = _navigation;
-            if (NavigationCursor.InitializedForWorld && NavigationCursor.CursorSettled)
-            {
-                var hit = NavigationCursor.Hit();
-                navigation = hit?.Id;
-                if (hit == null)
-                    navigation = inspectCursor || _navigation >= 0 ? GameBufferSources.NavigationSubject()?.Id : _navigation;
-            }
-            if (NavigationCursor.CursorSettled) _cursorRevision = NavigationCursor.CursorRevision;
-            bool changed = context != _context || scanner != _scanner || navigation != _navigation;
-            string preferred = scanner != _scanner && scanner.HasValue ? GameBufferSources.ScannerKey(scanner.Value)
-                : navigation != _navigation && navigation.HasValue ? GameBufferSources.NavKey(navigation.Value) : null;
-            _context = context; _scanner = scanner; _navigation = navigation;
-            // Menus retain their Interface preference. Polling is silent and does not move accessible focus.
-            if (changed && GameViewScreen.View?.HasFocus == true) Collection.AutoSelect(preferred);
+            Collection.AutoSelect(Scanner.SelectedId.HasValue ? GameBufferSources.ScannerKey(Scanner.SelectedId.Value) : null);
+        }
+
+        // Only intentional cursor actions/focus select Navigation. Discovering new content never does.
+        internal void SelectNavigation()
+        {
+            if (!GameBufferSources.Available || !NavigationCursor.InitializedForWorld
+                || GameViewScreen.View?.HasFocus != true) return;
+            using var read = GameBufferSources.BeginRead();
+            var item = GameBufferSources.NavigationSubject();
+            Collection.AutoSelect(item == null ? null : GameBufferSources.NavKey(item));
         }
 
         private void Bind(BufferCommand command, Key key, string description)
@@ -171,7 +176,6 @@ namespace InkboundAccess.Buffers
                     BufferReadout readout;
                     using (GameBufferSources.BeginRead())
                     {
-                        Tick(force: true);
                         readout = Collection.Run(command);
                     }
                     Speak(readout, Loc.T("buffers.none"));
@@ -182,6 +186,8 @@ namespace InkboundAccess.Buffers
         public void Dispose()
         {
             _focusSubscription.Dispose();
+            _manager.UnbindGesture("Buffers.ShareFocus");
+            _manager.UnbindGesture("Buffers.ShareEntry");
             foreach (BufferCommand command in Enum.GetValues(typeof(BufferCommand))) _manager.UnbindGesture("Buffers." + command);
             for (int i = 0; i < ShortcutKeys.Length; i++) _manager.UnbindGesture("Buffers.Select" + i);
             Collection.Reset();

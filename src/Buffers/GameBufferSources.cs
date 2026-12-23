@@ -21,7 +21,7 @@ namespace InkboundAccess.Buffers
         internal static EntityHandle Player => NavigationCursor.Player;
         internal static string Context => World.GetWorldGenerationDBRo().GetStageGuid() + ":" + Player.Handle + ":";
         internal static string ScannerKey(int id) => Context + "scanner:" + id;
-        internal static string NavKey(int id) => Context + "nav:" + id;
+        internal static string NavKey(ScanItem item) => Context + "nav:" + (item.HazardKey ?? item.Id.ToString());
 
         private sealed class ReadContext
         {
@@ -139,13 +139,13 @@ namespace InkboundAccess.Buffers
             if (!Available || !NavigationCursor.InitializedForWorld) yield break;
             var item = NavigationSubject();
             if (item == null) yield break;
-            int id = item.Id;
+            string key = NavKey(item);
             string context = Context;
-            yield return new ReviewBuffer(NavKey(id), Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
+            yield return new ReviewBuffer(key, Loc.T("buffers.nav_cursor", new { name = item.Name }), () =>
             {
                 if (!Available || Context != context || !NavigationCursor.InitializedForWorld) return Array.Empty<string>();
                 var current = NavigationSubject();
-                return current?.Id == id ? ObjectLines(current, true) : Array.Empty<string>();
+                return current != null && NavKey(current) == key ? ObjectLines(current, true) : Array.Empty<string>();
             });
         }
 
@@ -179,7 +179,7 @@ namespace InkboundAccess.Buffers
             if (item.HazardKey != null) return HazardBuffers.ObjectLines(item);
             var world = World;
             var handle = new EntityHandle(item.Id);
-            var lines = new List<string> { item.Name };
+            var lines = new List<string>();
             bool equipment = false;
             var loot = world.GetLootDBRo();
             var assets = WorldModel.Application.AssetLibrary;
@@ -199,7 +199,7 @@ namespace InkboundAccess.Buffers
             bool enemy = unit && units.GetTeam(handle).HasFlag(Team.Enemy);
             if (enemy && InvulnerableEnemy(handle, world))
             {
-                var immune = new List<string> { item.Name, Loc.T("preview.immune") };
+                var immune = new List<string> { Loc.T("preview.immune") };
                 AddDescription(item, immune);
                 return immune;
             }
@@ -459,30 +459,27 @@ namespace InkboundAccess.Buffers
             {
                 int room = RoomPassages.CurrentRoom(world, library, Player);
                 if (room > 0) lines.Add(("room", Loc.T("scanner.room", new { room })));
-            }
-            if (!WorldGenerationHelper.IsCurrentWorldHub(generation))
-            {
                 lines.Add(("encounters", Loc.T("buffers.encounters", new { count = generation.GetNumEncountersCompletedThisStage() })));
-                lines.Add(("lives", SharedLives(world.GetUnitCombatDBRo())));
             }
             UnitEntityLocalizationContext unitContext;
             using (UnitEntityLocalizationContext.GetFromPool(Player, Player, DamagePreviewType.None, library, world, out unitContext))
             {
-                AddRunHud(lines, world, unitContext);
+                var helperIds = new HashSet<string>();
+                AddRunHud(lines, world, unitContext, helperIds);
                 var ids = new HashSet<string>();
                 if (generation.GetIsRankedRun()) ids.UnionWith(generation.GetStageMutatorsGuids());
                 if (generation.GetIsDailyChallenge()) ids.UnionWith(generation.GetDailyChallengeMutatorGuids());
                 foreach (var id in ids)
-                    if (library.TryGetData<Data.StageMutatorData>(id, out var modifier, false) && !modifier.IsHiddenFromUI)
+                    if (library.TryGetData<Data.StageMutatorData>(id, out var modifier, false) && !modifier.IsHiddenFromUI
+                        && helperIds.Add(modifier.HelperData.Guid))
                         lines.Add(("modifier:" + id, Message.Join("\n", Message.Raw(GameText.Key(modifier.NameKey)),
                             Message.Raw(GameText.Format(modifier.HelperData.DescriptionKey, unitContext))).Resolve()));
             }
             return lines;
         }
 
-        internal static string SharedLives(UnitCombatDB.IReadonly units) => Loc.T("buffers.shared_lives", new { count = units.GetLifePoints() });
-
-        private static void AddRunHud(List<(string Id, string Text)> lines, WorldState.IReadonly world, ILocalizationParameterContext context)
+        private static void AddRunHud(List<(string Id, string Text)> lines, WorldState.IReadonly world,
+            ILocalizationParameterContext context, HashSet<string> helperIds)
         {
             var app = WorldModel.Application;
             var library = app.AssetLibrary;
@@ -517,8 +514,9 @@ namespace InkboundAccess.Buffers
                 }
                 // The native tooltip uses challenge helpers instead of difficulty helpers when present.
                 foreach (var helper in challenge?.HelperDatas ?? (ranked ? difficulty?.HelperDatas : null) ?? Array.Empty<Data.HelperData>())
-                    lines.Add(("helper:" + helper.Guid, Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)),
-                        Message.Raw(GameText.Format(helper.DescriptionKey, context))).Resolve()));
+                    if (helperIds.Add(helper.Guid))
+                        lines.Add(("helper:" + helper.Guid, Message.Join("\n", Message.Raw(GameText.Key(helper.NameKey)),
+                            Message.Raw(GameText.Format(helper.DescriptionKey, context))).Resolve()));
             }
             if (generation.GetIsDailyChallenge())
             {

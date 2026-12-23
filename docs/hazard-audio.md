@@ -1,7 +1,7 @@
 # Hazard audio
 
 Hazard audio describes the combined hit footprint of enemy area telegraphs, active hostile auras
-applicable to the player and, by default, ground gunk and combat blight during the local player's
+applicable to the player and ground gunk and combat blight during the local player's
 active combat turn. `ThreatZones` and `AuraZones` share eligibility with cursor inspection,
 scanner boundaries and hazard buffers. `HazardFootprint` accounts for the player's targeting
 radius using the native overlap rules. Blight Pools and lava puddles with regular
@@ -14,12 +14,11 @@ Cursor zone speech and scanner danger-zone "here" checks use these same characte
 footprints, rather than checking only whether the cursor's center is inside a drawn zone.
 Speech also retains a positive native hit check at the hypothetical cursor position for fixed-point
 edge cases. Temporary invulnerability does not make geometric danger coverage disappear.
-The ground-gunk/blight audio toggle filters sounds only; cursor speech and arrival checks still
-include those zones. Friendly auras and pending spawn markers are informational, not danger.
+Friendly auras and pending spawn markers are informational, not danger.
 
 ## Modes and controls
 
-F12 > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
+Ctrl+M > Settings > Audio cues > Hazard audio has independent Outside danger guidance and Inside danger
 guidance dropdowns. Outside offers Directional pulse, Four tones and Off; inside offers
 Nearest clear point, Four-area sweep and Off. Nearest clear point is the fresh default.
 Saved Pulse selections retain Four-area sweep; legacy inside Four tones selections fall back to Nearest clear point.
@@ -29,9 +28,9 @@ guidance leaves the independently controlled bed and entry/leave cues available.
 directional guidance and inside-bed volumes are separate. Settings apply immediately and persist;
 existing saved range and volume preferences take precedence over new defaults.
 
-Ctrl+F2 toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
-Rebind through F12 > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
-No new shortcut is introduced. The F12 Audio glossary previews the outside tones, the bed and
+Ctrl+Shift+B toggles the whole feature (`HazardAudioToggle`). Accessible menus take precedence.
+Rebind through Ctrl+M > Settings > Controls or `BepInEx/config/InkboundAccess/InputBindings.json`.
+No new shortcut is introduced. The Ctrl+M Audio glossary previews the outside tones, the bed and
 both pointer variants with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
@@ -102,9 +101,9 @@ with the same directional pitch, pan and volume as the ordinary pointer. This co
 budgets only; it does not simulate binding effects, future hazards or obstacle-free routes.
 
 The independent bed uses Grimdark's two decorrelated 260 Hz low sizzles, at pan -0.5 and +0.5,
-with a default relative volume of 40 percent. It remains available when inside guidance is Off.
+with a default relative volume of 35 percent. It remains available when inside guidance is Off.
 The bed rises in pitch with the sum of estimated direct damage from covering area attacks, including
-enabled ground hazards. It follows the listening position: the character or the navigation cursor.
+ground hazards. It follows the listening position: the character or the navigation cursor.
 Banded circles use the native distance bands, damage modifiers and immunity checks at that position.
 The estimate uses a separate world copy every 100 ms; it does not move the player or run a turn simulation.
 
@@ -121,7 +120,7 @@ it does not include direct attacks, team-wide effects, future status ticks or hy
 
 ## Transitions and suspension
 
-F12 > Audio cues > Hazard audio > Stacked hazard sounds is on by default. Each included hazard
+Ctrl+M > Settings > Audio cues > Hazard audio > Stacked hazard sounds is on by default. Each included hazard
 entered queues the existing `HazardEnter` sound; each hazard left queues `HazardLeave`. Sounds are
 centered and spaced at least 100 ms apart, waiting for the previous cue to finish (the original
 files last about 150 ms at base pitch). Pitch follows the overlap count after each note, rising two semitones per
@@ -144,14 +143,20 @@ First activation inside danger queues the current hazards; starting on clear gro
 
 Disabling Stacked hazard sounds restores `HazardEnter` on entering the combined danger area and
 `HazardLeave` only after leaving every included zone. Internal overlap boundaries then stay silent.
-Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 50 percent
+Both modes use `hazard_enter.wav` and `hazard_leave.wav`. Entry and leave volume defaults to 75 percent
 of overall hazard volume and controls both transition modes independently of guidance and the bed.
 
 Friendly auras covering the listening point play `AuraEnter` (`aura_enter.wav`, a rising G5/C6
 bell pair) or `AuraLeave` (`aura_leave.wav`, the falling pair), generated by
-`scripts/generate-aura-audio.ps1`. Each totem counts once, however many of its auras are active.
+`script/generate-aura-audio.ps1`. Each totem counts once, however many of its auras are active.
 Chimes wait for queued hazard cues, departures sound first, and a fresh context starts silent.
 They use the entry/leave volume and play in either transition mode.
+
+The incoming forecast can use the queued `PlayerTurn` change. Guidance, the inside thrum,
+entry/leave sounds, aura chimes and team-wide warnings wait until the end-turn screen receives
+the local arena's `PlayerTurn` event and movement, targeting and action execution unlock.
+Later binding animations leave guidance running without replaying entry cues. Synchronizing
+during an active turn still checks input locks. Synchronizing during setup waits for delivery.
 
 Menus, focus loss, cinematics, combat exit, death and the end of the player's turn silence feedback
 and retire exit search state. Stage, player, arena, turn, listening-mode and settings changes start
@@ -176,18 +181,17 @@ Values live under `[Hazard audio]` in `BepInEx/config/inkbound.access.cfg`:
 | Setting | Fresh default | Meaning |
 | --- | --- | --- |
 | Enabled | true | Whole feature, including transitions and bed |
-| GroundHazards | true | Include ground gunk/blight |
 | OutsideMode | Tones | Disabled, Pulse or Tones outside danger |
 | InsideMode | Nearest | Nearest clear point, Pulse (Four-area sweep), or Disabled; saved Tones values become Nearest |
 | InsideBed | true | Independent inside indication |
 | StackedTransitions | true | Individual pitched entry/leave sounds; false restores combined danger cues |
-| TransitionVolume | 0.5 | Relative entry/leave level for either transition mode (0–1) |
+| TransitionVolume | 0.75 | Relative entry/leave level for either transition mode (0–1) |
 | Range | 15 | Outside detection, meters (0.5–40) |
-| Volume | 1 | Overall hazard level (0–1) |
-| OutsideGuidanceVolume | 1 | Relative outside tone/pulse level (0–1) |
+| Volume | 0.9 | Overall hazard level (0–1) |
+| OutsideGuidanceVolume | 0.35 | Relative outside tone/pulse level (0–1) |
 | InsideGuidanceVolume | 1 | Relative inside exit-pointer level (0–1); pointers also use a 0.7 trim |
-| BedVolume | 0.4 | Steady relative inside-bed level (0–1); damage changes pitch |
-| ExitPulsePeriod | 0.2 | Seconds between pulses in either inside mode |
+| BedVolume | 0.25 | Steady relative inside-bed level (0–1); damage changes pitch |
+| ExitPulsePeriod | 0.2 | Target seconds between pulses in either inside mode. Each pitched clip finishes before the next pulse. |
 | ExitRoundGap | 0.35 | Additional seconds after the final Four-area sweep pointer; ignored by Nearest |
 | NearPeriod | 0.2 | Outside pulse interval near the danger boundary |
 | FarPeriod | 1.2 | Outside pulse interval at maximum range |
@@ -196,7 +200,7 @@ The far interval is clamped to at least the near interval. Exit search radius, g
 four-area cap, pan spread and hysteresis are fixed defaults following Grimdark.
 The fresh range/volume defaults do not overwrite existing saved values. A changed value from the
 former shared `GuidanceVolume` setting is copied into both guidance volumes once, and the old key
-is removed; both keep a full-volume default.
+is removed.
 
 ## Geometry and limitations
 
@@ -226,7 +230,7 @@ Target-limited charges still resolve blockers at current world positions, rather
 every possible player location. Fixed-point rounding can differ slightly at exact boundaries.
 
 Outside all marked zones does not mean no incoming damage: direct attacks, status effects and
-future phases remain separate. Use Z/Shift+Z for cursor details and I/Alt+I for the native incoming forecast.
+future phases remain separate. Use Z/Shift+Z for cursor details and I/Shift+I for the native incoming forecast.
 See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage details.
 
 ## Verification
@@ -235,10 +239,10 @@ See [telegraphs and hazards](telegraphs-hazards.md) for eligibility and coverage
 player footprints, approach boundaries, connected clear areas, overlapping sources, bent walkable
 regions, movement restrictions, entry/order stability and thin separating hazards. Nearest-point
 checks cover a fractional southern exit, narrow clear gaps, overlaps, ring holes and point eligibility.
-`tests/Hazards/test-navigation.ps1` exercises the installed production navigation adapter against
+`script/test-hazards-navigation.ps1` exercises the installed production navigation adapter against
 real native collision bodies and a controlled navigation surface without launching Unity.
-`scripts/test-mod-settings.ps1` checks mode defaults, independent controls, localized values,
+`script/test-mod-settings.ps1` checks mode defaults, independent controls, localized values,
 percentage/time formatting and reset registration. The muted audio backend suite loads every
-catalog file. `scripts/probes/VerifyHazardAudio.cs` can check all hazard cues at hidden startup.
+catalog file. `script/probes/VerifyHazardAudio.cs` can check all hazard cues at hidden startup.
 Live encounter transitions, native navmesh search cost and perceptual mixing still need an in-game
 listening pass; the new banks have not yet been auditioned in combat.

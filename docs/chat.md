@@ -1,5 +1,15 @@
 # Chat
 
+In the Chat panel, Alt+M jumps to the message field, Alt+H to History and Alt+F to Filters.
+Alt+C opens Channel directly on the current choice. Enter selects a channel and Escape
+cancels. Both return to the previous control and preserve unsent message text.
+
+Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
+Party uses a page turn and two warm descending drops. Your own messages also play the cue,
+including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. Ctrl+M > Settings > Audio cues >
+Chat has separate volume sliders with previews; zero mutes that channel's cue. Sounds are
+independent of chat history filters and speech output choices and follow master mod audio volume.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
@@ -11,6 +21,8 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | --- | --- |
 | Backslash (`\`) in gameplay, Equipment or Party | Open chat using the current send channel (`OpenChat`) |
 | Shift+Backslash | Open chat set to Party before the first focus announcement (`OpenPartyChat`) |
+| Shift+F3 anywhere | Send the focused control's label, value and description to Party |
+| Shift+F4 anywhere | Send the current review buffer entry to Party |
 | Enter in Message | Commit/send through the native handler; clear the field and keep editing |
 | Tab / Shift+Tab | Move between Message, Channel, History and Filters |
 | Enter / Space on Channel | Open the Local/Party dropdown; arrows browse, Enter selects, Escape cancels |
@@ -22,6 +34,13 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 
 Both opening actions are remappable through `InputBindings.json`. Openings land directly in
 the Message field, whose label names the authoritative send channel, for example Message Party.
+The fixed sharing shortcuts send directly without opening Chat, changing the selected channel,
+clearing a draft or moving focus. Shift+F3 omits role, state, position and extra review details.
+Shift+F4 sends only the selected entry's text, without a buffer title, and keeps its review position.
+Sharing requires an available native chat connection and a current party. It also works from
+Logbook, Settings, Pause and other covering screens: native chat panel visibility and editor
+locks do not gate these direct sends.
+The field supports the shared [text editing shortcuts](input.md#text-fields).
 The send channel and history filters are independent. Local targets the current server instance;
 Party targets the native party channel. Native localized channel slash shortcuts remain supported.
 Local remains available during runs: native `MessagingSystem.TryGetChannelFromChatMode`
@@ -58,7 +77,7 @@ for J, Shift+J, Alt+J and the cross-screen Ctrl+Enter item control. Ping descrip
 of the message, so incoming speech and Chat buffer review include the item details.
 The panel's Filters list has one checkbox per category. These session-only choices show or
 hide retained history, survive closing/reopening Chat, and do not change automatic speech.
-Each category also has saved Disabled, History only and History and speech choices in F12 under
+Each category also has saved Disabled, History only and History and speech choices in Ctrl+M > Settings under
 Announcements > Chat. Disabled hides matching messages and suppresses incoming speech;
 History only keeps them for manual review; History and speech also announces new messages,
 including the local player's native send echo, without interruption. Voiced NPC conversation
@@ -112,11 +131,11 @@ Tick/shutdown run through `Core/Ticker.cs`; plugin startup order is unchanged.
 
 ## Verification
 
-`scripts/test-chat.ps1` checks declared Harmony targets/parameters, localization and the installed
+`script/test-chat.ps1` checks declared Harmony targets/parameters, localization and the installed
 DLL, then runs `tests/UI/ChatChecks.cs` against that installed assembly without launching Unity.
 The managed checks exercise category exclusion (including the NPC/upgrade alias), opening chords,
 panel order, explicit-commit policy, draft retention on focus changes, actionable rows, bounded
-history, output levels and persistence, shared F12 settings/reset registration, independent history checkboxes,
+history, output levels and persistence, shared mod settings/reset registration, independent history checkboxes,
 filter reconciliation, surviving widgets, eviction fallback and modal focus protection. Notice
 checks cover Events categories/participants, nested identities, native wording, local level-up
 echo suppression and preservation of communication notices and player-authored text.

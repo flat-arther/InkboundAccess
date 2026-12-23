@@ -42,7 +42,9 @@ namespace InkboundAccess.Exploration
 
         private void Push(Node n)
         {
-            var entry = (node: n, cost: n.Cost, rank: n.Cost + n.Estimate);
+            // Favor useful progress over exhaustively comparing nearly equal detours.
+            // Every accepted edge is still checked for surface and body clearance.
+            var entry = (node: n, cost: n.Cost, rank: n.Cost + n.Estimate * 1.1f);
             int index = _heap.Count; _heap.Add(entry);
             while (index > 0)
             {
@@ -86,13 +88,22 @@ namespace InkboundAccess.Exploration
                 if (node == null || ++_expanded > 20000) { Done = true; return; }
                 node.Closed = true;
                 var p = Point(node);
+                FixVec2 nearest = default;
+                float nearestDistance = float.MaxValue;
                 foreach (var goal in _goals)
-                    if ((goal - p).GetMagnitude() <= .75f.ToFix() && free(goal) && link(p, goal))
+                {
+                    float distance = (goal - p).GetMagnitude().ToFloat();
+                    if (distance < nearestDistance) { nearest = goal; nearestDistance = distance; }
+                    if (distance <= .75f && free(goal) && link(p, goal))
                     {
-                        Result.Add(goal);
-                        for (var n = node; n != null; n = n.Parent) Result.Add(Point(n));
-                        Result.Reverse(); Done = true; return;
+                        Finish(node, goal); return;
                     }
+                }
+                // Once around an obstacle, use the clear remaining corridor instead of
+                // walking the search grid all the way to a distant destination.
+                if (_expanded % 16 == 0 && nearestDistance > .75f && nearestDistance < float.MaxValue
+                    && free(nearest) && link(p, nearest))
+                { Finish(node, nearest); return; }
                 for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
                 {
                     if (x == 0 && y == 0) continue;
@@ -110,6 +121,13 @@ namespace InkboundAccess.Exploration
                     next.Cost = cost; next.Parent = node; Push(next);
                 }
             }
+        }
+
+        private void Finish(Node node, FixVec2 goal)
+        {
+            Result.Add(goal);
+            for (var n = node; n != null; n = n.Parent) Result.Add(Point(n));
+            Result.Reverse(); Done = true;
         }
     }
 }

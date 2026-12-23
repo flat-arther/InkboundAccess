@@ -6,6 +6,7 @@ using InkboundAccess.UI;
 using InkboundAccess.UI.Widgets;
 using ShinyShoe;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -54,6 +55,7 @@ namespace InkboundAccess.Screens
             // Keep status review available while the native leave request completes.
             leave.Enabled = new Dynamic<bool>(() => !_pending && native != null && native.CanBeActivated());
             _root = Dialog.Make("login-queue", "", new Widget[] { status }, new[] { leave });
+            _root.SetActionShortcuts(Key.L);
             _root.Layer = 60;
             _root.Hidden = new Dynamic<bool>(() => !Usable);
             _root.Unbind("Cancel"); // The native queue has no Escape action.

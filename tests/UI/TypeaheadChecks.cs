@@ -46,8 +46,43 @@ public static class TypeaheadChecks
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Static).GetValue(null);
         tables["ui"] = ((Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json")))).ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
-        Matching(); Ranking(); Session(); GridAndTable();
+        Matching(); Ranking(); Session(); GridAndTable(); ImeSearch();
         return "PASS: " + Checks + " complete typeahead matcher, ranking, provider, Unicode and lifecycle checks; no Unity or speech.";
+    }
+
+    static void ImeSearch()
+    {
+        var manager = new UIManager();
+        var root = new Panel("ime");
+        var list = root.Add(new ListWidget("ime:list"));
+        var first = Item(list, "ime:first", "Start");
+        var partial = Item(list, "ime:partial", "\u65E5");
+        var match = Item(list, "ime:match", "\u65E5\u672C");
+        var editor = list.Add(new EditBox("ime:edit") { AlwaysEdit = true });
+        var reader = list.Add(new EditBox("ime:reader") { AlwaysEdit = true, ReadOnly = true });
+        manager.Add(root, announce: false, focusTarget: first);
+        Func<string, bool> Target() => (Func<string, bool>)typeof(UIManager)
+            .GetMethod("ImeTargetForFocus", Instance).Invoke(manager, null);
+
+        var compose = Target();
+        Check(compose?.Target == list, "Search accepts IME before there is a query");
+        Check(compose("\u306B") && manager.FocusedWidget == first && Query(manager) == "",
+            "Preedit leaves the query and focus alone");
+        compose("");
+        Check(manager.FocusedWidget == first && Query(manager) == "", "Cancellation does not search");
+        int partialVisits = 0;
+        partial.OnFocus.Subscribe(e => partialVisits++);
+        compose("\u65E5\u672C");
+        compose("");
+        Type(manager, "\u65E5\u672C");
+        Check(manager.FocusedWidget == match && Query(manager) == "\u65E5\u672C" && partialVisits == 0,
+            "The committed text searches once, with no intermediate result");
+        Check(Target() == compose, "Moving between results retains the same IME owner");
+        Focus(manager, editor);
+        Check(Target()?.Target == editor, "An active editor takes precedence over its search scope");
+        Focus(manager, reader);
+        Check(Target() == null, "A read-only reader does not start composition in its parent scope");
+        manager.Destroy();
     }
 
     static void Matching()

@@ -13,6 +13,7 @@
     <Compile Include="../../src/Exploration/HazardTransitions.cs" Link="HazardTransitions.cs" />
     <Compile Include="../../src/Exploration/HazardBed.cs" Link="HazardBed.cs" />
     <Compile Include="../../src/Exploration/HazardExitSearch.cs" Link="HazardExitSearch.cs" />
+    <Compile Include="../../src/Exploration/HazardPointerTiming.cs" Link="HazardPointerTiming.cs" />
     <Compile Include="../../src/Exploration/SonarField.cs" Link="SonarField.cs" />
     <Compile Include="../../src/Exploration/ZoneBoundary.cs" Link="ZoneBoundary.cs" />
     <Compile Include="../../src/Exploration/HazardField.cs" Link="HazardField.cs" />

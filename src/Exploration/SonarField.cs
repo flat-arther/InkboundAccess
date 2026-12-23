@@ -32,74 +32,92 @@ namespace InkboundAccess.Exploration
             return 1 / ((1 - u) / near + u / far);
         }
 
-        internal static float Pitch(int id)
+        internal static uint IdentityHash(int id)
         {
             unchecked
             {
                 uint hash = (uint)id * 2654435761u; hash ^= hash >> 15; hash *= 2246822519u; hash ^= hash >> 13;
-                // +/- 0.75 semitones, much smaller than the four-semitone rear cue.
-                return (float)Math.Pow(2, (((hash & 0xffffffu) / (double)0xffffffu) * 1.5 - .75) / 12);
+                return hash & 0xffffffu;
             }
         }
     }
 
-    // Each emitter owns its deadline and random stream; sources never schedule one another.
     internal sealed class SonarField
     {
         internal struct Candidate
         {
             internal int Id;
             internal double Interval;
+            internal string Category;
         }
+
         private sealed class Slot
         {
             internal double Due, Seen;
-            internal Random Random;
+            internal string Category;
         }
-        internal double Grace = 1.5;
+
+        private const double Grace = 1.5, Separation = .08;
         private readonly Dictionary<int, Slot> _slots = new Dictionary<int, Slot>();
         private readonly List<int> _fired = new List<int>(), _removed = new List<int>();
-        private readonly Random _sessions;
-        private int _salt;
+        private double _lastUpdate;
+        private bool _suspended;
 
-        internal SonarField(int? seed = null)
-        {
-            _sessions = seed.HasValue ? new Random(seed.Value) : new Random();
-            _salt = _sessions.Next();
-        }
+        internal void Remove(int id) => _slots.Remove(id);
+        internal void Suspend() => _suspended = true;
 
-        private int Seed(int id)
+        // Stagger deadlines when scheduling, not when playing overdue pulses.
+        private double PushClear(double due, Candidate item)
         {
-            unchecked
+            for (int pass = 0; pass < 16; pass++)
             {
-                uint hash = (uint)(id ^ _salt);
-                hash ^= hash >> 16; hash *= 0x7feb352du;
-                hash ^= hash >> 15; hash *= 0x846ca68bu; hash ^= hash >> 16;
-                return (int)(hash & 0x7fffffffu);
+                double start = due;
+                foreach (var pair in _slots)
+                {
+                    var other = pair.Value;
+                    if (pair.Key == item.Id || other.Category != item.Category) continue;
+                    if (Math.Abs(other.Due - due) < Separation) due = other.Due + Separation;
+                }
+                if (due == start) break;
             }
+            return due;
         }
 
         internal List<int> Update(List<Candidate> items, double now)
         {
+            if (_suspended)
+            {
+                // Freeze both the remaining beat and the visibility grace period.
+                double elapsed = now - _lastUpdate;
+                foreach (var slot in _slots.Values)
+                {
+                    slot.Due += elapsed;
+                    slot.Seen += elapsed;
+                }
+                _suspended = false;
+            }
+            _lastUpdate = now;
             _fired.Clear();
             foreach (var item in items)
             {
                 double interval = Math.Max(.1, item.Interval);
                 if (!_slots.TryGetValue(item.Id, out var slot))
                 {
-                    slot = new Slot { Random = new Random(Seed(item.Id)) };
-                    slot.Due = now + slot.Random.NextDouble() * interval;
+                    double phase = SonarTrackingClock.IdentityHash(item.Id) / (double)0x1000000u;
+                    slot = new Slot { Due = PushClear(now + phase * interval, item) };
                     _slots.Add(item.Id, slot);
                 }
                 else if (now >= slot.Due)
                 {
                     _fired.Add(item.Id);
-                    // Independent +/-5% variation prevents a repeating shared rhythm.
-                    // A stall emits once, then schedules a fresh interval without a backlog.
-                    slot.Due = now + interval * (.95 + slot.Random.NextDouble() * .1);
+                    // Skip missed beats while retaining the original timing grid.
+                    double beats = Math.Floor((now - slot.Due) / interval) + 1;
+                    slot.Due = PushClear(slot.Due + beats * interval, item);
                 }
+                slot.Category = item.Category;
                 slot.Seen = now;
             }
+
             _removed.Clear();
             foreach (var entry in _slots)
                 if (now - entry.Value.Seen > Grace) _removed.Add(entry.Key);
@@ -109,7 +127,8 @@ namespace InkboundAccess.Exploration
 
         internal void Reset()
         {
-            _slots.Clear(); _salt = _sessions.Next();
+            _slots.Clear();
+            _suspended = false;
         }
     }
 }

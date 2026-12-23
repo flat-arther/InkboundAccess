@@ -1,80 +1,154 @@
 # Live development and testing
 
-Build and install with `scripts\deploy.ps1`, then launch an opt-in debug session:
-
-The script enables the opt-in development server and asks Steam to launch Inkbound. Always launch
-through Steam; directly starting the executable has failed Steam locale initialization in debug runs.
-For live native-state queries without a saved probe, use the [HTTP development server](dev-server.md).
-
-```powershell
-.\scripts\debug-game.ps1 -Start
-.\scripts\debug-game.ps1 -Command tree
-.\scripts\debug-game.ps1 -Command key -Key DownArrow
-.\scripts\debug-game.ps1 -Command key -Key Enter
-.\scripts\debug-game.ps1 -Command wait -WaitForRoot settings
-.\scripts\debug-game.ps1 -Command speech -Since 0
-.\scripts\debug-game.ps1 -Command logs -Since 0
-.\scripts\debug-game.ps1 -Command window -Visibility visible
-.\scripts\debug-game.ps1 -Command window -Visibility hidden
-.\scripts\debug-game.ps1 -Command probe -ProbeSource .\scripts\probes\InspectGame.cs
-```
-
-`state` reports the scene, focus path, root widgets and screen reader. `tree` also reports up to
-2,000 widgets with labels, values, descriptions and state. `speech` returns the last 256 speech
-requests with sequence numbers; pass the previous `lastSequence` as `-Since` to read new requests.
-This records text sent to Prism, rather than confirming audible output.
-`text -Text 'example'` sends text to the focused mod input handler. Keys use Unity Input System
-names, support `-Shift`, `-Ctrl`, `-Alt`, `-Gui`, and `-HoldMilliseconds 0..2000` (including repeats).
-Keys pass through the mod's held-key and event handling. Key responses wait for release and three
-frames of UI settling; asynchronous screen transitions may take longer, so inspect `state` afterward.
-Use `-WaitForRoot`, `-WaitForFocus`, or `-WaitForScene` with `state`, `key`, or `wait` to wait for exact
-IDs/names under one `-TimeoutSeconds` deadline, for example `-Command key -Key Enter -WaitForRoot settings`.
-These commands exercise the mod input path; desktop input still needs a
-separate check. Use `-GameDir` to select another install or `-GameProcessId` if needed.
-
-`logs` returns the last 256 warnings, errors and exceptions captured from BepInEx and Unity since bridge
-startup, including Unity stack traces. Its `lastSequence`/`-Since` cursor is independent of the speech cursor.
-Unity messages forwarded by BepInEx may appear twice with different sources. Keep using the full log files
-for startup failures that occur before the bridge starts. Captured messages and stack traces are capped at
-16,384 characters each. `state.windowFocused` reports Unity focus and `state.windowIsForeground` reports which window
-owns the desktop foreground. Prefer the bridge for background work; use Computer Use for screenshots
-or physical keyboard/mouse checks, bringing the game forward only when necessary.
-Debug launches automatically hide the game's own Unity window once it becomes available, without minimizing
-it. Use `-Command window -Visibility visible` for screenshots or foreground input, then `-Visibility hidden`
-to return to background work. `state.windowVisibility` reports `pending`, `hidden`, or `visible`. The game
-may briefly display the window before the mod starts hiding it. Normal launches retain normal visibility.
-
-Probes are ordinary C# files exposing `public static string InkboundProbe.Run()`; use `-ProbeType`
-for another class name. The script compiles against the active mod generation and installed game assemblies using
-the .NET SDK and .NET Framework 4.7.2 targeting pack, then loads the DLL from bytes and runs it on
-Unity's main thread. Return diagnostic text or call game APIs. Give each invocation a fresh assembly
-identity (the script does this automatically). Loaded probe assemblies remain until game exit;
-this is live diagnostic code, not hot replacement of the mod. Keep probes short and synchronous:
-a blocked probe blocks the game, and a client timeout cannot stop code already executing.
-
-`scripts/probes/VerifySpeechInterrupts.cs` checks queued readouts and focus announcements, one silence
-per bound key-down, and no silence on repeats, key-up or unbound/disabled/unavailable actions. It also
-checks release activation and bubbling through multiple scopes. It temporarily intercepts Prism output
-and stop calls, sends no output to the screen reader, and restores its patches and UI manager afterward.
-It verifies interruption requests, not audible output.
-
-The bridge starts when `INKBOUND_ACCESS_DEBUG=1` is inherited at launch or the development-server
-startup marker is present. `-Start` enables the persistent marker and background mode before
-launching through Steam. Use `scripts/dev-game.ps1 -Disable` while closed to restore normal launches.
-The mailbox requests and atomic responses live under
-`BepInEx\config\InkboundAccess\debug\<pid>-<session>`. Treat write access there as permission to run
-code inside the game. Marker-enabled sessions also have an authenticated loopback HTTP listener;
-see [development server](dev-server.md). `state` reports the game's background-update setting; keep the game active
-if it pauses updates when unfocused. Close debug sessions when finished:
+Debug builds start an in-process HTTP development server automatically whenever Inkbound starts.
+Launch normally through Steam. No enable script, startup opt-in or special launch is needed:
+when the player hands control over, use the server already running in that session.
+Release hosts do not start the server. `INKBOUND_NO_DEV=1` disables it for a process;
+`INKBOUND_DEV_PORT` changes the default port, 8771. Environment variables must reach the game process,
+which Steam launches separately from a terminal.
 
 ```powershell
-Stop-Process -Name Inkbound
+Invoke-RestMethod http://127.0.0.1:8771/health
+Invoke-RestMethod http://127.0.0.1:8771/state
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/eval -ContentType 'text/plain; charset=utf-8' -Body 'Time.frameCount'
 ```
 
-## Log files
+The server binds only `127.0.0.1`, uses a fixed port and needs no bearer token, following the
+NonVisualCalculus workflow. Do not run both servers on the same port: configure one differently.
+Requests with a browser Origin are refused. The listener never exposes game access to other machines.
+HTTP responses are `{"ok":true,"data":...}` or `{"ok":false,"error":"..."}`.
+Use one request at a time. A timeout does not mean a mutation failed; inspect state before retrying.
 
-Logs: `<game>\BepInEx\LogOutput.log` for the mod and `%USERPROFILE%\AppData\LocalLow\Shiny Shoe\Inkbound\Player.log`
-  for Unity.
-A `<game>\preloader_*.log` file means BepInEx crashed before loading plugins.
+## Take over an existing session
 
-See [audio-testing.md](audio-testing.md) for audio backend checks.
+Normal launches keep their window visible and their sound settings intact. Inkbound already runs updates in the background; the dev host preserves that setting
+(and enables it when Unity exposes its setter), so queries and logical input work without focusing the game.
+Protect the player's desktop and screen reader: wait for a handoff before driving their game.
+No endpoint sends operating-system keyboard or mouse input. Check `state.windowFocused`,
+`state.windowIsForeground` and `state.windowVisibility` when verifying background work.
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/input -ContentType 'application/json' -Body '{"key":"DownArrow"}'
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/window -ContentType 'application/json' -Body '{"visibility":"hidden"}'
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/window -ContentType 'application/json' -Body '{"visibility":"visible"}'
+```
+
+`input` accepts Unity Input System key names, optional `shift`, `ctrl`, `alt`, `gui` booleans and
+`holdMilliseconds` (0..2000). It uses the mod's normal input dispatch, waits for release and three
+settling frames, then returns state. `type` accepts `{"text":"example"}` for the focused mod input.
+Window visibility changes affect only the game's window and do not activate it. Hide rather than
+minimize the window for background testing. Showing it does not take foreground focus.
+
+For a new background session only, `script/debug-game.ps1 -Start` requests a Steam launch and writes
+`BepInEx/config/InkboundAccess/devserver.hidden`. Remove that visibility marker after the test so later
+normal launches remain visible. `INKBOUND_DEV_HIDDEN=1` also requests hiding. These options control
+visibility only; the server does not require them. Legacy `devserver.enabled` and `INKBOUND_ACCESS_DEBUG`
+no longer control startup. The optional `devserver.muted` diagnostic marker retains speech logs while
+suppressing speech, mod cues and native volume; remove it after a silent test. Never enable it in a
+player's session without an agreed test handoff.
+
+## Reload without restarting
+
+Install host changes once with the game closed using `./deploy.ps1`. Subsequent feature-module
+changes install and reload in the existing session:
+
+```powershell
+.\deploy.ps1 -ModuleOnly
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/reload
+Invoke-RestMethod http://127.0.0.1:8771/module
+```
+
+Reload replaces the module on Unity's thread and reattaches accessible controls to the current
+screens. Run, room, position and turn remain live; focus follows the equivalent control where available.
+Finish scene loading, binding targeting or blocking dialogs before retrying a rejected reload.
+Host/native changes still require a restart. Failed initialization attempts recovery of the previous
+module. Module status reports the generation, installed/loaded timestamps and Harmony patch counts.
+Mono retains older assemblies until exit. REPL state resets after a module generation changes.
+
+Module-only builds rebuild the host compatibility probe with the installed host's informational
+version and Git revision in SourceLink. This keeps unrelated repository commits from changing
+the host DLL hash through version/PDB metadata. Full deployments use the current build's provenance.
+The exact DLL hash comparison still rejects actual host source, configuration or dependency changes;
+module-only deployment never replaces the installed host. Run
+`script/test-host-compatibility.ps1` to check real direct-to-game deployments across a simulated
+commit change and confirm that a host assembly identity change is rejected. It restores the normal
+installed module afterward and does not reload or drive the running game.
+
+## Query native state
+
+`POST /eval` accepts plain C# source, compiled inside the host by Roslyn and executed on Unity's thread.
+Variables and using directives persist between successful submissions. The exact active module image
+is referenced so queries see its current statics rather than loading a second module from disk.
+Imports include System, LINQ, collections, UnityEngine, ShinyShoe, InkboundAccess.Diagnostics and the
+static members of DevContext. `App` resolves the current native application; `Object("key", value, ...)`
+returns structured data. `Values` is a diagnostic dictionary for copied scalar facts. Do not retain
+pooled Components, scene objects or native service references across queries.
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/eval -ContentType 'text/plain; charset=utf-8' -Body 'return Object("frame", Time.frameCount, "state", App?.GetGameFsmRo().GetGameState().ToString());'
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/wait -ContentType 'text/plain; charset=utf-8' -Body 'InkboundAccess.UI.UIManager.Instance.ActiveRoot?.Id == "settings"'
+```
+
+`wait` compiles one boolean delegate in the REPL session and evaluates it once per frame. It accepts
+`?timeout=MS` (default 5000, max 10000) and returns `matched` plus elapsed time. Use actual state changes
+instead of fixed sleeps. Queries can mutate native state: keep them short and synchronous.
+Executing C# cannot be interrupted, even if the HTTP client times out. Async game operations should be
+started synchronously and observed with `/wait`; do not block Unity waiting for its next frame.
+
+Return strings, booleans, finite numbers, string-keyed dictionaries or bounded enumerables of these.
+Convert enums/vectors/fixed-point values explicitly. Results are serialized on the game thread, with
+maximum depth 32, 10,000 items per collection and approximately 2 MiB of output. Compilation/runtime
+errors return diagnostic text without throwing into game code.
+
+`script/invoke-http.ps1` is an optional adapter used by repository capture and check tools, with no
+startup, enable or launch behavior. `-Code` sends source directly to the server. Its `-Source file.cs`
+compatibility path compiles an `InkboundQuery.Run()` probe locally against the active module snapshot
+and uploads its DLL with the generation number; only that saved-probe path requires the .NET SDK and
+.NET Framework 4.7.2 targeting pack. Existing `script/probes/` remain usable this way. The file mailbox
+and `script/debug-game.ps1` remain available for specialized probe and input checks.
+
+## HTTP routes
+
+| Method | Route | Result or request body |
+| --- | --- | --- |
+| GET | `/health` | Protocol and frame, dispatched by Unity |
+| GET | `/state`, `/tree` | State and optional accessible widget tree |
+| GET | `/nav`, `/focus`, `/gui` | Accessible focus, native selection, native UI |
+| GET | `/module` | Generation, timestamps, Harmony patches |
+| GET | `/typeinfo?name=TYPE` | Loaded type matches and public members |
+| GET | `/speech?since=N`, `/logs?since=N` | Speech or warning/error log with independent cursors |
+| GET | `/screenshot` | Captured game-frame PNG path |
+| POST | `/eval` | Plain C# or JSON `code`; compatibility: base64 `assembly` and `generation` |
+| POST | `/wait?timeout=MS` | C# boolean expression; JSON also accepts `timeout` |
+| POST | `/input` | JSON key, modifiers, holdMilliseconds |
+| POST | `/type` | JSON text |
+| POST | `/window` | JSON visibility: hidden or visible |
+| POST | `/reload` | Reload installed module |
+
+Requests have at most 8 KiB of headers and 2 MiB of body; use Content-Length, not chunked encoding.
+The host ticker dispatches requests in LateUpdate; socket threads never access Unity state.
+Shutdown closes sockets and cancels pending requests without waiting on Unity-thread jobs.
+Session metadata and module compilation snapshots remain under
+`BepInEx/config/InkboundAccess/debug/<pid>-<session>/`. HTTP metadata reports the fixed listener URL.
+Speech records text sent to Prism, not proof of audible output. Logs capture the last 256 warnings,
+errors and exceptions; speech has a separate 256-entry ring. Use cursors to collect new output.
+
+## Verification and logs
+
+`script/test-devserver.ps1` checks socket transport, game-thread dispatch, authentication compatibility,
+Origin rejection, deferred waits, expiry and shutdown without launching or controlling the desktop.
+`script/probes/VerifySpeechInterrupts.cs` verifies interruption requests using isolated fixtures and
+suppressed Prism output; audible pacing requires a separate listening check.
+
+Full logs: `<game>/BepInEx/LogOutput.log` and
+`%USERPROFILE%/AppData/LocalLow/Shiny Shoe/Inkbound/Player.log`.
+A `<game>/preloader_*.log` indicates a BepInEx startup crash. See [audio](audio.md) for backend checks.
+Stop only a development session you launched for testing with `Stop-Process -Name Inkbound`.
+Leave the player's existing session running unless they authorize stopping it.
+
+The Debug host restores Roslyn 4.8.0 and its NuGet dependencies. Compatibility binaries in
+`third_party/roslyn/` come from .NET SDK 10.0.404's net461 runtime support: netstandard and
+six framework facades, plus the IncrementalHash implementation. ValueTuple 4.5.0 and
+RuntimeInformation 4.3.0 provide types stripped from this Unity runtime. Their implementation
+assemblies are loaded before Roslyn initialization because Mono caches failed facade forwards.
+They remain beside the plugin and do not replace the game's BCL or TLS compatibility patch.

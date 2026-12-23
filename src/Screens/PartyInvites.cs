@@ -65,8 +65,7 @@ namespace InkboundAccess.Screens
                 }.Mirror(checkbox.Button));
             }
             InviteButton(parties, "search", area.searchButton);
-            _friends = friends.Add(new ListWidget(friends.Id + ":list")
-            { Label = new Dynamic<string>(() => GameText.Label(visual.friendsButton)) });
+            _friends = friends.Add(new ListWidget(friends.Id + ":list"));
             _friends.Add(new StaticText(_friends.Id + ":loading")
             {
                 Label = new Dynamic<string>(() => Loc.T("logbook.loading")),

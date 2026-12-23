@@ -61,6 +61,7 @@ namespace InkboundAccess
             ModSettingsScreen.Initialize(config);
             ModTutorialScreen.Initialize(config);
             WelcomeScreen.Initialize(config);
+            ThanksScreen.Initialize(config);
             if (reloadState != null)
             {
                 StartupAnnouncement.Skip();
@@ -100,7 +101,7 @@ namespace InkboundAccess
                 if (!Audio.Load(AudioSounds.All, Path.Combine(PluginDir, "assets", "audio"), out string error))
                     Log.LogError("[audio] " + error);
                 Diagnostics.DebugTestMute.InitializeAudio();
-                Log.LogInfo("[audio] miniaudio initialized");
+                Log.LogInfo($"[audio] {Audio.LoadstarCueCount} Loadstar cues");
             }
             catch (Exception e)
             {

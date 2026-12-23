@@ -6,7 +6,8 @@ static class SonarChecks
 {
     static int checks;
     static void Check(bool value, string label) { if (!value) throw new Exception(label); checks++; }
-    static SonarField.Candidate Item(int id, double interval = 1) => new SonarField.Candidate { Id = id, Interval = interval };
+    static SonarField.Candidate Item(int id, double interval = 1, string category = "Loot") =>
+        new SonarField.Candidate { Id = id, Interval = interval, Category = category };
     static void Near(double a, double b, string label) => Check(Math.Abs(a - b) < 1e-7, label);
     internal static void Run()
     {
@@ -56,69 +57,72 @@ static class SonarChecks
         Check(clock.Update(100, .5) && !clock.Update(100.001, .5), "Tracking stalls never produce a catch-up burst");
         clock.Restart(0);
         Check(!clock.Update(.1, .5), "Replacement target starts with independent progress");
-        for (int id = -100; id <= 100; id++)
-        {
-            float pitch = SonarTrackingClock.Pitch(id);
-            Check(pitch >= Math.Pow(2, -.751 / 12) && pitch <= Math.Pow(2, .751 / 12), "Identity pitch stays inside small offset band");
-            Check(pitch == SonarTrackingClock.Pitch(id), "Identity pitch remains stable");
-        }
-        Check(SonarTrackingClock.Pitch(42) != SonarTrackingClock.Pitch(43), "Nearby IDs have different pitch offsets");
-        var solo = new SonarField(123); var crowded = new SonarField(123); var reversed = new SonarField(123);
+        var fresh = new SonarField();
         var alone = new List<SonarField.Candidate> { Item(42, .45) };
-        var many = new List<SonarField.Candidate> { Item(1, 1.8), Item(42, .45), Item(9, .45), Item(8, 1.5) };
-        var reverse = new List<SonarField.Candidate>(many); reverse.Reverse();
-        solo.Update(alone, 0); crowded.Update(many, 0); reversed.Update(reverse, 0);
-        var lastPulse = new Dictionary<int, double>(); var deltas = new HashSet<int>();
-        int pickupPulses = 0, servicePulses = 0;
-        for (int tick = 1; tick <= 10000; tick++)
+        var arrivals = new List<SonarField.Candidate>();
+        for (int id = 0; id < 100; id++) arrivals.Add(Item(id, .45));
+        Check(fresh.Update(arrivals, 0).Count == 0, "No first-frame burst");
+        var heard = new HashSet<int>();
+        double last = -1;
+        for (int tick = 1; tick <= 18000; tick++)
         {
             double now = tick * .001;
-            bool isolatedPulse = solo.Update(alone, now).Contains(42);
-            var fired = crowded.Update(many, now);
-            Check(isolatedPulse == fired.Contains(42), "Other objects never move an emitter's deadline");
-            var otherOrder = reversed.Update(reverse, now);
-            Check(new HashSet<int>(fired).SetEquals(otherOrder), "Collection order never changes emitter timing");
-            foreach (int id in fired)
+            foreach (int id in fresh.Update(arrivals, now))
             {
-                if (id == 42)
-                {
-                    pickupPulses++;
-                    if (lastPulse.TryGetValue(id, out double previous))
-                    {
-                        double elapsed = now - previous;
-                        Check(elapsed >= .45 * .95 - .00001 && elapsed <= .45 * 1.05 + .00101,
-                            "Per-source variation stays within five percent plus frame precision");
-                        deltas.Add((int)Math.Round(elapsed * 1000));
-                    }
-                }
-                if (id == 1) servicePulses++;
-                lastPulse[id] = now;
+                Check(now - last >= .079 - 1e-8, "80 ms same-kind scheduling within tick resolution");
+                last = now;
+                heard.Add(id);
             }
         }
-        Check(pickupPulses > servicePulses * 3, "Temporary pickup timers are independent of slower service reminders");
-        Check(deltas.Count > 2, "Independent variation avoids a locked repeating rhythm");
-        var fresh = new SonarField(99); var arrivals = new List<SonarField.Candidate>();
-        for (int id = 0; id < 100; id++) arrivals.Add(Item(id, 1));
-        Check(fresh.Update(arrivals, 0).Count == 0, "Arrival initializes emitters without a simultaneous burst");
-        var heard = new HashSet<int>(); bool simultaneous = false;
-        for (int tick = 1; tick <= 1000; tick++)
+        Check(heard.Count == 100, "Crowded field gives every source a turn");
+        // Tarnished Vault, Potion Supply and Uncommon Augment in the Proving Grounds.
+        fresh.Reset();
+        var loot = new List<SonarField.Candidate> {
+            Item(42, .8), Item(40, .8), Item(34, .8) };
+        last = -1;
+        int steady = 0, gaps = 0;
+        for (int tick = 0; tick <= 12000; tick++)
         {
-            var fired = fresh.Update(arrivals, tick * .001);
-            simultaneous |= fired.Count > 1;
-            foreach (int id in fired) heard.Add(id);
+            double now = tick * .001;
+            if (!fresh.Update(loot, now).Contains(40)) continue;
+            if (last >= 0)
+            {
+                gaps++;
+                if (Math.Abs(now - last - .8) < .002) steady++;
+            }
+            last = now;
         }
-        Check(heard.Count == 100, "Every source begins within its own interval");
-        Check(simultaneous, "Simultaneous starts are allowed without a category spacing rule");
-        var leftFirst = new SonarField(7); var rightFirst = new SonarField(8);
-        leftFirst.Update(arrivals, 0); rightFirst.Update(arrivals, 0);
-        var orderA = new List<int>(); var orderB = new List<int>();
-        for (int tick = 1; tick <= 1000; tick++)
+        Check(gaps >= 14 && steady == gaps, "Nearby loot preserves the vault’s 800 ms rhythm");
+        fresh.Reset();
+        var pair = new List<SonarField.Candidate> { Item(0, .14), Item(1, .14, "Travel") };
+        fresh.Update(pair, 0);
+        Check(fresh.Update(pair, .139).Count == 2, "Different categories schedule independently");
+        pair[0] = Item(0, .8);
+        Check(fresh.Update(pair, .141).Contains(0), "Pending beat keeps its deadline");
+        Check(!fresh.Update(pair, .93).Contains(0) && fresh.Update(pair, .941).Contains(0),
+            "Next beat uses the updated interval on the original timing grid");
+        fresh.Reset();
+        fresh.Update(arrivals, 0);
+        Check(fresh.Update(arrivals, 20).Count == 100, "One overdue pulse for each source after a stall");
+
+        var paused = new SonarField();
+        var reference = new SonarField();
+        foreach (var field in new[] { paused, reference })
         {
-            orderA.AddRange(leftFirst.Update(arrivals, tick * .001));
-            orderB.AddRange(rightFirst.Update(arrivals, tick * .001));
+            field.Update(arrivals, 0);
+            field.Update(arrivals, .125);
         }
-        Check(string.Join(",", orderA) != string.Join(",", orderB), "Random session phases avoid a permanent ID-based startup sequence");
-        var gap = new SonarField(88); var uninterrupted = new SonarField(88);
+        paused.Suspend();
+        paused.Suspend();
+        Check(paused.Update(arrivals, 60.125).Count == 0, "Resume after a long pause has no catch-up burst");
+        for (int frame = 1; frame <= 320; frame++)
+        {
+            double time = .125 + frame / 64d;
+            Check(new HashSet<int>(reference.Update(arrivals, time)).SetEquals(paused.Update(arrivals, time + 60)),
+                "Every source retains its staggered deadline after focus returns");
+        }
+
+        var gap = new SonarField(); var uninterrupted = new SonarField();
         gap.Update(alone, 0); uninterrupted.Update(alone, 0);
         gap.Update(new List<SonarField.Candidate>(), .1);
         Check(gap.Update(alone, .2).Contains(42) == uninterrupted.Update(alone, .2).Contains(42), "Brief visibility gaps preserve the pending timer");

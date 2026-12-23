@@ -23,6 +23,8 @@ namespace InkboundAccess.Events
         internal static readonly EventJournal Journal = new EventJournal();
         private static readonly Dictionary<LogCategory, ConfigEntry<EventOutput>> Categories = new Dictionary<LogCategory, ConfigEntry<EventOutput>>();
         private static readonly Dictionary<LogPeople, ConfigEntry<EventOutput>> People = new Dictionary<LogPeople, ConfigEntry<EventOutput>>();
+        internal static ConfigEntry<bool> PanelDetails { get; private set; }
+        internal static ConfigEntry<bool> BufferDetails { get; private set; }
         internal static int SettingsRevision { get; private set; }
         internal static IEnumerable<ConfigEntry<EventOutput>> OutputSettings => Categories.Values.Concat(People.Values);
         private static float _lastEvent;
@@ -47,47 +49,21 @@ namespace InkboundAccess.Events
             try
             {
                 config.SaveOnConfigSet = false;
-                var migrated = config.Bind("Events log migration", "OutputModes", false, "Internal migration of legacy event filters.");
-                var typesMigrated = config.Bind("Events log migration", "EventTypes", false, "Internal migration to shared event types.");
-                bool speech = migrated.Value || config.Bind("Events log", "AutomaticSpeech", true, "Legacy preference.").Value;
-                var old = new Dictionary<string, EventOutput>();
-                if (!typesMigrated.Value)
-                {
-                    foreach (string key in EventTypes.Legacy)
-                    {
-                        var value = config.Bind("Events log categories", key, EventOutput.LogAndSpeech,
-                            "Disable this category, keep it in the log only, or log and speak it.").Value;
-                        if (!migrated.Value)
-                            value = !config.Bind("Events log", key, true, "Legacy preference.").Value ? EventOutput.Disabled
-                                : speech ? EventOutput.LogAndSpeech : EventOutput.LogOnly;
-                        old[key] = value;
-                    }
-                }
+                PanelDetails = config.Bind("Events log", "PanelDetails", true, "Include descriptions in the Events panel.");
+                BufferDetails = config.Bind("Events log", "BufferDetails", true, "Include descriptions in the Events review buffer.");
                 Categories.Clear(); People.Clear();
                 foreach (var category in EventTypes.All)
                 {
                     var entry = config.Bind("Events log categories", category.ToString(), EventOutput.LogAndSpeech,
                         "Disable this category, keep it in the log only, or log and speak it.");
-                    if (!typesMigrated.Value) entry.Value = EventTypes.Migrate(category, key => old[key]);
                     Categories[category] = entry;
                 }
                 foreach (var person in EventTypes.Participants)
                 {
-                    bool enabled = migrated.Value || config.Bind("Events log", person.ToString(), true, "Legacy preference.").Value;
                     var entry = config.Bind("Events log participants", person.ToString(), EventOutput.LogAndSpeech,
                         "Disable these participants, keep them in the log only, or log and speak their events.");
-                    if (!migrated.Value) entry.Value = enabled ? EventOutput.LogAndSpeech : EventOutput.Disabled;
                     People[person] = entry;
                 }
-                config.Remove(new ConfigDefinition("Events log", "AutomaticSpeech"));
-                foreach (string key in EventTypes.Legacy)
-                {
-                    config.Remove(new ConfigDefinition("Events log", key));
-                    if (!EventTypes.All.Any(t => t.ToString() == key)) config.Remove(new ConfigDefinition("Events log categories", key));
-                }
-                foreach (var entry in OutputSettings) config.Remove(new ConfigDefinition("Events log", entry.Definition.Key));
-                migrated.Value = true;
-                typesMigrated.Value = true;
                 foreach (var entry in OutputSettings) entry.SettingChanged += (s, e) => { SettingsRevision++; Screens.ScreenLifecycle.Schedule(Screens.EventLogScreen.Tick); };
                 SettingsRevision++;
             }
@@ -103,7 +79,8 @@ namespace InkboundAccess.Events
         {
             yield return new ReviewBuffer("events", Loc.T("log.title"), () =>
             {
-                var lines = Journal.Entries.Where(Visible).Select(e => e.Text).ToArray();
+                bool details = BufferDetails.Value;
+                var lines = Journal.Entries.Where(Visible).Select(e => e.Review(details)).ToArray();
                 return lines.Length == 0 ? new[] { Loc.T("log.empty") } : lines;
             }, defaultPosition: -1, rememberPosition: true,
                 getLineKeys: () => Journal.Entries.Where(Visible).Select(entry => entry.Id.ToString()).ToArray());
@@ -118,6 +95,7 @@ namespace InkboundAccess.Events
 
         internal static void Flush()
         {
+            if (!Journal.HasPending) return;
             var entries = Journal.FlushImmediate();
             foreach (var entry in entries.Where(Spoken)) ScreenReader.Say(entry.Text);
         }
@@ -134,12 +112,12 @@ namespace InkboundAccess.Events
             Journal.ClearTurnStartCharges();
         }
 
-        internal static void Notification(string text, LogCategory category, LogPeople people = LogPeople.Self)
+        internal static void Notification(string text, LogCategory category, LogPeople people = LogPeople.Self, string detail = null)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             // Preserve presentation order across combat batches and concurrent banner lanes.
             Flush();
-            Add(new LogFact { Kind = "notification", Effect = text, Category = category, People = people });
+            Add(new LogFact { Kind = "notification", Effect = text, Category = category, People = people, Detail = detail });
             Flush();
         }
 
@@ -167,8 +145,9 @@ namespace InkboundAccess.Events
             {
                 try
                 {
+                    var outcomes = new CombatChanges(worldStateRo, localPlayerUnitHandle, assetLibrary, false);
                     foreach (var change in worldStateChanges)
-                        Capture(change, localPlayerUnitHandle, comps.localizationRo, worldStateRo, assetLibrary);
+                        Capture(change, localPlayerUnitHandle, comps.localizationRo, worldStateRo, assetLibrary, outcomes);
                     Flush();
                 }
                 catch (Exception e) { Plugin.Log.LogError("[events:queue] " + e); }
@@ -176,7 +155,8 @@ namespace InkboundAccess.Events
         }
 
         private static void Capture(WorldStateChange worldStateChange, EntityHandle localPlayerUnitHandle,
-            LocalizationSystem.State.IReadonly localizationRo, WorldState.IReadonly worldStateRo, AssetLibrary assetLibrary)
+            LocalizationSystem.State.IReadonly localizationRo, WorldState.IReadonly worldStateRo, AssetLibrary assetLibrary,
+            CombatChanges outcomes)
         {
             try
             {
@@ -194,7 +174,15 @@ namespace InkboundAccess.Events
                 {
                     if (currency.PredictionFlowType.IsRealAny()) Read(currency.WorldStateChange);
                 }
-                else Read(worldStateChange);
+                else if (worldStateChange is WorldStateChangePredictionWrapper<WorldStateChangePickupRemoved> removed)
+                {
+                    if (removed.PredictionFlowType.IsRealAny()) RecordOutcome(outcomes, removed.WorldStateChange);
+                }
+                else
+                {
+                    Read(worldStateChange);
+                    RecordOutcome(outcomes, worldStateChange);
+                }
             }
             catch (Exception e) { Plugin.Log.LogError("[events:capture] " + e); }
             finally { _world = null; _library = null; }
@@ -215,6 +203,57 @@ namespace InkboundAccess.Events
         private static string Name(EntityHandle entity)
             => Combat.UnitNames.Get(entity, _world, _library);
 
+        private static void RecordOutcome(CombatChanges outcomes, WorldStateChange change)
+        {
+            var outcome = outcomes.Read(change, out var target);
+            if (outcome == null || !GameplayMessagesAllowed || !_world.GetUnitCombatDBRo().GetHasEntity(target)
+                || Ground(target) || outcome.Name != null && string.IsNullOrWhiteSpace(outcome.Name))
+            {
+                if (change is WorldStateChangeModifyStat silent && silent.NewValue != silent.OldValue)
+                    Barrier(silent.UnitEntityHandle);
+                return;
+            }
+            // Only suppress a modifier when the corresponding status actually
+            // made it into this batch, including visible local aspect counters.
+            if (Journal.ReportsStatus(target.Handle, outcome))
+                return;
+            var category = LogCategory.Combat;
+            switch (outcome.Kind)
+            {
+                case "movement":
+                case "will":
+                case "ready":
+                case "cooldown":
+                case "charge": category = LogCategory.Resources; break;
+                case "stat":
+                    category = change is WorldStateChangeModifyStat stat && stat.SendNotification
+                        ? LogCategory.Upgrades : LogCategory.Effects;
+                    break;
+                case "created":
+                case "destroyed":
+                case "expired":
+                case "collected":
+                    if (!(change is WorldStateChangeTotemAdded || change is WorldStateChangeTotemRemoved))
+                        category = LogCategory.Items;
+                    break;
+            }
+            var fact = Fact("outcome", category, target, target);
+            if (category == LogCategory.Upgrades && target == _local && outcome.Duration == null && !outcome.Percent)
+            {
+                fact.Kind = "stat";
+                fact.StatDelta = outcome.Amount;
+                fact.Effect = outcome.Name;
+                Add(fact);
+                return;
+            }
+            fact.Outcome = outcome;
+            if (fact.IsResource) fact.Resolution = Causes.ResourceResolution(target);
+            else if (outcome.Kind == "stat") fact.Resolution = Causes.StatResolution;
+            else if (outcome.Kind == "summoned" || fact.IsDisplacement)
+                fact.Resolution = fact.Cause == null ? Causes.DirectCast : EventOrder.Root(fact.Cause);
+            Add(fact);
+        }
+
         private static LogFact Fact(string kind, LogCategory category, EntityHandle target, EntityHandle source)
             => new LogFact { Kind = kind, Category = category, TargetId = target.Handle, SourceId = source.Handle,
                 Target = Name(target), Source = Name(source), People = Relation(target) | Relation(source),
@@ -223,6 +262,7 @@ namespace InkboundAccess.Events
             : _actionReads.Concat(source.IsValid ? new[] { source.Handle } : Array.Empty<int>()).Distinct().ToArray();
         private static void Add(LogFact fact)
         {
+            fact.Pickup = Causes.Pickup;
             if (fact.Kind == "currency_gain") CurrencyClock.Gain(Time.unscaledTime, Journal.HasCurrencyGains);
             Journal.Add(fact); _lastEvent = Time.unscaledTime;
         }
@@ -241,8 +281,6 @@ namespace InkboundAccess.Events
             switch (change)
             {
                 case WorldStateChangeAiStateChanged ai:
-                    // AI/phase changes may have no visible status message. They still
-                    // divide additive summaries so later damage cannot cross a threshold.
                     Barrier(ai.UnitHandle);
                     break;
                 case WorldStateChangeActionStackBegin _:
@@ -313,12 +351,19 @@ namespace InkboundAccess.Events
                         || !units.GetHasEntity(damage.SourceEntityHandle) || Ground(damage.UnitEntityHandle)) break;
                     var hit = Fact(damage.WasDodged ? "dodge" : "damage", LogCategory.Combat, damage.UnitEntityHandle, damage.SourceEntityHandle);
                     hit.Amount = damage.DamageAmount; hit.Critical = damage.IsCriticalHit;
-                    hit.Cause = Causes.Damage(damage);
                     hit.EffectId = damage.LootableData?.Guid ?? damage.StatusEffectData?.Guid ?? damage.AbilityData?.Guid ?? "";
-                    string statusName = damage.LootableData == null ? GameText.Key(damage.StatusEffectData?.NameKey) : null;
-                    if (!string.IsNullOrWhiteSpace(statusName)) hit.Source = statusName;
+                    Causes.DescribeDamage(hit, damage, GameText.Key((damage.LootableData as Data.EquipmentData)?.NameKey
+                        ?? damage.StatusEffectData?.NameKey));
                     if (damage.ActionData != null && ActionHelper.TryGetDamageTagName(damage.ActionData.GetActionTags(), _library.GetOrLoadGlobalGameData(), out var tag))
+                    {
                         hit.DamageType = GameText.Key(tag);
+                        if (!string.IsNullOrEmpty(hit.Effect))
+                        {
+                            // The native action tag includes Binding. Effects use the bare damage school.
+                            var school = damage.ActionData.GetActionTags().FirstOrDefault(t => t.NameKey == tag);
+                            hit.DamageType = GameIcons.DamageSchool(school?.Guid) ?? hit.DamageType;
+                        }
+                    }
                     hit.Detail = EffectDetails(damage.StatusEffectData, damage.AbilityData, damage.LootableData as Data.EquipmentData, damage.SourceEntityHandle, damage.UnitEntityHandle);
                     int hp = Math.Max(0, damage.PreviousHpEnergyShield.hp - damage.HpEnergyShield.hp);
                     hit.HealthLoss = hp;
@@ -331,13 +376,17 @@ namespace InkboundAccess.Events
                     Add(hit);
                     break;
                 case WorldStateChangeHealUnit heal:
-                    if (heal.HealAmount > 0) Barrier(heal.UnitEntityHandle);
-                    if (!Report(heal.UnitTeam, heal.IsInActiveCombat) || heal.SuppressNotification || heal.HealAmount <= 0
-                        || Ground(heal.UnitEntityHandle)) break;
-                    if (heal.AbilityData == null && heal.LootableData == null && heal.StatusEffectData == null && heal.InteractableData == null
+                    if (heal.HealAmount <= 0) break;
+                    if (!Report(heal.UnitTeam, heal.IsInActiveCombat) || heal.SuppressNotification || Ground(heal.UnitEntityHandle)
+                        || heal.AbilityData == null && heal.LootableData == null && heal.StatusEffectData == null && heal.InteractableData == null
                         && (heal.GameplayContext == GameplayChangeContext.Initialization || heal.GameplayContext == GameplayChangeContext.Respawn
-                        || heal.GameplayContext == GameplayChangeContext.StartOfCombatTurn || heal.GameplayContext == GameplayChangeContext.StatusEffectAdded)) break;
+                        || heal.GameplayContext == GameplayChangeContext.StartOfCombatTurn || heal.GameplayContext == GameplayChangeContext.StatusEffectAdded))
+                    {
+                        Barrier(heal.UnitEntityHandle);
+                        break;
+                    }
                     var healing = Fact("heal", LogCategory.Combat, heal.UnitEntityHandle, heal.UnitEntityHandle);
+                    healing.Resolution = Causes.DirectCast;
                     healing.Amount = heal.HealAmount;
                     healing.SourceId = heal.SourceEntityHandle.Handle;
                     healing.ReadUnits = ReadParticipants(heal.SourceEntityHandle);
@@ -364,8 +413,10 @@ namespace InkboundAccess.Events
                         || units.GetIsDead(interactability.UnitHandle)
                         || !Report(units.GetTeam(interactability.UnitHandle),
                             CombatZoneDBHelper.IsInActiveCombat(interactability.UnitHandle, units, _world.GetCombatZoneDBRo()))) break;
-                    Add(Fact(immune ? "immune" : "no_longer_immune", LogCategory.Effects,
-                        interactability.UnitHandle, interactability.UnitHandle));
+                    var transition = Fact(immune ? "immune" : "no_longer_immune", LogCategory.Effects,
+                        interactability.UnitHandle, interactability.UnitHandle);
+                    transition.Resolution = Causes.DirectCast;
+                    Add(transition);
                     break;
                 case WorldStateChangeUnitDeath death:
                     if (death.IsCombatGunk || !Report(death.Team, death.IsInActiveCombat)) break;
@@ -373,17 +424,10 @@ namespace InkboundAccess.Events
                 case WorldStateChangeModifyResource resource:
                     if (!GameplayMessagesAllowed || !units.GetHasEntity(resource.UnitEntityHandle) || units.GetTeam(resource.UnitEntityHandle) != Team.Friendly
                         || resource.ResourceType != ResourceType.ManaPoints || resource.NewValue <= resource.PreviousValue) break;
-                    var will = Fact("will", LogCategory.Resources, resource.UnitEntityHandle, resource.UnitEntityHandle);
-                    will.Amount = resource.NewValue - resource.PreviousValue; Add(will); break;
-                case WorldStateChangeModifyStat stat:
-                    if (stat.NewValue != stat.OldValue) Barrier(stat.UnitEntityHandle);
-                    var player = stat.UnitEntityHandle;
-                    if (!stat.SendNotification || stat.NewValue == stat.OldValue || !player.IsValid || player != _local
-                        || !_library.TryGetData<Data.StatData>(stat.StatDataGuid, out var statData, false)) break;
-                    string statName = GameText.Key(statData.NameKey);
-                    if (string.IsNullOrWhiteSpace(statName)) break;
-                    Add(new LogFact { Kind = "stat", Category = LogCategory.Upgrades, People = LogPeople.Self,
-                        StatDelta = (long)stat.NewValue - stat.OldValue, Effect = statName }); break;
+                    var will = Fact("outcome", LogCategory.Resources, resource.UnitEntityHandle, resource.UnitEntityHandle);
+                    will.Resolution = Causes.ResourceResolution(resource.UnitEntityHandle);
+                    will.Outcome = new CombatOutcome { Kind = "will", Amount = resource.NewValue - resource.PreviousValue };
+                    Add(will); break;
                 case WorldStateChangeUnitConsumedEquipment consumed:
                     if (!GameplayMessagesAllowed) break;
                     Equipment("use", consumed.PlayerUnitHandle, consumed.EquipmentData, LogCategory.Actions); break;
@@ -477,6 +521,8 @@ namespace InkboundAccess.Events
             // These are bookkeeping changes, not useful status-loss announcements.
             if (loss && team.HasFlag(Team.Enemy) && units.GetIsDead(target)) return;
             var fact = Fact(loss ? "loss" : "gain", LogCategory.Effects, target, target);
+            fact.StartsBossPhase = !loss && data.Guid == _library.GetOrLoadGlobalGameData().BossPhaseStatusEffectId;
+            if (!counter) fact.Resolution = Causes.StatusResolution;
             fact.SourceId = caster.Handle;
             fact.ReadUnits = ReadParticipants(caster);
             fact.Counter = counter;

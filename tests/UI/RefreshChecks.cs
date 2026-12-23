@@ -82,18 +82,171 @@ public static class RefreshChecks
         CheckPartyInviteIds(manager);
         CheckKeyDown(manager);
         CheckDialogDefaults();
+        CheckNameDialogTeardown();
+        CheckThanksDialog();
         CheckDialogReopening();
         CheckLivePredicates();
         CheckScheduledUpdates();
         CheckContinuousRefreshSpeech();
         CheckNavigationAndModalReturn();
         CheckTutorialRows();
+        WithTestLog(CheckQuickNav);
+        WithTestLog(CheckQuickNavDefaults);
+        WithTestLog(CheckDialogShortcuts);
+        WithTestLog(CheckNativeDialogShortcuts);
+        WithTestLog(CheckNumberedTabs);
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
+        WithTestLog(CheckEditNavigationAndHistory);
+        WithTestLog(CheckEditPunctuation);
+        WithTestLog(CheckReadOnlyWrap);
         WithTestLog(CheckConversationEnter);
+        WithTestLog(CheckExtractorConfirmation);
         WithTestLog(CheckContainerAvailability);
         WithTestLog(CheckOvertRefreshSpeech);
+        CheckWidgetIdentity();
         return "PASS: " + checks + " installed UI refresh/focus checks; no game launch, input or speech.";
+    }
+
+    private static void CheckNameDialogTeardown()
+    {
+        var manager = new UIManager();
+        var menu = new Panel("mainmenu");
+        var play = menu.Add(new Button("mainmenu:play") { Enabled = false });
+        manager.Add(menu, announce: false);
+        var dialog = new Dialog("name");
+        var confirm = dialog.Add(new Button("name:confirm"));
+        manager.Add(dialog, announce: false);
+        Check(manager.FocusedWidget == confirm, "Name dialog did not cover Play");
+        bool returned = false;
+        play.OnFocus.Subscribe(e => returned = true);
+
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var screen = typeof(InkboundAccess.Screens.MainMenuScreen);
+        screen.GetField("_root", flags).SetValue(null, menu);
+        screen.GetField("_name", flags).SetValue(null, dialog);
+        screen.GetMethod("Teardown", flags).Invoke(null, null);
+        Check(menu.Destroyed && dialog.Destroyed && !returned, "Name teardown returned focus to disabled Play");
+    }
+
+    private static void CheckWidgetIdentity()
+    {
+        void Reject(Action action, string message)
+        {
+            bool rejected = false;
+            try { action(); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected, message);
+        }
+        var root = new Panel("ids:root");
+        var branch = root.Add(new Panel("ids:branch"));
+        var leaf = branch.Add(new Button("ids:leaf"));
+        Reject(() => root.Add(new Button(leaf.Id)), "Detached root accepted a duplicate descendant ID");
+        var valid = new Button("ids:valid");
+        Reject(() => root.AddChildren(new Widget[] { valid, new Button(leaf.Id) }), "Bulk add accepted a later duplicate");
+        Check(valid.Parent == null && root.Children.Count == 1, "Rejected bulk add partially attached its children");
+        Reject(() => root.AddChildren(new Widget[] { new Button("ids:repeat"), new Button("ids:repeat") }),
+            "Bulk add accepted duplicate IDs between incoming siblings");
+        Reject(() => root.Add(root), "Detached cached registry accepted a cycle");
+        Reject(() => branch.Add(leaf), "Detached cached registry accepted an already-parented widget");
+        branch.RemoveChild(leaf);
+        var reused = root.Add(new Button(leaf.Id));
+        Reject(() => root.Add(branch), "Cached detached tree accepted an already-parented branch");
+        root.RemoveChild(branch);
+        // Mutating a former child must use its new detached namespace, not its old root's cache.
+        branch.Add(new Button(reused.Id));
+        Reject(() => root.Add(branch), "Detached reparent ignored a duplicate introduced after removal");
+        branch.RemoveChild(reused.Id, destroy: true);
+        branch.Add(leaf);
+        root.RemoveChild(reused, destroy: true);
+        root.Add(branch);
+        Reject(() => root.Add(new Button(leaf.Id)), "Reparented subtree was absent from detached ID registry");
+        var replacement = new Button(leaf.Id);
+        branch.ReplaceChildren(new[] { replacement });
+        Check(leaf.Destroyed && replacement.Parent == branch, "Detached replacement could not reuse removed IDs");
+        Reject(() => branch.ReplaceChildren(new[] { new Button(root.Id) }), "Detached replacement reused a surviving ancestor ID");
+        Check(branch.Children[0] == replacement && !replacement.Destroyed, "Failed detached replacement mutated existing children");
+
+        var manager = new UIManager();
+        manager.Add(root, focus: false, announce: false);
+        var other = new Panel("ids:other");
+        other.Add(new Button("ids:other-leaf"));
+        manager.Add(other, focus: false, announce: false);
+        Reject(() => branch.Add(new Button("ids:other-leaf")), "Mounted add ignored IDs in another root");
+        Reject(() => branch.ReplaceChildren(new[] { new Button("ids:other-leaf") }), "Mounted replacement ignored another root");
+        Check(manager.WidgetsById[replacement.Id] == replacement && !replacement.Destroyed,
+            "Rejected mounted replacement changed the registry or existing control");
+        var newLeaf = new Button(replacement.Id);
+        branch.ReplaceChildren(new[] { newLeaf });
+        Check(manager.WidgetsById[newLeaf.Id] == newLeaf && replacement.Destroyed,
+            "Mounted replacement did not update registry for reused ID");
+        Reject(() => branch.AddChildren(new Widget[] { new Button("ids:one"), new Button("ids:one") }),
+            "Mounted bulk add accepted duplicate incoming IDs");
+        Check(!manager.WidgetsById.ContainsKey("ids:one"), "Failed mounted bulk add partially updated registry");
+        branch.RemoveChild(newLeaf);
+        Check(!manager.WidgetsById.ContainsKey(newLeaf.Id), "Detached leaf remained in manager registry");
+        other.Add(newLeaf);
+        Check(manager.WidgetsById[newLeaf.Id] == newLeaf, "Reparented mounted leaf was not registered");
+        manager.Remove(root.Id, destroy: false, announce: false);
+        root.Add(new Button("ids:other-leaf")); // This root is detached and has its own namespace again.
+        Reject(() => manager.Add(root, focus: false, announce: false), "Mount ignored conflict introduced after detaching root");
+        Check(root.Manager == null, "Rejected mount partially attached root");
+        root.RemoveChild("ids:other-leaf", destroy: true);
+        manager.Add(root, focus: false, announce: false);
+        Check(root.Manager == manager && manager.WidgetsById[root.Id] == root, "Detached root failed to remount after removing conflict");
+        manager.Remove(root.Id, destroy: false, announce: false);
+        var afterRemount = root.Add(new Button("ids:after-remount"));
+        Reject(() => branch.Add(new Button(afterRemount.Id)), "Detached registry reused stale contents after remount");
+        var dead = new Button("ids:dead"); dead.Destroy();
+        Reject(() => root.Add(dead), "ID validation accepted a destroyed widget");
+        root.Destroy();
+        manager.Destroy();
+    }
+
+    private static void CheckExtractorConfirmation()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var adapter = typeof(InkboundAccess.Screens.EquipmentSwapScreen);
+        var manager = new UIManager();
+        var game = new Panel("gameview");
+        var scanner = game.Add(new Button("scanner"));
+        manager.Add(game, announce: false, focusTarget: scanner);
+        var extractor = new Panel("equipmentswap") { Layer = 50 };
+        var row = extractor.Add(new Button("vestige"));
+        manager.Add(extractor, announce: false, focusTarget: row);
+        adapter.GetField("_root", flags).SetValue(null, extractor);
+        int requests = 0;
+        const string title = "Destroy Test Vestige?";
+        const string gains = "You will gain:\n2 Test Set";
+        void Open(StaticText details) => adapter.GetMethod("ShowConfirmation", flags).Invoke(null, new object[] {
+            title, details, (Func<bool>)(() => true), (Action)(() => requests++)
+        });
+        Open(null);
+        Check(manager.ActiveRoot.GetLabel() == title && manager.FocusedWidget.Id == "equipmentswap:destroy:confirm",
+            "Destruction without gain details should focus Confirm under the question title");
+        var cancel = (Button)manager.WidgetsById["equipmentswap:destroy:cancel"];
+        manager.SetFocus(cancel);
+        Send(manager, Key.Enter);
+        manager.BeginTick();
+        manager.EndTick();
+        Check(requests == 0 && manager.FocusedWidget == row, "Cancel landed on " + manager.FocusedWidget?.Id);
+        var summary = new StaticText("gains") { Label = gains };
+        Open(summary);
+        var confirm = (Button)manager.WidgetsById["equipmentswap:destroy:confirm"];
+        Check(manager.ActiveRoot.GetLabel() == title && manager.FocusedWidget == summary && summary.GetLabel() == gains,
+            "Extractor should focus the gains separately from the question title");
+        int transitions = 0;
+        manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
+        Send(manager, Key.Enter);
+        manager.BeginTick();
+        manager.EndTick();
+        Check(requests == 1, "Enter on the gains submitted " + requests + " destruction requests");
+        Check(manager.FocusedWidget == summary && transitions == 0,
+            "Queued destruction returned focus to the extractor");
+        adapter.GetMethod("Remove", flags).Invoke(null, null);
+        Check(transitions == 1 && manager.FocusedWidget == scanner && extractor.Destroyed && confirm.Destroyed,
+            "Extractor closure did not return directly to Game View");
+        manager.Destroy();
     }
 
     private static void CheckConversationEnter()
@@ -116,6 +269,26 @@ public static class RefreshChecks
         list.Hidden = false;
         var line = (StaticText)stateType.GetField("Line").GetValue(state);
         var title = (StaticText)stateType.GetField("Title").GetValue(state);
+        var manager = new UIManager();
+        var dazzle = typeof(ShinyShoe.NpcDialogueScreenVisual).GetField("isDazzle", fields);
+        var announcement = typeof(UIManager).GetField("_focusAnnouncement", fields);
+        void Page(bool loading, bool voiced, ShinyShoe.NpcDialogueType type)
+        {
+            dazzle.SetValue(visual, loading);
+            stateType.GetField("Waiting").SetValue(state, loading);
+            stateType.GetField("Voiced").SetValue(state, voiced);
+            stateType.GetField("Type").SetValue(state, type);
+            stateType.GetField("Dirty").SetValue(state, true);
+            announcement.SetValue(manager, null);
+            adapter.GetMethod("FocusPage", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { manager, state });
+        }
+        // Native button visibility calls into Unity, unavailable in this managed fixture.
+        foreach (var child in list.Children)
+            if (child is Button) child.Hidden = true;
+        Page(true, false, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == list && list.GetVisibleChildren().Count == 0,
+            "Loading conversation exposed a placeholder or action");
         foreach (var child in list.Children)
         {
             child.Hidden = false;
@@ -137,10 +310,23 @@ public static class RefreshChecks
                 e.Prevent();
             });
         }
-        var manager = new UIManager();
-        manager.PrepareFocus(list, title.EffectiveFocusKey);
-        manager.Add(list, announce: false, focusTarget: title);
-        Check(manager.FocusedWidget == title, "Conversation did not initially focus the requested quest-name row");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) != null, "First voiced page did not announce Advance after loading");
+        manager.Remove(list.Id, announce: false);
+        stateType.GetField("HasPage").SetValue(state, false);
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) != null, "Direct opening did not announce Advance");
+        Page(false, false, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == line && announcement.GetValue(manager) != null,
+            "Unvoiced conversation did not announce its line");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcText);
+        Check(manager.FocusedWidget == (Button)stateType.GetField("Advance").GetValue(state)
+            && announcement.GetValue(manager) == null, "Later voiced line repeated Advance");
+        Page(false, true, ShinyShoe.NpcDialogueType.NpcQuestStart);
+        Check(manager.FocusedWidget == title && announcement.GetValue(manager) != null,
+            "Conversation did not announce the quest-name row");
         void Send(InputPhase phase, bool repeat = false)
         {
             var input = new InputEvent();
@@ -255,13 +441,198 @@ public static class RefreshChecks
         manager.Destroy();
     }
 
-    private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false)
+    private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false, bool alt = false, bool repeat = false)
     {
         var input = new InputEvent();
         foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)InputPhase.Press),
-            ("Shift", (object)shift), ("Ctrl", (object)ctrl) })
+            ("Shift", (object)shift), ("Ctrl", (object)ctrl), ("Alt", (object)alt), ("IsRepeat", (object)repeat) })
             typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
         manager.Dispatch(input);
+    }
+
+    private static void CheckQuickNav()
+    {
+        var manager = new UIManager();
+        var root = new Panel("quick");
+        var view = root.Add(new StaticText("view"));
+        var list = root.Add(new ListWidget("equipment"));
+        var first = list.Add(new StaticText("first"));
+        var last = list.Add(new StaticText("last"));
+        var run = list.Add(new Button("run"));
+        int presses = 0;
+        run.OnActivation.Subscribe(e => { if (e.When == EventWhen.Before) presses++; });
+        list.QuickNav(Key.E);
+        run.QuickNav(Key.R, root);
+        view.QuickNav(Key.P);
+        first.QuickNav(Key.P, list);
+        manager.Add(root, announce: false, focusTarget: last);
+        manager.SetFocus(view, announce: false);
+        bool Listed(Key key)
+        {
+            var collect = typeof(UIManager).Assembly.GetType("InkboundAccess.UI.InputHelp")
+                .GetMethod("Collect", BindingFlags.Static | BindingFlags.NonPublic);
+            foreach (var entry in (System.Collections.IEnumerable)collect.Invoke(null, new object[] { manager }))
+                if ((string)entry.GetType().GetField("ActionId", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(entry) == "QuickNav." + key) return true;
+            return false;
+        }
+        Check(Listed(Key.E) && Listed(Key.R), "Ctrl+H omitted a visible shortcut");
+        list.Hidden = true;
+        Check(!Listed(Key.E) && !Listed(Key.R), "Ctrl+H included hidden shortcuts");
+        list.Hidden = false;
+        Send(manager, Key.E, alt: true);
+        Check(manager.FocusedWidget == last, "Quick Nav lost the remembered row");
+        var order = list.GetSpeechOrder();
+        Check(order[3] == SpeechElement.Value && order[4] == SpeechElement.Shortcut, "Shortcut must follow value");
+        list.Speech.Shortcut = false;
+        Check(list.BuildSpeech(new[] { SpeechElement.Shortcut }) == "", "Shortcut speech gate ignored");
+        list.Speech.Shortcut = true;
+        Check(list.BuildSpeech(new[] { SpeechElement.Shortcut }).Length > 0, "Shortcut missing from speech");
+        Send(manager, Key.P, alt: true);
+        Check(manager.FocusedWidget == first, "Nested shortcut lost priority");
+        first.Hidden = true;
+        manager.SetFocus(last, announce: false);
+        Send(manager, Key.P, alt: true);
+        Check(manager.FocusedWidget == view, "Hidden shortcut masked the outer scope");
+        Send(manager, Key.R, alt: true);
+        Send(manager, Key.R, alt: true, repeat: true);
+        Check(presses == 1 && manager.FocusedWidget == view, "Button shortcut moved focus or repeated");
+        run.Enabled = false;
+        Send(manager, Key.R, alt: true);
+        Check(presses == 1 && !Listed(Key.R), "Disabled button remained available");
+        run.Enabled = true;
+        var modal = new Panel("modal") { Layer = 100 };
+        modal.Add(new Button("ok"));
+        manager.Add(modal, announce: false);
+        Send(manager, Key.R, alt: true);
+        Check(presses == 1, "Quick Nav escaped the modal");
+        manager.Remove(modal.Id, announce: false);
+        root.RemoveChild(list);
+        Check(root.GetBinding("QuickNav.R") == null && root.GetBinding("QuickNav.E") == null,
+            "Detached subtree left shortcuts behind");
+        root.Add(list);
+        Send(manager, Key.R, alt: true);
+        Check(presses == 2, "Remount lost shortcut");
+        list.QuickNav(Key.E, exact: true);
+        Send(manager, Key.E, alt: true);
+        Check(manager.FocusedWidget == list, "Exact shortcut descended into the list");
+        last.Enabled = false;
+        last.QuickNav(Key.L);
+        Send(manager, Key.L, alt: true);
+        Check(manager.FocusedWidget == last, "Disabled non-button could not be inspected");
+        run.Destroy();
+        Check(root.GetBinding("QuickNav.R") == null, "Destroyed button retained shortcut");
+    }
+
+    private static void CheckQuickNavDefaults()
+    {
+        var manager = new UIManager();
+        var root = new Panel("defaults");
+        var tree = root.Add(new Tree("tree"));
+        var origin = tree.Add(new TreeItem("origin"));
+        var other = tree.Add(new TreeItem("other"));
+        var dropdown = root.Add(new Dropdown("filter", new[] {
+            new DropdownOption { Id = "one", Label = "First" },
+            new DropdownOption { Id = "two", Label = "Second" }
+        }));
+        dropdown.Label = "Sort order";
+        dropdown.SetSelected("two", silent: true);
+        dropdown.QuickNav(Key.F);
+        manager.Add(root, announce: false, focusTarget: origin);
+        int stops = 0, completed = 0;
+        dropdown.OnFocus.Subscribe(e => { if (e.Direction == FocusDirection.Enter && manager.FocusedWidget == dropdown) stops++; });
+        dropdown.OnQuickNav.Subscribe(e => { if (e.When == EventWhen.After) completed++; });
+        void Flush() { manager.BeginTick(); manager.EndTick(); manager.BeginTick(); manager.EndTick(); }
+        using (dropdown.OnQuickNav.Subscribe(e => { e.Prevent(); other.Focus(); }))
+        {
+            Send(manager, Key.F, alt: true);
+            Check(!dropdown.IsOpen && manager.FocusedWidget == other, "Custom Quick Nav did not replace the default");
+        }
+        Send(manager, Key.F, alt: true);
+        Flush();
+        Check(dropdown.IsOpen && manager.FocusedWidget == dropdown.List.Children[1] && completed == 1 && stops == 0,
+            "Dropdown did not enter the selected option directly");
+        var spoken = manager.BuildAnnouncement(manager.CurrentPath, 1);
+        Check(spoken.Count == 2 && spoken[0] == dropdown.List.BuildSpeech()
+            && spoken[1] == manager.FocusedWidget.BuildSpeech(),
+            "Quick Nav announced the closed dropdown before its list and selected option");
+        Send(manager, Key.Escape);
+        Flush();
+        Check(!dropdown.IsOpen && manager.FocusedWidget == other, "Cancel lost the originating tree row");
+        Send(manager, Key.F, alt: true);
+        Send(manager, Key.UpArrow);
+        Send(manager, Key.Enter);
+        Flush();
+        Check(dropdown.SelectedId == "one" && manager.FocusedWidget == other && !dropdown.IsOpen,
+            "Choosing a new option lost the originating tree row");
+        Send(manager, Key.F, alt: true);
+        var replacement = new TreeItem("replacement") { FocusKey = other.EffectiveFocusKey };
+        tree.ReplaceChildren(new[] { replacement });
+        Send(manager, Key.Escape);
+        Flush();
+        Check(manager.FocusedWidget == replacement, "Dropdown failed to return to a refreshed tree");
+        dropdown.Enabled = false;
+        Send(manager, Key.F, alt: true);
+        Check(!dropdown.IsOpen && manager.FocusedWidget == replacement, "Disabled dropdown opened");
+        dropdown.Enabled = true;
+        dropdown.Focus();
+        spoken = manager.BuildAnnouncement(manager.CurrentPath, 1);
+        Check(spoken.Count == 1 && spoken[0] == dropdown.BuildSpeech(),
+            "Direct focus lost closed dropdown speech");
+
+        var message = root.Add(new EditBox("chat:message") {
+            AlwaysEdit = true, Multiline = false, EnterToCommit = true, CommitOnFocusLeave = false
+        });
+        int commits = 0;
+        message.OnValueChange.Subscribe(e => { if (e.When == EventWhen.Before) commits++; });
+        dropdown.QuickNav(Key.C);
+        message.Focus();
+        message.InsertText("draft");
+        Send(manager, Key.C, alt: true);
+        Check(dropdown.IsOpen && manager.FocusedWidget == dropdown.List.Children[0], "Alt+C missed the current channel");
+        Send(manager, Key.DownArrow);
+        Send(manager, Key.Enter);
+        Flush();
+        Check(dropdown.SelectedId == "two" && message.IsFocused && message.Buffer == "draft" && commits == 0,
+            "Changing channel sent or lost an unsent message");
+        Send(manager, Key.C, alt: true);
+        Send(manager, Key.Escape);
+        Flush();
+        Check(!dropdown.IsOpen && message.IsFocused && message.Buffer == "draft" && commits == 0,
+            "Cancelling channel choice lost the draft");
+        manager.Destroy();
+    }
+
+    private static void CheckNumberedTabs()
+    {
+        var manager = new UIManager();
+        var tabs = new TabControl("tabs");
+        for (int i = 0; i < 11; i++)
+        {
+            var page = tabs.AddPage("Page " + i);
+            page.Add(new StaticText("first" + i));
+            page.Add(new StaticText("second" + i));
+        }
+        int changes = 0;
+        tabs.OnSelectionChanged.Subscribe(e => changes++);
+        manager.Add(tabs, announce: false, focusTarget: tabs.GetPage(0).Children[1]);
+        Send(manager, Key.Digit0, ctrl: true);
+        Check(tabs.ActiveIndex == 9 && manager.FocusedWidget.Id == "first9" && changes == 1, "Ctrl+0 missed tenth tab");
+        Send(manager, Key.Digit1, ctrl: true, repeat: true);
+        Check(tabs.ActiveIndex == 9, "Held number repeated selection");
+        Send(manager, Key.Digit1, ctrl: true);
+        Check(tabs.ActiveIndex == 0 && manager.FocusedWidget.Id == "second0" && changes == 2, "Lost remembered tab focus");
+        tabs.GetPage(1).Hidden = true;
+        tabs.GetTab(2).Enabled = false;
+        Send(manager, Key.Digit2, ctrl: true);
+        Send(manager, Key.Digit3, ctrl: true);
+        Check(tabs.ActiveIndex == 0 && changes == 2, "Numbered tabs ignored hidden or locked state");
+        manager.SetFocus(tabs.GetTab(0));
+        Send(manager, Key.Digit4, ctrl: true);
+        Check(manager.FocusedWidget == tabs.GetTab(3) && changes == 3, "Direct selection left the strip or renumbered tabs");
+        Send(manager, Key.Tab, ctrl: true, shift: true);
+        Check(tabs.ActiveIndex == 0, "Relative tab selection stopped working");
+        manager.Destroy();
     }
 
     private static void CheckCivNavigation()
@@ -448,6 +819,128 @@ public static class RefreshChecks
         manager.Destroy();
     }
 
+    private static void CheckEditNavigationAndHistory()
+    {
+        var manager = new UIManager();
+        var edit = new EditBox("edit:multi") { AlwaysEdit = true };
+        manager.Add(edit, announce: false);
+        edit.SetText("alpha\r\n  beta\tgamma.delta");
+        Send(manager, Key.Home, ctrl: true);
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 5, "Ctrl+Right must reach the hard line break");
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 8, "Ctrl+Right must pass the newline and indentation");
+        Send(manager, Key.RightArrow, ctrl: true);
+        Check(edit.Cursor == 13, "Ctrl+Right must pass a tab");
+        Send(manager, Key.LeftArrow, shift: true, ctrl: true);
+        Check(edit.Cursor == 8 && edit.GetSelectedText() == "beta\t", "Ctrl+Shift+Left must select across a tab");
+        Send(manager, Key.LeftArrow, shift: true, ctrl: true);
+        Check(edit.Cursor == 5 && edit.GetSelectedText() == "\n  beta\t", "Ctrl+Shift+Left must extend across a newline");
+        Send(manager, Key.LeftArrow, ctrl: true);
+        Check(edit.Cursor == 0 && edit.GetSelectedText() == "", "Ctrl+Left must move from the active end of the selection");
+        Send(manager, Key.DownArrow, ctrl: true);
+        Check(edit.Cursor == 6, "Ctrl+Down must reach the next paragraph");
+        Send(manager, Key.Delete, ctrl: true);
+        Check(edit.Buffer == "alpha\ngamma.delta", "Ctrl+Delete must delete through tab and spaces");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "alpha\n  beta\tgamma.delta" && edit.Cursor == 6, "Undo must restore text and caret");
+        Send(manager, Key.Y, ctrl: true);
+        Check(edit.Buffer == "alpha\ngamma.delta", "Redo must restore the deletion");
+
+        edit.SetText("12345678\nx\n12345678");
+        Send(manager, Key.Home, ctrl: true);
+        for (int i = 0; i < 5; i++) Send(manager, Key.RightArrow);
+        Send(manager, Key.DownArrow);
+        Send(manager, Key.DownArrow);
+        Check(edit.Cursor == 16, "Vertical movement must recover its column after a short line");
+
+        edit.SetText("");
+        edit.OnCharInput("e");
+        edit.OnCharInput("\u0301");
+        edit.OnCharInput("\U0001F469\u200D\U0001F680");
+        Send(manager, Key.LeftArrow);
+        Check(edit.Cursor == 2, "Left must keep a joined emoji together");
+        Send(manager, Key.Backspace);
+        Check(edit.Buffer == "\U0001F469\u200D\U0001F680", "Backspace must delete the accent with its letter");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "e\u0301\U0001F469\u200D\U0001F680" && edit.Cursor == 2, "Undo must restore the whole grapheme and caret");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.Buffer == "", "Adjacent typed text must undo as a run");
+        Send(manager, Key.Y, ctrl: true);
+        Send(manager, Key.A, ctrl: true);
+        edit.InsertText("replacement");
+        Send(manager, Key.Z, ctrl: true);
+        Check(edit.GetSelectedText() == "e\u0301\U0001F469\u200D\U0001F680", "Undo must restore a replaced selection");
+
+        manager.Destroy();
+    }
+
+    private static void CheckReadOnlyWrap()
+    {
+        var manager = new UIManager();
+        var reader = new EditBox("edit:reader") { ReadOnly = true, AlwaysEdit = true };
+        manager.Add(reader, announce: false);
+        const string first = "This sentence is longer than the review section target, so it should stay whole when the reader reaches the end of the line.";
+        const string second = "Second sentence. Third sentence.";
+        string original = first + " " + second + "\n\nFinal";
+        reader.SetText(original);
+        Check(reader.GetValue() == first, "A sentence longer than the review target must stay whole");
+        Send(manager, Key.End);
+        Check(reader.Cursor == first.Length + 1 && reader.GetValue() == first,
+            "End must include the wrap separator and keep the caret on the current line");
+        Send(manager, Key.Home);
+        Send(manager, Key.End, shift: true);
+        Check(reader.GetSelectedText() == first + " ", "Shift+End must select through the original wrap separator");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == second, "Down must group short sentences like the Interface review buffer");
+        Send(manager, Key.Home);
+        Check(reader.Cursor == first.Length + 1, "Home must reach the start of the wrapped line");
+        Send(manager, Key.Home, ctrl: true, shift: true);
+        Check(reader.GetSelectedText() == first + " ", "A selection across a wrap must retain the original separator");
+        Send(manager, Key.DownArrow, ctrl: true);
+        Check(reader.GetValue() == "", "Paragraph movement must skip soft breaks and preserve blank lines");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == "Final", "Down must reach the next authored paragraph");
+        Send(manager, Key.A, ctrl: true);
+        Check(reader.GetSelectedText() == original, "Wrap must leave the full selection identical to the original");
+        Send(manager, Key.X, ctrl: true);
+        Check(reader.Buffer == original, "Read-only text must reject cut");
+
+        string firstCjk = new string('\u6587', 119) + "\u3002";
+        string secondCjk = "\u6B21\u306E\u6587\u3002";
+        reader.SetText(firstCjk + secondCjk);
+        Check(reader.GetValue() == firstCjk, "Full-width punctuation must end a sentence without a space");
+        Send(manager, Key.DownArrow);
+        Check(reader.GetValue() == secondCjk, "Down must advance to the next sentence after full-width punctuation");
+        manager.Destroy();
+    }
+
+    private static void CheckEditPunctuation()
+    {
+        const string text = "a.b a,b a-b a/b a_b a+b a!b";
+        var manager = new UIManager();
+        var edit = new EditBox("edit:punctuation") { AlwaysEdit = true };
+        edit.SetText(text);
+        manager.Add(edit, announce: false);
+        Send(manager, Key.Home, ctrl: true);
+        foreach (int stop in new[] { 4, 8, 10, 12, 16, 20, 21, 24, 26, 27 })
+        {
+            Send(manager, Key.RightArrow, ctrl: true);
+            Check(edit.Cursor == stop, "Ctrl+Right must match the Windows EDIT punctuation stop at " + stop);
+        }
+        foreach (int stop in new[] { 26, 24, 21, 20, 16, 12, 10, 8, 4, 0 })
+        {
+            Send(manager, Key.LeftArrow, ctrl: true);
+            Check(edit.Cursor == stop, "Ctrl+Left must match the Windows EDIT punctuation stop at " + stop);
+        }
+        Send(manager, Key.RightArrow, shift: true, ctrl: true);
+        Check(edit.GetSelectedText() == "a.b ", "Word selection must keep embedded periods with the word");
+        Send(manager, Key.Home, ctrl: true);
+        Send(manager, Key.Delete, ctrl: true);
+        Check(edit.Buffer == text.Substring(4), "Word deletion must keep embedded periods with the word");
+        manager.Destroy();
+    }
+
     private static void CheckNavigationAndModalReturn()
     {
         var manager = new UIManager();
@@ -625,6 +1118,97 @@ public static class RefreshChecks
         shutdown.Invoke(null, null);
         tick.Invoke(null, null);
         Check(changes == 1, "Shutdown must retire queued screen updates");
+    }
+
+    private static void CheckNativeDialogShortcuts()
+    {
+        var method = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.SimpleDialogScreen")
+            .GetMethod("Shortcut", BindingFlags.Static | BindingFlags.NonPublic);
+        var option = method.GetParameters()[0].ParameterType;
+        Key Resolve(string name) => (Key)method.Invoke(null, new[] { Enum.Parse(option, name) });
+        Check(Resolve("Accept") == Key.A && Resolve("Abandon") == Key.A && Resolve("Cancel") == Key.X,
+            "Native dialog action mapping changed");
+        Check(Resolve("Yes") == Key.Y && Resolve("No") == Key.N && Resolve("Submit") == Key.S,
+            "Native Yes, No or Submit shortcut missing");
+        Check(Resolve("NONE") == Key.None && Resolve("Delete") == Key.None && Resolve("HowToVerify") == Key.None,
+            "Unmapped native action was given a shortcut");
+    }
+
+    private static void CheckDialogShortcuts()
+    {
+        var manager = new UIManager();
+        var text = new StaticText("prompt") { Label = "Prompt" };
+        var field = new EditBox("message") { AlwaysEdit = true, CommitOnFocusLeave = false };
+        var replay = new Checkbox("replay");
+        int accepts = 0, cancels = 0;
+        var accept = new Button("accept", () => accepts++) { Label = "Accept" };
+        var cancel = new Button("cancel", () => cancels++) { Label = "Cancel" };
+        var dialog = Dialog.Make("shortcuts", "", new Widget[] { text, field, replay }, new[] { accept, cancel });
+        dialog.SetActionShortcuts(Key.A, Key.X);
+        field.QuickNav(Key.F);
+        replay.QuickNav(Key.R);
+        manager.Add(dialog, announce: false, focusTarget: text);
+        void Alt(Key key)
+        {
+            Send(manager, key, alt: true);
+            manager.BeginTick();
+            manager.EndTick();
+        }
+        Check(text.GetInfo().Shortcut == "" && dialog.ButtonRow.GetInfo().Shortcut == "",
+            "Dialog text or button row acquired a shortcut");
+        Alt(Key.A);
+        Check(accepts == 1 && text.IsFocused, "Dialog action was not accessible from static content");
+        Alt(Key.F);
+        field.InsertText("draft");
+        Alt(Key.R);
+        Check(replay.IsFocused && !replay.IsChecked && field.Buffer == "draft",
+            "Quick Nav toggled the checkbox or discarded the draft");
+        Alt(Key.F);
+        Alt(Key.X);
+        Check(cancels == 1 && field.IsFocused && field.Buffer == "draft", "Dialog shortcut failed while editing");
+        dialog.SetActionShortcuts(Key.X, Key.None);
+        Alt(Key.X);
+        Alt(Key.A);
+        Check(accepts == 2 && cancels == 1 && dialog.GetBinding("QuickNav.A") == null && cancel.GetInfo().Shortcut == "",
+            "Mode change left a stale dialog shortcut");
+        accept.Hidden = true;
+        Alt(Key.X);
+        Check(accepts == 2, "Hidden dialog action ran");
+        manager.Destroy();
+    }
+
+    private static void CheckThanksDialog()
+    {
+        var screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ThanksScreen", true);
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var parse = screen.GetMethod("Parse", flags);
+        var show = screen.GetMethod("Show", flags);
+        foreach (bool supporter in new[] { false, true })
+        {
+            string json = @"{""games"":{""inkbound"":{""specialThanks"":[""One"",""Two""]}},""patreon"":" +
+                (supporter ? "[\"Member\"]" : "[]") + "}";
+            var credits = (string[])parse.Invoke(null, new object[] { json });
+            Check(credits[0] == "One\nTwo" && credits[1] == (supporter ? "Member" : ""), "Credit order changed");
+            var manager = new UIManager();
+            var menu = new Panel("mainmenu");
+            menu.Add(new Button("play"));
+            manager.Add(menu, announce: false);
+            var welcome = new Dialog("welcome") { Layer = 2 };
+            var intro = welcome.Add(new StaticText("intro"));
+            manager.Add(welcome, announce: false);
+            show.Invoke(null, new object[] { menu, credits, null });
+            Check(manager.FocusedWidget == intro, "Thanks interrupted Welcome");
+            manager.Remove("welcome", destroy: true, announce: false);
+            Check(manager.FocusedWidget.Id == "thanks:special", "Welcome did not hand focus directly to credits");
+            var dialog = (Dialog)manager.ActiveRoot;
+            Check(dialog.DefaultAction.Id == "thanks:continue", "Credits default opened a link");
+            if (supporter)
+            {
+                Check(dialog.Children[1].Id == "thanks:supporters", "Supporter row missing");
+            }
+            Check(dialog.Children[supporter ? 2 : 1].Id == "thanks:reopen", "Reopening instructions out of order");
+            manager.Destroy();
+        }
     }
 
     private static void CheckDialogDefaults()

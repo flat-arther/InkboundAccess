@@ -1,6 +1,8 @@
 # Run results
 
-Focused item details use [custom review buffers](item-buffers.md) through the
+Alt+R presses the native Continue button to return home. Alt+E presses Emotes.
+
+Focused item details use [custom review buffers](buffers.md) through the
 existing Alt review controls. Artwork is included there; F2 retains its stats action.
 
 Native opening and closing fades are disabled; scene loading and data initialization still complete normally.
@@ -19,16 +21,21 @@ The tree contains, in order:
 
 - Summary: Outcome (victory/defeat when shown), the game's boss/stage subtitle without an added header,
   Rank (dive rank, easy mode or challenge rank), and Challenge (name when applicable).
+  The native subtitle's layout line break before the dynamic area/boss name becomes a space,
+  keeping that sentence together while separate summary facts remain on separate lines.
   The native dive rank is a bare number beside an icon, so it reads `Rank: 2`; easy mode and
   challenge rank keep their native wording.
-- Daily challenge, for daily runs: total score, the victory-only victory/Glyphs/Kwillings/HP
-  score breakdown, and the native score explanation.
+- Daily Challenge scores appears on daily runs. Its description gives the total score,
+  then on victory lists the victory bonus, Glyphs, Kwillings and HP scores on labeled lines.
+  It ends with “Expand for scoring rules.” Each child holds one native rule, keeping
+  threshold lists with their headings.
 - Accolades: the branch label adds totals, `Personal bests: n` and `Most in run: n`, omitting
   zero totals. Each player represented in the native results is one leaf, grouped by entity
   handle so identical names stay separate: `Name:` followed by one line per accolade, reading
   the statistic/value and its personal-best or most-in-run explanation. Solo results show personal
   bests; multiplayer selects one team-best accolade per qualifying party member, rather than
-  every statistic for every player. Preserve the native empty-state text when there are no records.
+  every statistic for every player. When no records are earned, Accolades is a leaf whose tooltip
+  contains the native empty-state text (normally `No new Records earned this run.`).
 - Party, also in solo play: its tooltip lists each player as `Name, aspect`. One row per player
   supplied by the native character previews, local player first and identified as You. Each
   player has the game view party tree's tooltip and build details: aspect with passive, trinket,
@@ -71,8 +78,8 @@ root and native readiness before invoking game handlers.
 Repeated result Set updates retain their mounted panels, trees and action
 controls while refreshing content and restoring focus/expansion. See [UI refresh](ui-refresh.md).
 
-`scripts/deploy.ps1 -NoRestore` builds and installs directly into the game.
-`scripts/test-endrun.ps1` checks declared Harmony targets, overloads and injected parameter
+`deploy.ps1 -NoRestore` builds and installs directly into the game.
+`script/test-endrun.ps1` checks declared Harmony targets, overloads and injected parameter
 names/types against installed game metadata, plus the adapter's localization keys, without
 launching Unity. It does not test runtime focus, speech or native transactions.
 

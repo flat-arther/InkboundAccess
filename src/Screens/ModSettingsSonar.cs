@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BepInEx.Configuration;
@@ -42,45 +43,45 @@ namespace InkboundAccess.Screens
             BuildSonarProfile(parent, SonarSettings.Profiles[(int)_sonarProfile]);
         }
 
+        private static string CategoryLabel(SonarSettings.Definition type)
+        {
+            string key = "modsettings.key." + type.Name;
+            if (type.Cue == null || Loc.Has(key)) return Loc.T(key);
+            return SoundPreview.Name(Array.Find(AudioSounds.All, sound => sound.Id == type.Cue));
+        }
+
         private static void BuildSonarProfile(Container parent, SonarSettings.Profile profile)
         {
+            var entries = new List<ConfigEntryBase>(profile.Numbers.Values);
             foreach (var pair in profile.Numbers)
                 AddSonarNumber(parent, pair.Value, () => profile.Number(pair.Key), profile.Id != SonarProfile.Global,
-                    pair.Key == "Volume" ? (Action)(() => Preview("LootChest", profile.Number("Volume"))) : null);
+                    pair.Key.EndsWith("Volume") ? (Action)(() => {
+                        float level = profile.Number("Volume");
+                        if (pair.Key != "Volume") level *= profile.Number(pair.Key);
+                        Preview(pair.Key == "TrackingVolume" ? "ObjectTracking" : "LootVault", level);
+                    }) : null);
             foreach (var category in profile.Categories)
             {
-                var group = new TreeItem("modsettings:sonar:" + profile.Id + ":" + category.Name) { Label = L("key." + category.Name),
-                    Description = category.Name == "QuestObjectives" ? SL("help.QuestObjectives") : default };
+                var group = new TreeItem("modsettings:sonar:" + profile.Id + ":" + category.Name)
+                {
+                    Label = new Dynamic<string>(() => CategoryLabel(category.Type)),
+                    Description = category.Name == "QuestObjectives" ? SL("help.QuestObjectives") : default
+                };
                 bool inherit = profile.Id != SonarProfile.Global;
                 AddSonarSwitch(group, category.Focus, () => category.FocusEnabled, inherit);
                 AddSonarSwitch(group, category.Loop, () => category.LoopEnabled, inherit);
-                AddSonarSwitch(group, category.Tracking, () => category.TrackingEnabled, inherit);
-                if (category.Sound != null)
-                {
-                    var sounds = AudioSounds.All.GroupBy(s => s.Tag + "/" + s.File).Select(g => g.First())
-                        .Select(sound => new DropdownOption { Id = sound.Id, Value = sound.Id,
-                            Label = new Dynamic<string>(() => Loc.T(sound.Name)), Description = new Dynamic<string>(() => Loc.T(sound.Description)) }).ToList();
-                    if (inherit) sounds.Insert(0, new DropdownOption { Id = "inherit", Value = "", Label = SL("switch.Inherit"), Description = SL("switch_help.Inherit") });
-                    sounds.Add(new DropdownOption { Id = "silent", Value = "silent", Label = L("silent"), Description = SL("sound_help.silent") });
-                    var choice = group.Add(new Dropdown(Id(category.Sound), sounds) { Label = L("key.Sound"), Description = L("help.sound"),
-                        Value = new Dynamic<string>(() => {
-                            string cue = SonarSystem.ResolveCue(category.Name, category.EffectiveSound);
-                            var sound = Array.Find(AudioSounds.All, s => s.Id == cue);
-                            string text = sound == null ? Loc.T("modsettings.silent") : Loc.T(sound.Name);
-                            return string.IsNullOrEmpty(category.Sound.Value) ? Loc.T("sonar.inherit", new { value = text }) : text;
-                        }),
-                        ValueSetter = value => { category.Sound.Value = (string)value; Preview(SonarSystem.ResolveCue(category.Name, category.EffectiveSound), category.EffectiveVolume); } });
-                    void SyncSound() => choice.SetValue(category.Sound.Value == "" ? "" : SonarSystem.ResolveCue(category.Name, category.Sound.Value), silent: true);
-                    SyncSound();
-                    choice.Listen(choice.OnOpened, e => { if (e.When == EventWhen.Before) SyncSound(); });
-                }
+                AddSonarSwitch(group, category.AutoTrack, () => category.AutoTrackEnabled, inherit);
                 AddSonarNumber(group, category.Volume, () => category.EffectiveVolume, true,
-                    category.Sound == null ? null : (Action)(() => Preview(SonarSystem.ResolveCue(category.Name, category.EffectiveSound), category.EffectiveVolume)));
+                    category.Type.Cue == null ? null : (Action)(() => Preview(category.Type.Cue, category.EffectiveVolume)));
                 AddSonarNumber(group, category.Range, () => category.EffectiveRange, true);
-                if (category.LoopInterval != null)
-                    AddSonarNumber(group, category.LoopInterval, () => category.EffectiveLoopInterval, inherit);
+                var settings = new List<ConfigEntryBase> { category.Focus, category.Loop, category.AutoTrack, category.Volume, category.Range };
+                if (category.ItemLoop != null) settings.Add(category.ItemLoop);
+                entries.AddRange(settings);
+                AddReset(group, () => ResetEntries(settings));
                 parent.Add(group);
             }
+            AddReset(parent, () => ResetEntries(entries), () =>
+                Loc.T("sonar.reset_profile", new { profile = Loc.T("sonar.profile." + profile.Id) }));
         }
 
         private static void AddSonarSwitch(Container parent, ConfigEntry<SonarSwitch> entry, Func<bool> effective, bool inherit)
@@ -104,15 +105,19 @@ namespace InkboundAccess.Screens
         private static void AddSonarNumber(Container parent, ConfigEntry<float> entry, Func<float> effective, bool inherit, Action preview = null)
         {
             string key = entry.Definition.Key;
-            bool volume = key == "Volume", seconds = key.EndsWith("Interval");
+            bool volume = key.EndsWith("Volume"), seconds = key.EndsWith("Interval");
+            bool loopSpeed = key == "LoopInterval";
             double scale = volume ? 100 : 1;
             var range = (AcceptableValueRange<float>)entry.Description.AcceptableValues;
             var slider = parent.Add(new Slider(Id(entry)) { Label = key == "Volume" ? L("key." + key) : SL("key." + key),
-                Description = key == "TrackingResponseDistance" ? SL("help.TrackingResponseDistance") : inherit ? SL("help.override") : default,
+                Description = key == "TrackingResponseDistance" || key == "TrackingVolume" || key == "TrackedLoopVolume" ? SL("help." + key) : inherit ? SL("help.override") : default,
                 Min = volume ? 0 : seconds ? .1 : 1, Max = range.MaxValue * scale,
-                Step = volume ? 1 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
+                Step = volume ? 1 : loopSpeed ? .01 : seconds ? .05 : .5, PageStep = volume ? 10 : seconds ? .25 : 5,
                 ValueGetter = () => effective() * scale,
-                ValueSetter = value => { entry.Value = (float)(value / scale); preview?.Invoke(); },
+                ValueSetter = value => {
+                    entry.Value = (float)(value / scale);
+                    preview?.Invoke();
+                },
                 FormatValue = value => {
                     string text = Loc.T("modsettings." + (volume ? "percent" : seconds ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) });

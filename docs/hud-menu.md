@@ -1,12 +1,15 @@
 # HUD menu
 
+Press **Alt+M** anywhere in Game View to enter the Menu list at the last focused
+row, or the first available row on first entry. Escape returns to the view.
+
 Actions run on initial key-down, including Enter/Space and Escape where bound. Holding an
 activation or close key does not repeat the action; navigation retains held-key repeat.
 
 `Screens/HudMenu.cs` adds a Menu list as the sibling immediately after the Party tree in
 Game View. Its native buttons are Stat Details, Logbook, Cosmetics, Cosmetic Vault, Emotes and Menu, followed by
 Chat, Events log, then End turn. The six native buttons follow native visibility and readiness;
-Chat opens the mod's chat panel and Events log opens its existing panel. F11 opens
+Chat opens the mod's chat panel and Events log opens its existing panel. Ctrl+M > Help opens
 [Help](help.md). Native buttons retain
 their game handlers and sounds. End turn always remains the final row, even when unavailable.
 
@@ -31,6 +34,6 @@ The list and buttons remain mounted across native updates. Only changed visibili
 state or status is refreshed, without announcing background changes or taking focus.
 Native visual replacement/destruction invalidates the corresponding button references.
 
-`scripts/test-hud.ps1` audits native patch declarations, compiled list types/button order and
+`script/test-hud.ps1` audits native patch declarations, compiled list types/button order and
 initialization after Party, localization and the installed DLL/locale. Live menu transactions
 and status timing require gameplay verification.

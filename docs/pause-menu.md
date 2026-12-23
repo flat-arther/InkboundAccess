@@ -33,6 +33,8 @@ simple-dialog adapter reads that confirmation, defaults to Cancel and maps Escap
 Cancel returns to gameplay. Leaving a party in the hub, Main Menu and Quit Game follow their
 native direct actions. No extra confirmation or explicit focus restoration is added.
 
+In the Redeem Code dialog, Alt+C focuses the code field, Alt+R redeems and Alt+X closes.
+
 Redeem Code is available online in the hub. It hides the pause body and opens a separate shared
 dialog with an always-editing Code field, then Redeem and Close. Type or paste into Code; Enter submits
 from the field. Tab/Shift+Tab move between the field and action row; arrows navigate the row and

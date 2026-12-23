@@ -4,7 +4,10 @@ obj/
 *.user
 GamePath.user.props
 decompiled/
-.local-tools/
+tools/local/
+tools/AssetRipper/
+tools/downloads/
+script/local/
 
 # Local credentials and scratch output
 .env
@@ -14,4 +17,5 @@ decompiled/
 *.p12
 *.key
 *.log
+third_party/loadstar-build/
 /docs/devlog.md

@@ -8,6 +8,7 @@ using ShinyShoe;
 using TMPro;
 using UnityEngine.Localization.Components;
 using Button = InkboundAccess.UI.Widgets.Button;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -101,6 +102,9 @@ namespace InkboundAccess.Screens
             if (_root == null || manager == null) return;
             manager.Batch(() =>
             {
+                // Cancel and Close occupy mutually exclusive native modes.
+                bool waiting = _visual.cancelButton.gameObject.activeSelf;
+                _root.SetActionShortcuts(waiting ? Key.X : Key.None, Key.C, Key.Q, waiting ? Key.None : Key.X);
                 _root.SetDefaultActionWidget(_root.GetActionButtons().Find(w => !w.IsHidden() && w.IsEnabled()));
                 _root.Refresh();
             });

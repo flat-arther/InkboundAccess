@@ -9,10 +9,10 @@ Reviewed and audited on 2026-11-06. The catalog covers every extracted
 `CosmeticData` definition (503) and `CosmeticBundleData` definition (17), including
 prototype/default entries. This is definition coverage, not a claim that all
 520 entries can currently be obtained or purchased. The native names and stable
-data IDs are retained in the [description catalog](cosmetic-artwork-descriptions.csv).
+data IDs are retained in the [description catalog](data/cosmetic-artwork-descriptions.csv).
 
 There are 542 authored descriptions: 520 icon descriptions and 22 separate wide
-nameplate descriptions. The [image mapping](cosmetic-artwork-player-art.csv)
+nameplate descriptions. The [image mapping](data/cosmetic-artwork-player-art.csv)
 records all 1,582 effective image references: 520 normal, 520 large, 520 store
 and 22 nameplate images. All resolve. Their crops have 1,561 distinct SHA-256
 hashes. Distinct hashes establish different files, not different subjects.
@@ -29,9 +29,9 @@ and ornaments without assuming identical framing or pose.
 
 ## Extraction and visual audit
 
-Run `scripts/inventory-cosmetic-artwork.ps1` from the repository root. It writes
+Run `script/inventory-cosmetic-artwork.ps1` from the repository root. It writes
 PNG crops, a generated mapping and comparison sheets into
-`.local-tools/cosmetic-artwork/`. It does not overwrite the authored catalogs.
+`tools/local/cosmetic-artwork/`. It does not overwrite the authored catalogs.
 It indexes original `m_RenderDataKey` identities, checks named atlas subobjects,
 and follows texture GUIDs through exported PNG metadata. Crops use Unity's
 bottom-origin rectangles converted to top-origin coordinates, enclosing their
@@ -47,7 +47,7 @@ Big Imp's store image and all three Bubble Kwill resolutions also received
 individual inspection to resolve uncertain fangs and bubble counts.
 These are two passes by the same assistant, not an independent assessment.
 
-The [audit record](cosmetic-artwork-audit.csv) records each description's source
+The [audit record](data/cosmetic-artwork-audit.csv) records each description's source
 kinds and hashes, inspection method and outcome. It preserves the original text,
 new text and reason for all 43 revisions. The other 499 descriptions had no
 correction identified. That outcome is not a guarantee of perfect interpretation.
@@ -58,7 +58,7 @@ The four blue Mahjong tile descriptions distinguish the visible character shapes
 without inventing translations. Static emote/effect images do not establish
 animation timing, movement order, looping or in-world behavior.
 
-`scripts/test-cosmetic-artwork.ps1` checks all catalog, localization, crop-hash,
+`script/test-cosmetic-artwork.ps1` checks all catalog, localization, crop-hash,
 original sprite-identity and audit links. It also compares the current installed
 FlatBuffer payloads with the exact extracted payloads for all 520 definitions.
 Those payloads matched on 2026-11-06. The Unity image exports still come from

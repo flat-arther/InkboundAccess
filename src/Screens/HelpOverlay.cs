@@ -13,11 +13,13 @@ namespace InkboundAccess.Screens
         internal static Widget Owner(UIManager manager) => manager.GetQueue()
             .FirstOrDefault(root => !root.PreservesPreviousFocus && manager.FocusTarget(root, 0) != null);
 
-        internal static Panel Create(UIManager manager, string id, string label) => new Panel(id)
+        internal static void Configure(UIManager manager, Widget root, string label)
         {
-            Label = new Dynamic<string>(() => Loc.T(label)), TrapInput = true, PreservesPreviousFocus = true,
-            Layer = LayerAbove(manager, null),
-        };
+            root.Label = new Dynamic<string>(() => Loc.T(label));
+            root.TrapInput = true;
+            root.PreservesPreviousFocus = true;
+            root.Layer = LayerAbove(manager, null);
+        }
 
         internal static void BringToFront(UIManager manager, Widget root) => root.Layer = LayerAbove(manager, root);
 
