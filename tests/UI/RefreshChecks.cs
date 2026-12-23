@@ -82,6 +82,7 @@ public static class RefreshChecks
         CheckPartyInviteIds(manager);
         CheckKeyDown(manager);
         CheckDialogDefaults();
+        CheckThanksDialog();
         CheckDialogReopening();
         CheckLivePredicates();
         CheckScheduledUpdates();
@@ -1152,6 +1153,40 @@ public static class RefreshChecks
         Alt(Key.X);
         Check(accepts == 2, "Hidden dialog action ran");
         manager.Destroy();
+    }
+
+    private static void CheckThanksDialog()
+    {
+        var screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ThanksScreen", true);
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var parse = screen.GetMethod("Parse", flags);
+        var show = screen.GetMethod("Show", flags);
+        foreach (bool supporter in new[] { false, true })
+        {
+            string json = @"{""games"":{""inkbound"":{""specialThanks"":[""One"",""Two""]}},""patreon"":" +
+                (supporter ? "[\"Member\"]" : "[]") + "}";
+            var credits = (string[])parse.Invoke(null, new object[] { json });
+            Check(credits[0] == "One\nTwo" && credits[1] == (supporter ? "Member" : ""), "Credit order changed");
+            var manager = new UIManager();
+            var menu = new Panel("mainmenu");
+            menu.Add(new Button("play"));
+            manager.Add(menu, announce: false);
+            var welcome = new Dialog("welcome") { Layer = 2 };
+            var intro = welcome.Add(new StaticText("intro"));
+            manager.Add(welcome, announce: false);
+            show.Invoke(null, new object[] { menu, credits, null });
+            Check(manager.FocusedWidget == intro, "Thanks interrupted Welcome");
+            manager.Remove("welcome", destroy: true, announce: false);
+            Check(manager.FocusedWidget.Id == "thanks:special", "Welcome did not hand focus directly to credits");
+            var dialog = (Dialog)manager.ActiveRoot;
+            Check(dialog.DefaultAction.Id == "thanks:continue", "Credits default opened a link");
+            if (supporter)
+            {
+                Check(dialog.Children[1].Id == "thanks:supporters", "Supporter row missing");
+            }
+            Check(dialog.Children[supporter ? 2 : 1].Id == "thanks:reopen", "Reopening instructions out of order");
+            manager.Destroy();
+        }
     }
 
     private static void CheckDialogDefaults()

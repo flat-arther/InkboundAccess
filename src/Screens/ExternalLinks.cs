@@ -14,6 +14,8 @@ namespace InkboundAccess.Screens
     [HarmonyPatch]
     internal static class ExternalLinks
     {
+        internal const string Discord = "https://discord.gg/3wrEKr75xA";
+
         internal static void OpenBrowser(string url)
         {
             Application.OpenURL(url);

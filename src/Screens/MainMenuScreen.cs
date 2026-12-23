@@ -63,8 +63,7 @@ namespace InkboundAccess.Screens
                     return label.Length > 0 ? label : GameText.UI("UI_MainMenu_DLCUpsell"); }),
             }.Mirror(visual.dlcUpsellButton));
             _root.Add(new StaticText("mainmenu:version") { Label = new Dynamic<string>(() => GameText.Of(visual.versionLocEvent)) });
-            ScreenLifecycle.Track(_visual, _root);
-            WelcomeScreen.Track(visual, _root);
+            ThanksScreen.TrackStartupDialogs(visual, _root);
             manager.Add(_root);
             Sync();
         }

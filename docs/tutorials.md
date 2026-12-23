@@ -30,11 +30,30 @@ and static text have no Quick Nav shortcuts.
 
 **Welcome to Inkbound Access** opens when the main menu first receives focus. Its four rows cover
 Tab stops, lists and trees, activation, and how to find commands, tutorials, and Mod Settings.
-Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it and return to
-the menu. The dismissal is saved once for the installation, across all characters.
+Read the rows with Up and Down. Choose **Continue** or press Escape to dismiss it.
+The dismissal is saved once for the installation, across all characters.
 
 The welcome is the first entry under Tutorials in Ctrl+M > Help. **Tabs** and **Tables** are
 available in Help under **Screens and items**.
+
+## Thanks
+
+Thanks sits one layer above the main menu and one below Welcome. If the credits are ready
+when Welcome closes, focus goes straight to Special thanks. Existing players who already
+dismissed Welcome also get Thanks once. Up and Down move between Special thanks, the
+optional Patreon supporter row, the reopening instructions and the buttons.
+Left and Right move between Visit Patreon,
+Visit Discord and Continue. Enter on a text row chooses Continue. Enter on a link opens
+the browser and leaves Thanks open. Continue or Escape saves `ThanksAcknowledged` for
+the installation. Open Ctrl+M > View credits to read the credits again.
+
+The mod reads [credits.json](https://github.com/flat-arther/ModCredits/blob/main/credits.json)
+directly into memory during startup if Thanks is still due. Ready credits take focus
+before the menu is announced. A late response can still appear beneath Welcome, but
+once the player is using the menu it waits for the next visit.
+The dialog uses `games.inkbound.specialThanks` in order and omits the
+supporter row when `patreon` is empty. A failed automatic read leaves the menu available
+and retries on the next visit. A manual request reports failure in place.
 
 ## Guided prologue
 

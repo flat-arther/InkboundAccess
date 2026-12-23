@@ -73,6 +73,7 @@ namespace InkboundAccess
             Run(Screens.DesyncDialogScreen.Shutdown, "desync-shutdown");
             Run(Screens.LoginQueueScreen.Shutdown, "login-queue-shutdown");
             Run(Screens.StartupNotice.Shutdown, "startup-notice-shutdown");
+            Run(Screens.ThanksScreen.Shutdown, "thanks-shutdown");
             Run(Screens.LoadingNotice.Shutdown, "loading-notice-shutdown");
             Run(Screens.FeedbackScreen.Shutdown, "feedback-shutdown");
             Run(Screens.LogbookScreen.Shutdown, "logbook-shutdown");

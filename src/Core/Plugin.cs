@@ -61,6 +61,7 @@ namespace InkboundAccess
             ModSettingsScreen.Initialize(config);
             ModTutorialScreen.Initialize(config);
             WelcomeScreen.Initialize(config);
+            ThanksScreen.Initialize(config);
             if (reloadState != null)
             {
                 StartupAnnouncement.Skip();

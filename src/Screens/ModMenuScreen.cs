@@ -42,7 +42,9 @@ namespace InkboundAccess.Screens
                 manager.Remove(menu.Id, destroy: true, announce: false);
                 InputHelpScreen.Show();
             });
-            Add("discord", "main_menu.discord", () => ExternalLinks.OpenBrowser("https://discord.gg/3wrEKr75xA"));
+            if (manager.Get("thanks") == null)
+                Add("thanks", "thanks.view", new ThanksScreen(menu).Open);
+            Add("discord", "main_menu.discord", () => ExternalLinks.OpenBrowser(ExternalLinks.Discord));
             menu.Bind(new InputBinding
             {
                 Id = "Close", Key = Key.Escape, AllowRepeat = false, Description = "modmenu.close",
