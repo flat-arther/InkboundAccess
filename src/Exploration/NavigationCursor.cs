@@ -1,3 +1,4 @@
+using InkboundAccess.Audio;
 using InkboundAccess.Combat;
 using System;
 using System.Collections.Generic;
@@ -67,6 +68,20 @@ namespace InkboundAccess.Exploration
         public static FixVec2 Position { get; private set; }
         public static bool FollowCursor => Aiming && _followCursorWhileAiming.Value
             ? _aimFollowOverride ?? true : _followCursor;
+        // Use accepted, rebound actions. A tap's simulated walking tail is not a held key.
+        internal static bool AllowsLoop(AudioLoopMode mode) => mode == AudioLoopMode.Always
+            || mode == AudioLoopMode.WhileMoving && AudioMovementHeld;
+
+        private static bool AudioMovementHeld
+        {
+            get
+            {
+                for (int i = 0; i < Walking.Length; i++)
+                    if (Walking[i] && ModInput.IsPressed(WalkKeys[i])) return true;
+                return Array.Exists(CursorHeld, held => held) && FollowCursor;
+            }
+        }
+
         internal static int CursorRevision => Feedback.Revision;
         internal static bool CursorPositionReadRequired => Feedback.PositionReadRequired;
         internal static bool Inspecting => Aiming || !Anchor.FollowsPlayer;
@@ -99,8 +114,14 @@ namespace InkboundAccess.Exploration
             return Position.FixVec2ToVector3();
         }
 
+        private static ConfigEntry<float> _stepVolume, _hazardVolume;
+
         public static void Initialize(ConfigFile config)
         {
+            _stepVolume = config.Bind("Cursor audio", "CursorStepVolume", 1f,
+                new ConfigDescription("Cursor step volume.", new AcceptableValueRange<float>(0, 1)));
+            _hazardVolume = config.Bind("Cursor audio", "CursorHazardVolume", 1f,
+                new ConfigDescription("Cursor hazard volume.", new AcceptableValueRange<float>(0, 1)));
             _aimRelativeWalking = config.Bind("Navigation", "AimRelativeWalking", false,
                 "Use forward/backward/strafe movement along the aim bearing while polar aiming. Default walking uses world compass directions.");
             _polar = config.Bind("Navigation", "PolarCursor", false,
@@ -715,11 +736,41 @@ namespace InkboundAccess.Exploration
             Announce(Loc.T("nav.cancelled"));
         }
 
+        private static readonly HazardField CursorField = new HazardField();
+        private static readonly HashSet<string> CursorCoverage = new HashSet<string>();
+
+        internal static void PlayCursorStep()
+        {
+            var audio = Plugin.Audio;
+            if (audio == null || !Active) return;
+            try
+            {
+                var point = Position.FixVec2ToVector3();
+                var mix = new PlaybackOptions { Sonar = SonarMix.FocusOrTracking, Combat = InCombat };
+                if (_stepVolume.Value > 0)
+                {
+                    audio.SetVolume("CursorStep", _stepVolume.Value);
+                    audio.PlayAt("CursorStep", point, mix);
+                }
+                if (!mix.Combat || _hazardVolume.Value == 0) return;
+                HazardAudioSystem.CollectField(World, Player, Position, CursorField, CursorCoverage);
+                if (CursorCoverage.Count > 0)
+                {
+                    mix.Pitch = HazardTransitions.CursorPitch(CursorCoverage.Count);
+                    audio.SetVolume("CursorHazard", _hazardVolume.Value);
+                    audio.QueueAt("CursorHazard", point, 90, mix);
+                }
+            }
+            catch (Exception error) { Plugin.Log.LogError($"[cursor-audio] {error}"); }
+            finally { CursorField.Clear(); CursorCoverage.Clear(); }
+        }
+
         private static void ReadPosition()
         {
             _objects = null;
             FocusForReview();
             var item = Hit();
+            PlayCursorStep();
             Announce(Message.Join("\n", Message.Raw(BindingPreview.PositionText()),
                 Message.Raw(item == null ? Loc.T("preview.empty") : item.SpokenName),
                 Message.Raw(item == null ? null : BindingPreview.HoverHealth(item.Id, true)),

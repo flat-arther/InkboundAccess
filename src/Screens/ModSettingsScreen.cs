@@ -72,6 +72,7 @@ namespace InkboundAccess.Screens
                     AddEntry(chat, ChatScreen.LocalSoundVolume);
                     AddEntry(chat, ChatScreen.PartySoundVolume);
                 });
+                BuildGroup(audio, "cursor_audio", cursor => Section(cursor, "Cursor audio"));
                 BuildGroup(audio, "walls", walls => Section(walls, "Wall tones"));
                 BuildGroup(audio, "hazards", hazards =>
                 {
@@ -157,7 +158,9 @@ namespace InkboundAccess.Screens
             Exposed.Add(entry);
             string key = entry.Definition.Key;
             var label = L("key." + key);
-            if (entry is ConfigEntry<EventOutput> output)
+            if (entry is ConfigEntry<AudioLoopMode> loop)
+                AddLoopMode(parent, loop, label);
+            else if (entry is ConfigEntry<EventOutput> output)
                 parent.Add(EventOutputControls.Create(Id(entry), output,
                     new Dynamic<string>(() => Loc.T("log.filter." + entry.Definition.Key))));
             else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
@@ -215,6 +218,23 @@ namespace InkboundAccess.Screens
             }
         }
 
+        private static void AddLoopMode(Container parent, ConfigEntry<AudioLoopMode> entry, Dynamic<string> label,
+            Func<AudioLoopMode> inherited = null)
+        {
+            var options = Enum.GetValues(typeof(AudioLoopMode)).Cast<AudioLoopMode>()
+                .Where(mode => inherited != null || mode != AudioLoopMode.Inherit)
+                .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
+                    Label = new Dynamic<string>(() => Loc.T("audio_loop." + mode)) });
+            var choice = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                Description = new Dynamic<string>(() => Loc.T("audio_loop.help")),
+                Value = new Dynamic<string>(() => entry.Value == AudioLoopMode.Inherit && inherited != null
+                    ? Loc.T("sonar.inherit", new { value = Loc.T("audio_loop." + inherited()) })
+                    : Loc.T("audio_loop." + entry.Value)),
+                ValueSetter = value => entry.Value = (AudioLoopMode)value });
+            choice.SetValue(entry.Value, silent: true);
+            choice.Listen(choice.OnOpened, e => { if (e.When == EventWhen.Before) choice.SetValue(entry.Value, silent: true); });
+        }
+
         private static Dynamic<string> SettingDescription(string key)
         {
             // Explain consequences and unfamiliar navigation only; names and units speak for themselves.
@@ -261,6 +281,11 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
+            if (section == "Cursor audio")
+            {
+                Preview(key == "CursorStepVolume" ? "CursorStep" : "CursorHazard", number.Value);
+                return;
+            }
             if (section == "Chat audio")
             {
                 Preview(key == "ChatLocalVolume" ? "ChatLocal" : "ChatParty", number.Value);

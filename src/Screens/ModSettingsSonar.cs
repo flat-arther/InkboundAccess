@@ -69,7 +69,7 @@ namespace InkboundAccess.Screens
                 };
                 bool inherit = profile.Id != SonarProfile.Global;
                 AddSonarSwitch(group, category.Focus, () => category.FocusEnabled, inherit);
-                AddSonarSwitch(group, category.Loop, () => category.LoopEnabled, inherit);
+                AddLoopMode(group, category.Loop, SL("key.Loop"), inherit ? () => category.EffectiveLoop : null);
                 AddSonarSwitch(group, category.AutoTrack, () => category.AutoTrackEnabled, inherit);
                 AddSonarNumber(group, category.Volume, () => category.EffectiveVolume, true,
                     category.Type.Cue == null ? null : (Action)(() => Preview(category.Type.Cue, category.EffectiveVolume)));

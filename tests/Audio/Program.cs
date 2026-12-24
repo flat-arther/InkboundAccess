@@ -181,6 +181,33 @@ static class Program
         }
     }
 
+    static void CheckLoopRelease(string directory)
+    {
+        var device = Loadstar.Audio.AudioDevice.OpenNull(48000, 256);
+        using var audio = new AudioManager(new LoadstarMixer(device));
+        Check(audio.Load(AudioSounds.All, directory, out var error), error);
+        var output = new float[512];
+        void Render(int blocks)
+        {
+            for (int i = 0; i < blocks; i++) device.Render(output);
+            audio.Tick();
+        }
+        const string id = "WallNorth";
+        audio.Play(id, new PlaybackOptions { Loop = true });
+        Render(700); // Already in the second pass of the three-second recording.
+        Check(audio.SetLoopingIfPlaying(id, false), "Release an active wall loop");
+        Render(150);
+        Check(audio.IsPlaying(id) && output.Any(x => x != 0), "Released wall tone stays audible");
+        Check(audio.SetLoopingIfPlaying(id, true), "Resume before completion");
+        Render(400);
+        Check(audio.IsPlaying(id), "Resumed tone crosses the next boundary");
+        audio.SetLoopingIfPlaying(id, false);
+        Render(400);
+        Check(audio.IsPlaying(id), "Release preserves playback position");
+        Render(60);
+        Check(!audio.IsPlaying(id) && !audio.SetLoopingIfPlaying(id, true), "Tone finishes at the current pass boundary");
+    }
+
     static void CheckHistory(string directory)
     {
         using var audio = new AudioManager(new LoadstarMixer(Loadstar.Audio.AudioDevice.OpenNull(48000, 256)));
@@ -240,12 +267,13 @@ static class Program
         var directory = Path.Combine(AppContext.BaseDirectory, "audio");
         CheckHazardLoops(directory);
         CheckWallTones(directory);
+        CheckLoopRelease(directory);
         CheckHistory(directory);
         using (var manager = new AudioManager())
         {
             manager.MasterVolume = 0;
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
-            Check(manager.LoadstarCueCount == 46, "Loadstar owns the whole catalog");
+            Check(manager.LoadstarCueCount == 48, "Loadstar owns the whole catalog");
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             if (Array.IndexOf(args, "--audible") >= 0)
             {
@@ -311,6 +339,25 @@ static class Program
             Check(!manager.IsPlaying("ObjectEnter"), "Disabling tag cancels queued playback");
             Vector3? listener = new Vector3(0, 0, 0);
             manager.Listener = () => listener;
+            var cursor = new Vector3(-6, 0, 3);
+            var cursorMix = new PlaybackOptions { Loop = true, Sonar = SonarMix.FocusOrTracking, Combat = true };
+            Check(manager.PlayAt("CursorStep", cursor, cursorMix), "Cursor step plays at position");
+            float stackPitch = MathF.Pow(2, 2f / 6);
+            cursorMix.Pitch = stackPitch;
+            manager.QueueAt("CursorHazard", cursor, 0, cursorMix);
+            var step = ManagedSound(manager, "CursorStep");
+            var hazard = ManagedSound(manager, "CursorHazard");
+            foreach (float z in new[] { 0f, 3f, 9f })
+            {
+                listener = new Vector3(0, 0, z);
+                manager.Tick();
+                Near(step.Pan, -6 / MathF.Sqrt(36 + (3 - z) * (3 - z)));
+                Near(hazard.Pan, step.Pan);
+                Near(step.Pitch, 1);
+                Near(hazard.Pitch, stackPitch);
+            }
+            listener = new Vector3(0, 0, 0);
+            manager.StopTag("cursor");
             Check(manager.PlayAt("ObjectEnter", new Vector3(6, 0, 6), loop), "Positional cue plays");
             var positioned = ManagedSound(manager, "ObjectEnter");
             Near(positioned.Pan, .5f);

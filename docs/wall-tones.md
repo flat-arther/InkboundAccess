@@ -22,7 +22,13 @@ North and south are centered; east is heard on the right and west on the left. T
 boundary approaches, using the original squared distance curve and loudness balance. The center is the
 character when the camera follows the character, or the navigation cursor when it follows the cursor.
 The same choice applies outside combat. Menus, focus loss, and cinematics silence the tones.
-Ctrl+Shift+X toggles wall tones (`WallTonesToggle` in InputBindings.json). They start enabled, at 40% volume,
-with a range of 6.072 meters (about 20 feet). Change Enabled, Range (meters), and Volume (0 to 1) in the
+Ctrl+M > Settings > Audio cues > Wall tones offers Off, While moving (default) and Always.
+While moving requires a held movement key (WASD by default), or a held cursor key (arrows
+by default) when the camera follows the cursor. Rebound keys work the same way.
+On release, each wall tone finishes the current pass at its last volume. This can take up
+to three seconds. Moving again during that time resumes looping without restarting the tone.
+Ctrl+Shift+X cycles from Off to While moving to Always and back to Off, announcing each mode.
+Wall tones start at 40% volume with a range of 6.072 meters (about 20 feet).
+Change WallToneMode, Range (meters), and Volume (0 to 1) in the
 `[Wall tones]` section of `BepInEx/config/inkbound.access.cfg`. Obstacles and floor edges use the same tone set.
 Changing the feedback does not change movement: the game's normal wall sliding remains active.

@@ -155,7 +155,7 @@ namespace InkboundAccess.Audio
                 bool background = record.Sonar == SonarMix.Background;
                 float reference = background ? (record.Combat ? 4 : 6) : (record.Combat ? 6 : 8);
                 record.DistanceGain = Math.Max(background ? .10f : .15f, reference / (reference + distance));
-                record.Sound.SetSonar(offset.x, offset.z, distance, MixVolume(record));
+                record.Sound.SetSonar(offset.x, offset.z, distance, MixVolume(record), record.BasePitch);
                 return true;
             }
             var semitones = Mathf.Clamp(offset.z / PitchDistance, -1, 1) * PitchSemitones;
@@ -338,6 +338,16 @@ namespace InkboundAccess.Audio
 
         // Managed Play has always restarted the cue, including after Pause.
         public void Pause(string id) => Stop(id);
+
+        // Change the repeat count without restarting the current buffer.
+        internal bool SetLoopingIfPlaying(string id, bool looping)
+        {
+            var record = GetRecord(id);
+            if (record == null || !record.Sound.IsPlaying) return false;
+            record.Sound.Looping = looping;
+            _loopsChanged = true;
+            return true;
+        }
 
         public bool IsPlaying(string id) => GetRecord(id)?.Sound.IsPlaying ?? false;
 

@@ -6,6 +6,14 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added a positional step sound when the cursor announces coordinates or you press K. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
+
+### Changed
+
+- Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. Sounds finish when you release the keys. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
+
 ## [0.5.1] - 2026-12-23
 
 ### Changed

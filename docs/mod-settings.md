@@ -20,6 +20,10 @@ Discord, Patreon and game verification links announce “Opening in browser” w
 they hand the link to the browser. The main menu DLC button announces “Opening in Steam
 overlay” when Steam handles the link and “Opening in browser” otherwise.
 
+Audio cues > Cursor has separate Step volume and Hazard volume sliders. Each adjustment
+previews that sound. Both default to 100%. Set either to zero to mute it independently.
+The hazard sound still plays on dangerous ground when the step is muted.
+
 Audio cues > Chat provides independent Local and Party player-message volumes, including
 your own messages. Adjusting a slider previews its paper-and-ink cue; zero mutes it. Reset
 settings restores both volumes to 100%. Master mod volume also applies. These volumes are
@@ -42,6 +46,10 @@ commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Righ
 and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
+Wall tones and each Object sonar category have Off, While moving and Always playback modes.
+Enabled loops default to While moving. Hold a movement key, or hold a cursor key while
+the camera follows the cursor. Sonar profiles can also inherit the Global category mode.
+
 Fresh installs and resets use 100% master volume and 40% wall tones with a 6.072 m range.
 Overall hazard volume starts at 100%. Relative to that level, transitions use 75%, inside
 guidance 100%, outside guidance 35% and the inside bed 35%. Hazard range is 15 m

@@ -367,6 +367,11 @@ public static class SettingsChecks
         Call(system, "Initialize", config);
         ConfigEntryBase Entry(string key) => config[new ConfigDefinition("Hazard audio", key)];
         Call(assembly.GetType("InkboundAccess.Exploration.WallToneSystem"), "Initialize", config);
+        var wallMode = config[new ConfigDefinition("Wall tones", "WallToneMode")];
+        var walls = root.Add(new Tree("wall-settings-checks"));
+        Call(screen, "AddEntry", walls, wallMode);
+        Check(wallMode.BoxedValue.ToString() == "WhileMoving" && walls.Children.Single() is Dropdown modes
+            && modes.Options.Count == 3, "Wall tones default to movement with three choices");
         var wallRange = config[new ConfigDefinition("Wall tones", "Range")];
         Check(wallRange.BoxedValue.Equals(6.072f) && wallRange.DefaultValue.Equals(6.072f), "Wall tone range matches saved audio tuning");
         Check(config[new ConfigDefinition("Wall tones", "Volume")].DefaultValue.Equals(.4f), "Walls start at 40 percent");
@@ -425,7 +430,27 @@ public static class SettingsChecks
         var cursor = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.NavigationCursor");
         var followsCursor = cursor.GetField("_followCursor", Static);
         var previousFollow = followsCursor.GetValue(null);
+        var arrows = (bool[])cursor.GetField("CursorHeld", Static).GetValue(null);
+        var walking = (bool[])cursor.GetField("Walking", Static).GetValue(null);
+        var keys = (Key[])cursor.GetField("WalkKeys", Static).GetValue(null);
+        var held = (IDictionary)typeof(InkboundAccess.Input.ModInput).GetField("_held", Static).GetValue(null);
+        var modeType = cursor.Assembly.GetType("InkboundAccess.Exploration.AudioLoopMode");
+        bool Allows(string mode) => (bool)Call(cursor, "AllowsLoop", Enum.Parse(modeType, mode));
+        followsCursor.SetValue(null, false);
+        Check(!Allows("WhileMoving") && Allows("Always"), "Idle movement mode is quiet");
+        arrows[0] = true;
+        Check(!Allows("WhileMoving"), "Arrows alone do not count at the character");
         followsCursor.SetValue(null, true);
+        Check(Allows("WhileMoving") && !Allows("Off"), "Cursor follow counts held arrows");
+        arrows[0] = false;
+        walking[0] = true;
+        keys[0] = Key.J;
+        held[Key.J] = 0d;
+        Check(Allows("WhileMoving"), "Rebound movement counts even with cursor follow");
+        held.Remove(Key.J);
+        Check(!Allows("WhileMoving"), "Releasing movement silences loops during tap travel");
+        walking[0] = false;
+        keys[0] = Key.None;
         using (var audio = new InkboundAccess.Audio.AudioManager())
         {
             audio.MasterVolume = 0;
@@ -477,11 +502,19 @@ public static class SettingsChecks
                 var due = originalSlot.GetType().GetField("Due", BindingFlags.Instance | BindingFlags.NonPublic);
                 double originalDue = (double)due.GetValue(originalSlot);
                 var sources = (IDictionary)sonar.GetField("Sources", Static).GetValue(null);
+                Call(settings, "CycleLoop", "Loot", combat);
+                var released = Source(-42, "Loot", "WallNorth");
+                sources[-42] = released;
+                Check((bool)Call(sonar, "Play", released), "Start a movement pulse at a fixed position");
+                Call(sonar, "UpdateVoicePositions");
+                Check(!(bool)Call(sonar, "LoopAudible", released) && audio.IsVoicePlaying("sonar:-42"),
+                    "Key release blocks new pulses while the current one finishes");
+                sources.Remove(-42);
                 sources[70001] = first;
                 sources[70003] = other;
-                Call(settings, "ToggleLoop", "Loot", combat);
-                Call(settings, "ToggleLoop", "Healing", combat);
-                Call(settings, "ToggleLoop", "Healing", combat);
+                Call(settings, "CycleLoop", "Healing", combat);
+                Call(settings, "CycleLoop", "Healing", combat);
+                Call(settings, "CycleLoop", "Healing", combat);
                 Call(sonar, "PruneVoices", new UnityEngine.Vector3(0, 0, 0));
                 Check(((IDictionary)slots.GetValue(field))[70001] == originalSlot && (double)due.GetValue(originalSlot) == originalDue,
                     "Toggling another category preserves the existing loop deadline");
@@ -497,7 +530,7 @@ public static class SettingsChecks
                 Check(((IDictionary)slots.GetValue(field)).Count == 0, "Actual context reset clears the schedule");
                 var rewards = Call(settings, "Find", "Loot", Enum.Parse(typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarProfile"), "Combat"));
                 var loop = (ConfigEntryBase)rewards.GetType().GetField("Loop", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
-                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "On");
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "Always");
                 audio.Listener = () => new UnityEngine.Vector3(10, 0, 0);
                 Check((bool)Call(sonar, "PlayTracking", first), "Tracking overlay plays when category loops");
                 var records = (IDictionary)typeof(InkboundAccess.Audio.AudioManager).GetField("_voices", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(audio);
@@ -528,7 +561,7 @@ public static class SettingsChecks
                 Check((int?)sonar.GetField("_trackedId", Static).GetValue(null) == 70001 && records.Count == 0, "Settings refresh retains scanner target and releases old voices");
                 var tracking = (ConfigEntryBase)rewards.GetType().GetField("AutoTrack", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rewards);
                 Call(sonar, "StopTracking");
-                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "On");
+                loop.BoxedValue = Enum.Parse(loop.DefaultValue.GetType(), "Always");
                 Call(sonar, "Focus", first, 0d, true);
                 Check(sonar.GetField("_trackedId", Static).GetValue(null) == null && Cue("sonar-focus:70001") == "ObjectTracking",
                     "Looping object plays one dedicated beacon without starting tracking");
@@ -595,7 +628,7 @@ public static class SettingsChecks
         Check(Entry(combat, "TrackingNearInterval").DefaultValue.Equals(.25f) && Entry(combat, "TrackingResponseDistance").DefaultValue.Equals(20f),
             "Reset defaults retain the separate combat tracking tuning");
         Check(Entry(run + " Allies", "Loop").DefaultValue.ToString() == "Off"
-            && Entry(run + " Allies", "ItemLoop").DefaultValue.ToString() == "On",
+            && Entry(run + " Allies", "ItemLoop").DefaultValue.ToString() == "WhileMoving",
             "Run allies loop only for item targets");
         Check((float)settings.GetField("TrackingRange", Static).GetRawConstantValue() >= 162.5f, "Internal tracking range covers the authored hub diagonal");
         var names = ((Array)settings.GetField("Definitions", Static).GetValue(null)).Cast<object>()
@@ -675,12 +708,14 @@ public static class SettingsChecks
         Check(Category("Enemies", "Global") != null && Category("Enemies", "Combat") != null, "Enemy global fallback and combat settings exist");
         foreach (string name in new[] { "Enemies", "Allies", "Loot", "Characters", "Travel", "QuestObjectives" })
         {
-            bool previous = (bool)Get(Category(name, "Run"), "LoopEnabled");
             var saved = Entry(run + " " + name, "Loop").BoxedValue;
-            Check(!(bool)Get(Category(name, "Run"), "AutoTrackEnabled")
-                && (bool)Call(settings, "ToggleLoop", name, Profile("Run")) != previous
-                && !(bool)Get(Category(name, "Combat"), "LoopEnabled")
-                && !(bool)Get(Category(name, "Global"), "LoopEnabled"), "Active profile loop only: " + name);
+            Switch(run + " " + name, "Loop", "Off");
+            foreach (string expected in new[] { "WhileMoving", "Always", "Off" })
+                Check(Call(settings, "CycleLoop", name, Profile("Run")).ToString() == expected
+                    && Get(Category(name, "Run"), "EffectiveLoop").ToString() == expected
+                    && !(bool)Get(Category(name, "Run"), "AutoTrackEnabled")
+                    && !(bool)Get(Category(name, "Combat"), "LoopEnabled")
+                    && !(bool)Get(Category(name, "Global"), "LoopEnabled"), "Active profile cycle only: " + name);
             Entry(run + " " + name, "Loop").BoxedValue = saved;
         }
         bool ItemLoops(string profile, params string[] tags)
@@ -691,7 +726,7 @@ public static class SettingsChecks
             return (bool)category.GetType().GetMethod("LoopsFor", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(category, new[] { item });
         }
-        Check(!(bool)Call(sonarType, "ToggleItemLoops", Profile("Run")), "Mixed item switches turn off together");
+        Check(Call(sonarType, "CycleItemLoops", Profile("Run")).ToString() == "Off", "Mixed item switches turn off together");
         foreach (string tag in new[] { "items.loot", "items.chests", "items.bindings", "items.vestiges", "items.stats",
             "items.merchants", "items.modifications", "items.services", "items.healing", "items.revival", "items.orbs", "items.pickups" })
             Check(!ItemLoops("Run", tag), "M shortcut silences " + tag);
@@ -700,20 +735,23 @@ public static class SettingsChecks
         Check(!ItemLoops("Run", "items.chests", "environment.destructibles") && ItemLoops("Run", "environment.destructibles"),
             "Only loot-bearing breakables follow M");
         Check(ItemLoops("Run", "travel.portals") && !ItemLoops("Run", "units.characters"), "M leaves exits on and characters off");
-        Check((bool)Call(sonarType, "ToggleItemLoops", Profile("Run")) && ItemLoops("Run", "items.services")
+        Check(Call(sonarType, "CycleItemLoops", Profile("Run")).ToString() == "WhileMoving" && ItemLoops("Run", "items.services")
             && ItemLoops("Run", "items.loot") && ItemLoops("Run", "items.orbs") && ItemLoops("Run", "items.revival")
             && !ItemLoops("Combat", "items.services"), "M enables all item groups in the current profile only");
-        Check((bool)Call(sonarType, "ToggleItemLoops", Profile("Combat"))
+        Check(Call(sonarType, "CycleItemLoops", Profile("Combat")).ToString() == "WhileMoving"
             && ItemLoops("Combat", "items.merchants", "quests") && !ItemLoops("Combat", "units.characters", "quests"),
             "M can enable quest items independently");
-        Call(settings, "ToggleLoop", "QuestObjectives", Profile("Combat"));
-        Call(settings, "ToggleLoop", "QuestObjectives", Profile("Combat"));
+        Call(settings, "CycleLoop", "QuestObjectives", Profile("Combat"));
+        Call(settings, "CycleLoop", "QuestObjectives", Profile("Combat"));
+        Call(settings, "CycleLoop", "QuestObjectives", Profile("Combat"));
         Check(!ItemLoops("Combat", "items.merchants", "quests"), "Quest shortcut regains control over marked items");
-        Call(sonarType, "ToggleItemLoops", Profile("Combat"));
+        Check(Call(sonarType, "CycleItemLoops", Profile("Combat")).ToString() == "Always"
+            && Get(Category("Healing", "Combat"), "EffectiveLoop").ToString() == "Always", "Items cycle to Always together");
+        Check(Call(sonarType, "CycleItemLoops", Profile("Combat")).ToString() == "Off", "Items wrap to Off");
         var enemy = Category("Enemies", "Combat");
         Check((bool)Get(enemy, "FocusEnabled") && !(bool)Get(enemy, "LoopEnabled") && !(bool)Get(enemy, "AutoTrackEnabled"), "Focus alone is on by default in combat");
         Switch(combat + " Enemies", "Loop", "Inherit");
-        Switch(global + " Enemies", "Loop", "On");
+        Switch(global + " Enemies", "Loop", "WhileMoving");
         Check((bool)Get(enemy, "LoopEnabled"), "Category inherits global looping live");
         Switch(combat + " Enemies", "Loop", "Off");
         Check(!(bool)Get(enemy, "LoopEnabled"), "Combat category overrides global looping independently");
@@ -739,12 +777,14 @@ public static class SettingsChecks
         interval.SetValue(.72, announce: false);
         Check(Entry(global, "LoopInterval").BoxedValue.Equals(.72f), "Global loop slider updates the shared interval");
         interval.SetValue(.59, announce: false);
+        Check(sonarTree.Walk().OfType<Dropdown>().Any(c => c.Id.EndsWith(":Loop") && c.Options.Count == 3), "Global loop dropdown has three modes");
         Check(selector.Options.Count == 4 && sonarTree.Children.Skip(1).Take(5).All(c => c is Slider), "One profile dropdown followed by that profile's controls");
         manager.SetFocus(selector, announce: false);
         selector.SetValue(Profile("Combat"));
         Check(sonarTree.Children[0] == selector && !selector.Destroyed && manager.FocusedWidget == selector, "Profile refresh retains selector and focus");
         Check(sonarTree.Children.Count == 9 + names.Length, "Combat profile exposes seven shared settings and eleven categories");
         var supply = (Container)sonarTree.Children.Single(c => c.Id.EndsWith(":Loot"));
+        Check(supply.Children.OfType<Dropdown>().Any(c => c.Id.EndsWith(":Loop") && c.Options.Count == 4), "Profile loop dropdown includes inheritance");
         Check(supply.GetLabel() == "Loot" && supply.Children.Count == 6
             && supply.Children.All(c => !c.Id.EndsWith(":Sound")), "Loot omits the sound dropdown");
         var questGroup = (Container)sonarTree.Children.OfType<TreeItem>().Last();
@@ -788,7 +828,7 @@ public static class SettingsChecks
         Check(manager.FocusedWidget == unrelated && !enemyGroup.Destroyed, "Background preference changes retain widgets and other focus");
         selector.SetValue(Profile("Atheneum"));
         Check(sonarTree.Children.Count == 9 + names.Length && sonarTree.Children.Any(c => c.Id.EndsWith(":Enemies")), "Atheneum page includes enemies");
-        Check(Entry(run + " CombatPickups", "Loop").BoxedValue.ToString() == "On", "Profile edits leave other contexts unchanged");
+        Check(Entry(run + " CombatPickups", "Loop").BoxedValue.ToString() == "WhileMoving", "Profile edits leave other contexts unchanged");
         Check(!config.Any(p => p.Key.Section == "Object sonar" || p.Key.Section.StartsWith("Object sonar in combat ")), "Retired settings removed");
         config.Save();
         var reloaded = new ConfigFile(prefix + ".cfg", false); Call(settings, "Initialize", reloaded);
@@ -801,10 +841,13 @@ public static class SettingsChecks
                 + "[Object sonar profile Atheneum FishingSpots]\nLoopRange = 19\n[Object sonar profile Global Fish]\nSound = LootFish\nLoopInterval = 2.25\n"
                 + "[Object sonar profile Global Travel]\nSound = SILENT\n[Object sonar profile Run Characters]\nSound = WallNorth\n"
                 + "[Object sonar profile Global Pickups]\nSound = LootGeneric\nLoopInterval = 0.45\n"
+                + "[Object sonar profile Combat Enemies]\nLoop = On\n"
                 + "[Object sonar profile Combat Rewards]\nSound = silent\nLoopInterval = 2.2\n"
                 + "[Object sonar profile Run Pickups]\nSound = WallNorth\nLoop = Off\nLoopRange = 17\n");
             var legacy = new ConfigFile(legacyPath, false);
             Call(settings, "Initialize", legacy);
+            Check(Get(Category("Enemies", "Combat"), "EffectiveLoop").ToString() == "WhileMoving",
+                "Legacy enabled sonar migrates to movement mode");
             Check(File.ReadAllLines(legacyPath).Count(line => line.StartsWith("LoopInterval =")) == 1
                 && !File.ReadAllText(legacyPath).Contains("LoopNearInterval")
                 && !File.ReadAllText(legacyPath).Contains("LoopFarInterval")

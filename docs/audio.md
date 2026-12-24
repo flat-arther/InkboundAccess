@@ -5,7 +5,8 @@
 Sounds load from `assets/audio/<Tag>/<File>`. Loading errors are logged per cue; the other cues stay usable.
 The mod master volume starts at 100% and does not change game audio or screen reader volume.
 The catalog is available to mod features; individual features wire gameplay events to their cues.
-It contains 46 definitions and 46 distinct WAV files: four wall tones, fourteen hazard cues,
+It contains 48 definitions and 48 distinct WAV files including four wall tones, fourteen hazard cues,
+two cursor position cues,
 two cursor object-boundary cues, three binding-range cues, twenty object/sonar cues including General/tracking.wav,
 two paper-and-ink chat cues, and `ui/wrap-click.wav`, a user-supplied two-tone digital click (1.0 s mono 44.1 kHz 8-bit PCM)
 played at -9 dB. `UIManager` plays it for every container navigation wrap
@@ -14,6 +15,13 @@ category, subcategory or direct-review cycling wraps. The Ctrl+M audio glossary 
 Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed. Deployment
 also removes the retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
+When the cursor announces coordinates or you press K, `cursor/step.wav` plays at the cursor.
+On dangerous ground, `cursor/hazard.wav` starts 90 ms later at the same point, before the next
+125 ms grid repeat. One danger layer plays at the original pitch.
+Each additional layer adds two semitones up to two octaves,
+using the same damage bands as stacked hazard transitions. Both cues use Loadstar's 3D
+spatializer and the focused sonar distance curve. Direction leaves pitch unchanged.
+
 See [hazard-audio.md](hazard-audio.md) for independent inside/outside modes, an inside bed and
 the `hazard_enter`/`hazard_leave` cues renamed from Up/Down. Hazard tones have independent sound
 instances. Outside tones use Grimdark's directional sizzle bank at its original pitch.
@@ -65,7 +73,7 @@ completion. `PlaybackOptions.Sonar` selects background or focus/tracking mixing,
 `PlaybackOptions.Combat` selects the shorter combat reference distances. Active pulses
 follow changes to the listener and source without restarting. Unchanged offsets skip mixer writes.
 
-All cues use Loadstar?s default sample-rate conversion at buffer upload.
+All cues use Loadstar's default sample-rate conversion at buffer upload.
 
 Loadstar receives sonar sources in the listener frame with east along +X and north along -Z.
 The space disables distance attenuation because the manager already computes gameplay gain.
@@ -108,7 +116,7 @@ replacing either DLL. Module-only builds compare both installed hashes.
 
 | Feature | Current owner and remaining checks |
 | --- | --- |
-| All 46 cues and independent voices | Loadstar mixes one buffer per file on a single device. The manager retains scheduling, tags, listener offsets, gain and pitch. A fresh ID per play keeps stale completions from cancelling a replacement loop. |
+| All 48 cues and independent voices | Loadstar mixes one buffer per file on a single device. The manager retains scheduling, tags, listener offsets, gain and pitch. A fresh ID per play keeps stale completions from cancelling a replacement loop. |
 | Speech and braille | Direct Prism remains active. Check real NVDA and JAWS output, OneCore selection, rate and volume, backend changes and key-down interruption before switching. |
 | Scanner | The diagnostic exercises map-free distance ordering and removal. Verify signed IDs, overlapping categories, footprint distance, selection after removal, wrap and review behavior before replacing the live scanner. |
 | Movement | Keep native surface, collision and combat eligibility checks. |
@@ -132,7 +140,7 @@ exercise the catalog, independent voices, rapid replacement, tag controls, queue
 loss, missing files and disposal. Only Unity value math is stubbed.
 
 An in-game startup check is also required after changing interop: launch Inkbound through Steam,
-confirm `[audio] 46 Loadstar cues` and absence of audio errors in BepInEx/LogOutput.log.
+confirm `[audio] 48 Loadstar cues` and absence of audio errors in BepInEx/LogOutput.log.
 In a hidden, muted Debug test session, POST each expression separately to `/eval`.
 
 ```csharp

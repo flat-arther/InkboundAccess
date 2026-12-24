@@ -254,7 +254,7 @@ namespace InkboundAccess.Combat
         internal static string PositionText()
         {
             string distance = _lastDistance, angle = _lastAngle;
-            try { return CursorPositionLine(detailed: true); }
+            try { return CursorPositionLine(true, out _); }
             finally { _lastDistance = distance; _lastAngle = angle; }
         }
 
@@ -315,14 +315,16 @@ namespace InkboundAccess.Combat
             _nextRead = Time.unscaledTime + .15f;
             Pending.SpokenRevision = NavigationCursor.CursorRevision;
             string position = null;
+            bool hasCoordinates = false;
             if (walkStopped && !repeat)
             {
                 position = aimPosition.ReadWalkChanges(_walkBaseline.Value);
+                hasCoordinates = !string.IsNullOrWhiteSpace(position);
                 NavigationCursor.ConsumePolarReadout();
             }
             else if (moved || repeat)
             {
-                position = CursorPositionLine(detailed: repeat);
+                position = CursorPositionLine(repeat, out hasCoordinates);
                 if (!repeat && !NavigationCursor.PolarMode && !NavigationCursor.CursorPositionReadRequired
                     && position == _lastPosition) position = null;
                 else if (!NavigationCursor.PolarMode) _lastPosition = position;
@@ -337,7 +339,12 @@ namespace InkboundAccess.Combat
             Pending.Requested = false;
             // Orientation is independent of simulation readiness and always queues first.
             bool scannerBrowsing = Pending.ScannerReadout != null;
-            NavigationCursor.Announce(scannerBrowsing && !aiming ? Pending.ScannerReadout : position);
+            if (scannerBrowsing && !aiming) NavigationCursor.Announce(Pending.ScannerReadout);
+            else
+            {
+                if (hasCoordinates && position != null) NavigationCursor.PlayCursorStep();
+                NavigationCursor.Announce(position);
+            }
             string validity = aiming && !targeting.TargetIsValid
                 ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
             string validityReadout = null;
@@ -428,13 +435,14 @@ namespace InkboundAccess.Combat
             _walkPending = false;
         }
 
-        private static string CursorPositionLine(bool detailed)
+        private static string CursorPositionLine(bool detailed, out bool hasCoordinates)
         {
             bool aiming = NavigationCursor.Aiming;
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
             var position = NavigationCursor.PolarMode
                 ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
                 : PositionReadout.Describe(delta);
+            hasCoordinates = !string.IsNullOrWhiteSpace(position);
             return Message.Join("\n", Message.Raw(position),
                 aiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
                 !aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)

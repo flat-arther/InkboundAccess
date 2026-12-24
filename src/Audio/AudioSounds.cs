@@ -28,6 +28,8 @@ namespace InkboundAccess.Audio
             new SoundDefinition("HazardBedRight", "hazard", "inside_low/right.wav", "hazard_audio.bed_right", "hazard_audio.bed_desc", 0f),
             new SoundDefinition("HazardExitPointer", "hazard", "exit-pointer.wav", "hazard_audio.pointer", "hazard_audio.pointer_desc", 0f),
             new SoundDefinition("HazardExitCommitWarning", "hazard", "exit-commit-warning.wav", "hazard_audio.commit_warning", "hazard_audio.commit_warning_desc", 0f),
+            new SoundDefinition("CursorStep", "cursor", "step.wav", "AudioCursorStepName", "AudioCursorStepDesc", 0f),
+            new SoundDefinition("CursorHazard", "cursor", "hazard.wav", "AudioCursorHazardName", "AudioCursorHazardDesc", 0f),
             new SoundDefinition("ObjectEnter", "General", "object_enter.wav", "AudioObjectEnterName", "AudioObjectEnterDesc", 0f),
             new SoundDefinition("ObjectExit", "General", "object_exit.wav", "AudioObjectExitName", "AudioObjectExitDesc", 0f),
             new SoundDefinition("InBinding", "General", "InBinding.wav", "AudioInBindingName", "AudioInBindingDesc", 0f),

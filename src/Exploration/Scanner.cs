@@ -85,12 +85,12 @@ namespace InkboundAccess.Exploration
             Register(id, key, () =>
             {
                 var profile = SonarSystem.CurrentProfile;
-                bool enabled = category == "items" ? SonarSystem.ToggleItemLoops(profile)
-                    : SonarSettings.ToggleLoop(category, profile);
+                var mode = category == "items" ? SonarSystem.CycleItemLoops(profile)
+                    : SonarSettings.CycleLoop(category, profile);
                 Announce(Loc.T("scanner.loop_changed", new {
                     profile = Loc.T("sonar.profile." + profile),
                     category = Loc.T(category == "items" ? "scanner.category.items" : "modsettings.key." + category),
-                    state = Loc.T(enabled ? "sonar.switch.On" : "sonar.switch.Off")
+                    state = Loc.T("audio_loop." + mode)
                 }));
             }, ctrl: true, shift: true, repeat: false);
         }

@@ -9,22 +9,24 @@ objects, and tracking of the scanner-focused object. Configure them in Ctrl+M > 
 | --- | --- |
 | ; | Play the tracking sound once at the selected object |
 | Shift+; | Start or stop tracking the selected object |
-| Ctrl+Shift+. | Toggle enemy loops |
-| Ctrl+Shift+, | Toggle player loops (Allies) |
-| Ctrl+Shift+M | Toggle all items and services reviewed with M |
-| Ctrl+Shift+N | Toggle character loops |
-| Ctrl+Shift+V | Toggle Travel, including exits and passages |
-| Ctrl+Shift+C | Toggle Quest objectives, including marked interactions |
+| Ctrl+Shift+. | Cycle enemy loops |
+| Ctrl+Shift+, | Cycle player loops (Allies) |
+| Ctrl+Shift+M | Cycle all items and services reviewed with M |
+| Ctrl+Shift+N | Cycle character loops |
+| Ctrl+Shift+V | Cycle Travel, including exits and passages |
+| Ctrl+Shift+C | Cycle Quest objectives, including marked interactions |
 
-Ctrl+Shift+M switches Loot, Healing, Combat pickups and Services together. If any of these
-loops are enabled or an item in the M list is looping nearby, the first press turns the group
-off. Otherwise it turns the group on. For objects also classified as quest objectives,
+Ctrl+Shift+M cycles Loot, Healing, Combat pickups and Services together. If these categories
+or nearby looping items have different modes, the first press sets the group to Off.
+For objects also classified as quest objectives,
 destructibles or other categories, the shortcut affects only the objects in the M list.
 Changing the other category's loop switch clears its item override. Resetting the category
 restores its default override, including item loops for Allies in a run.
 
 Loop shortcuts announce the category, resulting state and active gameplay profile.
-They save an explicit On or Off in that profile. Turning off a category stops its background
+Each press advances from Off to While moving to Always and back to Off. An inherited
+mode starts from the effective Global value and saves the next mode in the active profile.
+Turning off a category stops its background
 sounds. Other loops keep their deadlines and playing sounds, and tracking keeps its timing.
 
 Tracking always uses the dedicated tracking sound, including the first pulse and manual replays.
@@ -68,12 +70,19 @@ inheritance in context profiles. Each applicable category then offers:
 - Loop detection range
 
 Global supplies defaults. Context behavior dropdowns can inherit the matching Global
-category; Global behavior controls are checkboxes. Context profile numbers inherit Global profile
+category. Global focus and automatic tracking use checkboxes. Loop nearby objects
+offers Off, While moving and Always. Context profile numbers inherit Global profile
 numbers. A category volume/loop-range override wins, followed by an explicit context profile value,
 then the Global category override and Global profile value. **Delete** on an inheritable numeric
 slider restores its current default. Inherited values update in place without rebuilding controls.
 Adjusting category volume previews a representative sound when available. The settings root and profile
 dropdown remain mounted when changing profiles, preserving focus on the dropdown.
+
+While moving is the default for enabled loops and replaces saved On values. Hold a movement
+key (WASD by default) in either camera mode. Holding a cursor key (arrows by default) also
+counts when the camera follows the cursor. Releasing the last qualifying key prevents new
+pulses and lets active ones finish. The schedule keeps advancing, so resuming skips missed pulses.
+Scanner focus, tracking and Always categories remain independent.
 
 Fresh defaults enable focus cues and disable automatic tracking. The Atheneum loops only Quest objectives;
 In run loops every applicable category except Allies and Characters. Allies that also appear

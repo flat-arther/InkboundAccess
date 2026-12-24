@@ -156,7 +156,7 @@ namespace InkboundAccess.Exploration
                 var profile = SonarSettings.Profiles[(int)CurrentProfile];
                 UpdateVoicePositions();
                 foreach (int id in Field.Update(Candidates, Time.unscaledTime))
-                    if (Sources.TryGetValue(id, out var source)) Play(source);
+                    if (Sources.TryGetValue(id, out var source) && LoopAudible(source)) Play(source);
                 if (_trackedId.HasValue && Sources.TryGetValue(_trackedId.Value, out var tracked))
                 {
                     if (!RefreshPosition(tracked.Item)) { StopTracking(); return; }
@@ -200,11 +200,12 @@ namespace InkboundAccess.Exploration
             profile.Number("TrackingNearInterval"), profile.Number("TrackingFarInterval"),
             profile.Number("TrackingResponseDistance"));
 
-        internal static bool ToggleItemLoops(SonarProfile profile)
+        internal static AudioLoopMode CycleItemLoops(SonarProfile profile)
         {
-            bool audible = Candidates.Exists(candidate => Sources.TryGetValue(candidate.Id, out var source)
-                && source.Category.Profile.Id == profile && source.Item.In("items") && source.Category.LoopsFor(source.Item));
-            return SonarSettings.ToggleItemLoops(profile, audible);
+            var mode = SonarSettings.Find("Loot", profile).EffectiveLoop;
+            bool mixed = Candidates.Exists(candidate => Sources.TryGetValue(candidate.Id, out var source)
+                && source.Category.Profile.Id == profile && source.Item.In("items") && source.Category.ModeFor(source.Item) != mode);
+            return SonarSettings.CycleItemLoops(profile, mixed);
         }
 
         private static void Refresh()
@@ -270,6 +271,8 @@ namespace InkboundAccess.Exploration
                     Removed.Add(voice.Key);
             foreach (string voice in Removed) { Plugin.Audio.ReleaseVoice(voice); Voices.Remove(voice); }
         }
+
+        private static bool LoopAudible(Source source) => NavigationCursor.AllowsLoop(source.Category.ModeFor(source.Item));
 
         private static bool Play(Source source) => PlayCue(source, source.Cue, "sonar:", SonarMix.Background);
         private static bool PlayTracking(Source source) => PlayCue(source,
