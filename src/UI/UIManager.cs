@@ -325,6 +325,7 @@ namespace InkboundAccess.UI
                         var top = GetTop();
                         if (_topRoot != top || ActiveRoot != top)
                         {
+                            if (ModLog.Tracing) ModLog.Trace($"[ui] Active root {_topRoot?.Id ?? "(none)"} -> {top?.Id ?? "(none)"}");
                             _topRoot = top;
                             SetFocus(top, announce);
                         }
@@ -374,6 +375,7 @@ namespace InkboundAccess.UI
                 _queue.Add(root);
                 SortQueue();
                 Attach(root);
+                if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Mounted {root.Id}, depth={_queue.Count}");
                 Changed(ChangeKind.Add, root);
                 var top = GetTop();
                 _topRoot = top;
@@ -400,6 +402,7 @@ namespace InkboundAccess.UI
             Batch(() =>
             {
                 _queue.Remove(root);
+                if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Removed {root.Id}, depth={_queue.Count}");
                 Detach(root);
                 root.QueueOrder = 0;
                 Changed(ChangeKind.Remove, root);
@@ -513,6 +516,8 @@ namespace InkboundAccess.UI
         {
             var oldPath = _currentPath;
             int divergence = Divergence(oldPath, path);
+            if (ModLog.Debugging)
+                Plugin.Log.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
             _currentPath = path;
             TypeToFind.FocusChanged(path);
             CancelEnterKeyOwnershipOutsidePath(path);
@@ -608,7 +613,11 @@ namespace InkboundAccess.UI
         public bool SetFocus(Widget widget, bool announce = true, int direction = 0, bool exact = false)
         {
             var path = widget == null ? new List<Widget>() : BuildFocusPath(widget, direction, exact);
-            if (path == null) return false;
+            if (path == null)
+            {
+                if (ModLog.Tracing) ModLog.Trace($"[focus] No valid path to {widget?.Id}, exact={exact}");
+                return false;
+            }
             if (_currentPath.SequenceEqual(path)) return true;
             if (_applyingFocus)
             {
@@ -636,6 +645,7 @@ namespace InkboundAccess.UI
         private void RepairFocus(bool announce)
         {
             if (_currentPath.Count == 0 || PathValid(_currentPath)) return;
+            ModLog.Trace("[focus] Repairing invalid focus path");
             var top = GetTop();
             for (int i = _currentPath.Count - 1; i >= 0; i--)
             {
@@ -678,6 +688,7 @@ namespace InkboundAccess.UI
             if (root == null || capture == null || capture.Root != root || root.Manager != this) return false;
             if (root.Root != GetTop())
             {
+                ModLog.Trace("[focus] Remembered selection for inactive root");
                 PrepareFocus(root, capture.Key);
                 return false;
             }
@@ -705,6 +716,7 @@ namespace InkboundAccess.UI
             bool preserve = announcement != null && announcement.Root == root.Root && matched
                 && announcement.Key == target.EffectiveFocusKey;
             bool restored = SetFocus(target, announce ?? !matched);
+            if (ModLog.Tracing) ModLog.Trace($"[focus] Restore {root.Id}, matched={matched}, target={target.Id}, restored={restored}");
             if (restored && preserve && FocusedWidget == target)
             {
                 announcement.Revision = _focusRevision;

@@ -97,7 +97,12 @@ namespace InkboundAccess.Events
         {
             if (!Journal.HasPending) return;
             var entries = Journal.FlushImmediate();
-            foreach (var entry in entries.Where(Spoken)) ScreenReader.Say(entry.Text);
+            foreach (var entry in entries)
+            {
+                var output = Delivery(entry);
+                if (ModLog.Tracing) ModLog.Trace($"[events] {entry.Id} {entry.Category} {entry.People} -> {output}");
+                if (output == EventOutput.LogAndSpeech) ScreenReader.Say(entry.Text);
+            }
         }
 
         internal static void FlushCurrency()
@@ -262,6 +267,7 @@ namespace InkboundAccess.Events
             : _actionReads.Concat(source.IsValid ? new[] { source.Handle } : Array.Empty<int>()).Distinct().ToArray();
         private static void Add(LogFact fact)
         {
+            if (ModLog.Tracing) ModLog.Trace($"[events] {fact.Kind} source={fact.SourceId} target={fact.TargetId}");
             fact.Pickup = Causes.Pickup;
             if (fact.Kind == "currency_gain") CurrencyClock.Gain(Time.unscaledTime, Journal.HasCurrencyGains);
             Journal.Add(fact); _lastEvent = Time.unscaledTime;
@@ -318,6 +324,7 @@ namespace InkboundAccess.Events
                     Add(money);
                     break;
                 case WorldStateChangeUnitPlayAbility play:
+                    if (ModLog.Debugging) Plugin.Log.LogDebug($"[combat] Binding played by {play.UnitEntityHandle.Handle}, team={play.Team}");
                     if (play.WasPlayedFromActionNode) break;
                     if (play.Team != Team.Friendly) break;
                     Flush();
@@ -473,6 +480,7 @@ namespace InkboundAccess.Events
                     Flush(); TurnStatus.Completed(resumed.UnitEntityHandle, true, _world, _local); break;
                 case WorldStateChangeAdvanceTurnPhase phase:
                     Flush();
+                    if (ModLog.Debugging) Plugin.Log.LogDebug($"[combat] Phase {phase.NewTurnPhase}, zone={phase.CombatZoneEntityHandle.Handle}");
                     TurnStatus.Phase(phase, _world, _local);
                     if (phase.CombatZoneEntityHandle != units.GetCombatZoneEntityHandle(_local)) break;
                     // The native setup phase can span separate presentation batches.

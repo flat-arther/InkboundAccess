@@ -67,9 +67,18 @@ namespace InkboundAccess.UI.Widgets
         /// <summary>Shared activation: Before (preventable), then a deferred After.</summary>
         internal static bool ActivateWidget(Widget widget, InputEvent input)
         {
-            if (widget.IsHidden() || !widget.IsEnabled()) return false;
+            if (widget.IsHidden() || !widget.IsEnabled())
+            {
+                if (ModLog.Tracing) ModLog.Trace($"[ui] Activation blocked for hidden or disabled {widget.Id}");
+                return false;
+            }
             var e = widget.EmitEvent(widget.OnActivation, new ActionEvent { When = EventWhen.Before, Input = input });
-            if (e.Prevented || widget.Destroyed) return false;
+            if (e.Prevented || widget.Destroyed)
+            {
+                if (ModLog.Tracing) ModLog.Trace($"[ui] Activation cancelled for {widget.Id}, destroyed={widget.Destroyed}");
+                return false;
+            }
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Activate {widget.Id}");
             widget.Complete(widget.OnActivation, new ActionEvent { When = EventWhen.After, Input = input });
             return true;
         }

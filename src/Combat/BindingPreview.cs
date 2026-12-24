@@ -91,6 +91,7 @@ namespace InkboundAccess.Combat
                     foreach (var handle in FindImmuneTargets(targeting.GetEntityHandle(), targeting.GetTargetInfo(),
                         targeting.GetPointerPos(), comps.predictedWorldStateRo, comps.assetLibrary)) ImmuneTargets.Add(handle.Handle);
                     _immuneAim = new BindingAim(targeting, comps.predictedWorldStateRo);
+                    if (ModLog.Tracing) ModLog.Trace($"[combat] Settled aim valid={targeting.TargetIsValid}, immune={ImmuneTargets.Count}");
                 }
                 if (!targeting.TargetIsValid) { Invalidate(); return; }
                 if (Simulation.Aim != null && Simulation.Aim.Matches(targeting, comps.predictedWorldStateRo)) return;

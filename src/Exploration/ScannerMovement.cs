@@ -47,6 +47,7 @@ namespace InkboundAccess.Exploration
         {
             Clear();
             WorldModel.Application.Interactables.pendingInteraction.Reset();
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[movement] Requested route, target={target?.Id}");
             _destination = destination; _target = target; _requested = true;
         }
 
@@ -174,16 +175,23 @@ namespace InkboundAccess.Exploration
 
         private static void RouteReady(FixVec2 start)
         {
+            if (ModLog.Tracing) ModLog.Trace($"[movement] Route ready, points={Path.Count}");
             _waypoint = 1;
             _bestDistance = (Path[_waypoint] - start).GetMagnitude().ToFloat();
             _lastProgressTime = Time.unscaledTime;
         }
 
-        private static void Fail(string key) { Clear(); NavigationCursor.Announce(Loc.T(key)); }
+        private static void Fail(string key)
+        {
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[movement] Failed: {key}");
+            Clear();
+            NavigationCursor.Announce(Loc.T(key));
+        }
 
         private static void Complete()
         {
             Clear();
+            if (ModLog.Debugging) Plugin.Log.LogDebug("[movement] Arrived");
             NavigationCursor.Announce(Loc.T("nav.arrived"));
         }
 

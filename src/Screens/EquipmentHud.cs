@@ -148,14 +148,28 @@ namespace InkboundAccess.Screens
 
         private static void ActivateBinding(int slot, string identity)
         {
-            if (!CanAct || identity != BindingIdentity(slot)) return;
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[combat] Requested binding slot {slot + 1}");
+            if (!CanAct || identity != BindingIdentity(slot))
+            {
+                ModLog.Trace("[combat] Blocked action or stale binding slot");
+                return;
+            }
             var ui = Binding(slot);
             if (identity == "") { ScreenReader.Say(Loc.T("nav.no_ability")); return; }
             if (World.GetAbilityDBRo().GetAbilityInUseAtLocationIndex(Player, slot) != ui.AbilityHandle) return;
             UIManager.Instance.SetFocus(GameViewScreen.View, announce: false);
             string failure = BindingAvailability.Failure(ui.AbilityHandle);
-            if (failure != null) { ScreenReader.Say(BindingAvailability.NamedFailure(ui.AbilityHandle, failure)); return; }
-            if (_bindingHand.isLocked || _bindingHand.swapInteractionType != SwapInteractionType.Default || !ui.isInteractable) return;
+            if (failure != null)
+            {
+                if (ModLog.Tracing) ModLog.Trace($"[combat] Binding unavailable: {failure}");
+                ScreenReader.Say(BindingAvailability.NamedFailure(ui.AbilityHandle, failure));
+                return;
+            }
+            if (_bindingHand.isLocked || _bindingHand.swapInteractionType != SwapInteractionType.Default || !ui.isInteractable)
+            {
+                ModLog.Trace("[combat] Binding hand locked, swapping or disabled");
+                return;
+            }
             // Clicking the aimed binding again deselects it natively, without speech.
             var targeting = WorldModel.Application.Targeting;
             bool deselecting = targeting.GetIsTargeting() && targeting.AbilityHandle == ui.AbilityHandle;

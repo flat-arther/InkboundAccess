@@ -12,6 +12,7 @@ using InkboundAccess.Screens;
 using InkboundAccess.Speech;
 using InkboundAccess.UI;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace InkboundAccess
 {
@@ -32,7 +33,10 @@ namespace InkboundAccess
 
         void IModModule.Start(ManualLogSource log, string directory, ConfigFile config, object reloadState)
         {
-            Log = log;
+            Log = ModLog.Start(log, config, Path.Combine(Paths.BepInExRootPath, "logs", "InkboundAccess"));
+            Log.LogInfo($"[module] Starting {Version}, game {UnityEngine.Application.version}, reload={reloadState != null}, logging={ModLog.Level.Value}");
+            SceneManager.sceneLoaded += SceneLoaded;
+            SceneManager.sceneUnloaded += SceneUnloaded;
             PluginDir = directory;
             ScreenReader.Initialize(PluginDir);
             LocalizationManager.Initialize(PluginDir);
@@ -69,8 +73,15 @@ namespace InkboundAccess
                 Diagnostics.ReloadState.Restore(reloadState);
             }
 
+            ModLog.WatchSettings();
             Log.LogInfo($"{Name} {Version} loaded");
         }
+
+        private static void SceneLoaded(Scene scene, LoadSceneMode mode)
+            => Log.LogInfo($"[scene] Loaded {scene.name} ({mode})");
+
+        private static void SceneUnloaded(Scene scene)
+            => Log.LogInfo($"[scene] Unloaded {scene.name}");
 
         object IModModule.CaptureReloadState() => Diagnostics.ReloadState.Capture(Exploration.WorldModel.Application);
 
@@ -78,8 +89,18 @@ namespace InkboundAccess
         void IModModule.LateUpdate() => _ticker.LateUpdate();
         void IModModule.Stop()
         {
+            SceneManager.sceneLoaded -= SceneLoaded;
+            SceneManager.sceneUnloaded -= SceneUnloaded;
             try { _ticker.Stop(); }
-            finally { Harmony?.UnpatchSelf(); }
+            finally
+            {
+                try
+                {
+                    Harmony?.UnpatchSelf();
+                    Log?.LogInfo("[module] Stopped");
+                }
+                finally { ModLog.Stop(); }
+            }
         }
 
         Dictionary<string, object> IModModule.Snapshot(bool includeTree) => Diagnostics.ModDiagnostics.Snapshot(includeTree);
@@ -115,12 +136,14 @@ namespace InkboundAccess
         /// <summary>A broken screen adapter must not prevent input, UI and speech startup for every screen.</summary>
         private static void InstallPatches()
         {
+            int patched = 0;
             foreach (var type in typeof(Plugin).Assembly.GetTypes())
             {
                 if (!Attribute.IsDefined(type, typeof(HarmonyPatch))) continue;
-                try { Harmony.CreateClassProcessor(type).Patch(); }
+                try { Harmony.CreateClassProcessor(type).Patch(); patched++; }
                 catch (Exception e) { Log.LogError($"[patch:{type.FullName}] {e}"); }
             }
+            Log.LogInfo($"[patch] Processed {patched} patch classes");
         }
 
         /// <summary>

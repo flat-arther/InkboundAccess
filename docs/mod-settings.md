@@ -142,6 +142,27 @@ the UI > Tooltips preference.
   otherwise the current system voice. Speed defaults to 70% for SAPI and 50% for OneCore. Screen readers
   keep their own voice settings. Selection applies immediately; there is no retry or test button.
 
+## Logging level
+
+Open Mod Settings and select **Logging level** at the end of the settings tree. Changes take
+effect immediately and persist in the Diagnostics section of `BepInEx/config/inkbound.access.cfg`
+under `LoggingLevel`. Reset to defaults restores **Trace** during beta.
+
+| Level | What it adds to the levels above |
+| --- | --- |
+| Error | Failures and exceptions |
+| Warning | Unexpected conditions and recovery warnings |
+| Info | Module startup, shutdown, scene and game state changes |
+| Debug | UI and focus changes, combat and movement actions, settings changes and slow UI or event processing |
+| Trace | Focus recovery, activation decisions, speech delivery metadata, targeting, event filtering and localization fallback |
+
+For a bug report, include the time of the issue and the relevant part of
+`BepInEx/logs/InkboundAccess/current.log`. Times are UTC. The file continues across game launches and
+module reloads. At 5 MiB it rolls over to `previous-1.log`, keeping three previous files.
+Review logs before sharing them. Exceptions can include local paths. Logging excludes key and audio
+playback traces. Speech diagnostics record lengths and delivery state without announcement text.
+The separate Debug speech history is described in [Debugging](debugging.md).
+
 ## Speech detection
 
 Prism 0.18.3 availability polling runs at a one-second base interval with two-sample debounce.

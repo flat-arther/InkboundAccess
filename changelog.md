@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.
 - Added a positional step sound when the cursor announces coordinates or you press K. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
 
 ### Changed

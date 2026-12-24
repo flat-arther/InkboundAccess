@@ -238,11 +238,62 @@ public static class SettingsChecks
             CheckEventSettings(config, prefix, root, manager);
             CheckHazardSettings(config, root, manager);
             CheckCategoryResets(config, settings);
+            CheckLogging(config, settings, prefix);
             return "PASS: " + Checks + " settings, announcement, navigation and dual-binding checks; no game launch or speech.";
         }
         finally
         {
             foreach (string extension in new[] { ".cfg", ".json", ".json.bak", ".json.tmp" }) if (File.Exists(prefix + extension)) File.Delete(prefix + extension);
+        }
+    }
+
+    static void CheckLogging(ConfigFile config, Type settings, string prefix)
+    {
+        var logger = typeof(Plugin).Assembly.GetType("InkboundAccess.ModLog");
+        using var host = new ManualLogSource("LoggingChecks");
+        var output = new List<string>();
+        host.LogEvent += (sender, args) => output.Add(args.Data.ToString());
+        string directory = prefix + "-logs";
+        string current = Path.Combine(directory, "current.log");
+        Directory.CreateDirectory(directory);
+        using (var file = File.Create(current)) file.SetLength(5 * 1024 * 1024);
+        try
+        {
+            var source = (ManualLogSource)Call(logger, "Start", host, config, directory);
+            Call(logger, "WatchSettings");
+            var entry = config[new ConfigDefinition("Diagnostics", "LoggingLevel")];
+            var tree = new Tree("logging");
+            Call(settings, "AddEntry", tree, entry);
+            var level = (Dropdown)tree.Children.Single();
+            Check(level.GetLabel() == "Logging level" && level.GetValue() == "Trace", "Beta logging default");
+            int count = 0;
+            foreach (string name in new[] { "Error", "Warning", "Info", "Debug", "Trace" })
+            {
+                Check(level.SetSelected(name) && entry.BoxedValue.ToString() == name, "Set logging to " + name);
+                output.Clear();
+                source.LogError("error" + name);
+                source.LogWarning("warning" + name);
+                source.LogInfo("info");
+                source.LogDebug("debug");
+                Call(logger, "Trace", "trace");
+                Check(output.Count == ++count, "Cumulative threshold " + name);
+            }
+            source.LogDebug("Say: private message");
+            source.LogWarning("repeat");
+            source.LogWarning("repeat");
+            Check(output.Count(line => line == "repeat") == 1, "Repeated warning suppressed");
+            Call(logger, "Stop");
+            var text = File.ReadAllText(current);
+            Check(text.Contains("[Trace] trace") && text.Contains("Suppressed 1") && !text.Contains("private message")
+                && !output.Any(line => line.Contains("private message")), "Trace, duplicate summary and speech privacy");
+            Check(File.Exists(Path.Combine(directory, "previous-1.log")), "Full log rotated");
+        }
+        finally
+        {
+            Call(logger, "Stop");
+            File.Delete(current);
+            File.Delete(Path.Combine(directory, "previous-1.log"));
+            Directory.Delete(directory);
         }
     }
 

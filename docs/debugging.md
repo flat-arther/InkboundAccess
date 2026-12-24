@@ -133,6 +133,24 @@ Session metadata and module compilation snapshots remain under
 Speech records text sent to Prism, not proof of audible output. Logs capture the last 256 warnings,
 errors and exceptions; speech has a separate 256-entry ring. Use cursors to collect new output.
 
+## Module logging
+
+The [Logging level setting](mod-settings.md#logging-level) controls the module's private BepInEx
+source. It forwards filtered messages to the host and writes UTF-8 files under
+`BepInEx/logs/InkboundAccess/`. Debug and Trace both use BepInEx Debug severity, so the dedicated
+file includes details that the default BepInEx disk filter omits. Host and Unity logging keep their
+own filters. The HTTP warning and error history remains separate from verbose output.
+
+Warnings and errors flush immediately. Other messages flush about once per second and on module
+shutdown. Identical warnings and errors are suppressed within five-second windows, tracking up to
+256 distinct messages per window. UI, screen lifecycle and event processing report ticks lasting
+at least 50 ms at Debug or Trace. If the file becomes unavailable, BepInEx reports the failure
+and continues receiving messages.
+
+Run `script/test-mod-settings.ps1` against the installed module to check the dropdown, cumulative
+thresholds, suppression, speech privacy and file rollover. For a live check, switch levels in
+Mod Settings, return to the title menu and verify that idle frames do not keep adding messages.
+
 ## Verification and logs
 
 `script/test-devserver.ps1` checks socket transport, game-thread dispatch, authentication compatibility,

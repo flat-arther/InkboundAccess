@@ -43,6 +43,7 @@ namespace InkboundAccess.Combat
                 string failure = BindingAvailability.Failure(comps.targeting.AbilityHandle);
                 if (!_scope || failure != null)
                 {
+                    if (ModLog.Tracing) ModLog.Trace($"[combat] Cast blocked, active={_scope}, reason={failure}");
                     CancelPending();
                     NavigationCursor.Announce(BindingAvailability.NamedFailure(comps.targeting.AbilityHandle,
                         failure ?? Loc.T("binding.input_blocked")));
@@ -55,6 +56,7 @@ namespace InkboundAccess.Combat
                 {
                     if (_queuedAim == null)
                     {
+                        ModLog.Trace("[combat] Cast queued during action resolution");
                         _queuedAim = BindingPreview.CaptureAim();
                         NavigationCursor.Announce(Loc.T("binding.cast_queued"));
                     }
@@ -64,6 +66,7 @@ namespace InkboundAccess.Combat
                 if (!comps.targeting.TargetIsValid)
                 {
                     CancelPending();
+                    ModLog.Trace("[combat] Invalid target");
                     NavigationCursor.Announce(BindingPreview.TargetFailure());
                     return;
                 }
@@ -72,6 +75,7 @@ namespace InkboundAccess.Combat
                 {
                     if (_queuedAim != null) { _confirm = true; return; }
                     Disarm();
+                    ModLog.Trace("[combat] Waiting for simulation");
                     NavigationCursor.Announce(Loc.T("binding.cast_updating"));
                     return;
                 }
@@ -79,6 +83,7 @@ namespace InkboundAccess.Combat
                 if (warning != null && (_armedAim == null || _armedWarning != warning))
                 {
                     _armedAim = BindingPreview.CaptureAim();
+                    ModLog.Trace("[combat] Awaiting damage confirmation");
                     _armedWarning = warning;
                     NavigationCursor.Announce(Loc.T(BindingPreview.Ready
                         ? "binding.cast_warning" : "binding.cast_warning_unavailable", new { warning }));
@@ -97,6 +102,7 @@ namespace InkboundAccess.Combat
             try
             {
                 if (!_attempted) return;
+                if (ModLog.Debugging) Plugin.Log.LogDebug($"[combat] Cast accepted={!comps.targeting.IsTargeting}");
                 if (!comps.targeting.IsTargeting) NavigationCursor.Announce(Loc.T("nav.cast"));
                 else NavigationCursor.Announce(BindingAvailability.NamedFailure(comps.targeting.AbilityHandle,
                     BindingAvailability.Failure(comps.targeting.AbilityHandle) ?? BindingPreview.TargetFailure()));

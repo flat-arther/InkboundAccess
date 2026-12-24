@@ -107,6 +107,7 @@ namespace InkboundAccess.Exploration
             ScanTaxonomy.ReviewCategory(node, NavigationCursor.Aiming, out _category, out _subcategory);
             Filter();
             int index = Selection.Review(Ids, direction);
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
             if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
@@ -218,6 +219,7 @@ namespace InkboundAccess.Exploration
             Rebuild(includeZoneDetails: true);
             Filter();
             int index = Selection.Browse(Ids, direction);
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
             if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }

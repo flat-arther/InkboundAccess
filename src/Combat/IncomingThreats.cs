@@ -177,7 +177,7 @@ namespace InkboundAccess.Combat
         {
             if (_waitReason == reason) return;
             _waitReason = reason;
-            Plugin.Log.LogInfo("[incoming:wait] " + _requestIdentity + " " + reason);
+            Plugin.Log.LogDebug("[incoming:wait] " + _requestIdentity + " " + reason);
         }
 
         private static void Failed(Exception error)

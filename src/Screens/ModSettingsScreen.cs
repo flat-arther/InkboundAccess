@@ -86,6 +86,7 @@ namespace InkboundAccess.Screens
             BuildControls(Group(_tree, "controls"));
             _speech = Group(_tree, "speech");
             BuildSpeech();
+            AddEntry(_tree, ModLog.Bind(_config));
             Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
             ScreenReader.SettingsChanged += speechChanged;
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
@@ -158,7 +159,18 @@ namespace InkboundAccess.Screens
             Exposed.Add(entry);
             string key = entry.Definition.Key;
             var label = L("key." + key);
-            if (entry is ConfigEntry<AudioLoopMode> loop)
+            if (entry is ConfigEntry<Verbosity> logging)
+            {
+                var options = Enum.GetValues(typeof(Verbosity)).Cast<Verbosity>()
+                    .Select(level => new DropdownOption { Id = level.ToString(), Value = level,
+                        Label = L("logging." + level), Description = L("option.LoggingLevel." + level) });
+                var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                    Value = new Dynamic<string>(() => Loc.T("modsettings.logging." + logging.Value)),
+                    ValueSetter = value => logging.Value = (Verbosity)value });
+                dropdown.SetValue(logging.Value, silent: true);
+                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(logging.Value, silent: true); });
+            }
+            else if (entry is ConfigEntry<AudioLoopMode> loop)
                 AddLoopMode(parent, loop, label);
             else if (entry is ConfigEntry<EventOutput> output)
                 parent.Add(EventOutputControls.Create(Id(entry), output,
