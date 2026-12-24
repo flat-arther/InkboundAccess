@@ -25,8 +25,7 @@ The same choice applies outside combat. Menus, focus loss, and cinematics silenc
 Ctrl+M > Settings > Audio cues > Wall tones offers Off, While moving (default) and Always.
 While moving requires a held movement key (WASD by default), or a held cursor key (arrows
 by default) when the camera follows the cursor. Rebound keys work the same way.
-On release, each wall tone finishes the current pass at its last volume. This can take up
-to three seconds. Moving again during that time resumes looping without restarting the tone.
+In While moving mode, all wall tones stop immediately when you release the last applicable key.
 Ctrl+Shift+X cycles from Off to While moving to Always and back to Off, announcing each mode.
 Wall tones start at 40% volume with a range of 6.072 meters (about 20 feet).
 Change WallToneMode, Range (meters), and Volume (0 to 1) in the

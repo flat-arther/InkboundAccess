@@ -13,7 +13,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
-- Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. Sounds finish when you release the keys. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
+- Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. When you release the last key, wall tones stop immediately and active sonar pulses finish. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
 
 ## [0.5.1] - 2026-12-23
 

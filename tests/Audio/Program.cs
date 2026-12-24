@@ -192,20 +192,17 @@ static class Program
             for (int i = 0; i < blocks; i++) device.Render(output);
             audio.Tick();
         }
-        const string id = "WallNorth";
-        audio.Play(id, new PlaybackOptions { Loop = true });
-        Render(700); // Already in the second pass of the three-second recording.
-        Check(audio.SetLoopingIfPlaying(id, false), "Release an active wall loop");
-        Render(150);
-        Check(audio.IsPlaying(id) && output.Any(x => x != 0), "Released wall tone stays audible");
-        Check(audio.SetLoopingIfPlaying(id, true), "Resume before completion");
-        Render(400);
-        Check(audio.IsPlaying(id), "Resumed tone crosses the next boundary");
-        audio.SetLoopingIfPlaying(id, false);
-        Render(400);
-        Check(audio.IsPlaying(id), "Release preserves playback position");
-        Render(60);
-        Check(!audio.IsPlaying(id) && !audio.SetLoopingIfPlaying(id, true), "Tone finishes at the current pass boundary");
+        foreach (var id in AudioSounds.WallTones)
+            audio.Play(id, new PlaybackOptions { Loop = true });
+        Render(700);
+        Check(AudioSounds.WallTones.All(audio.IsPlaying) && output.Any(x => x != 0), "Wall tones loop before release");
+        audio.StopTag("walltones");
+        Check(!AudioSounds.WallTones.Any(audio.IsPlaying), "Release stops all wall tones immediately");
+        Render(2); // Loadstar ramps down over the first mixer block to avoid clicks.
+        Check(output.All(x => x == 0), "Wall tones are silent after the stop ramp");
+        audio.Play("WallNorth", new PlaybackOptions { Loop = true });
+        Render(10);
+        Check(audio.IsPlaying("WallNorth") && output.Any(x => x != 0), "Movement restarts wall tones");
     }
 
     static void CheckHistory(string directory)

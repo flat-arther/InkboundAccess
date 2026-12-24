@@ -77,7 +77,7 @@ namespace InkboundAccess.Exploration
                 {
                     if (_looping)
                     {
-                        foreach (var sound in Sounds) audio.SetLoopingIfPlaying(sound, false);
+                        audio.StopTag("walltones");
                         _looping = false;
                         _nextSample = 0;
                     }
@@ -112,8 +112,7 @@ namespace InkboundAccess.Exploration
                     {
                         audio.SetVolume(Sounds[i], Volumes[i]);
                         AppliedVolumes[i] = Volumes[i];
-                        if (!audio.SetLoopingIfPlaying(Sounds[i], true))
-                            audio.Play(Sounds[i], new PlaybackOptions { Loop = true, Pan = Pans[i] });
+                        audio.Play(Sounds[i], new PlaybackOptions { Loop = true, Pan = Pans[i] });
                     }
                     _looping = true;
                 }
