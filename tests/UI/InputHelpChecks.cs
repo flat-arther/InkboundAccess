@@ -611,7 +611,10 @@ public static class InputHelpChecks
         Press(manager, Key.Tab, shift: true);
         Check(manager.FocusedWidget == glossary.Children[0], "Shift Tab returns to the tree");
         var previews = glossary.Walk().OfType<Button>().ToArray();
-        Check(previews.Length == 45 && previews.All(row => row.GetLabel().Length > 0), "Glossary labels");
+        Check(previews.Length == 47 && previews.All(row => row.GetLabel().Length > 0), "Glossary labels");
+        Check(manager.Get("modsettings:glossary:CursorStep").GetLabel() == "Cursor step"
+            && manager.Get("modsettings:glossary:CursorHazard").GetLabel() == "Danger at cursor",
+            "Navigation glossary includes both cursor sounds");
         var branches = glossary.Walk().OfType<TreeItem>().ToArray();
         Check(branches.Length == 9 && branches.All(row => row.GetDescription().Length > 0),
             "Each glossary category and subcategory has shared guidance");
