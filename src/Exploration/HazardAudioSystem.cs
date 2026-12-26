@@ -347,13 +347,15 @@ namespace InkboundAccess.Exploration
         }
 
         // Shared by the audio and the Space readout, so both describe the same danger union.
-        internal static void CollectField(WorldState.IReadonly world, EntityHandle local, FixVec2 position,
+        // Returns whether a ground hazard covers the sampled position when collecting coverage.
+        internal static bool CollectField(WorldState.IReadonly world, EntityHandle local, FixVec2 position,
             HazardField field, HashSet<string> coverage, bool includeBandLayers = false)
         {
             field.Clear();
             coverage?.Clear();
             var point = new Point(position.X.ToFloat(), position.Y.ToFloat());
             int group = 0;
+            bool onGroundHazard = false;
             void Close(int start, string key, Combat.ThreatZones.Zone threat = null)
             {
                 for (int i = start; i < field.Shapes.Count; i++) field.Groups.Add(group);
@@ -361,6 +363,7 @@ namespace InkboundAccess.Exploration
                 for (int i = start; coverage != null && i < field.Shapes.Count; i++)
                     if (field.Shapes[i].Contains(point))
                     {
+                        if (threat?.Ground == true) onGroundHazard = true;
                         int band = threat == null ? 0 : Combat.ThreatZones.DamageBand(threat, world, local, position);
                         if (band == 0) coverage.Add(key);
                         else
@@ -393,6 +396,7 @@ namespace InkboundAccess.Exploration
                     HazardFootprint.Add(aura.Shape, world.GetUnitCombatDBRo().GetTargetingRadius(local).ToFloat(), field.Shapes);
                     Close(start, aura.Key);
                 }
+            return onGroundHazard;
         }
 
         private static void UpdateBed(bool inside, FixVec2 center, EntityHandle local)

@@ -150,7 +150,7 @@ namespace InkboundAccess.Combat
                 var c = ((float)Math.Cos(angle)).ToFix();
                 var s = ((float)Math.Sin(angle)).ToFix();
                 var p = pointer + new FixVec2(radial.X * c - radial.Y * s, radial.X * s + radial.Y * c);
-                if ((p - anchor).GetMagnitude() > radius - .11f.ToFix()) continue;
+                if ((p - anchor).GetMagnitude() >= radius) continue;
                 withinBudget = true;
                 var point = PointAt(p);
                 int rank = field.Contains(point) ? 2 : field.ClearSegment(PointAt(start), point) ? 0 : 1;

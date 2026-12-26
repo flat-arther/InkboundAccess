@@ -92,11 +92,13 @@ namespace InkboundAccess.Exploration
                     _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                     _lastCursorMode = cursorMode;
                     _lastRange = range;
+                    using (var surface = cursorMode ? new TravelNavigation(NavigationCursor.World, NavigationCursor.Player,
+                        WorldModel.Application.GetWorldClientRo().GetNavigationRo()) : null)
                     for (int i = 0; i < Sounds.Length; i++)
                     {
                         var direction = Directions[i];
                         var fixedDirection = new FixVec2(direction.x.ToFix(), direction.y.ToFix());
-                        Distances[i] = cursorMode ? CursorDistance(center, fixedDirection, range)
+                        Distances[i] = cursorMode ? CursorDistance(surface, center, fixedDirection, range)
                             : MovementPrediction.Measure(center, fixedDirection, range);
                     }
                 }
@@ -134,16 +136,17 @@ namespace InkboundAccess.Exploration
             ApplyVolumes();
         }
 
-        internal static float CursorDistance(FixVec2 origin, FixVec2 direction, float range)
+        internal static float CursorDistance(TravelNavigation surface, FixVec2 origin, FixVec2 direction, float range)
         {
-            var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
-            if (!navigation.GetClosestPointOnNavMesh(origin, range.ToFix(), out var nearest)) return range;
-            float offMesh = (nearest - origin).GetMagnitude().ToFloat();
-            if (offMesh > .01f) return offMesh;
-            var hit = new RaycastResult();
-            // Game RaycastResult.Distance is squared; use the actual hit position.
-            return navigation.Raycast(nearest, origin + direction * range.ToFix(), ref hit) && hit.Hit
-                ? (hit.Position - origin).GetMagnitude().ToFloat() : range;
+            if (!surface.CursorFloor(origin))
+            {
+                var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
+                return navigation.GetClosestPointOnNavMesh(origin, range.ToFix(), out var nearest)
+                    ? (nearest - origin).GetMagnitude().ToFloat() : range;
+            }
+            var end = origin + direction * range.ToFix();
+            var clipped = CursorNavigation.Clip(surface, origin, end);
+            return clipped == end ? range : (clipped - origin).GetMagnitude().ToFloat();
         }
 
         private static void ApplyVolumes()

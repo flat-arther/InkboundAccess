@@ -130,10 +130,12 @@ are never used as room names.
 
 An unlocked connecting bridge is a passage zone. Its label reads `To {room name or number}`,
 pointing forward from the source room and back from the destination. On the bridge the label
-switches at its native midpoint. Descriptions retain the two connected room numbers. Only
-connections adjacent to the player's native current navigation room/bridge are included;
-locked, pruned and nonadjacent connections are excluded. Usable pending entrance choices and
-stage exits remain objects scoped to their owning room.
+switches at its native midpoint. Descriptions retain the two connected room numbers.
+The scanner includes connections adjacent to the player's room or passage. When the camera
+follows the cursor, it also includes connections adjacent to the cursor's room or passage.
+Usable entrance choices and stage exits appear when their room contains the player or the
+camera-followed cursor. Changing the distance origin does not change visibility. Locked,
+pruned and expired choices stay hidden. Enter still checks interaction range from the player.
 
 Rooms and passages use nearest navigation-boundary points for scanner distance/direction and
 Home. [Passage audio](sonar.md) uses the centered entrance in a room and loops at both ends
@@ -241,9 +243,10 @@ Environment remains available through category browsing. Camera follow now uses 
 
 Distances are horizontal straight-line distances in meters, measured to the nearest edge of each object or
 zone, not walking route lengths. Units use their native targeting radius, the body size the game's hit and
-range checks use. Other objects use their solid collider outline; objects with no solid collider (for example
-Power Orbs, whose only collider is their pickup trigger) are measured to their position. Nearest-first ordering
-uses the same edge distance. The cursor, Home and walking still target an object's centre or interaction range.
+range checks use. Combat pickups use their individual interaction zones. Home places the cursor on
+the nearest edge, and the scanner says “here” when its origin is inside or on that edge. Backspace
+walks to the cursor, including positions inside the zone. Other objects use their solid collider outline or their position
+when they have no solid collider. Nearest-first ordering uses the same edge distance.
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.

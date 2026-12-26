@@ -7,8 +7,17 @@ namespace InkboundAccess.Exploration
 {
     internal static class RoomPassages
     {
+        internal static EntityHandle FollowedRoom(WorldState.IReadonly world)
+        {
+            if (!NavigationCursor.InitializedForWorld || !NavigationCursor.FollowCursor)
+                return EntityHandle.InvalidEntity;
+            var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
+            return navigation.TryGetNavMeshInstanceWithPointInBounds(NavigationCursor.Position, out var room)
+                && world.GetWorldGenerationDBRo().GetChunkIsUnlocked(room) ? room : EntityHandle.InvalidEntity;
+        }
+
         internal static bool AvailableHere(EntityHandle handle, Data.InteractableData data, WorldState.IReadonly world,
-            AssetLibrary library, EntityHandle player)
+            AssetLibrary library, EntityHandle player, EntityHandle cursorRoom)
         {
             bool choice = !string.IsNullOrEmpty(data.GameplayTagForChunkSelection) || data.VillainData != null;
             if (!choice && !data.IsSegmentPortal && data.StageToTransitionTo == null) return true;
@@ -20,9 +29,8 @@ namespace InkboundAccess.Exploration
             if (WorldGenerationHelper.IsCurrentWorldHub(generation)) return true;
             var current = Containing(player, world, library);
             var source = Owner(handle, world);
-            if (!current.IsValid || !source.IsValid) return false;
-            // Only usable previews/exits in this room; old/rejected choices never become passages.
-            return source == current
+            // Inspection expands visibility only. Eligibility always belongs to the player.
+            return source.IsValid && (source == current || source == cursorRoom)
                 && (!choice || (data.VillainData != null
                     ? generation.TryFindPendingVillain(data.VillainData.Guid, out var villain)
                     : generation.TryGetPendingChunkChoiceForInteractable(handle, out var pending)));

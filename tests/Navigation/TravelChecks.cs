@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using FixedPointy;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.Navigation;
+using ShinyShoe.Ares.Networking;
 using Volatile;
 
 static partial class TravelChecks
@@ -157,22 +158,35 @@ static partial class TravelChecks
         Check(!link(V(-2, 0), V(4, 0)), "A fresh check detects a body entering the remaining leg");
         var safeStep = (Func<FixVec2, FixVec2, Fix, bool>)type.GetMethod("SafeStep", Members)
             .CreateDelegate(typeof(Func<FixVec2, FixVec2, Fix, bool>), scope);
-        var steer = (Func<FixVec2, Fix, bool, FixVec2>)type
-            .GetMethod("Steering", BindingFlags.NonPublic | BindingFlags.Static)
-            .CreateDelegate(typeof(Func<FixVec2, Fix, bool, FixVec2>));
+        var step = (Func<FixVec2, FixVec2, Fix, FixVec2>)type
+            .GetMethod("GoalStep", BindingFlags.NonPublic | BindingFlags.Static)
+            .CreateDelegate(typeof(Func<FixVec2, FixVec2, Fix, FixVec2>));
+        var waypoint = (Func<InputState, FixVec2, InputState>)mod.GetType("InkboundAccess.Exploration.ScannerMovement")
+            .GetMethod("WaypointInput", BindingFlags.NonPublic | BindingFlags.Static)
+            .CreateDelegate(typeof(Func<InputState, FixVec2, InputState>));
+        var original = new InputState(V(1, 0), Fix.One, false, true, false, V(7, 1), true,
+            player, V(9, 1), false, default, false, false, 42);
+        var click = waypoint(original, V(0, 0));
+        Check(click.GetPointerDown() && click.DoesPointerHaveWorldPos() && click.GetPointerPos() == FixVec2.Zero,
+            "World origin is a valid ground waypoint");
+        Check(click.GetMoveDir() == FixVec2.Zero && !click.IsPointerMoveDir() && !click.IsPointerOverUI()
+            && click.GetPointerOverEntity().IsInvalid, "Waypoints use native ground movement without selecting an entity");
+        Check(original.GetMoveDir() == V(1, 0) && click.GetMovementContext() == 42,
+            "Waypoint input preserves movement context without mutating native input");
+        var nextClick = waypoint(click, V(2, 3));
+        Check(nextClick.GetPointerPos() == V(2, 3) && click.GetPointerPos() == FixVec2.Zero,
+            "A new waypoint replaces the previous destination");
         foreach (var speed in new[] { F(4), F(8), F(10) })
         {
             var stride = speed * SimUpdateRate.UpdateRateFixed;
             var approach = new FixVec2(stride + stride * Fix.Half, Fix.Zero);
-            Check(steer(approach, speed, false) == V(1, 0), "No braking two ticks before a corner");
-            Check(steer(approach, speed, true).X < Fix.One, "Final approach still eases in");
+            Check(step(FixVec2.Zero, approach, speed).X == stride, "Native full stride before final step");
+            Check(step(new FixVec2(stride, Fix.Zero), approach, speed) == approach, "Final step reaches exact goal");
             foreach (var delta in new[] { V(.12, 0), V(-.08, .07), V(0, -.04) })
             {
-                var command = steer(delta, speed, false);
-                Check((command * speed * SimUpdateRate.UpdateRateFixed - delta).GetMagnitude() < F(.002),
-                    "A short intermediate leg finishes in one simulation step");
+                Check(step(FixVec2.Zero, delta, speed) == delta, "Short click finishes in one step");
             }
-            Check(!safeStep(V(-1.07, 0), steer(V(.15, 0), speed, false), speed),
+            Check(!safeStep(V(-1.07, 0), V(-.92, 0), speed),
                 "Full corner command cannot cross a dynamic body");
         }
         route.Clear();
@@ -196,7 +210,7 @@ static partial class TravelChecks
         for (int tick = 0; tick < 40; tick++)
         {
             var next = pos + V(.1, 0);
-            if (!safeStep(pos, V(1, 0), F(2))) break;
+            if (!safeStep(pos, next, F(2))) break;
             if (!WorldEngineHelper.TestMoveEntityPosition(player, pos, next, SimUpdateRate.UpdateRateFixed,
                 nav, world.GetWorldBoardDBRo(), out var actual)) throw new Exception("Guarded movement prediction failed");
             pos = actual;

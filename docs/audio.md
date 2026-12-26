@@ -16,6 +16,8 @@ Inkbound uses. Unused imported cues and duplicate wall-tone aliases were removed
 also removes the retired files from old output/install directories. A saved sonar assignment
 to a removed cue falls back to its category's default, as reflected in its dropdown.
 When the cursor announces coordinates or you press K, `cursor/step.wav` plays at the cursor.
+On blight pools, lava lines, toxic ground and creeping blight, `cursor/blight.wav` replaces the step
+at the same step volume, even when the separate danger cue is muted.
 On dangerous ground, `cursor/hazard.wav` starts 90 ms later at the same point, before the next
 125 ms grid repeat. One danger layer plays at the original pitch.
 Each additional layer adds two semitones up to two octaves,
@@ -116,7 +118,7 @@ replacing either DLL. Module-only builds compare both installed hashes.
 
 | Feature | Current owner and remaining checks |
 | --- | --- |
-| All 48 cues and independent voices | Loadstar mixes one buffer per file on a single device. The manager retains scheduling, tags, listener offsets, gain and pitch. A fresh ID per play keeps stale completions from cancelling a replacement loop. |
+| All 49 cues and independent voices | Loadstar mixes one buffer per file on a single device. The manager retains scheduling, tags, listener offsets, gain and pitch. A fresh ID per play keeps stale completions from cancelling a replacement loop. |
 | Speech and braille | Direct Prism remains active. Check real NVDA and JAWS output, OneCore selection, rate and volume, backend changes and key-down interruption before switching. |
 | Scanner | The diagnostic exercises map-free distance ordering and removal. Verify signed IDs, overlapping categories, footprint distance, selection after removal, wrap and review behavior before replacing the live scanner. |
 | Movement | Keep native surface, collision and combat eligibility checks. |

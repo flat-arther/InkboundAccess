@@ -29,7 +29,7 @@ namespace InkboundAccess.Exploration
                 var library = WorldModel.Application.AssetLibrary;
                 var handle = new EntityHandle(item.Id);
                 // A listed room is on the player's side of the hub.
-                return item.IsZone ? Room(handle, NavigationCursor.PlayerPosition, world, library)
+                return item.IsZone && !item.IsPickup ? Room(handle, NavigationCursor.PlayerPosition, world, library)
                     : Object(handle, world, library);
             }
             catch (Exception e)

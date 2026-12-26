@@ -77,6 +77,7 @@ static class HazardNavigationChecks
         bool AfterCommit(double x, double z, double originX, double originZ) =>
             (bool)type.GetMethod("AllowedAfterCommit", Fields).Invoke(scope, new[] { P(x, z), P(originX, originZ) });
         Check(Allowed(3, 0), "Clear destination inside movement and arena is allowed");
+        Check(Allowed(7.99, 0) && !Allowed(8, 0), "Allow travel right up to the native fence");
         Check(!Allowed(9, 0), "Arena fence limits exit destinations");
         Check(Link(3, 0), "Clear corridor is reachable despite native Raycast returning false for no hit");
         navigation.Wall = true; Check(!Link(3, 0), "Native navmesh wall blocks exit corridor"); navigation.Wall = false;
@@ -100,6 +101,7 @@ static class HazardNavigationChecks
         obstacle.collisionUnitsAllowedToCollide.Add(player);
         Check(!Link(4, 0), "Per-player collider inclusion is respected");
         world.GetUnitCombatDB().SetStat(player, "kvrYgaKv", 20); scope = Scope();
+        Check(Allowed(1.99, 0) && !Allowed(2, 0), "Use the full interior of the native movement circle");
         Check(!Allowed(3, 0) && Allowed(1, 0), "Native movement radius filters destinations");
         world.GetWorldBoardDB().SetEntityPosition(player, V(2, 0)); scope = Scope();
         Check(Allowed(2, 0), "Actual player may start at native boundary and move inward");
@@ -111,8 +113,8 @@ static class HazardNavigationChecks
         Check(Allowed(-.6, 0) && !AfterCommit(-.6, 0, 3.5, 0),
             "An exit reachable by backtracking now can exceed movement after commitment");
         Check(AfterCommit(.5, 0, 3.5, 0), "An exit within remaining movement stays available after commitment");
-        Check(AfterCommit(.25, 0, 3.59, 0), "Commitment floors spent movement to native tenths");
-        Check(!AfterCommit(.25, 0, 3.6, 0), "Next native tenth reduces the post-commit radius");
+        Check(AfterCommit(.15, 0, 3.59, 0), "Commitment floors spent movement to native tenths");
+        Check(!AfterCommit(.15, 0, 3.6, 0), "Next native tenth reduces the post-commit radius");
         Check(!AfterCommit(8, 0, 3.5, 0), "Post-commit destinations retain arena restrictions");
 
         var audio = mod.GetType("InkboundAccess.Exploration.HazardAudioSystem", true);

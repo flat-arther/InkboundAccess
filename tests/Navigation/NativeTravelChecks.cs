@@ -123,7 +123,39 @@ static partial class TravelChecks
         second.IsEnabled = true;
         Check(!onMesh(new FixVec2(first.Bounds.max.X + F(100), center.Z)), "Native adapter rejects off-mesh points");
         ((IDisposable)scope).Dispose();
-        meshes.Clear(); first.Dispose(); second.Dispose();
+        meshes.Remove(second.NavMeshHandle);
+        second.Dispose();
+        var spaced = Load(54, new FixVec3(first.Bounds.Size.X, Fix.Zero, Fix.Zero));
+        var generation = world.GetWorldGenerationDB();
+        generation.RegisterEntity(first.NavMeshHandle);
+        generation.RegisterEntity(spaced.NavMeshHandle);
+        generation.SetChunkIsUnlocked(first.NavMeshHandle, true);
+        generation.AddOutgoingBridgeToChunk(first.NavMeshHandle, spaced.NavMeshHandle, StageWalkDirection.East);
+        var seam = new FixVec2(first.Bounds.max.X, center.Z);
+        FixVec2 Step(FixVec2 from, FixVec2 to) => (FixVec2)clip.Invoke(null, new object[] { scope, from, to });
+        scope = Activator.CreateInstance(adapter, Members, null, new object[] { world, player, navigation }, null);
+        Check(Step(a, seam) != seam, "Locked passage leaves the cursor at the room edge");
+        ((IDisposable)scope).Dispose();
+        generation.SetChunkIsUnlocked(spaced.NavMeshHandle, true);
+        scope = Activator.CreateInstance(adapter, Members, null, new object[] { world, player, navigation }, null);
+        Check(!(bool)adapter.GetMethod("OnMesh", Members).Invoke(scope, new object[] { seam }),
+            "Passage fixture has a real gap between exports");
+        foreach (int sign in new[] { 1, -1 })
+        {
+            var at = sign == 1 ? a : b;
+            for (int i = 1; i <= 20; i++)
+            {
+                var next = seam + V(sign * (i - 10) / 10.0, 0);
+                Check(Step(at, next) == next, "Short cursor step crosses an unlocked passage in either direction");
+                at = next;
+            }
+        }
+        var tone = adapter.Assembly.GetType("InkboundAccess.Exploration.WallToneSystem", true)
+            .GetMethod("CursorDistance", statics);
+        Check((float)tone.Invoke(null, new object[] { scope, a, V(1, 0), 2f }) == 2f,
+            "Cursor wall tones trace through the open seam");
+        ((IDisposable)scope).Dispose();
+        meshes.Clear(); first.Dispose(); spaced.Dispose();
 
         var prologue = Load(52, FixVec3.Zero, "jsPUJRAY");
         scope = Activator.CreateInstance(adapter, Members, null, new object[] { world, player, navigation }, null);
@@ -231,15 +263,43 @@ static partial class TravelChecks
         var reset = cursor.GetNestedType("MapResetPatch", BindingFlags.NonPublic).GetMethod("After", BindingFlags.Static | BindingFlags.NonPublic);
         var previous = application.GetValue(null);
         var wasInitialized = initialized.GetValue(null);
+        var follow = cursor.GetField("_cameraFollow", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousFollow = follow.GetValue(null);
+        var path = Path.Combine(AppContext.BaseDirectory, "camera-" + Guid.NewGuid().ToString("N") + ".cfg");
+        bool LoadFollow()
+        {
+            var config = new BepInEx.Configuration.ConfigFile(path, false);
+            cursor.GetMethod("InitializeCameraFollow", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { config });
+            return (bool)config[new BepInEx.Configuration.ConfigDefinition("Navigation", "FollowCursor")].BoxedValue;
+        }
         try
         {
             application.SetValue(null, app);
+            Check(!LoadFollow(), "New settings follow the character");
+            File.WriteAllText(path, "[Navigation]\nCameraFollow = WhileAiming\n");
+            Check(!LoadFollow(), "Aiming-only mode defaults to character follow");
+            File.WriteAllText(path, "[Navigation]\nCameraFollow = Always\n");
+            Check(LoadFollow() && LoadFollow(), "Manual preference migrates and persists");
             initialized.SetValue(null, true);
             reset.Invoke(null, new object[] { null });
             Check((bool)initialized.GetValue(null), "Unrelated navigation teardown preserves the cursor");
             reset.Invoke(null, new object[] { navigation });
             Check(!(bool)initialized.GetValue(null), "Current map teardown forces character-position initialization even for the same stage");
+            application.SetValue(null, null);
+            cursor.GetMethod("Tick").Invoke(null, null);
+            Check((bool)cursor.GetProperty("FollowCursor").GetValue(null), "Loading preserves cursor camera follow");
+            cursor.GetMethod("ToggleCameraFollow", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            Check(!LoadFollow(), "Shift+C saves character follow");
+            cursor.GetMethod("Tick").Invoke(null, null);
+            Check(!(bool)cursor.GetProperty("FollowCursor").GetValue(null), "Loading preserves character camera follow");
         }
-        finally { application.SetValue(null, previous); initialized.SetValue(null, wasInitialized); }
+        finally
+        {
+            application.SetValue(null, previous);
+            initialized.SetValue(null, wasInitialized);
+            follow.SetValue(null, previousFollow);
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 }

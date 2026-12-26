@@ -89,13 +89,12 @@ the UI > Tooltips preference.
 - Navigation includes independent switches for primary and secondary cursor movement.
   Primary glide speeds default to 6 m/s outside combat and 4 m/s in combat. Both secondary speeds default to 1 m/s.
   P and Shift+P toggle them respectively. Each shows either exploration and combat speeds or step size
-  and repeat rate. See [movement](movement.md) for defaults. Follow cursor while aiming defaults to off.
+  and repeat rate. See [movement](movement.md) for defaults. Camera follows cursor is off by default.
+  Check it to move the camera and positional audio with the navigation cursor. Shift+C toggles the
+  same setting. The choice persists across maps and restarts.
   Binding range lock is off by default. Enabling it keeps manual cursor adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.
-  When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
-  Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
-  by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts
   measure from the current casting point (including the Shardglobe) while aiming; disabling it
   measures from the character. Use cursor for scanner distance is on by default. Scanner distances,

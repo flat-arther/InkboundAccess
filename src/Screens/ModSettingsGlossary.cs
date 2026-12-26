@@ -42,6 +42,7 @@ namespace InkboundAccess.Screens
             var walls = Group(navigation, "walls", "walls");
             foreach (string id in AudioSounds.WallTones) Add(walls, id);
             Add(navigation, "CursorStep");
+            Add(navigation, "CursorBlight");
             Add(navigation, "CursorHazard");
             Add(navigation, "ObjectEnter");
             Add(navigation, "ObjectExit");

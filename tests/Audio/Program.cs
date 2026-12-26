@@ -270,7 +270,7 @@ static class Program
         {
             manager.MasterVolume = 0;
             Check(manager.Load(AudioSounds.All, directory, out var error), error);
-            Check(manager.LoadstarCueCount == 48, "Loadstar owns the whole catalog");
+            Check(manager.LoadstarCueCount == AudioSounds.All.Length, "Loadstar owns the whole catalog");
             Check(manager.Definitions.Count == AudioSounds.All.Length, "All definitions loaded");
             if (Array.IndexOf(args, "--audible") >= 0)
             {
@@ -339,6 +339,8 @@ static class Program
             var cursor = new Vector3(-6, 0, 3);
             var cursorMix = new PlaybackOptions { Loop = true, Sonar = SonarMix.FocusOrTracking, Combat = true };
             Check(manager.PlayAt("CursorStep", cursor, cursorMix), "Cursor step plays at position");
+            Check(manager.PlayAt("CursorBlight", cursor, cursorMix), "Blight step plays at position");
+            var blight = ManagedSound(manager, "CursorBlight");
             float stackPitch = MathF.Pow(2, 2f / 6);
             cursorMix.Pitch = stackPitch;
             manager.QueueAt("CursorHazard", cursor, 0, cursorMix);
@@ -349,6 +351,7 @@ static class Program
                 listener = new Vector3(0, 0, z);
                 manager.Tick();
                 Near(step.Pan, -6 / MathF.Sqrt(36 + (3 - z) * (3 - z)));
+                Near(blight.Pan, step.Pan);
                 Near(hazard.Pan, step.Pan);
                 Near(step.Pitch, 1);
                 Near(hazard.Pitch, stackPitch);

@@ -142,7 +142,9 @@ Services combines the former Services and Mechanisms controls. Existing Services
 saved Mechanisms values are adopted only where no Services preference exists. The glossary calls the shared cue Services and other objects (`object.wav`).
 Room zones remain silent. In a room, each adjacent open bridge sounds only from the
 center of its entrance on that side. On the bridge, both ends loop independently within
-Travel range. The player's navigation zone chooses the ends even with cursor follow on.
+Travel range. The player's navigation zone chooses the ends for adjacent passages.
+When the camera follows the cursor, additional passages visible only from the cursor's
+room use the cursor's side. Travel sonar also includes usable exits in either room.
 Each end keeps its own timer across the crossing. The scanner still lists one passage.
 Its single beacon uses the room-side entrance or, while crossing, the end leading to the
 room named by the scanner.

@@ -265,7 +265,7 @@ namespace InkboundAccess.Screens
             {
                 case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
-                case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
+                case "FollowCursor": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
                 case "FollowScanner": case "ShortenDirections": case "BindingRangeLock":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":

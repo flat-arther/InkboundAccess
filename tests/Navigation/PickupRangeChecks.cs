@@ -39,34 +39,24 @@ static partial class TravelChecks
             physics.CreateCircleWorldSpace(V(0, 0), F(.45), Fix.One, Fix.Zero, Fix.Zero));
         body.collisionType = CollisionType.Trigger;
         var data = new PickupData();
-        var comps = new RunSimSystem.Components {
-            worldStateRo = world, entityDbRo = world.GetEntityDBRo(), worldStatePhysicsRo = world.GetPhysicsRo(),
-            assetLibrary = new PickupLibrary(data),
-        };
-        var method = mod.GetType("InkboundAccess.Exploration.ScannerMovement", true)
-            .GetMethod("ObjectRange", BindingFlags.Static | BindingFlags.NonPublic);
-        bool Range(double x) => (bool)method.Invoke(null, new object[] { comps, target, V(x, 0) });
-        Check(Range(1.5), "Default pickup approach is within native pickup activation distance");
-        Check(!Range(2.5), "Generic proximity range cannot admit a pickup beyond its own activation distance");
-        typeof(PickupData).GetField("hasInteractionDistanceOverride", Members).SetValue(data, true);
-        typeof(PickupData).GetField("interactionDistanceOverride", Members).SetValue(data, new FixWrapper(.5f));
-        Check(Range(.3) && !Range(1), "Pickup approach honors a stricter per-object range override");
-        Check(Range(0), "Orb and cultivated-plant center destinations remain in range");
-
-        var movement = method.DeclaringType;
-        var selection = movement.GetField("_target", BindingFlags.Static | BindingFlags.NonPublic);
-        var previous = selection.GetValue(null);
+        var library = new PickupLibrary(data);
         var itemType = mod.GetType("InkboundAccess.Exploration.ScanItem", true);
         var item = Activator.CreateInstance(itemType, true);
-        itemType.GetField("Id").SetValue(item, target.Handle);
-        try
+        var travel = itemType.GetProperty("TravelTarget", Members);
+        Check(ReferenceEquals(travel.GetValue(item), item), "Ordinary objects retain approach routing");
+        void SetRadius()
         {
-            selection.SetValue(null, item);
-            var reached = movement.GetMethod("ReachedTarget", BindingFlags.Static | BindingFlags.NonPublic);
-            bool Reached(double x) => (bool)reached.Invoke(null, new object[] { comps, null, V(x, 0) });
-            Check(!Reached(.52), "Arrival tolerance cannot finish 2cm outside pickup activation range");
-            Check(Reached(.49), "Finishing the last 3cm enters pickup activation range");
+            var radius = InteractableHelper.GetInteractionDistance(target, EntityType.Pickup, true, world, library);
+            itemType.GetField("PickupRadius", Members).SetValue(item, radius);
         }
-        finally { selection.SetValue(null, previous); }
+        SetRadius();
+        Check(travel.GetValue(item) == null, "Hovering a pickup uses the cursor ground destination");
+        typeof(PickupData).GetField("hasInteractionDistanceOverride", Members).SetValue(data, true);
+        typeof(PickupData).GetField("interactionDistanceOverride", Members).SetValue(data, new FixWrapper(.5f));
+        SetRadius();
+        Check((Fix)itemType.GetField("PickupRadius", Members).GetValue(item) == F(.5), "Native pickup radius override");
+        Check(travel.GetValue(item) == null, "A custom radius cannot redirect travel to the edge");
+        itemType.GetField("IsZone").SetValue(item, true);
+        Check(travel.GetValue(item) == null, "A scanner pickup is a ground destination even when marked as a zone");
     }
 }

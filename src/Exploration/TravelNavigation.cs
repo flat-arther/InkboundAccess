@@ -85,20 +85,18 @@ namespace InkboundAccess.Exploration
                 && NavigationCollision.Clear(_physics, _body, _radius, a, b);
         }
 
-        // Only ease into the destination. A tight corner needs at most one
-        // shortened command to land on it before the next leg takes over.
-        internal static FixVec2 Steering(FixVec2 delta, Fix speed, bool final)
+        // Mirror EvalMovement's goal branch for the safety sweep only. Native movement
+        // snaps to the destination when the remaining distance fits in one step.
+        internal static FixVec2 GoalStep(FixVec2 current, FixVec2 goal, Fix speed)
         {
-            var stride = speed * SimUpdateRate.UpdateRateFixed;
-            if (stride <= Fix.Zero) return FixVec2.Zero;
-            var limit = final ? stride + stride : stride;
-            return delta.GetMagnitude() < limit ? delta / limit : delta.Normalize();
+            var delta = goal - current;
+            return delta.GetMagnitude() <= speed * SimUpdateRate.UpdateRateFixed
+                ? goal : current + delta.Normalize() * speed * SimUpdateRate.UpdateRateFixed;
         }
 
-        // Match WorldEngineHelper.EvalMovement's fixed-point multiplication order.
-        internal bool SafeStep(FixVec2 current, FixVec2 direction, Fix speed)
+        internal bool SafeStep(FixVec2 current, FixVec2 goal, Fix speed)
         {
-            var end = current + direction * speed * SimUpdateRate.UpdateRateFixed;
+            var end = GoalStep(current, goal, speed);
             if (Link(current, end)) return true;
             // Native movement projects the command onto the destination chunk before
             // committing it. At a bridge lip the raw command can land in the seam.
@@ -106,7 +104,7 @@ namespace InkboundAccess.Exploration
                 && _navigation.TryGetNavMeshInstanceWithPointInBounds(current, out var owner)
                 && _navigation.GetClosestPointOnNavMesh(owner, end, Fix.Half, out var projected)
                 && (projected - end).GetMagnitude() <= Fix.Half
-                && (projected - current).Dot(direction) >= Fix.Zero
+                && (projected - current).Dot(goal - current) >= Fix.Zero
                 && NavigationCollision.Clear(_physics, _body, _radius, current, end)
                 && Link(current, projected);
         }
@@ -220,7 +218,82 @@ namespace InkboundAccess.Exploration
             return true;
         }
 
-        // Cursor inspection follows map geometry without colliding with units or pickups.
+        // A cursor step can end between two floor exports. Only fill the strip directly
+        // between facing edges of a connected, unlocked room and bridge.
+        private bool PassageFloor(WorldStateNavigation native, FixVec2 point)
+        {
+            var generation = _world.GetWorldGenerationDBRo();
+            bool Floor(EntityHandle id, out FixVec2 floor)
+            {
+                floor = default;
+                if (!native.RegisteredNavMeshInstances.TryGetValue(id, out var mesh) || !mesh.IsEnabled
+                    || !generation.GetChunkIsUnlocked(id)
+                    || !Query(native, mesh).GetLocation(point.ToFixVec3(), Fix.One, out var nearest)) return false;
+                floor = nearest.ToFixVec2();
+                return (floor - point).GetMagnitude() <= Fix.One;
+            }
+
+            foreach (var source in generation.GetActiveStageChunks())
+            foreach (var bridge in generation.GetOutgoingBridgesForChunk(source))
+            {
+                if (!Floor(bridge.GetChunkHandle(), out var edge)) continue;
+                var direction = bridge.GetDirection();
+                bool horizontal = direction == StageWalkDirection.East || direction == StageWalkDirection.West;
+                bool Between(EntityHandle room)
+                {
+                    if (!Floor(room, out var other) || (edge - other).GetMagnitude() > Fix.One) return false;
+                    var a = edge - point;
+                    var b = other - point;
+                    var tolerance = .002f.ToFix();
+                    return horizontal
+                        ? FixMath.Abs(a.Y) <= tolerance && FixMath.Abs(b.Y) <= tolerance && a.X * b.X <= Fix.Zero
+                        : FixMath.Abs(a.X) <= tolerance && FixMath.Abs(b.X) <= tolerance && a.Y * b.Y <= Fix.Zero;
+                }
+                if (Between(source)) return true;
+                foreach (var target in generation.GetOutgoingChunksForChunk(source))
+                    if (target.GetDirection() == direction && Between(target.GetChunkHandle())) return true;
+            }
+            return false;
+        }
+
+        internal bool CursorFloor(FixVec2 p) => OnMesh(p)
+            || (_navigation is WorldStateNavigation native && PassageFloor(native, p));
+
+        // Return the last verified sample so clipping a long wall-tone ray only needs
+        // to refine its final interval. Walking still requires real floor at both ends.
+        internal bool CursorLink(FixVec2 a, FixVec2 b, out FixVec2 last)
+        {
+            last = a;
+            if (!(_navigation is WorldStateNavigation native)) return SurfaceLink(a, b);
+            var tolerance = .001f.ToFix();
+            bool onFloor = LocateFloor(a, out var previous, out var from, tolerance);
+            if (!onFloor && !PassageFloor(native, a)) return false;
+            if (onFloor && LocateFloor(b, out var end, out var to, tolerance) && previous.NavMeshId == end.NavMeshId)
+            {
+                var direct = new DtRaycastResult();
+                previous.Raycast(NavQuerySettings.Default, from.ToFixVec3(), b.ToFixVec3(), ref direct);
+                if (!direct.Hit) return true;
+            }
+            int steps = Math.Max(1, (int)Math.Ceiling((b - a).GetMagnitude().ToFloat() / .05f));
+            for (int i = 1; i <= steps; i++)
+            {
+                var p = a + (b - a) * Fix.Ratio(i, steps);
+                bool found = LocateFloor(p, out var query, out var floor, tolerance);
+                if (!found && !PassageFloor(native, p)) return false;
+                if (found && onFloor && previous.NavMeshId == query.NavMeshId)
+                {
+                    var hit = new DtRaycastResult();
+                    query.Raycast(NavQuerySettings.Default, from.ToFixVec3(), p.ToFixVec3(), ref hit);
+                    if (hit.Hit && !PassageFloor(native, p)) return false;
+                }
+                last = p;
+                onFloor = found;
+                previous = query;
+                from = floor;
+            }
+            return true;
+        }
+
         internal bool SurfaceLink(FixVec2 a, FixVec2 b)
         {
             if (!OnMesh(a) || !OnMesh(b)) return false;

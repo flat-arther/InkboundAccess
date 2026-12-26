@@ -103,15 +103,6 @@ namespace InkboundAccess.Combat
             return band == 0 ? source : source + ":band:" + band.ToString(CultureInfo.InvariantCulture);
         }
 
-        internal static bool DangerAt(WorldState.IReadonly world, EntityHandle local, FixVec2 position)
-        {
-            foreach (var zone in Collect(world, local))
-                if (Covers(zone, world, local, position)) return true;
-            foreach (var aura in AuraZones.Collect(world, local))
-                if (aura.Hostile && AuraZones.Covers(aura, local, world, position)) return true;
-            return false;
-        }
-
         internal static IEnumerable<Zone> Collect(WorldState.IReadonly world, EntityHandle local)
         {
             var app = WorldModel.Application;

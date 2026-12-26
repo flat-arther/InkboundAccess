@@ -53,7 +53,13 @@ Stepped movement has a step size and repeat rate for each set. Primary steps def
 Held steps repeat after half a second, at 8 steps per second by default. Continuous movement
 starts immediately and diagonals travel at the same speed as straight movement.
 Cursor movement stops at walls and floor edges, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
-Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
+Short steps can land between the floor meshes of an unlocked room and its open passage.
+The cursor checks both facing edges along the passage axis and spans gaps up to one meter.
+The same check applies in both directions. Locked passages and unrelated gaps remain blocked.
+Units and pickups do not block inspection. Cursor hover and the sounds for entering and leaving use
+each combat pickup's full interaction radius. When objects overlap, the nearest center wins
+unless you jumped to a pickup with the scanner. That pickup takes priority until you move the cursor.
+Home and `/` place the cursor directly on the scanner
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
@@ -188,22 +194,20 @@ entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor ou
 active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
 world client and does not edit position or refund committed movement itself.
 
-The camera starts by following the character. Ctrl+M > Settings > Navigation > Follow cursor while aiming is off
-by default (`Navigation.FollowCursorWhileAiming`). When enabled and aiming, the camera automatically follows
-the cursor; completing or canceling the aim restores the previous follow choice. Shift+C overrides
-follow for the current aim without changing that previous choice. Turning the setting off leaves
-camera follow entirely under manual control. Mod positional audio follows the same effective mode.
-Shift+C switches its normal gameplay follow target to the cursor
-or back to the character, preserving the game's camera height, offset, and smoothing. The game's listener
+Ctrl+M > Settings > Navigation > Camera follows cursor (`Navigation.FollowCursor`) is off by default.
+When checked, the camera and positional audio follow the cursor. Otherwise they follow the character.
+Shift+C toggles the same checkbox. Aiming never changes the follow target.
+The camera switches targets while preserving the game's camera height, offset, and smoothing. The game's listener
 remains attached to its camera. Mod positional audio instead uses the selected character or cursor world
 coordinates, without the camera's offset or damping. Dialogue and cinematic cameras retain the game's normal transitions.
-Returning the cursor with C does not change the selected follow mode. Cursor-follow applies during
-exploration as well as combat. The cursor and camera follow mode reset on area/player changes.
+Returning the cursor with C does not change the selected follow mode. The setting persists across maps,
+mod reloads and game restarts. The cursor starts at the character on each new map.
 The `ListenerToggle` action ID is retained for existing key overrides. These controls are remappable in the same InputBindings.json file as
 the scanner and only apply through Game View; accessible menus take precedence.
 
 Automatic travel tries a clear straight line, then a route across the floor mesh. It checks
-each step and looks ahead for obstructions. Travel uses ordinary movement input. It respects
+each step and looks ahead for obstructions. Travel sends ground destinations to the game's
+point-and-click movement system. WASD still uses directional input. Travel respects
 collisions and movement locks. In combat, the entire route must fit within the current movement radius and
 arena boundary; a destination inside the radius can still be rejected if its route detours outside it. Travel
 stops if the movement context or combat anchor changes, the turn ends, the target moves away/disappears, or
@@ -219,12 +223,8 @@ travels inside that zone. Adjusting the cursor with arrows returns Backspace to 
 Unreachable destinations report failure instead of Arrived. Ground destinations allow only a small
 navmesh adjustment. See the implementation notes below for tolerances and search limits.
 
-When a requested cursor destination is outside marked danger, automatic travel checks the
-character's full targeting footprint before reporting Arrived. It does not accept a navmesh snap
-back into danger or stop just short while still overlapping a zone. It finishes the last centimeters
-when possible, or reports that it cannot finish outside marked danger and asks for a point farther
-from the boundary. A destination that becomes dangerous cancels this clear-destination travel.
-The route can still cross hazards; these checks concern arrival, not safe-route planning.
+Hazard speech and audio are advisory. Automatic travel can cross or end in an enemy attack
+or hostile aura, even when the cursor was on clear ground or the danger changes during travel.
 
 Enter is the only mod interaction key; F and the former `InteractHere` action are unbound. Enter never
 moves the character to reach an object. Target preference is:
@@ -335,24 +335,28 @@ validated legs. This check planned the trip without moving the player.
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
-approaches must fit native proximity range; pickups use their own native activation distance,
-including per-pickup overrides. Will orbs and cultivated plants are nonblocking triggers, so
-travel reaches their actual positions; Enter activates them under the normal native rules.
-Travel requires reaching the approach, rather than merely entering interaction range. Home or /
+approaches must fit native proximity range. The scanner treats all combat pickups as circular
+zones using each pickup's native interaction distance, including overrides. It reports the
+nearest edge or “here” inside. Home or / places the cursor at the nearest edge. Backspace
+walks to the cursor position. Entering pickup range does not end the route, and moving
+within a zone works even when Enter can already activate the pickup. Enter uses native eligibility. Home or /
 on a room or passage also retains its zone identity: Backspace chooses an interior point in that
 native zone instead of stopping at the scanner's bounding-rectangle boundary. Arrows, C, native
 teleports and area/player resets discard this zone intent. No controls were added or rebound.
 
-Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. Clear-destination danger
-checks remain in force. The follower validates the next fixed simulation step before issuing
+Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. The follower validates the next fixed simulation step before issuing
 each command. It looks up to 2m along the path and replans on obstruction or after 0.4s
 without 0.005m of progress. Replans run synchronously at least 0.15s apart. A failed
 replacement leaves the current path intact while its next step is safe. An unsafe step
 withholds movement immediately. Persistent blockage or stalled progress ends travel after
 a further 0.75s. Within one simulation step of a corner, the follower turns toward
 the next waypoint if the whole outgoing leg is clear. Otherwise it aims to reach the
-corner in one command. Only the final approach uses two-step easing. Every command
-still passes the same floor and collision checks.
+corner in one command. The mod supplies the waypoint as a world pointer position with
+no directional input or entity selection. Native EvalMovement advances toward the goal
+and takes the exact remaining step when it fits within one stride. The safety sweep
+predicts that same step. Releasing the pointer leaves a native goal active, so cancellation
+retargets an outstanding mod waypoint to the player's current position. A new player
+click takes precedence. Backspace never issues a pickup activation.
 Final object/zone approaches only finish
 within the ordinary arrival tolerance when the current position also meets native interaction
 range or zone ownership. Otherwise travel continues through the last centimeters rather than

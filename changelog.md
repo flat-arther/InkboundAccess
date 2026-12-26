@@ -8,24 +8,27 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Camera follows cursor under Settings > Navigation. Shift+C toggles the same checkbox, and your choice persists across maps and restarts.
 - Added assisted positioning for bindings. Beyond reach, Enter announces a proposed move and warns about damage on cast or a lack of escape routes. Press Enter again to move while keeping your aim, then Enter to cast. Shift+Enter attempts the cast from where you stand.
 
 - Added Targets to the combat scanner. N reviews single targets. While aiming a binding, V cycles through groups it can hit together, including isolated targets. Shift reverses either shortcut. Home or Slash aims at the selected unit or group.
 - Added continuous cursor movement. P switches primary movement between gliding and stepping. Shift+P does the same for secondary movement. Settings > Navigation lets you adjust exploration speed, combat speed, step size and repeat rate for each.
 - Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.
-- Added a positional step sound when the cursor announces coordinates or you press K. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
+- Added a positional step sound when the cursor announces coordinates or you press K. Blight pools, lava lines, toxic ground and creeping blight have a distinct step sound. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
 
 ### Changed
 
 - Changed Tracking quests to open when you first focus Quests and Milestones, and Vestiges to open when you first enter a Vestige Draft.
 - Updated the Victory Board tutorial to explain the Rewards list followed by the Objectives tree.
-- Changed Backspace so you can walk toward the cursor while keeping a binding aimed.
+- Changed Backspace to use the game's point-and-click movement along the route, including while aiming. You can finish a move in marked danger. Destinations beyond your movement range now say “Cannot reach.”
+- Changed the scanner and cursor to recognize the full interaction area of combat pickups. Scanner jumps land at the nearest edge. Backspace takes you to the cursor even inside that area.
 - Changed automatic travel to take corners more smoothly and look ahead for obstacles so it can reroute while you walk.
 - Replaced polar aiming with direct rotation. Ctrl+Left/Right turns the cursor 30 degrees around you or the casting point. Hold Shift as well for 5 degrees. Arrows and WASD keep their compass directions while aiming.
 - Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. When you release the last key, wall tones stop immediately and active sonar pulses finish. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
 
 ### Fixed
 
+- Fixed open passages blocking the cursor and sounding like walls. When the camera follows the cursor, you can also find exits and other objects in the cursor’s room.
 - Fixed exits appearing in the scanner and playing tracking sounds during combat.
 - Fixed automatic travel sometimes stopping at bridge entrances and floor edges or reporting no route when a path around an obstacle is available, including on the way to the Ranked run entrance.
 - Fixed a missing audio dependency that could prevent the mod from starting on a clean install.

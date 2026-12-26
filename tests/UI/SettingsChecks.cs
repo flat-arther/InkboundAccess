@@ -234,7 +234,7 @@ public static class SettingsChecks
             Check((string)Call(sonar, "CategoryOf", Zone("combat.areas")) == null, "Combat zones remain outside object sonar");
             CheckPositionSettings(config, root);
             CheckSonar(config, manager, root, prefix);
-            CheckSonarPlayback(repository);
+            CheckSonarPlayback(repository, config);
             CheckEventSettings(config, prefix, root, manager);
             CheckHazardSettings(config, root, manager);
             CheckCategoryResets(config, settings);
@@ -506,7 +506,7 @@ public static class SettingsChecks
         tree.Destroy();
     }
 
-    static void CheckSonarPlayback(string repository)
+    static void CheckSonarPlayback(string repository, ConfigFile config)
     {
         var sonar = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSystem");
         var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.SonarSettings");
@@ -516,7 +516,7 @@ public static class SettingsChecks
         var previous = audioField.GetValue(null);
         // Playback needs a listener but this offline fixture has no native world/player.
         var cursor = typeof(Plugin).Assembly.GetType("InkboundAccess.Exploration.NavigationCursor");
-        var followsCursor = cursor.GetField("_followCursor", Static);
+        var followsCursor = cursor.GetField("_cameraFollow", Static);
         var previousFollow = followsCursor.GetValue(null);
         var arrows = (bool[])cursor.GetField("CursorHeld", Static).GetValue(null);
         var walking = (bool[])cursor.GetField("Walking", Static).GetValue(null);
@@ -524,11 +524,19 @@ public static class SettingsChecks
         var held = (IDictionary)typeof(InkboundAccess.Input.ModInput).GetField("_held", Static).GetValue(null);
         var modeType = cursor.Assembly.GetType("InkboundAccess.Exploration.AudioLoopMode");
         bool Allows(string mode) => (bool)Call(cursor, "AllowsLoop", Enum.Parse(modeType, mode));
-        followsCursor.SetValue(null, false);
+        Call(cursor, "InitializeCameraFollow", config);
+        var cameraFollow = config[new ConfigDefinition("Navigation", "FollowCursor")];
+        var cameraTree = new Tree("camera-settings-checks");
+        Call(typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen"), "AddEntry", cameraTree, cameraFollow);
+        var camera = (Checkbox)cameraTree.Children[0];
+        Check(camera.GetLabel() == "Camera follows cursor" && !camera.IsChecked, "Camera checkbox defaults to character follow");
+        Check(camera.Toggle() && (bool)cameraFollow.BoxedValue && camera.Toggle() && !camera.IsChecked,
+            "Camera checkbox updates the saved setting");
         Check(!Allows("WhileMoving") && Allows("Always"), "Idle movement mode is quiet");
         arrows[0] = true;
         Check(!Allows("WhileMoving"), "Arrows alone do not count at the character");
-        followsCursor.SetValue(null, true);
+        Call(cursor, "ToggleCameraFollow");
+        Check(camera.IsChecked, "Shift+C updates the camera checkbox");
         Check(Allows("WhileMoving") && !Allows("Off"), "Cursor follow counts held arrows");
         arrows[0] = false;
         walking[0] = true;

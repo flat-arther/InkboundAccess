@@ -15,7 +15,10 @@ progress, or drifts outside that corridor. Distance measures forward progress, n
 Lookahead uses the current collision scene without committing movement or spending resources. It does not
 predict future motion of other characters or report turn locks, hazards, or the combat movement allowance.
 When the camera follows the navigation cursor, tones instead trace geometric navmesh boundaries
-around that cursor. This lets the cursor inspect edges independently of the character's movement.
+around that cursor. All four directions use the cursor's floor checks, including the connection
+between an unlocked room and its passage. The tone follows the walls beside the opening and
+continues through the opening to the next obstruction. This lets the cursor inspect edges
+independently of the character's movement.
 Regular cursor arrow movement stops at navigation walls and floor edges, including when wall tones
 are disabled. Scanner placement and unit tracking still reach their targets directly.
 North and south are centered; east is heard on the right and west on the left. Tones become louder as a
