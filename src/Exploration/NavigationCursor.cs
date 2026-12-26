@@ -435,8 +435,7 @@ namespace InkboundAccess.Exploration
                         if (direction < 4 && PendingGlide[direction] && Active)
                         {
                             var tap = Fine[direction] ? _secondary : _primary;
-                            CursorMotion.GridOffset(direction, tap.Speed / 60, out float x, out float z);
-                            MoveCursor(Position + new FixVec2(x.ToFix(), z.ToFix()));
+                            MoveCompass(direction, tap.Speed / 60);
                         }
                         return;
                     }
@@ -486,12 +485,17 @@ namespace InkboundAccess.Exploration
             MoveCursor(Position + new FixVec2(dx.ToFix(), dz.ToFix()));
         }
 
+        private static void MoveCompass(int direction, float distance)
+        {
+            CursorMotion.GridOffset(direction, distance, out float x, out float z);
+            MoveCursor(Position + new FixVec2(x.ToFix(), z.ToFix()));
+        }
+
         private static void StepCursor(int direction, MovementSettings settings)
         {
             if (direction < 4)
             {
-                CursorMotion.GridOffset(direction, settings.Step.Value, out float x, out float z);
-                MoveCursor(Position + new FixVec2(x.ToFix(), z.ToFix()));
+                MoveCompass(direction, settings.Step.Value);
                 return;
             }
 

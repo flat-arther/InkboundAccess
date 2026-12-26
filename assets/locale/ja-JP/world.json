@@ -74,7 +74,6 @@
   "nav.action.CursorSouthFine": "カーソル移動（副） — 南",
   "nav.action.CursorWestFine": "カーソル移動（副） — 西",
   "nav.action.CursorEastFine": "カーソル移動（副） — 東",
-  "nav.cursor_combat_only": "カーソル移動は戦闘中のみ使用できます。",
   "nav.interaction_target": "{name}",
   "nav.error": "ナビゲーションに失敗しました。",
   "nav.object": "{name}",

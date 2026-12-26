@@ -74,7 +74,6 @@
   "nav.action.CursorSouthFine": "Déplacement secondaire du curseur — Sud",
   "nav.action.CursorWestFine": "Déplacement secondaire du curseur — Ouest",
   "nav.action.CursorEastFine": "Déplacement secondaire du curseur — Est",
-  "nav.cursor_combat_only": "Le déplacement du curseur n'est disponible qu'en combat.",
   "nav.interaction_target": "{name}",
   "nav.error": "Échec de la navigation.",
   "nav.object": "{name}",

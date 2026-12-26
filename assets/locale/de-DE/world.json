@@ -74,7 +74,6 @@
   "nav.action.CursorSouthFine": "Sekundäre Cursorbewegung — Süden",
   "nav.action.CursorWestFine": "Sekundäre Cursorbewegung — Westen",
   "nav.action.CursorEastFine": "Sekundäre Cursorbewegung — Osten",
-  "nav.cursor_combat_only": "Cursorbewegung ist nur im Kampf verfügbar.",
   "nav.interaction_target": "{name}",
   "nav.error": "Navigation fehlgeschlagen.",
   "nav.object": "{name}",

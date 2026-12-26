@@ -74,7 +74,6 @@
   "nav.action.CursorSouthFine": "辅助光标移动 — 南",
   "nav.action.CursorWestFine": "辅助光标移动 — 西",
   "nav.action.CursorEastFine": "辅助光标移动 — 东",
-  "nav.cursor_combat_only": "光标移动仅在战斗中可用。",
   "nav.interaction_target": "{name}",
   "nav.error": "导航失败。",
   "nav.object": "{name}",
