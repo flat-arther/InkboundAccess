@@ -52,9 +52,9 @@ For example, to talk to someone, press N until you hear their name. You can walk
 | Ctrl+Page Up / Ctrl+Page Down | Change scanner category |
 | Shift+Page Up / Shift+Page Down | Change scanner subcategory |
 | Page Up / Page Down | Browse the current category |
-| N / Shift+N | Find the next or previous character |
+| N / Shift+N | Review single targets in combat or characters outside combat |
 | M / Shift+M | Find the next or previous item or service |
-| V / Shift+V | Find the next or previous portal or route |
+| V / Shift+V | Review target groups in combat or travel destinations outside combat. Groups are empty until you aim a binding. |
 | Home or Slash | Put the cursor on the scanner selection |
 | End or Apostrophe | Hear the direction and distance to the selection |
 | Backspace | Walk towards the cursor |

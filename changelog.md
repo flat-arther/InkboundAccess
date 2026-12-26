@@ -8,6 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added Targets to the combat scanner. N reviews single targets. While aiming a binding, V cycles through groups it can hit together, including isolated targets. Shift reverses either shortcut. Home or Slash aims at the selected unit or group.
 - Added continuous cursor movement. P switches primary movement between gliding and stepping. Shift+P does the same for secondary movement. Settings > Navigation lets you adjust exploration speed, combat speed, step size and repeat rate for each.
 - Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.
 - Added a positional step sound when the cursor announces coordinates or you press K. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
@@ -20,6 +21,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed exits appearing in the scanner and playing tracking sounds during combat.
 - Fixed automatic travel sometimes stopping at bridge entrances and floor edges or reporting no route when a path around an obstacle is available, including on the way to the Ranked run entrance.
 - Fixed a missing audio dependency that could prevent the mod from starting on a clean install.
 

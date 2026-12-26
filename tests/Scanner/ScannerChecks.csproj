@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../../src/Combat/GroupAim.cs" Link="GroupAim.cs" />
     <Compile Include="../../src/Exploration/InteractableLifecycle.cs" Link="InteractableLifecycle.cs" />
     <Compile Include="../../src/Exploration/PassageDestination.cs" Link="PassageDestination.cs" />
     <Compile Include="../../src/Exploration/Spatial.cs" Link="Spatial.cs" />

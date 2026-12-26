@@ -109,7 +109,20 @@ namespace ShinyShoe
 }
 namespace InkboundAccess
 {
-    public static class Plugin { public static class Log { public static void LogError(string text) => throw new Exception(text); } }
+    public static class ModLog
+    {
+        public static bool Debugging => false;
+        public static bool Tracing => false;
+        public static void Trace(string text) { }
+    }
+    public static class Plugin
+    {
+        public static class Log
+        {
+            public static void LogDebug(string text) { }
+            public static void LogError(string text) => throw new Exception(text);
+        }
+    }
 }
 namespace InkboundAccess.Localization
 {

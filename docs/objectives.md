@@ -72,7 +72,7 @@ destinations, with interaction still owned by the native nearby-interaction syst
 turn-in, objective and dialogue destinations. Generic interaction prompts are announced with their
 objects but do not enter this quest filter. The same entity may remain in its ordinary category;
 it is not duplicated within Everything. Empty quest filters are skipped like other ordinary
-categories. Aiming's Valid targets category follows Quest interactions.
+categories. In combat, Targets follows Quest interactions.
 
 | Control | Action |
 | --- | --- |

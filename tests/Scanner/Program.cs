@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using InkboundAccess.Exploration;
+using InkboundAccess.Combat;
 
 // Exercise production spatial/selection code without loading Unity or the game process.
 namespace InkboundAccess.Localization
@@ -34,8 +35,31 @@ internal static class Program
             throw new Exception(scenario + ": expected " + expected + ", got " + actual);
         _checks++;
     }
+    private static void CheckGroupAim()
+    {
+        var lone = new List<GroupAim.Disc> { new(5, 0, .2) };
+        bool reachable = false;
+        GroupAim.Circles(lone, 0, 4, 1, (x, y) =>
+            reachable |= x * x + y * y <= 16 && (x - 5) * (x - 5) + y * y <= 1.44);
+        Equal(true, reachable, "A lone target beyond cast range can be reached by the circle edge");
+
+        var pair = new List<GroupAim.Disc> { new(-5, -.6, .2), new(-5, .6, .2) };
+        bool line = false, cone = false, circle = false;
+        GroupAim.Directions(pair, 0, 6, 1, false, (x, y) =>
+            line |= x < 0 && pair.All(u => Math.Abs(x * u.Y - y * u.X) / 6 <= .5 + u.Radius));
+        Equal(true, line, "Line between two units across the angle wrap");
+        GroupAim.Directions(pair, 0, 6, 16, true, (x, y) =>
+            cone |= pair.All(u => (x * u.X + y * u.Y) / (6 * Math.Sqrt(25.36)) >= Math.Cos(8 * Math.PI / 180)));
+        Equal(true, cone, "Cone between two units");
+        GroupAim.Circles(pair, 3, 4.5, .6, (x, y) =>
+            circle |= x * x + y * y <= 4.5 * 4.5 && x * x + y * y >= 9 &&
+                pair.All(u => Math.Pow(x - u.X, 2) + Math.Pow(y - u.Y, 2) <= Math.Pow(.6 + u.Radius, 2)));
+        Equal(true, circle, "Circle catches two units beyond placement range");
+    }
+
     public static void Main()
     {
+        CheckGroupAim();
         CheckInteractableLifecycle();
         foreach (var (east, north) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
         {
@@ -189,7 +213,7 @@ internal static class Program
         Equal("units.allies", ScanTaxonomy.Categories[0].Children[1].Key, "Allies is under Units");
         Equal("units.enemies", ScanTaxonomy.Categories[0].Children[2].Key, "Enemies is under Units");
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
-        Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
+        Equal(7, ScanTaxonomy.Categories.Length, "six exploration categories plus Targets");
         Equal("travel", ScanTaxonomy.Categories[1].Key, "travel follows units");
         Equal(false, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key.EndsWith(".rooms")), "travel excludes rooms");
         Equal(true, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key == "travel.passages"), "travel includes passages");
@@ -199,16 +223,21 @@ internal static class Program
         Equal("environment", ScanTaxonomy.Categories[4].Key, "environment follows combat");
         Equal("quests", ScanTaxonomy.Categories[5].Key, "quest interactions follows environment");
         Equal(7, ScanTaxonomy.CategoryCount(false), "exploration has Everything and six categories");
-        Equal(8, ScanTaxonomy.CategoryCount(true), "aiming adds a category even without eligible units");
-        int validCategory = ScanTaxonomy.ValidTargetsCategory;
+        Equal(8, ScanTaxonomy.CategoryCount(true), "combat includes the Targets slot even without a binding");
+        int validCategory = ScanTaxonomy.Categories.Length;
         ScanTaxonomy.ReviewCategory("units.characters", true, out int reviewCategory, out int reviewChild);
-        Equal(validCategory, reviewCategory, "character review switches to valid targets while aiming");
-        Equal(0, reviewChild, "valid target review clears the previous subcategory");
+        Equal(validCategory, reviewCategory, "N selects Targets in combat");
+        Equal("targets.single", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "N selects Single targets");
+        ScanTaxonomy.ReviewCategory("travel", true, out reviewCategory, out reviewChild);
+        Equal("targets.groups", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "V selects Groups throughout combat");
+        ScanTaxonomy.ReviewCategory("travel", false, out reviewCategory, out reviewChild);
+        Equal("travel", ScanTaxonomy.CategoryKey(reviewCategory), "V reviews travel outside combat");
+        Equal(0, ScanTaxonomy.NormalizeCategory(reviewCategory, true), "combat clears Travel selection");
         ScanTaxonomy.ReviewCategory("units.characters", false, out reviewCategory, out reviewChild);
         Equal("units.characters", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "character review outside aiming");
         ScanTaxonomy.ReviewCategory("units.enemies", true, out reviewCategory, out reviewChild);
         Equal("units.enemies", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "enemy review remains available while aiming");
-        Equal("validTargets", ScanTaxonomy.CategoryKey(validCategory), "aiming category is after quest interactions");
+        Equal("targets", ScanTaxonomy.CategoryKey(validCategory), "Targets follows Quest interactions");
         for (int flags = 0; flags < 64; flags++)
         {
             var expected = QuestMarkerKind.None;
@@ -220,10 +249,9 @@ internal static class Program
         foreach (QuestMarkerKind kind in Enum.GetValues(typeof(QuestMarkerKind)))
             if (kind != QuestMarkerKind.None)
                 Equal(false, string.IsNullOrWhiteSpace(InkboundAccess.Localization.Loc.T("quests.marker." + kind)), "marker localization " + kind);
-        Equal("Valid targets", InkboundAccess.Localization.Loc.T("scanner.category.validTargets"), "dynamic category has localized label");
-        Equal(validCategory, ScanTaxonomy.NormalizeCategory(validCategory, true), "empty valid category remains while aiming");
-        Equal(0, ScanTaxonomy.NormalizeCategory(validCategory, false), "leaving aim returns removed category to Everything");
-        Equal(1, ScanTaxonomy.NormalizeCategory(1, false), "leaving aim preserves ordinary category");
+        Equal(validCategory, ScanTaxonomy.NormalizeCategory(validCategory, true), "Targets remains throughout combat");
+        Equal(0, ScanTaxonomy.NormalizeCategory(validCategory, false), "leaving combat returns Targets to Everything");
+        Equal(1, ScanTaxonomy.NormalizeCategory(1, false), "leaving combat preserves ordinary category");
         Equal((string)null, ScanTaxonomy.CategoryKey(0), "Everything has no category filter");
 
         var leaves = new HashSet<string>();

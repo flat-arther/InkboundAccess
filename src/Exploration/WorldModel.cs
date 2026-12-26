@@ -114,6 +114,8 @@ namespace InkboundAccess.Exploration
                 }
             }
             RoomZones.Add(items, world, local, origin, compareAtOrigin: comparisonOrigin.HasValue);
+            // Exits can lie inside the fence. Exclude them from scanner and sonar alike.
+            if (limitToArea && NavigationCursor.InCombat) items.RemoveAll(item => item.In("travel"));
             MovementAnchor.Add(items, world, local, origin);
             if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin, includeZoneDetails);
             return items;

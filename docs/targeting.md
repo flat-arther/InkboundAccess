@@ -128,17 +128,18 @@ Arrows release the unit for ground aiming. A lost/dead/hidden unit leaves aim at
 with an announcement; no replacement is selected. Completing/canceling aiming releases tracking.
 C returns aim to the character and follows it. Binding changes preserve deliberate aim placement.
 
-While aiming, the scanner adds **Valid targets** after Quest interactions, reached with Ctrl+Page Up/Down.
-It lists visible units the current binding can affect when aimed at their position, including the
+In combat, Ctrl+Page Up/Down reaches **Targets** after Quest interactions. N reviews Single targets
+and V reviews Groups. Before aiming, Single targets lists enemies and Groups stays empty.
+While aiming, Single targets lists visible units the binding can affect at their position, including the
 player for suitable bindings. Native selection and play-position validation enforce range, team,
 status/source requirements, mutation geometry, bounce/spread, secondary areas and totem auras.
 Units no unlocked action can reach are dropped here and from the aim preview: Psychic Pulse
 selects everyone in range, but until its ally upgrades are taken only its enemy damage applies.
 This is eligibility at each candidate's position, not the current aim's affected list and not a
 damage prediction. Units reached only by a moved totem's aura (Telekinesis's circle) are listed
-with `In aura` after their name, because the cast does nothing to them there. The category
-remains available with zero entries and disappears when aiming
-ends. Page Up/Down browse it; Home or `/` attaches aim. Ordinary scanner categories stay unchanged.
+with `In aura` after their name, because the cast does nothing to them there. Page Up/Down
+continue browsing. Home or `/` attaches aim to a unit or places it at the selected group's aim point.
+See [scanner controls](scanner.md) for group selection.
 Aiming reads signed X, Y coordinates in meters by default. In Navigation, set Relative
 coordinates to Off for straight-line distance and compass direction. Shorten directions
 controls abbreviations. Releasing all cursor arrows requests inspection immediately.

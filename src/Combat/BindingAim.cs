@@ -34,10 +34,10 @@ namespace InkboundAccess.Combat
             _index = world.GetUnitCombatDBRo().GetDynamicTargetingIndex(player);
         }
 
-        internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world)
+        internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world, bool checkPointer = true)
         {
             if (_ability != targeting.AbilityHandle.RawInt || _id != targeting.AbilityId
-                || _player != targeting.GetEntityHandle().Handle || _pointer != targeting.GetPointerPos()
+                || _player != targeting.GetEntityHandle().Handle || (checkPointer && _pointer != targeting.GetPointerPos())
                 || !ReferenceEquals(_info, targeting.GetTargetInfo())
                 || _stage != world.GetWorldGenerationDBRo().GetStageGuid()) return false;
             if (_zone != world.GetUnitCombatDBRo().GetCombatZoneEntityHandle(targeting.GetEntityHandle())

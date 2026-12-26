@@ -194,8 +194,9 @@ In Game View, WASD keeps compass movement while aiming. Arrows explore with the 
 and outside combat. Home or `/` (primary / secondary binding of `ScannerMoveToTarget`) places it on the
 scanner selection; while aiming at a unit, it attaches aim until arrows release it for ground aiming.
 Backspace travels toward the cursor without interaction; C returns it to the character and resumes following.
-The scanner's Valid targets category is available through Ctrl+Page Up/Down while aiming, with
-Page Up/Down browsing and the same Home or `/` placement. Period and Shift+period remain enemy review.
+In combat, Ctrl+Page Up/Down reaches Targets. N reviews Single targets and V reviews Groups.
+Shift reverses either shortcut. Without a binding selected, N reviews enemies and Groups is empty.
+Page Up/Down continues browsing and Home or `/` places the cursor. Period and Shift+period remain enemy review.
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.

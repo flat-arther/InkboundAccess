@@ -69,7 +69,7 @@ namespace InkboundAccess.Exploration
         }
 
         private static SonarSettings.Category SettingsFor(ScanItem item, SonarProfile profile)
-            => SonarSettings.Find(CategoryOf(item), profile);
+            => profile == SonarProfile.Combat && item.In("travel") ? null : SonarSettings.Find(CategoryOf(item), profile);
 
         private static SonarSettings.Category SoundCategory(SonarSettings.Category category, ScanItem item)
             => category?.Name == "QuestObjectives"
