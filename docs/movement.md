@@ -243,7 +243,7 @@ native controller locks remain in force. Pickup costs and other requirements rem
 Backspace travel and scanner Home never queue an interaction. Use Enter after arriving.
 
 During ability targeting, arrows and scanner Home place the aim, Enter confirms a valid cast, and Escape
-cancels. Backspace travel is disabled until aiming is cancelled; WASD remains subject to the game's movement
+cancels. Backspace travels toward the cursor without cancelling or confirming the aim. Like WASD, it respects movement
 locks. Ability selection and confirmation check turn state, resources, cooldown, and action locks. The game
 retains its own targeting shape, range, team filters, and cast validation. Cursor placement is separate from
 the character's movement allowance, so the cursor can inspect or aim beyond where the character may walk.

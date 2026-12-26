@@ -82,7 +82,6 @@
   "nav.camera_player": "カメラはキャラクターに追従します。",
   "nav.position": "カーソル: {direction}、{distance}。",
   "nav.object_position": "{name}: カーソル{direction}、{distance}。",
-  "nav.finish_aiming": "カーソルへ移動する前に照準をキャンセルしてください。",
   "nav.no_ability": "このスロットにバインディングがありません。",
   "nav.ability_unavailable": "バインディングを使用できません。ターン、リソース、クールダウンを確認してください。",
   "nav.aiming": "{name}を照準中です。Enterで発動、Escapeでキャンセルします。",

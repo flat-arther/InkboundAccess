@@ -82,7 +82,6 @@
   "nav.camera_player": "Kamera folgt Charakter.",
   "nav.position": "Cursor: {direction}, {distance}.",
   "nav.object_position": "{name}: Cursor {direction}, {distance}.",
-  "nav.finish_aiming": "Zielen abbrechen, bevor du zum Cursor gehst.",
   "nav.no_ability": "Keine Bindung auf diesem Platz.",
   "nav.ability_unavailable": "Bindung nicht verfügbar. Prüfe deinen Zug, Ressourcen und Abklingzeit.",
   "nav.aiming": "Ziele mit {name}. Eingabe zum Wirken, Escape zum Abbrechen.",

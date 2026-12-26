@@ -88,7 +88,7 @@ namespace InkboundAccess.Exploration
         private static void BeginRoute(RunSimSystem.Components comps)
         {
             _requested = false;
-            if (!CanMove(comps) || comps.targeting.GetIsTargeting()) { Fail("nav.cannot_move"); return; }
+            if (!CanMove(comps)) { Fail("nav.cannot_move"); return; }
             var player = comps.network.LocalEntityHandleInWorld;
             var start = comps.worldBoardDbRo.GetEntityPosition(player);
             _requireClearArrival = comps.unitCombatDbRo.GetCombatZoneEntityHandle(player).IsValid
@@ -212,7 +212,7 @@ namespace InkboundAccess.Exploration
         {
             var player = comps.network.LocalEntityHandleInWorld;
             var current = comps.worldBoardDbRo.GetEntityPosition(player);
-            if (comps.targeting.GetIsTargeting() || comps.unitCombatDbRo.GetMovementContext(player) != _movementContext
+            if (comps.unitCombatDbRo.GetMovementContext(player) != _movementContext
                 || comps.unitCombatDbRo.GetCombatZoneEntityHandle(player) != _combatZone
                 || (_combatZone.IsValid && comps.unitCombatDbRo.GetLastWorldPositionInCombat(player) != _anchor))
             { Fail("nav.route_changed"); return FixVec2.Zero; }

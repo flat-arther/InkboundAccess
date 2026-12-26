@@ -82,7 +82,6 @@
   "nav.camera_player": "视角跟随角色。",
   "nav.position": "光标：{direction}，{distance}。",
   "nav.object_position": "{name}：光标{direction}，{distance}。",
-  "nav.finish_aiming": "请先取消瞄准再移动到光标处。",
   "nav.no_ability": "此栏位无挥墨技。",
   "nav.ability_unavailable": "挥墨技不可用。请检查你的回合、资源和冷却。",
   "nav.aiming": "正在瞄准{name}。按Enter施放，按Escape取消。",

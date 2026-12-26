@@ -171,7 +171,7 @@ namespace InkboundAccess.Exploration
             }
             Bind("CursorToggle", Key.P, () => ToggleMovement(_primary));
             Bind("CursorToggleFine", Key.P, () => ToggleMovement(_secondary), shift: true);
-            Bind("CursorMove", Key.Backspace, () => Travel(), available: () => !Aiming);
+            Bind("CursorMove", Key.Backspace, Travel);
             Bind("WorldConfirm", Key.Enter, Confirm);
             ModInput.RegisterGameAction(new InputBinding
             {
@@ -734,7 +734,6 @@ namespace InkboundAccess.Exploration
 
         private static void Travel()
         {
-            if (Aiming) { Announce(Loc.T("nav.finish_aiming")); return; }
             var target = Hit();
             if (_travelZoneId.HasValue && Position == _travelZonePosition)
             {

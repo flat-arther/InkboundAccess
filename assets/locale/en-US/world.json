@@ -84,7 +84,6 @@
   "nav.camera_player": "Camera follows character.",
   "nav.position": "Cursor: {direction}, {distance}.",
   "nav.object_position": "{name}: cursor {direction}, {distance}.",
-  "nav.finish_aiming": "Cancel aiming before moving to the cursor.",
   "nav.no_ability": "No ability in this slot.",
   "nav.ability_unavailable": "Ability unavailable. Check your turn, resources and cooldown.",
   "nav.aiming": "Aiming {name}. Enter to cast; Escape to cancel.",

@@ -82,7 +82,6 @@
   "nav.camera_player": "La caméra suit le personnage.",
   "nav.position": "Curseur : {direction}, {distance}.",
   "nav.object_position": "{name} : curseur {direction}, {distance}.",
-  "nav.finish_aiming": "Annulez la visée avant de vous déplacer vers le curseur.",
   "nav.no_ability": "Aucune matiera dans cet emplacement.",
   "nav.ability_unavailable": "Matiera indisponible. Vérifiez votre tour, vos ressources et le temps de recharge.",
   "nav.aiming": "Visée de {name}. Entrée pour lancer ; Échap pour annuler.",
