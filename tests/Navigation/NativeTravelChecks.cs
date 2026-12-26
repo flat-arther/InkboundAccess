@@ -67,10 +67,10 @@ static partial class TravelChecks
         var candidates = new System.Collections.Generic.List<FixVec2> { a };
         var result = new System.Collections.Generic.List<FixVec2>();
         var near = a - V(1, 0);
-        Check((bool)plan.Invoke(null, new object[] { navigation, near, candidates, new Func<FixVec2,bool>(_ => true), link, result })
+        Check((bool)plan.Invoke(null, new object[] { navigation, near, candidates, new Func<FixVec2,bool>(_ => true), link, result, null })
             && result[0] == near && result[result.Count - 1] == a, "Loadstar follows the installed bridge to the exact endpoint");
         result.Clear();
-        Check(!(bool)plan.Invoke(null, new object[] { navigation, near, candidates, new Func<FixVec2,bool>(_ => false), link, result })
+        Check(!(bool)plan.Invoke(null, new object[] { navigation, near, candidates, new Func<FixVec2,bool>(_ => false), link, result, null })
             && result.Count == 0, "A rejected movement boundary publishes no partial route");
         var clip = adapter.Assembly.GetType("InkboundAccess.Exploration.CursorNavigation", true)
             .GetMethod("Clip", BindingFlags.Static | BindingFlags.NonPublic);
@@ -137,7 +137,7 @@ static partial class TravelChecks
             result.Clear();
             Check(!prologueFloor(origin, candidates[0]), "Prologue shortcut crosses a floor hole");
             Check((bool)plan.Invoke(null, new object[] { navigation, origin, candidates,
-                new Func<FixVec2, bool>(_ => true), prologueFloor, result }) && result.Count > 2,
+                new Func<FixVec2, bool>(_ => true), prologueFloor, result, null }) && result.Count > 2,
                 "Sloped tile boundaries connect both ways around the prologue hole");
             for (int i = 1; i < result.Count; i++)
                 Check(prologueFloor(result[i - 1], result[i]), "Prologue detour stays on the floor");
@@ -170,7 +170,7 @@ static partial class TravelChecks
             candidates.Clear(); candidates.Add(goal);
             result.Clear();
             Check((bool)plan.Invoke(null, new object[] { navigation, start, candidates,
-                new Func<FixVec2, bool>(_ => true), clear, result }) && result.Count >= 3
+                new Func<FixVec2, bool>(_ => true), clear, result, null }) && result.Count >= 3
                 && result[0] == start && result[result.Count - 1] == goal,
                 $"Atheneum polygon corridor bypasses a rejected leg to {goal}, map center {hub.Bounds.Center}");
             for (int i = 1; i < result.Count; i++)
@@ -178,18 +178,41 @@ static partial class TravelChecks
         }
         result.Clear();
         Check(!(bool)plan.Invoke(null, new object[] { navigation, start, candidates,
-            new Func<FixVec2, bool>(_ => true), new Func<FixVec2, FixVec2, bool>((x, y) => false), result })
+            new Func<FixVec2, bool>(_ => true), new Func<FixVec2, FixVec2, bool>((x, y) => false), result, null })
             && result.Count == 0, "Fully obstructed corridor publishes no partial route");
         var corner = V(-26.713867, -35.377197);
         candidates.Clear(); candidates.Add(V(-22.5, -42.5));
         Check((bool)plan.Invoke(null, new object[] { navigation, corner, candidates,
-            new Func<FixVec2, bool>(_ => true), floor, result }), "Recover from the Atheneum return corner");
+            new Func<FixVec2, bool>(_ => true), floor, result, null }), "Recover from the Atheneum return corner");
         for (int i = 1; i + 1 < result.Count; i++)
         {
             var back = result[i - 1] - result[i];
             var turn = result[i] + back.Normalize() * FixMath.Min(back.GetMagnitude(), F(.035));
             Check(floor(turn, result[i + 1]), "Return route has room to turn within arrival tolerance");
         }
+        // The Ranked run entrance needs both a floor detour and a mid-route
+        // collider bypass. Recreate the observed blocker on the installed hub.
+        var physics = (Volatile.VoltWorld)typeof(WorldStatePhysics).GetField("physicsSystemImpl", Members).GetValue(world.GetPhysicsRo());
+        var centerPoint = V(29.946289, -25.072021);
+        var blocker = physics.CreateStaticBody(centerPoint, Fix.Zero, new EntityHandle(90),
+            physics.CreateCircleWorldSpace(centerPoint, F(1.25), Fix.One, Fix.Zero, Fix.Zero));
+        var rankedStart = V(64.19751, -25.534668);
+        var rankedGoal = V(-.224609, -18.799805);
+        link = (Func<FixVec2, FixVec2, bool>)adapter.GetMethod("Link", Members)
+            .CreateDelegate(typeof(Func<FixVec2, FixVec2, bool>), scope);
+        candidates.Clear(); candidates.Add(rankedGoal);
+        result.Clear();
+        Check(!link(rankedStart, rankedGoal), "Ranked entrance has no straight shortcut");
+        Check(!(bool)plan.Invoke(null, new object[] { navigation, rankedStart, candidates,
+            new Func<FixVec2, bool>(_ => true), link, result, null }) && result.Count == 0,
+            "The original corridor without a collider bypass reproduces the failed route");
+        Check((bool)plan.Invoke(null, new object[] { navigation, rankedStart, candidates,
+            new Func<FixVec2, bool>(_ => true), link, result, scope }) && result.Count > 2
+            && result[0] == rankedStart && result[result.Count - 1] == rankedGoal,
+            "Ranked entrance remains reachable around a mid-route collider");
+        for (int i = 1; i < result.Count; i++)
+            Check(link(result[i - 1], result[i]), "Ranked entrance bypass preserves clearance");
+        physics.RemoveBody(blocker);
         meshAdapter.GetMethod("Shutdown", statics).Invoke(null, null);
         ((IDisposable)scope).Dispose();
         meshes.Clear(); hub.Dispose(); registry.Remove(handle);

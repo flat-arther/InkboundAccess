@@ -20,7 +20,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
-- Fixed automatic travel sometimes reporting no route or stopping on a clear path, especially at bridge entrances and floor edges.
+- Fixed automatic travel sometimes stopping at bridge entrances and floor edges or reporting no route when a path around an obstacle is available, including on the way to the Ranked run entrance.
 - Fixed a missing audio dependency that could prevent the mod from starting on a clean install.
 
 ## [0.5.1] - 2026-12-23

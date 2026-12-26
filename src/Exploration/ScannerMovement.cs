@@ -155,7 +155,7 @@ namespace InkboundAccess.Exploration
                 var direct = goals.FindIndex(p => navigation.Link(start, p));
                 if (direct >= 0) { candidate.Add(start); candidate.Add(goals[direct]); }
                 else if (!TravelMesh.Plan(comps.worldClient.GetNavigationRo() as ShinyShoe.Ares.Navigation.WorldStateNavigation,
-                    start, goals, p => AllowedPoint(p, comps), navigation.Link, candidate)
+                    start, goals, p => AllowedPoint(p, comps), navigation.Link, candidate, navigation)
                     && !navigation.AcrossBridge(start, goals, p => AllowedPoint(p, comps), candidate))
                 {
                     if (_waypoint < Path.Count && goals.Contains(Path[Path.Count - 1])

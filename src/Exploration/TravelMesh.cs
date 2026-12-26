@@ -138,7 +138,8 @@ namespace InkboundAccess.Exploration
         // Tight funnel corners can graze a wall, and live bodies aren't baked into the
         // floor. Try interior crossings along the same corridor before leaving the mesh.
         private static bool InteriorRoute(uint[] nodes, FixVec2 start, FixVec2 goal,
-            Func<FixVec2, bool> allowed, Func<FixVec2, FixVec2, bool> clear, List<FixVec2> candidate)
+            Func<FixVec2, bool> allowed, Func<FixVec2, FixVec2, bool> clear, List<FixVec2> candidate,
+            TravelNavigation navigation = null)
         {
             var crossings = new List<FixVec2>();
             for (int i = 1; i < nodes.Length; i++)
@@ -150,17 +151,29 @@ namespace InkboundAccess.Exploration
             while (next < crossings.Count)
             {
                 int j = Math.Min(next + 8, crossings.Count - 1);
-                while (j >= next && (!allowed(crossings[j]) || !clear(start, crossings[j]))) j--;
+                for (; j >= next; j--)
+                {
+                    var end = crossings[j];
+                    if (!allowed(end)) continue;
+                    if (clear(start, end)) { candidate.Add(end); break; }
+                    if (navigation == null || !navigation.SurfaceLink(start, end)) continue;
+                    // A live collider may block an intermediate leg even though both
+                    // endpoints and the rest of the corridor are reachable.
+                    var detour = new List<FixVec2>();
+                    if (!navigation.Bypass(start, end, allowed, detour)) continue;
+                    for (int i = 1; i < detour.Count; i++) candidate.Add(detour[i]);
+                    break;
+                }
                 if (j < next) return false;
                 start = crossings[j];
-                candidate.Add(start);
                 next = j + 1;
             }
             return true;
         }
 
         internal static bool Plan(WorldStateNavigation world, FixVec2 start, List<FixVec2> goals,
-            Func<FixVec2, bool> allowed, Func<FixVec2, FixVec2, bool> clear, List<FixVec2> path)
+            Func<FixVec2, bool> allowed, Func<FixVec2, FixVec2, bool> clear, List<FixVec2> path,
+            TravelNavigation navigation)
         {
             if (world == null) return false;
             try
@@ -204,7 +217,10 @@ namespace InkboundAccess.Exploration
                         if (j != candidate.Count || tight)
                         {
                             var interior = new List<FixVec2>();
-                            if (InteriorRoute(route.Nodes, start, target.goal, allowed, clear, interior)) candidate = interior;
+                            if (InteriorRoute(route.Nodes, start, target.goal, allowed, clear, interior)
+                                || (j != candidate.Count && navigation != null
+                                    && InteriorRoute(route.Nodes, start, target.goal, allowed, clear, interior, navigation)))
+                                candidate = interior;
                             else if (j != candidate.Count) continue;
                         }
                         path.AddRange(candidate);

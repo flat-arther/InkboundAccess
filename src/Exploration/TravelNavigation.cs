@@ -173,7 +173,7 @@ namespace InkboundAccess.Exploration
                             int direct = destinations.FindIndex(p => Link(a, p));
                             if (direct >= 0) { route.Add(destinations[direct]); return true; }
                             var leg = new List<FixVec2>();
-                            if (!TravelMesh.Plan(native, a, destinations, allowed, Link, leg)) return false;
+                            if (!TravelMesh.Plan(native, a, destinations, allowed, Link, leg, this)) return false;
                             for (int i = 1; i < leg.Count; i++) route.Add(leg[i]);
                             return true;
                         }

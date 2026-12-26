@@ -321,7 +321,14 @@ also consider the native floor point within 0.02m when a ray to the original end
 Automatic travel has no grid search. If a live body blocks a route inside a polygon,
 the adapter can try one or two adjacent corners of its bounds expanded by the player
 radius plus 0.08m. Every leg must pass native floor and body checks. These local detours
-do not guarantee a solution around clusters of bodies.
+do not guarantee a solution around clusters of bodies. When both the smoothed route
+and the portal midpoint route fail, the planner also tries these bypasses on individual
+floor-clear legs of the corridor. It publishes the route only after reaching the goal.
+
+The Ranked run entrance regression starts at (64.19751, -25.534668) and uses the
+installed Atheneum floor with a 1.25m radius obstacle at (29.946289, -25.072021).
+The live planner reached an in-range approach at (-0.224609, -18.799805) in six
+validated legs. This check planned the trip without moving the player.
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
