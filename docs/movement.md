@@ -201,12 +201,12 @@ exploration as well as combat. The cursor and camera follow mode reset on area/p
 The `ListenerToggle` action ID is retained for existing key overrides. These controls are remappable in the same InputBindings.json file as
 the scanner and only apply through Game View; accessible menus take precedence.
 
-Automatic travel uses validated native routes or a bounded search across connected mesh surfaces,
-and submits ordinary movement input. It respects
+Automatic travel tries a clear straight line, then a route across the floor mesh. It checks
+each step and looks ahead for obstructions. Travel uses ordinary movement input. It respects
 collisions and movement locks. In combat, the entire route must fit within the current movement radius and
 arena boundary; a destination inside the radius can still be rejected if its route detours outside it. Travel
 stops if the movement context or combat anchor changes, the turn ends, the target moves away/disappears, or
-progress remains blocked after two replans. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
+progress remains blocked after a brief retry window. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
 An object that moves requires a fresh Home/Backspace/Enter request. Ground obstacles are routed around when
 their full character-width route is clear; this does not provide hazard avoidance.
 
@@ -292,19 +292,36 @@ was met. It also allowed a 0.75m destination snap and 0.12m arrival tolerance. C
 range differed from Enter's native proximity range. These rules explained early stops and
 identified likely passage failures; no particular reported passage was reproduced live.
 
-Travel now validates native surface coverage across enabled meshes, including overlapping bounds
-where the first mesh has no actual surface. Full character-radius sweeps use native collision
-shapes and filters, shared with hazard navigation; they permit moving away from shallow existing
-contact but reject crossing an obstacle. Native paths are retained when all segments are valid.
-Otherwise an incremental eight-neighbor search connects clear points across meshes and around
-colliders, using a 0.25m lattice, at most 64 expansions or approximately 4ms per update and 20,000
-expansions overall. Its priority weights remaining distance by 1.1 to favor progress over nearly
-equal alternatives; routes are not guaranteed shortest. Every 16 expansions it also tests a
-direct connection to the nearest goal, avoiding grid exploration along a clear remaining corridor.
-Connections whose endpoints share a mesh first try one native raycast over the entire segment.
-Blocked rays and cross-mesh connections retain the seam sampling fallback; all travel connections
-still require the full character-radius collision sweep. Very narrow or long detours can still
-exceed the grid resolution or search budget; search failure is not proof that no walking route exists.
+A clear direct route needs no search. For detours, TravelMesh copies the enabled native
+polygons on demand. It compares vertices, polygon sizes and directed portals before reusing a Loadstar context
+because a tile can change without changing the mesh ID. Map teardown and module shutdown
+release the cached context. World X and Y map to Loadstar X and Z, with native mesh elevation
+in Y. Projection allows 0.02m horizontally and 0.5m vertically. Within a tile the importer
+uses native neighbour indices. Across tiles in the same surface it matches opposite side
+markers with overlapping edges, compares elevations at both ends of the overlap and
+checks each direction with a native raycast. This includes sloping tile boundaries.
+
+At an unlocked bridge the room and passage can have separate floor exports. Gaps of
+up to 1m between samples require a matching room and bridge in the native generation
+graph. The character sweep covers the whole crossing. A command landing in the seam
+also checks the game's projected endpoint within 0.5m. If a straight route fails, the
+planner tries the bridge axis with room anchors 1m beyond the bridge bounds and plans
+the room legs independently. This handles one connecting bridge per detour. Offset
+entrances or longer chains of disconnected surfaces can still require separate trips.
+
+Loadstar finds a polygon corridor to the set of approach polygons. Funnel smoothing uses
+the actual approach point. The mod checks each leg against native floor coverage and live
+character-width sweeps, including the combat boundary checks on every waypoint. A rejected
+leg triggers a second attempt through portal midpoints, skipping ahead up to eight crossings
+when the whole segment passes the same checks. A failed approach leaves other points on
+the same polygon available. Native raycasts cover single
+meshes, with sampling across seams. Ground requests already within the floor tolerance
+also consider the native floor point within 0.02m when a ray to the original endpoint fails.
+
+Automatic travel has no grid search. If a live body blocks a route inside a polygon,
+the adapter can try one or two adjacent corners of its bounds expanded by the player
+radius plus 0.08m. Every leg must pass native floor and body checks. These local detours
+do not guarantee a solution around clusters of bodies.
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
@@ -317,10 +334,16 @@ native zone instead of stopping at the scanner's bounding-rectangle boundary. Ar
 teleports and area/player resets discard this zone intent. No controls were added or rebound.
 
 Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. Clear-destination danger
-checks remain in force. The follower looks ahead up to 2m only along validated clear corridors,
-checks actual distance progress toward its waypoint, and permits two replans for blocked or
-stalled movement. Progress uses a 0.005m threshold so braking near a waypoint does not need a
-further 0.04m of movement to reset the stall timer. Final object/zone approaches only finish
+checks remain in force. The follower validates the next fixed simulation step before issuing
+each command. It looks up to 2m along the path and replans on obstruction or after 0.4s
+without 0.005m of progress. Replans run synchronously at least 0.15s apart. A failed
+replacement leaves the current path intact while its next step is safe. An unsafe step
+withholds movement immediately. Persistent blockage or stalled progress ends travel after
+a further 0.75s. Within one simulation step of a corner, the follower turns toward
+the next waypoint if the whole outgoing leg is clear. Otherwise it aims to reach the
+corner in one command. Only the final approach uses two-step easing. Every command
+still passes the same floor and collision checks.
+Final object/zone approaches only finish
 within the ordinary arrival tolerance when the current position also meets native interaction
 range or zone ownership. Otherwise travel continues through the last centimeters rather than
 immediately reporting a blocked route. Native input, collision resolution, movement circles,
@@ -345,3 +368,49 @@ The latter used 380 connection queries, below its 2,000-query regression limit, 
 result segment checked against the wall. Existing native mesh/seam, collision, cursor and
 unreachable-goal checks also passed. No game session was launched or driven; the reported
 specific short route and live long-route timing remain unverified.
+
+
+Verification on 2026-12-26 used the Atheneum near (-22.52, -42.47). The triangle importer
+needed the grid for two trips. One segment failed a body sweep and one failed a native
+floor check. With 364 native polygons and 918 directed portals, all eight sampled detours
+passed mesh validation. Two additional floor-edge requests used direct projected goals.
+Both former grid trips and their returns announced arrival in a muted live session.
+The installed tests use the Atheneum tiles, a simulated direct collision veto and real
+floor checks. Live combat and other players' network conditions remain unverified.
+
+Collision checks on 2026-12-26 used installed game physics in an isolated world. A 1m
+diameter body failed the 0.98m doorway and cleared the 1.02m doorway in both directions.
+Sweeps distinguished near misses from overlaps around all four box corners and rejected
+4cm walls at three angles. With a second 1m body moved into a previously clear leg,
+40 repeated 0.1m native movement predictions passed through it, reaching a minimum
+center separation of 0.256m. The production step check stopped at 1.099m.
+This diagnostic holds the obstacle in place after entry and omits the live game loop.
+
+After removing grid recovery, a muted Atheneum return trip exposed an early turn
+near (-26.714, -35.377). Validating the turn and preferring wider interior crossings
+fixed the reproduced stop. Five subsequent trips arrived, including a deliberately
+shortened route that forced one live replan. The longest observed interval between
+progress updates was 0.117s. The forced trip's longest planning call took 5.1ms.
+These timings describe the sampled routes only.
+
+The final offline prologue audit used isolated copies of test saves. Combat rejected a
+destination beyond the movement area. The installed prologue regression routes around
+the floor hole between (13.31, -11.71) and (21, -10) in both directions. On the final
+module, 17 live trips arrived, including diagonal bridge crossings and room detours.
+Two off-bridge goals and a goal inside the hole were rejected without movement.
+All 660 sampled position changes passed the follower's segment and endpoint checks.
+The longest observed progress gap was 0.107s. These checks use predicted coordinates
+and native collision shapes, so they cannot rule out visual clipping of character art.
+
+The later corner-speed audit reproduced a 0.71s stop leaving the bridge diagonally
+from (36.697, -2.890) toward (11, -5). A sample within 1mm of the mesh passed the
+location check but failed a raycast to the raw coordinate. Intermediate seam samples
+now use their projected floor coordinates. The original endpoints and body sweep remain
+unchanged. Repeat this crossing from (48, -2.2) in both directions after steering changes.
+
+After the fix, seven ground trips and one approach to Nib & Bin arrived without replans.
+All 578 sampled simulation movements passed clearance checks. Across 6,212 sampled
+frames after movement began and outside the last metre of the requested coordinate,
+the player container never moved less than 1mm per frame. The longest frame was 24.1ms.
+This measures the Unity transform in a hidden offline game. It does not measure individual
+animation poses, display timing or network latency.

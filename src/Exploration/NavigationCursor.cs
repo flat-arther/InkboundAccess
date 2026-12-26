@@ -615,7 +615,11 @@ namespace InkboundAccess.Exploration
                 try
                 {
                     if (WorldModel.Application != null && ReferenceEquals(__instance,
-                        WorldModel.Application.GetWorldClientRo().GetNavigationRo())) _initialized = false;
+                        WorldModel.Application.GetWorldClientRo().GetNavigationRo()))
+                    {
+                        _initialized = false;
+                        TravelMesh.Shutdown();
+                    }
                 }
                 catch (Exception error) { Plugin.Log.LogError("[navigation:map-reset] " + error); }
             }

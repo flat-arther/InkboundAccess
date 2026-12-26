@@ -87,7 +87,7 @@ them on suspension, disappearance and world changes.
 ## Loadstar integration
 
 The checked-in DLLs in `third_party/loadstar/` come from
-[Loadstar 4127dc5](https://github.com/bradjrenshaw/loadstar/tree/4127dc54f6f5146aea299a47a48f3b43b6376ff4).
+[Loadstar e983a88](https://github.com/flat-arther/loadstar/tree/e983a8873e9e67fb3c844099cc51c4f227c7060f).
 To rebuild them, install Rust with the x64 MSVC target, MSVC C++ tools, Git and the .NET SDK.
 Run `script/build-loadstar.ps1`, which uses an ignored checkout in `third_party/loadstar-build/`.
 It applies `continuous-loops.patch` and `device-recovery.patch` for the native build

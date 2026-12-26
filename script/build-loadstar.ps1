@@ -1,18 +1,23 @@
 ﻿# Rebuild the checked-in Windows x64 pair. Run with Inkbound closed, then deploy.
 param([switch]$TestRecovery)
 $ErrorActionPreference = 'Stop'
-$revision = '4127dc54f6f5146aea299a47a48f3b43b6376ff4'
+$revision = 'e983a8873e9e67fb3c844099cc51c4f227c7060f'
 $vendor = Join-Path $PSScriptRoot '../third_party'
 $source = Join-Path $vendor 'loadstar-build'
 $dest = Join-Path $vendor 'loadstar'
 if (!(Test-Path $source)) {
-    git clone https://github.com/bradjrenshaw/loadstar.git $source
+    git clone https://github.com/flat-arther/loadstar.git $source
     if ($LASTEXITCODE) { throw 'Loadstar clone failed.' }
 }
 Push-Location $source
 try {
     if (git status --porcelain) { throw 'Loadstar checkout contains local changes.' }
-    git checkout --detach $revision
+    git rev-parse --verify --quiet "$revision^{commit}" | Out-Null
+    if ($LASTEXITCODE) {
+        git fetch https://github.com/flat-arther/loadstar.git $revision
+        if ($LASTEXITCODE) { throw 'Cannot fetch the pinned Loadstar revision.' }
+    }
+    if ((git rev-parse HEAD) -ne $revision) { git checkout --detach $revision }
     if ($LASTEXITCODE) { throw 'Cannot check out the pinned Loadstar revision.' }
     $cargo = (Get-Command cargo -ErrorAction SilentlyContinue).Source
     if (!$cargo) { $cargo = "$HOME\.cargo\bin\cargo.exe" }

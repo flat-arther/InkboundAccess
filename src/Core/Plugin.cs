@@ -151,6 +151,8 @@ namespace InkboundAccess
         /// </summary>
         internal static void Shutdown()
         {
+            Ticker.Run(Exploration.ScannerMovement.Clear, "travel-cancel");
+            Ticker.Run(Exploration.TravelMesh.Shutdown, "travel-mesh-shutdown");
             Ticker.Run(Exploration.NavigationCamera.Shutdown, "camera-shutdown");
             Ticker.Run(() => _ui?.Destroy(), "ui-shutdown");
             Ticker.Run(ModInput.Shutdown, "input-shutdown");

@@ -14,11 +14,13 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed automatic travel to take corners more smoothly and look ahead for obstacles so it can reroute while you walk.
 - Replaced polar aiming with direct rotation. Ctrl+Left/Right turns the cursor 30 degrees around you or the casting point. Hold Shift as well for 5 degrees. Arrows and WASD keep their compass directions while aiming.
 - Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. When you release the last key, wall tones stop immediately and active sonar pulses finish. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
 
 ### Fixed
 
+- Fixed automatic travel sometimes reporting no route or stopping on a clear path, especially at bridge entrances and floor edges.
 - Fixed a missing audio dependency that could prevent the mod from starting on a clean install.
 
 ## [0.5.1] - 2026-12-23

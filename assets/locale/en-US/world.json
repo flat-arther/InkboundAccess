@@ -99,7 +99,7 @@
   "nav.arrived": "Arrived.",
   "nav.destination_danger": "Cannot finish outside marked danger at this destination. Choose a point farther from the boundary.",
   "nav.route_changed": "Stopped. Position or movement conditions changed.",
-  "nav.blocked": "Stopped. Route blocked.",
+  "nav.blocked": "Stopped. Unable to make progress.",
   "nav.cannot_cast": "Cannot cast at this position now.",
   "nav.cast": "Casting.",
   "nav.action.CursorNorth": "Primary cursor movement — North",

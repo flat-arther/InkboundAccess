@@ -20,10 +20,10 @@ static partial class TravelChecks
     // No single native path request can connect them. Physics still uses real game shapes.
     sealed class Navigation : WorldStateNavigation.IReadonly
     {
-        public bool Passage;
+        public bool Passage, ProjectEdge;
         public bool GetClosestPointOnNavMesh(FixVec2 p, Fix extent, out FixVec2 result)
         {
-            result = p;
+            result = ProjectEdge && p.X > F(9.98) ? new FixVec2(F(9.98), p.Y) : p;
             return Math.Abs(p.X.ToFloat()) <= 10 && Math.Abs(p.Y.ToFloat()) <= 10
                 && (!Passage || Math.Abs(p.X.ToFloat()) >= 1 || Math.Abs(p.Y.ToFloat()) <= .3);
         }
@@ -63,7 +63,6 @@ static partial class TravelChecks
     {
         var mod = Assembly.Load("InkboundAccess");
         var type = mod.GetType("InkboundAccess.Exploration.TravelNavigation", true);
-        var searchType = mod.GetType("InkboundAccess.Exploration.TravelSearch", true);
         var world = new WorldState();
         var player = new EntityHandle(1);
         world.GetWorldBoardDB().RegisterEntity(player);
@@ -88,28 +87,17 @@ static partial class TravelChecks
         Check(Clip(V(-4, 0), V(4, 0)) == V(4, 0), "Cursor passes through a clear doorway");
         nav.Passage = false;
 
-        List<FixVec2> Search(FixVec2 start, List<FixVec2> goals, Func<FixVec2, bool> canStand, Func<FixVec2, FixVec2, bool> canLink)
-        {
-            var search = Activator.CreateInstance(searchType, Members, null, new object[] { start, goals }, null);
-            var advance = searchType.GetMethod("Advance", Members);
-            advance.Invoke(search, new object[] { canStand, canLink, 1 });
-            Check(!(bool)searchType.GetProperty("Done", Members).GetValue(search), "Search yields after its per-frame work budget");
-            int ticks = 0;
-            while (!(bool)searchType.GetProperty("Done", Members).GetValue(search) && ++ticks < 1000)
-                advance.Invoke(search, new object[] { canStand, canLink, 64 });
-            Check(ticks < 1000, "Search completes within its total bound");
-            return (List<FixVec2>)searchType.GetField("Result", Members).GetValue(search);
-        }
-
+        nav.ProjectEdge = true;
+        var ground = new List<FixVec2>();
+        type.GetMethod("GroundGoals", Members).Invoke(scope, new object[] { V(9.995, 0), ground });
+        Check(ground.Count == 2 && ground[0] == V(9.995, 0) && ground[1] == V(9.98, 0),
+            "Cursor within floor tolerance also offers the exact floor for a clear ray");
+        nav.ProjectEdge = false;
         Check(link(V(-4, 0), V(4, 0)), "A clear corridor crosses mesh identities without a single-mesh path");
         nav.Passage = true;
         Check(!link(V(-4, 2), V(4, 2)), "A wall between rooms blocks a shortcut");
-        var route = Search(V(-4, 2), new List<FixVec2> { V(4, 2) }, free, link);
-        Check(route.Count > 2 && route[0] == V(-4, 2) && route[route.Count - 1] == V(4, 2), "Route crosses the narrow passage and reaches the exact destination");
-        bool valid = true;
-        for (int i = 1; i < route.Count; i++) valid &= free(route[i]) && link(route[i - 1], route[i]);
-        Check(valid, "All passage route segments have native navigation and full collider clearance");
-
+        Check(link(V(-4, 2), V(-1.1, 0)) && link(V(-1.1, 0), V(1.1, 0)) && link(V(1.1, 0), V(4, 2)),
+            "A validated route can cross the narrow passage");
         nav.Passage = false;
         var obstacle = physics.CreateStaticBody(V(0, .8), Fix.Zero, new EntityHandle(4),
             physics.CreateCircleWorldSpace(V(0, .8), F(.5), Fix.One, Fix.Zero, Fix.Zero));
@@ -119,15 +107,106 @@ static partial class TravelChecks
         Check(Clip(V(-4, 0), V(4, 0)) == V(4, 0), "Cursor inspection does not collide with object bodies");
         Check(link(V(-1, .8), V(-2, .8)), "Travel can move away from an existing wall contact");
         Check(!link(V(-1, .8), V(2, .8)), "A wall contact cannot permit crossing through the obstacle");
-        route = Search(V(-4, 0), new List<FixVec2> { V(4, 0) }, free, link);
-        valid = route.Count > 2;
-        for (int i = 1; i < route.Count; i++) valid &= free(route[i]) && link(route[i - 1], route[i]);
-        Check(valid, "Fallback detours around a collider instead of following an unreachable corner");
+        var bypass = (Func<FixVec2, FixVec2, Func<FixVec2, bool>, List<FixVec2>, bool>)type.GetMethod("Bypass", Members)
+            .CreateDelegate(typeof(Func<FixVec2, FixVec2, Func<FixVec2, bool>, List<FixVec2>, bool>), scope);
+        var route = new List<FixVec2>();
+        Check(bypass(V(-4, 0), V(4, 0), free, route), "Find a native floor detour around a live body");
+        for (int i = 1; i < route.Count; i++) Check(link(route[i - 1], route[i]), "Detour has clearance");
         obstacle.collisionType = CollisionType.Trigger;
         Check(link(V(-4, 0), V(4, 0)), "Trigger objects do not block travel");
         obstacle.collisionType = CollisionType.Static;
         obstacle.collisionFilterFlags = CollisionFilterFlags.Disabled;
         Check(link(V(-4, 0), V(4, 0)), "Disabled collider filters are respected");
+
+        // One metre diameter, with only a centimetre of clearance or overlap per side.
+        VoltBody Box(int id, double y) => physics.CreateStaticBody(V(0, y), Fix.Zero, new EntityHandle(id),
+            physics.CreatePolygonBodySpace(new[] { V(-1, -1), V(-1, 1), V(1, 1), V(1, -1) },
+                Fix.One, Fix.Zero, Fix.Zero));
+        foreach (double gap in new[] { .98, 1.02 })
+        {
+            var upper = Box(70, 1 + gap / 2);
+            var lower = Box(71, -1 - gap / 2);
+            Check(link(V(-3, 0), V(3, 0)) == (gap > 1), $"Full-width doorway check at {gap}m");
+            Check(link(V(3, 0), V(-3, 0)) == (gap > 1), $"Reverse doorway check at {gap}m");
+            physics.RemoveBody(upper);
+            physics.RemoveBody(lower);
+        }
+        var box = Box(72, 0);
+        foreach (int x in new[] { -1, 1 })
+        foreach (int y in new[] { -1, 1 })
+        {
+            // Distance to the corner at (+/-1, +/-1) is (intercept - 2) / sqrt(2).
+            Check(!link(V(0, y * 2.68), V(x * 2.68, 0)), "Diagonal clips the polygon corner");
+            Check(link(V(0, y * 2.74), V(x * 2.74, 0)), "Diagonal clears the polygon corner");
+        }
+        physics.RemoveBody(box);
+        foreach (double angle in new[] { 0, .4, -.4 })
+        {
+            var thin = physics.CreateStaticBody(V(0, 0), F(angle), new EntityHandle(74),
+                physics.CreatePolygonBodySpace(new[] { V(-.02, -2), V(-.02, 2), V(.02, 2), V(.02, -2) },
+                    Fix.One, Fix.Zero, Fix.Zero));
+            Check(free(V(-4, 0)) && free(V(4, 0)) && !link(V(-4, 0), V(4, 0))
+                && !link(V(4, 0), V(-4, 0)), "Thin wall blocks both directions despite clear endpoints");
+            physics.RemoveBody(thin);
+        }
+
+        var moving = physics.CreateDynamicBody(V(0, 3), Fix.Zero, new EntityHandle(73),
+            physics.CreateCircleWorldSpace(V(0, 3), F(.5), Fix.One, Fix.Zero, Fix.Zero));
+        Check(link(V(-4, 0), V(4, 0)), "Route starts clear of a moving body");
+        physics.MovePosition(moving, V(0, 0), SimUpdateRate.UpdateRateFixed);
+        Check(!link(V(-2, 0), V(4, 0)), "A fresh check detects a body entering the remaining leg");
+        var safeStep = (Func<FixVec2, FixVec2, Fix, bool>)type.GetMethod("SafeStep", Members)
+            .CreateDelegate(typeof(Func<FixVec2, FixVec2, Fix, bool>), scope);
+        var steer = (Func<FixVec2, Fix, bool, FixVec2>)type
+            .GetMethod("Steering", BindingFlags.NonPublic | BindingFlags.Static)
+            .CreateDelegate(typeof(Func<FixVec2, Fix, bool, FixVec2>));
+        foreach (var speed in new[] { F(4), F(8), F(10) })
+        {
+            var stride = speed * SimUpdateRate.UpdateRateFixed;
+            var approach = new FixVec2(stride + stride * Fix.Half, Fix.Zero);
+            Check(steer(approach, speed, false) == V(1, 0), "No braking two ticks before a corner");
+            Check(steer(approach, speed, true).X < Fix.One, "Final approach still eases in");
+            foreach (var delta in new[] { V(.12, 0), V(-.08, .07), V(0, -.04) })
+            {
+                var command = steer(delta, speed, false);
+                Check((command * speed * SimUpdateRate.UpdateRateFixed - delta).GetMagnitude() < F(.002),
+                    "A short intermediate leg finishes in one simulation step");
+            }
+            Check(!safeStep(V(-1.07, 0), steer(V(.15, 0), speed, false), speed),
+                "Full corner command cannot cross a dynamic body");
+        }
+        route.Clear();
+        Check(!bypass(V(-2, 0), V(4, 0), p => p.Y == Fix.Zero, route) && route.Count == 0,
+            "Restricted bypass cannot escape a movement boundary");
+        Check(bypass(V(-2, 0), V(4, 0), free, route), "Replan around a newly arrived dynamic body");
+        for (int i = 1; i < route.Count; i++) Check(link(route[i - 1], route[i]), "Replanned leg clears moving body");
+        var pos = V(-2, 0);
+        var closest = Fix.MaxValue;
+        for (int tick = 0; tick < 40; tick++)
+        {
+            Check(WorldEngineHelper.TestMoveEntityPosition(player, pos, pos + V(.1, 0),
+                SimUpdateRate.UpdateRateFixed, nav, world.GetWorldBoardDBRo(), out var actual),
+                "Native movement predicts a step toward the new obstacle");
+            pos = actual;
+            closest = FixMath.Min(closest, (pos - moving.Position).GetMagnitude());
+        }
+        // Diagnostic baseline only. Native prediction can overlap a dynamic body.
+        Console.WriteLine($"Unguarded prediction: closest center distance {closest.ToFloat()}m, final position {pos}");
+        pos = V(-2, 0);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            var next = pos + V(.1, 0);
+            if (!safeStep(pos, V(1, 0), F(2))) break;
+            if (!WorldEngineHelper.TestMoveEntityPosition(player, pos, next, SimUpdateRate.UpdateRateFixed,
+                nav, world.GetWorldBoardDBRo(), out var actual)) throw new Exception("Guarded movement prediction failed");
+            pos = actual;
+            Check((pos - moving.Position).GetMagnitude() >= Fix.One, "Guarded step keeps the two bodies apart");
+        }
+        Check(pos.X >= F(-1.11) && pos.X <= F(-1), "Per-step sweep stops just before contact");
+        Console.WriteLine($"Guarded prediction: stopped at {pos}");
+        physics.MovePosition(moving, V(0, 3), SimUpdateRate.UpdateRateFixed);
+        Check(link(pos, V(4, 0)), "Moving the body away restores clearance");
+        physics.RemoveBody(moving);
 
         var target = new EntityHandle(5);
         var targetBody = physics.CreateStaticBody(V(5, 0), Fix.Zero, target,
@@ -135,7 +214,7 @@ static partial class TravelChecks
         var approaches = new List<FixVec2>();
         type.GetMethod("Approaches", Members).Invoke(scope, new object[] { target, V(-4, 0), approaches });
         Check(approaches.Count == 24, "Object approach candidates cover all sides");
-        valid = true;
+        bool valid = true;
         foreach (var p in approaches)
             valid &= free(p) && Math.Abs((p - V(5, 0)).GetMagnitude().ToFloat() - 1.58) < .005;
         Check(valid, "Approaches stop near the surface with character radius and a small clearance");
@@ -155,34 +234,6 @@ static partial class TravelChecks
         foreach (var p in approaches) valid &= free(p);
         Check(valid, "Rotated polygon approaches preserve actual shape clearance");
 
-        route = Search(V(0, 0), new List<FixVec2> { V(3, 0), V(0, 3) },
-            p => Math.Abs(p.X.ToFloat()) < 1 && p.Y >= 0 && p.Y <= 4, (a, b) => Math.Abs(b.X.ToFloat()) < 1);
-        Check(route.Count > 1 && route[route.Count - 1] == V(0, 3), "Search selects a reachable alternative approach");
-        route = Search(V(0, 0), new List<FixVec2> { V(5, 5) }, p => p.GetMagnitude() < Fix.One, (a, b) => b.GetMagnitude() < Fix.One);
-        Check(route.Count == 0, "Unreachable destination is not reported as arrival");
-
-        int links = 0;
-        bool LongFloor(FixVec2 p) => p.X >= F(-5) && p.X <= F(101) && p.Y >= F(-3) && p.Y <= F(3)
-            && (Math.Abs(p.X.ToFloat()) >= .5 || p.Y >= F(1.5));
-        bool LongLink(FixVec2 a, FixVec2 b)
-        {
-            links++;
-            // Exact intersection with the blocked strip, including long shortcut edges.
-            if (!LongFloor(a) || !LongFloor(b)) return false;
-            if (a.X > b.X) { var swap = a; a = b; b = swap; }
-            if (a.X == b.X) return true;
-            foreach (var x in new[] { F(-.5), F(.5) })
-                if (a.X < x && b.X > x && (a + (b - a) * ((x - a.X) / (b.X - a.X))).Y < F(1.5)) return false;
-            return true;
-        }
-        route = Search(V(-4, 0), new List<FixVec2> { V(100, 0) }, LongFloor, LongLink);
-        Check(route.Count > 1 && route[route.Count - 1] == V(100, 0), "Distant destination is reached after a short wall detour");
-        int searchLinks = links;
-        valid = true;
-        for (int i = 1; i < route.Count; i++) valid &= LongLink(route[i - 1], route[i]);
-        Check(valid, "Long search shortcuts cannot cut through the wall");
-        Check(searchLinks < 2000, "Distant detour avoids thousands of grid connection queries");
-        Console.WriteLine("Distant detour connection queries: " + searchLinks);
         Check(body.Position == V(-4, 0) && body.LinearVelocity == FixVec2.Zero, "Planning preserves the actual player body and velocity");
         ((IDisposable)scope).Dispose();
         NativeMeshes(gameDir, world, player, type);

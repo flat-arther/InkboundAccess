@@ -20,8 +20,10 @@ namespace InkboundAccess.Exploration
         private static RunSimSystem.Components _scope;
         private static readonly List<FixVec2> Path = new List<FixVec2>();
         private static readonly List<FixVec2> Goals = new List<FixVec2>();
-        private static TravelSearch _search;
+        private static float _nextPlan, _blockedSince;
         private static int _replans;
+        private static double _maxPlanMs;
+        private static float _maxProgressGap;
         private static int _waypoint;
         private static bool _requested, _travelling;
         private static bool _requireClearArrival;
@@ -39,7 +41,9 @@ namespace InkboundAccess.Exploration
             bool owned = _requested || _travelling;
             _requested = _travelling = false;
             _requireClearArrival = false;
-            _target = null; _search = null; Path.Clear(); Goals.Clear();
+            _target = null; Path.Clear(); Goals.Clear();
+            if (owned && ModLog.Tracing)
+                ModLog.Trace($"[movement] Replans={_replans}, longest plan={_maxPlanMs:F2}ms, longest progress gap={_maxProgressGap:F3}s");
             if (owned && WorldModel.Application != null) WorldModel.Application.Interactables.pendingInteraction.Reset();
         }
 
@@ -92,7 +96,7 @@ namespace InkboundAccess.Exploration
             _combatZone = comps.unitCombatDbRo.GetCombatZoneEntityHandle(player);
             _anchor = comps.unitCombatDbRo.GetLastWorldPositionInCombat(player);
             _movementContext = comps.unitCombatDbRo.GetMovementContext(player);
-            _replans = 0;
+            _replans = 0; _maxPlanMs = 0; _maxProgressGap = 0; _nextPlan = 0; _blockedSince = -1;
             using (var navigation = new TravelNavigation(comps.worldStateRo, player, comps.worldClient.GetNavigationRo()))
             {
                 if (_target != null)
@@ -110,15 +114,7 @@ namespace InkboundAccess.Exploration
                         Goals.RemoveAll(p => !ObjectRange(comps, entity, p));
                     }
                 }
-                else
-                {
-                    // Small projection tolerance only; a wall/object interior is not a substitute
-                    // destination. Physical object requests use surface approaches above.
-                    var end = _destination;
-                    if (!navigation.Free(end) && (!comps.worldClient.GetNavigationRo().GetClosestPointOnNavMesh(_destination, .1f.ToFix(), out end)
-                        || (end - _destination).GetMagnitude() > .1f.ToFix())) { Fail("nav.no_path"); return; }
-                    Goals.Add(end);
-                }
+                else navigation.GroundGoals(_destination, Goals);
                 if (Goals.Count == 0) { Fail("nav.no_path"); return; }
                 bool hasAllowed = Goals.Exists(p => AllowedPoint(p, comps));
                 Goals.RemoveAll(p => !AllowedPoint(p, comps) || !navigation.Free(p));
@@ -126,7 +122,7 @@ namespace InkboundAccess.Exploration
                 Goals.RemoveAll(p => !CanArrive(comps, p));
                 if (Goals.Count == 0) { Fail("nav.destination_danger"); return; }
                 _travelling = true;
-                Plan(comps, navigation, start);
+                if (!Plan(comps, navigation, start)) { Fail("nav.no_path"); return; }
             }
             _nextVisibilityCheck = Time.unscaledTime + .2f;
             WorldModel.Application.Interactables.pendingInteraction.Reset();
@@ -146,31 +142,39 @@ namespace InkboundAccess.Exploration
                     target, type, p, true, comps.worldStateRo, comps.assetLibrary);
         }
 
-        private static void Plan(RunSimSystem.Components comps, TravelNavigation navigation, FixVec2 start)
+        private static bool Plan(RunSimSystem.Components comps, TravelNavigation navigation, FixVec2 start)
         {
-            Path.Clear(); _search = null;
-            Goals.Sort((a, b) => (a - start).GetMagnitude().Raw.CompareTo((b - start).GetMagnitude().Raw));
-            foreach (var goal in Goals)
-                if (navigation.Free(goal) && navigation.Link(start, goal))
-                { Path.Add(start); Path.Add(goal); RouteReady(start); return; }
-            // Keep native detours when they have full collider clearance. Native paths alone
-            // cannot connect rooms, and their corners sometimes need the fallback search.
-            var candidate = new List<FixVec2>();
-            for (int g = 0; g < Math.Min(Goals.Count, 4); g++)
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            try
             {
-                if (!navigation.NativePath(start, Goals[g], candidate) || candidate.Count < 2
-                    || (candidate[candidate.Count - 1] - Goals[g]).GetMagnitude() > .02f.ToFix()) continue;
-                bool valid = true;
-                var previous = start;
-                for (int i = 1; i < candidate.Count; i++)
+                // Keep the safe prefix of the active route until a replacement is ready.
+                var goals = Goals.FindAll(p => AllowedPoint(p, comps) && CanArrive(comps, p) && navigation.Free(p));
+                goals.Sort((a, b) => (a - start).GetMagnitude().Raw.CompareTo((b - start).GetMagnitude().Raw));
+                if (goals.Count == 0) return false;
+                var candidate = new List<FixVec2>();
+                var direct = goals.FindIndex(p => navigation.Link(start, p));
+                if (direct >= 0) { candidate.Add(start); candidate.Add(goals[direct]); }
+                else if (!TravelMesh.Plan(comps.worldClient.GetNavigationRo() as ShinyShoe.Ares.Navigation.WorldStateNavigation,
+                    start, goals, p => AllowedPoint(p, comps), navigation.Link, candidate)
+                    && !navigation.AcrossBridge(start, goals, p => AllowedPoint(p, comps), candidate))
                 {
-                    if (!AllowedPoint(candidate[i], comps) || !navigation.Link(previous, candidate[i])) { valid = false; break; }
-                    previous = candidate[i];
+                    if (_waypoint < Path.Count && goals.Contains(Path[Path.Count - 1])
+                        && navigation.Bypass(start, Path[_waypoint], p => AllowedPoint(p, comps), candidate))
+                    {
+                        for (int i = _waypoint + 1; i < Path.Count; i++)
+                        {
+                            if (!AllowedPoint(Path[i], comps) || !navigation.Link(Path[i - 1], Path[i])) return false;
+                            candidate.Add(Path[i]);
+                        }
+                    }
+                    else if (!goals.Exists(p => navigation.Bypass(start, p, q => AllowedPoint(q, comps), candidate)))
+                        return false;
                 }
-                if (!valid) continue;
-                Path.Add(start); Path.AddRange(candidate.GetRange(1, candidate.Count - 1)); RouteReady(start); return;
+                Path.Clear(); Path.AddRange(candidate);
+                RouteReady(start);
+                return true;
             }
-            _search = new TravelSearch(start, Goals);
+            finally { _maxPlanMs = Math.Max(_maxPlanMs, timer.Elapsed.TotalMilliseconds); }
         }
 
         private static void RouteReady(FixVec2 start)
@@ -227,17 +231,13 @@ namespace InkboundAccess.Exploration
             }
             using (var navigation = new TravelNavigation(comps.worldStateRo, player, comps.worldClient.GetNavigationRo()))
             {
-                if (_search != null)
-                {
-                    _search.Advance(p => AllowedPoint(p, comps) && navigation.Free(p), navigation.Link);
-                    if (!_search.Done) return FixVec2.Zero;
-                    if (_search.Result.Count < 2) { Fail("nav.no_path"); return FixVec2.Zero; }
-                    Path.AddRange(_search.Result); _search = null; RouteReady(current);
-                }
                 for (int i = _waypoint; i < Path.Count; i++)
                     if (!AllowedPoint(Path[i], comps)) { Fail("nav.out_of_movement"); return FixVec2.Zero; }
                 if (_requireClearArrival && !CanArrive(comps, Path[Path.Count - 1]))
                 { Fail("nav.destination_danger"); return FixVec2.Zero; }
+                var global = comps.assetLibrary.GetOrLoadGlobalGameData();
+                var speed = _combatZone.IsValid ? global.GetPlayerCombatSpeed() : global.GetPlayerNonCombatSpeed();
+                if (speed <= Fix.Zero) { Fail("nav.cannot_move"); return FixVec2.Zero; }
                 int before = _waypoint;
                 // Skip corners only when the full character corridor is actually clear.
                 for (int i = _waypoint + 1; i < Path.Count; i++)
@@ -245,19 +245,29 @@ namespace InkboundAccess.Exploration
                     if ((Path[i] - current).GetMagnitude() > 2f.ToFix()) break;
                     if (navigation.Link(current, Path[i])) _waypoint = i;
                 }
-                while (_waypoint < Path.Count && (Path[_waypoint] - current).GetMagnitude() <= .035f.ToFix())
+                // The next leg may be much longer than the shortcut search radius.
+                // Turn now if this step would reach the corner and the whole leg is clear.
+                while (_waypoint < Path.Count)
                 {
+                    var remaining = (Path[_waypoint] - current).GetMagnitude();
+                    if (_waypoint + 1 < Path.Count)
+                    {
+                        if (remaining > speed * SimUpdateRate.UpdateRateFixed
+                            || (current != Path[_waypoint] && !navigation.Link(current, Path[_waypoint + 1]))) break;
+                        _waypoint++;
+                        continue;
+                    }
+                    if (remaining > .035f.ToFix()) break;
                     // A nearby approach can lie just across an interaction/zone boundary.
                     // Keep moving to it instead of declaring a blocked route while outside.
-                    if (_waypoint == Path.Count - 1 && !ReachedTarget(comps, navigation, current)) break;
-                    if (_waypoint == Path.Count - 1 && !CanArrive(comps, current))
+                    if (!ReachedTarget(comps, navigation, current)) break;
+                    if (!CanArrive(comps, current))
                     {
                         // Finish the last centimeters instead of stopping inside an overlapping danger zone.
-                        if ((Path[_waypoint] - current).GetMagnitude() <= .01f.ToFix())
+                        if (remaining <= .01f.ToFix())
                         { Fail("nav.destination_danger"); return FixVec2.Zero; }
                         break;
                     }
-                    if (_waypoint < Path.Count - 1 && !navigation.Link(current, Path[_waypoint + 1])) break;
                     _waypoint++;
                 }
                 if (_waypoint == Path.Count)
@@ -265,22 +275,49 @@ namespace InkboundAccess.Exploration
                     Complete(); return FixVec2.Zero;
                 }
                 float distance = (Path[_waypoint] - current).GetMagnitude().ToFloat();
-                if (_waypoint != before || distance < _bestDistance - .005f)
+                _maxProgressGap = Math.Max(_maxProgressGap, Time.unscaledTime - _lastProgressTime);
+                if (_waypoint != before) _bestDistance = distance;
+                if (distance < _bestDistance - .005f)
                 { _bestDistance = distance; _lastProgressTime = Time.unscaledTime; }
-                var forward = Path[_waypoint] - current;
-                var probe = current + forward.Normalize() * FixMath.Min(forward.GetMagnitude(), 2f.ToFix());
-                if (!navigation.Link(current, probe) || Time.unscaledTime - _lastProgressTime > 1f)
+                FixVec2 Direction() => TravelNavigation.Steering(Path[_waypoint] - current, speed, _waypoint == Path.Count - 1);
+                float now = Time.unscaledTime;
+                var direction = Direction();
+                bool safe = navigation.SafeStep(current, direction, speed);
+                bool stalled = now - _lastProgressTime > .4f;
+                if (now >= _nextPlan)
                 {
-                    if (++_replans > 2) { Fail("nav.blocked"); return FixVec2.Zero; }
-                    Goals.RemoveAll(p => !AllowedPoint(p, comps) || !CanArrive(comps, p) || !navigation.Free(p));
-                    if (Goals.Count == 0) { Fail("nav.blocked"); return FixVec2.Zero; }
-                    Plan(comps, navigation, current);
-                    return FixVec2.Zero;
+                    bool blocked = !safe || stalled;
+                    var from = current;
+                    var remaining = 2f.ToFix();
+                    for (int i = _waypoint; !blocked && i < Path.Count && remaining > Fix.Zero; i++)
+                    {
+                        var leg = Path[i] - from;
+                        var length = leg.GetMagnitude();
+                        var end = length <= remaining ? Path[i] : from + leg.Normalize() * remaining;
+                        // A truncated lookahead may end between adjacent chunk floors.
+                        if (length > remaining && !navigation.OnMesh(end)) end = Path[i];
+                        blocked = !navigation.Link(from, end);
+                        remaining -= length;
+                        from = end;
+                    }
+                    if (blocked)
+                    {
+                        _nextPlan = now + .15f;
+                        _replans++;
+                        float progress = _lastProgressTime;
+                        if (Plan(comps, navigation, current))
+                        {
+                            // Replacing a route is not evidence that the player moved.
+                            _lastProgressTime = progress;
+                            direction = Direction();
+                            safe = navigation.SafeStep(current, direction, speed);
+                        }
+                    }
                 }
-                var delta = Path[_waypoint] - current;
-                var global = comps.assetLibrary.GetOrLoadGlobalGameData();
-                var speed = _combatZone.IsValid ? global.GetPlayerCombatSpeed() : global.GetPlayerNonCombatSpeed();
-                return delta.Normalize() * FixMath.Min(Fix.One, delta.GetMagnitude() / (speed * .1f.ToFix()));
+                if (safe && !stalled) _blockedSince = -1;
+                else if (_blockedSince < 0) _blockedSince = now;
+                else if (now - _blockedSince >= .75f) { Fail("nav.blocked"); return FixVec2.Zero; }
+                return safe ? direction : FixVec2.Zero;
             }
         }
 
