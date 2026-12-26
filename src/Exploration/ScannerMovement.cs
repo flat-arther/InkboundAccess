@@ -34,10 +34,13 @@ namespace InkboundAccess.Exploration
         private static byte _movementContext;
         private static float _lastProgressTime;
         private static float _nextVisibilityCheck;
+        private static Func<bool> _castCurrent;
+        internal static bool MovingToCast => _castCurrent != null;
         internal static bool Travelling => _requested || _travelling;
 
         internal static void Clear()
         {
+            _castCurrent = null;
             bool owned = _requested || _travelling;
             _requested = _travelling = false;
             _requireClearArrival = false;
@@ -53,6 +56,12 @@ namespace InkboundAccess.Exploration
             WorldModel.Application.Interactables.pendingInteraction.Reset();
             if (ModLog.Debugging) Plugin.Log.LogDebug($"[movement] Requested route, target={target?.Id}");
             _destination = destination; _target = target; _requested = true;
+        }
+
+        internal static void ApproachForCast(FixVec2 destination, Func<bool> current)
+        {
+            Request(destination, null);
+            _castCurrent = current;
         }
 
         private static bool CanMove(RunSimSystem.Components comps) => comps != null
@@ -114,6 +123,7 @@ namespace InkboundAccess.Exploration
                         Goals.RemoveAll(p => !ObjectRange(comps, entity, p));
                     }
                 }
+                else if (MovingToCast) Goals.Add(_destination);
                 else navigation.GroundGoals(_destination, Goals);
                 if (Goals.Count == 0) { Fail("nav.no_path"); return; }
                 bool hasAllowed = Goals.Exists(p => AllowedPoint(p, comps));
@@ -126,7 +136,7 @@ namespace InkboundAccess.Exploration
             }
             _nextVisibilityCheck = Time.unscaledTime + .2f;
             WorldModel.Application.Interactables.pendingInteraction.Reset();
-            NavigationCursor.Announce(Loc.T(_target == null ? "nav.moving_cursor" : "scanner.moving", new { name = _target?.Name }));
+            if (!MovingToCast) NavigationCursor.Announce(Loc.T(_target == null ? "nav.moving_cursor" : "scanner.moving", new { name = _target?.Name }));
         }
 
         private static bool ObjectRange(RunSimSystem.Components comps, EntityHandle target, FixVec2 p)
@@ -154,6 +164,7 @@ namespace InkboundAccess.Exploration
                 var candidate = new List<FixVec2>();
                 var direct = goals.FindIndex(p => navigation.Link(start, p));
                 if (direct >= 0) { candidate.Add(start); candidate.Add(goals[direct]); }
+                else if (MovingToCast) return false; // Never detour away from the announced approach.
                 else if (!TravelMesh.Plan(comps.worldClient.GetNavigationRo() as ShinyShoe.Ares.Navigation.WorldStateNavigation,
                     start, goals, p => AllowedPoint(p, comps), navigation.Link, candidate, navigation)
                     && !navigation.AcrossBridge(start, goals, p => AllowedPoint(p, comps), candidate))
@@ -347,6 +358,7 @@ namespace InkboundAccess.Exploration
                 }
                 else
                 {
+                    if (MovingToCast && !_castCurrent()) { Fail("nav.route_changed"); return; }
                     if (_requested) BeginRoute(comps);
                     direction = _travelling ? RouteDirection(comps) : FixVec2.Zero;
                 }

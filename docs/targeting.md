@@ -1,5 +1,27 @@
 # Binding targeting and combat previews
 
+When your aim is beyond a binding's maximum reach, **Enter** offers to move into range.
+It reads the relative position and any estimated ground damage on cast. Ordinary attack areas and auras
+are omitted. A warning sounds if no clear escape is found after committing movement.
+The offer omits target names and reads the current keys for both actions, including rebindings.
+A valid cast with no predicted targets explicitly says "No targets after moving".
+**Enter again** walks there and leaves the binding aimed. Arrival never queues a cast.
+**Press Enter while in range** to begin the normal cast process, including any damage warnings.
+**Escape** cancels aiming and any pending or ongoing approach in one press. Changing aim, walking manually, or losing the target cancels the plan.
+
+**Shift+Enter** tries to cast from your current position at any time, even before an offer.
+The offer mentions Shift+Enter only if the current cast is valid and has an eligible target
+from where you stand. A line or cone can still fire toward a distant cursor. If no approach is available,
+use Shift+Enter to attempt the cast in place. Both controls retain native validation
+and the separate damage and status confirmations described below.
+
+The search checks direct approaches just inside reach, preferring clear routes and then clear
+destinations. It checks proposed positions in a copy of the game world. It skips fixed totem
+origins, ignored ranges and minimum-range gaps. Escape guidance checks direct paths from
+the proposed casting point using current hazards and movement after normal commitment.
+A binding that moves you, changes movement, or removes a threat can change the result.
+The destination and warning are checked again before walking.
+
 In co-op, a teammate resolving a binding does not block selecting or aiming your own binding.
 Pressing Enter during that brief native execution lock says Cast pending until the current
 action finishes. The confirmation waits for the lock to clear and a current damage preview;
@@ -15,7 +37,7 @@ hostile status additions are attributed to their source in the preview, ahead of
 outcomes. Equal consequences group party members; different sources or amounts stay distinct.
 Source names and native effect labels have no appended possessive suffix. Actual effects caused
 by the binding itself retain their damage/healing/shield/status results. Hidden status notifications retain the existing filter.
-Safe casts need one Enter. While the native preview is updating, Enter reports that it is updating
+Safe casts within reach need one Enter. While the native preview is updating, Enter reports that it is updating
 and does not cast. If the game disables simulation, harmful ground still requires two presses,
 with an explicit warning that the damage estimate is unavailable.
 Escape uses the native forced deactivation event used by targeting cancellation,
@@ -288,8 +310,9 @@ release. See [movement](movement.md) for sounds and controls.
 | Z | `CursorReadZones` | Nearest reachable clear ground from the aim point, then hazards covering it |
 | Shift+Z | `CursorReadZonesDetailed` | Nearest reachable point with one fewer hazard, then the detailed zone breakdown |
 | Ctrl+Space | `WorldEndTurn` | End the player turn |
-| Enter | `WorldConfirm` | Submit the cast through native validation |
-| Escape | `WorldCancel` | Cancel targeting |
+| Enter | `WorldConfirm` | Cast within reach or review and confirm movement beyond reach |
+| Shift+Enter | `CastFromHere` | Attempt the cast from the current position |
+| Escape | `WorldCancel` | Cancel targeting and any assisted movement |
 
 Outside targeting, Space reads full details of the temporary zones covering the character;
 see [Movement](movement.md). Directional zone bearings omit the word Facing and use clockwise

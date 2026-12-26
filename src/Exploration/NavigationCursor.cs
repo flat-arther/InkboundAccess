@@ -104,6 +104,7 @@ namespace InkboundAccess.Exploration
             }
         }
 
+        internal static int? AimTargetId => Anchor.TargetId;
         internal static int CursorRevision => Feedback.Revision;
         internal static bool CursorPositionReadRequired => Feedback.PositionReadRequired;
         internal static bool Inspecting => Aiming || !Anchor.FollowsPlayer;
@@ -173,6 +174,7 @@ namespace InkboundAccess.Exploration
             Bind("CursorToggleFine", Key.P, () => ToggleMovement(_secondary), shift: true);
             Bind("CursorMove", Key.Backspace, Travel);
             Bind("WorldConfirm", Key.Enter, Confirm);
+            Bind("CastFromHere", Key.Enter, () => CursorTargeting.Confirm(true), shift: true, available: () => Aiming);
             ModInput.RegisterGameAction(new InputBinding
             {
                 Id = "WorldCancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
@@ -228,7 +230,7 @@ namespace InkboundAccess.Exploration
                         WalkTapEnd[direction] = e.IsTap ? Time.unscaledTime + WalkTap : 0;
                         Walking[direction] = e.Phase == InputPhase.Press;
                         WalkKeys[direction] = e.Key;
-                        if (Walking[direction]) ScannerMovement.Clear();
+                        if (Walking[direction]) { ScannerMovement.Clear(); CursorTargeting.CancelPending(); }
                     },
                 });
             }
@@ -384,6 +386,7 @@ namespace InkboundAccess.Exploration
                 else
                 {
                     Anchor.Place();
+                    CursorTargeting.CancelPending();
                     Announce(Loc.T("nav.aim_target_lost"));
                 }
             }
@@ -447,6 +450,7 @@ namespace InkboundAccess.Exploration
                     Fine[direction] = fine;
                     _travelZoneId = null;
                     Anchor.Place();
+                    CursorTargeting.CancelPending();
                     ScannerMovement.Clear();
                     WorldModel.Application.Input.CurrentInputDeviceMode = InputDeviceType.MouseKeyboard;
                     var settings = fine ? _secondary : _primary;
@@ -580,7 +584,7 @@ namespace InkboundAccess.Exploration
 
         internal static void Place(FixVec2 position)
         {
-            Ensure(); ScannerMovement.Clear(); Position = position;
+            Ensure(); CursorTargeting.CancelPending(); ScannerMovement.Clear(); Position = position;
             _travelZoneId = null;
             Anchor.Place();
             Array.Clear(CursorHeld, 0, CursorHeld.Length);

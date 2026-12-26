@@ -136,6 +136,50 @@ static class HazardNavigationChecks
         Check(!Warning(-.52), "Another post-commit clear exit prevents a false warning for a farther pointer");
         shapes.Clear();
 
+        var assist = mod.GetType("InkboundAccess.Combat.AssistedCast", true);
+        var approach = assist.GetMethod("Approach", statics);
+        FixVec2? Plan(double aim, double reach, double budget, Func<FixVec2, bool> valid)
+            => (FixVec2?)approach.Invoke(null, new object[] {
+                V(0, 0), V(aim, 0), F(reach), V(0, 0), F(budget), field, valid, false, 0 });
+        Check(!Plan(2, 3, 6, p => true).HasValue, "Inside reach, cast without assistance");
+        Check(!Plan(5, 5, 6, p => true).HasValue, "At maximum reach, cast without assistance");
+        Check(!Plan(7, 5, 1, p => true).HasValue, "Do not propose unaffordable movement");
+        Check(!Plan(7, 5, 6, p => false).HasValue, "Reject every blocked or invalid approach");
+        var direct = Plan(7, 5, 6, p => true).Value;
+        Check(direct.X > F(2.03) && direct.X < F(2.07) && direct.Y == Fix.Zero, "Stop just inside reach");
+        Circle(1.6);
+        var safer = Plan(7, 5, 6, p => true).Value;
+        Check((safer - V(3.5, 0)).GetMagnitude() > F(1.6), "Prefer clear ground over a shorter dangerous approach");
+        Check(Plan(7, 5, 6, p => p.Y == Fix.Zero).Value == direct, "A dangerous approach can still be offered");
+        shapes.Clear();
+
+        var targeting = mod.GetType("InkboundAccess.Combat.CursorTargeting", true);
+        var movement = mod.GetType("InkboundAccess.Exploration.ScannerMovement", true);
+        var offer = assist.GetField("_offer", statics);
+        var approachGuard = movement.GetField("_castCurrent", statics);
+        bool Flag(string name) => (bool)targeting.GetField(name, statics).GetValue(null);
+        void Confirm(bool here) => targeting.GetMethod("Confirm", statics).Invoke(null, new object[] { here });
+        void Cancel() => targeting.GetMethod("CancelPending", statics).Invoke(null, null);
+        Confirm(true);
+        Check(Flag("_confirm") && Flag("_fromHere"), "Shift+Enter can cast without an offer");
+        Cancel();
+        offer.SetValue(null, System.Runtime.Serialization.FormatterServices.GetUninitializedObject(assist));
+        Confirm(true);
+        Check(offer.GetValue(null) == null && Flag("_fromHere"), "Shift+Enter declines the offer");
+        Cancel();
+        approachGuard.SetValue(null, new Func<bool>(() => true));
+        Confirm(false);
+        Check(!Flag("_confirm"), "Another Enter cannot cast mid-approach");
+        Cancel();
+        Check(approachGuard.GetValue(null) == null && !Flag("_confirm"), "Cancellation ends the approach");
+        approachGuard.SetValue(null, new Func<bool>(() => true));
+        movement.GetMethod("Complete", statics).Invoke(null, null);
+        Check(approachGuard.GetValue(null) == null && !Flag("_confirm")
+            && targeting.GetField("_queuedAim", statics).GetValue(null) == null, "Arrival leaves casting idle");
+        Confirm(false);
+        Check(Flag("_confirm") && !Flag("_fromHere"), "A fresh Enter requests normal casting after arrival");
+        Cancel();
+
         var combatArea = mod.GetType("InkboundAccess.Exploration.CombatArea", true);
         var forPlayer = combatArea.GetMethod("ForPlayer", BindingFlags.Static | BindingFlags.NonPublic);
         var allows = combatArea.GetMethod("Allows", Fields);

@@ -70,6 +70,8 @@ Before you end your turn, press Space while you're not aiming. If you're standin
 | Key | What it does |
 | --- | --- |
 | 1 to 5 | Select a binding |
+| Enter | Beyond reach, review a proposed move and press again to walk into range. Press again after arriving to cast. |
+| Shift+Enter | Try to cast from here without moving |
 | 6 or 7 | Select a consumable, then press Enter to use it |
 | Shift+1 to Shift+7 | Read a binding or consumable without selecting it |
 | Period / Shift+Period | Browse enemies forward or backward |

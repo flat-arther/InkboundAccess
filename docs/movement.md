@@ -149,8 +149,9 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |
 | Backspace | `CursorMove` | Follow a route to the cursor/object without interacting, in or out of combat |
-| Enter | `WorldConfirm` | Interact near the character anywhere; while aiming, confirm the cast |
-| Escape | `WorldCancel` | Cancel aiming; otherwise bubble to the Game View panel to open Pause |
+| Enter | `WorldConfirm` | Interact near the character anywhere; while aiming, move into range on confirmation or cast when in reach |
+| Shift+Enter | `CastFromHere` | Try casting without moving |
+| Escape | `WorldCancel` | Cancel aiming and any assisted movement; otherwise bubble to the Game View panel to open Pause |
 | C | `CursorReset` | Return cursor to the character and resume following |
 | K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
 | Z | `CursorReadZones` | Combat: nearest reachable clear ground from the cursor, then hazards covering it. Otherwise: zone at cursor |
@@ -242,8 +243,10 @@ reads “Interaction unavailable.” Movement, targeting, cinematic, modal and
 native controller locks remain in force. Pickup costs and other requirements remain native.
 Backspace travel and scanner Home never queue an interaction. Use Enter after arriving.
 
-During ability targeting, arrows and scanner Home place the aim, Enter confirms a valid cast, and Escape
-cancels. Backspace travels toward the cursor without cancelling or confirming the aim. Like WASD, it respects movement
+During ability targeting, arrows and scanner Home place the aim. Beyond reach, Enter offers movement.
+Enter again moves into range and keeps the binding aimed. Press Enter once in range to cast.
+Shift+Enter attempts a cast from here. Escape cancels the offer or approach and aiming together.
+See [assisted casting](targeting.md) for controls and warnings. Backspace travels toward the cursor without cancelling or confirming the aim. Like WASD, it respects movement
 locks. Ability selection and confirmation check turn state, resources, cooldown, and action locks. The game
 retains its own targeting shape, range, team filters, and cast validation. Cursor placement is separate from
 the character's movement allowance, so the cursor can inspect or aim beyond where the character may walk.

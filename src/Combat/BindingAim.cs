@@ -34,7 +34,7 @@ namespace InkboundAccess.Combat
             _index = world.GetUnitCombatDBRo().GetDynamicTargetingIndex(player);
         }
 
-        internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world, bool checkPointer = true)
+        internal bool Matches(TargetingSystem.State.IReadonly targeting, WorldState.IReadonly world, bool checkPointer = true, bool moving = false)
         {
             if (_ability != targeting.AbilityHandle.RawInt || _id != targeting.AbilityId
                 || _player != targeting.GetEntityHandle().Handle || (checkPointer && _pointer != targeting.GetPointerPos())
@@ -44,7 +44,7 @@ namespace InkboundAccess.Combat
                 || !world.GetCombatZoneDBRo().TryGetCombatStateRo(_zone, out var combat)
                 || combat.GetTurnPhaseStateMachineRo().GetCurrentTurn() != _turn) return false;
             TotemHelper.TryGetCasterOrTotemEntityHandle(_info, targeting.GetEntityHandle(), world.GetTotemDBRo(), out var caster);
-            return caster == _caster && (caster.IsInvalid || _origin == world.GetWorldBoardDBRo().GetEntityPosition(caster))
+            return caster == _caster && (moving || caster.IsInvalid || _origin == world.GetWorldBoardDBRo().GetEntityPosition(caster))
                 && _index == world.GetUnitCombatDBRo().GetDynamicTargetingIndex(targeting.GetEntityHandle());
         }
     }

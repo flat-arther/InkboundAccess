@@ -76,6 +76,29 @@ public static class InputHelpChecks
             .SelectMany(path => (Dictionary<string, object>)Json.Parse(File.ReadAllText(path)))
             .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
+        Check(Loc.T("assist.move", new { position = "1.1, -0.8" }) == "Move 1.1, -0.8",
+            "Movement offer reads coordinates without movement totals");
+        var assist = Mod.GetType("InkboundAccess.Combat.AssistedCast", true);
+        string Predicted(bool hasTargets) => ((Message)Call(assist, "TargetReadout", hasTargets)).Resolve();
+        Check(Predicted(false) == "No targets after moving", "Empty assisted cast is explicit");
+        Check(string.IsNullOrEmpty(Predicted(true)), "Movement offer omits the predicted target list");
+        string Here(bool valid, bool targets) =>
+            ((Message)Call(assist, "CastHereHint", valid, targets)).Resolve();
+        string Move() => ((Message)Call(assist, "MoveHint")).Resolve();
+        ModInput.RegisterGameAction(Binding("WorldConfirm", Key.Enter));
+        ModInput.RegisterGameAction(new InputBinding { Id = "CastFromHere", Key = Key.Enter, Shift = true,
+            Description = "test", Action = e => e.Prevent() });
+        Check(Move() == "Enter to move", "Movement prompt uses the confirm action");
+        Check(Here(true, true) == "Shift+Enter to cast from here", "Valid current cast has a target");
+        Check(string.IsNullOrEmpty(Here(true, false)), "No cast hint for an empty line");
+        Check(string.IsNullOrEmpty(Here(false, true)), "No cast hint for invalid range");
+        Check(string.IsNullOrEmpty(Here(false, false)), "No cast hint for invalid empty aim");
+        ModInput.RegisterGameAction(Binding("WorldConfirm", Key.Home));
+        ModInput.RegisterGameAction(Binding("CastFromHere", Key.End));
+        Check(Move() == "Home to move" && Here(true, true) == "End to cast from here",
+            "Both assisted movement hints read the current bindings");
+        ModInput.UnregisterGameAction("WorldConfirm");
+        ModInput.UnregisterGameAction("CastFromHere");
         GlobalSilence();
         Collection();
         FocusHelp();

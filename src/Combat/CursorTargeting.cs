@@ -16,8 +16,15 @@ namespace InkboundAccess.Combat
         private static Func<bool> _armedAim;
         private static Func<bool> _queuedAim;
         private static string _armedWarning;
-        internal static void Confirm() { _confirm = true; }
-        internal static void CancelPending() { _confirm = false; _queuedAim = null; Disarm(); }
+        private static bool _fromHere;
+        internal static void Confirm(bool fromHere = false)
+        {
+            if (fromHere) AssistedCast.Cancel();
+            if (ScannerMovement.MovingToCast) return;
+            _fromHere = fromHere;
+            _confirm = true;
+        }
+        internal static void CancelPending() { AssistedCast.Cancel(); _confirm = false; _queuedAim = null; Disarm(); }
 
         private static void Disarm() { _armedAim = null; _armedWarning = null; }
 
@@ -63,6 +70,12 @@ namespace InkboundAccess.Combat
                     _confirm = true;
                     return;
                 }
+                if (!_fromHere && _armedAim == null && AssistedCast.TryOffer())
+                {
+                    _queuedAim = null;
+                    return;
+                }
+                AssistedCast.Cancel();
                 if (!comps.targeting.TargetIsValid)
                 {
                     CancelPending();

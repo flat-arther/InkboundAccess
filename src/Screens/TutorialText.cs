@@ -133,7 +133,7 @@ namespace InkboundAccess.Screens
             home = Binding("ScannerMoveToTarget"), targetPosition = Binding("ScannerTargetPosition"),
             travel = Binding("CursorMove"), reset = Binding("CursorReset"),
             cursorPosition = Binding("CursorReadPosition"), listener = Binding("ListenerToggle"),
-            confirm = Binding("WorldConfirm"), cancel = Binding("WorldCancel"), end = Binding("WorldEndTurn"),
+            confirm = Binding("WorldConfirm"), castHere = Binding("CastFromHere"), cancel = Binding("WorldCancel"), end = Binding("WorldEndTurn"),
             modeToggle = Binding("CursorToggle"), fineToggle = Binding("CursorToggleFine"),
             rotateLeft = Binding("CursorRotateLeft"), rotateRight = Binding("CursorRotateRight"),
             rotateLeftFine = Binding("CursorRotateLeftFine"), rotateRightFine = Binding("CursorRotateRightFine"),

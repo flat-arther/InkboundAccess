@@ -8,6 +8,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added assisted positioning for bindings. Beyond reach, Enter announces a proposed move and warns about damage on cast or a lack of escape routes. Press Enter again to move while keeping your aim, then Enter to cast. Shift+Enter attempts the cast from where you stand.
+
 - Added Targets to the combat scanner. N reviews single targets. While aiming a binding, V cycles through groups it can hit together, including isolated targets. Shift reverses either shortcut. Home or Slash aims at the selected unit or group.
 - Added continuous cursor movement. P switches primary movement between gliding and stepping. Shift+P does the same for secondary movement. Settings > Navigation lets you adjust exploration speed, combat speed, step size and repeat rate for each.
 - Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.

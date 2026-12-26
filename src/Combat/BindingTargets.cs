@@ -67,10 +67,10 @@ namespace InkboundAccess.Combat
         }
 
         // Reuse a private state across candidate pointers. Native selection appends secondary hits.
-        internal static bool Probe(TargetingSystem.State probe, FixVec2 pointer)
+        internal static bool Probe(TargetingSystem.State probe, FixVec2 pointer, WorldState.IReadonly world = null)
         {
             var app = WorldModel.Application;
-            var world = NavigationCursor.World;
+            world ??= NavigationCursor.World;
             var player = NavigationCursor.Player;
             var info = probe.TargetInfo;
             var totems = world.GetTotemDBRo();
