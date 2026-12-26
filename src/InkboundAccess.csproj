@@ -40,9 +40,11 @@
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <None Include="$(NuGetPackageRoot)system.runtime.interopservices.runtimeinformation\4.3.0\runtimes\win\lib\net45\System.Runtime.InteropServices.RuntimeInformation.dll" CopyToOutputDirectory="PreserveNewest" Link="System.Runtime.InteropServices.RuntimeInformation.dll" />
-    <None Include="..\third_party\roslyn\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\third_party\roslyn\*.dll" Exclude="..\third_party\roslyn\netstandard.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Loadstar.Net targets .NET Standard 2.0. Inkbound does not ship the facade. -->
+    <None Include="..\third_party\roslyn\netstandard.dll" CopyToOutputDirectory="PreserveNewest" Link="netstandard.dll" />
     <Reference Include="Loadstar.Net" HintPath="..\third_party\loadstar\Loadstar.Net.dll" Private="false" />
     <None Include="..\third_party\loadstar\Loadstar.Net.dll;..\third_party\loadstar\loadstar.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <None Include="..\third_party\loadstar\*.txt" CopyToOutputDirectory="PreserveNewest" Link="native\LICENSES\%(Filename)%(Extension)" />
@@ -55,14 +57,14 @@
 
   <Target Name="CheckLoadstarInstall" BeforeTargets="DeployToGame" Condition="'$(ModuleOnly)' == 'true'">
     <ItemGroup>
-      <LoadstarPair Include="loadstar.dll;Loadstar.Net.dll" />
+      <LoadstarRuntime Include="loadstar.dll;Loadstar.Net.dll;netstandard.dll" />
     </ItemGroup>
-    <Error Condition="!Exists('$(PluginDir)\%(LoadstarPair.Identity)')"
+    <Error Condition="!Exists('$(PluginDir)\%(LoadstarRuntime.Identity)')"
            Text="Loadstar is missing. Close Inkbound and run a full deployment." />
-    <GetFileHash Files="@(LoadstarPair->'$(PluginDir)\%(Identity)')">
+    <GetFileHash Files="@(LoadstarRuntime->'$(PluginDir)\%(Identity)')">
       <Output TaskParameter="Items" ItemName="InstalledLoadstar" />
     </GetFileHash>
-    <GetFileHash Files="@(LoadstarPair->'$(TargetDir)%(Identity)')">
+    <GetFileHash Files="@(LoadstarRuntime->'$(TargetDir)%(Identity)')">
       <Output TaskParameter="Items" ItemName="BuiltLoadstar" />
     </GetFileHash>
     <Error Condition="'@(InstalledLoadstar->'%(FileHash)')' != '@(BuiltLoadstar->'%(FileHash)')'"
@@ -84,7 +86,7 @@
     <Error Condition="'$(ModuleOnly)' == 'true' and '$(NewHostHash)' != '$(InstalledHostHash)'"
            Text="The host changed. Close Inkbound and run a full deployment before using module-only builds." />
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-      <CompilerDependencies Include="$(TargetDir)System.Runtime.InteropServices.RuntimeInformation.dll;$(TargetDir)System.ValueTuple.dll;$(TargetDir)netstandard.dll;$(TargetDir)Microsoft.CodeAnalysis*.dll;$(TargetDir)System.Collections.Immutable.dll;$(TargetDir)System.Reflection.Metadata.dll;$(TargetDir)System.Memory.dll;$(TargetDir)System.Runtime.CompilerServices.Unsafe.dll;$(TargetDir)System.Threading.Tasks.Extensions.dll;$(TargetDir)System.Text.Encoding.CodePages.dll;$(TargetDir)System.Buffers.dll;$(TargetDir)System.Numerics.Vectors.dll" />
+      <CompilerDependencies Include="$(TargetDir)System.Runtime.InteropServices.RuntimeInformation.dll;$(TargetDir)System.ValueTuple.dll;$(TargetDir)Microsoft.CodeAnalysis*.dll;$(TargetDir)System.Collections.Immutable.dll;$(TargetDir)System.Reflection.Metadata.dll;$(TargetDir)System.Memory.dll;$(TargetDir)System.Runtime.CompilerServices.Unsafe.dll;$(TargetDir)System.Threading.Tasks.Extensions.dll;$(TargetDir)System.Text.Encoding.CodePages.dll;$(TargetDir)System.Buffers.dll;$(TargetDir)System.Numerics.Vectors.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(CompilerDependencies)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
     <Copy SourceFiles="$(HostBinary)" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" Condition="'$(ModuleOnly)' != 'true'" />
