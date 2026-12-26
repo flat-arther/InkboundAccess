@@ -140,10 +140,24 @@ public static class IsolationChecks
 
             var logbook = new Panel("logbook");
             var logbookTabs = logbook.Add(new TabControl("logbook:tabs"));
-            logbookTabs.AddPage(new TabPage("logbook:Quests"));
+            var quests = logbookTabs.AddPage(new TabPage("logbook:Quests")).Add(new Tree("quests"));
             var level = logbookTabs.AddPage(new TabPage("logbook:Season")).Add(new StaticText("level"));
             var objectives = logbookTabs.AddPage(new TabPage("logbook:VictoryBoard")).Add(new Tree("objectives"));
-            check(focusTip(logbook, logbookTabs.GetTab(0), true) == null, "A Logbook tutorial appeared on Quests");
+            check((string)focusTip(logbook, logbookTabs.GetTab(0)) == "trackingquests", "Tracking skipped the Quests tab");
+            check((string)focusTip(logbook, quests) == "trackingquests", "Tracking required a trackable row");
+            acknowledge.Invoke(null, new object[] { "trackingquests" });
+            check(focusTip(logbook, quests, true) == null, "Tracking repeated after acknowledgement");
+
+            var draft = new Panel("upgradedraft");
+            var choices = draft.Add(new ListWidget("upgradedraft:choices"));
+            check(focusTip(draft, choices) == null, "Vestiges appeared on a non-item draft");
+            choices.RemoveFromParent(destroy: true);
+            var items = draft.Add(new Tree("upgradedraft:choices"));
+            queue.Invoke(null, new object[] { "vestiges" });
+            set.Invoke(null, new object[] { new ConfigFile(path, false), "dialogs" });
+            check((string)focusTip(draft, items) == "vestiges", "An old pending reminder blocked the vestige draft");
+            acknowledge.Invoke(null, new object[] { "vestiges" });
+            check(focusTip(draft, items, true) == null, "Vestiges repeated after acknowledgement");
             logbookTabs.SetActivePage(1);
             check((string)focusTip(logbook, logbookTabs.GetTab(1)) == "progression", "Progression was skipped on its tab");
             check((string)focusTip(logbook, level) == "progression", "Progression was skipped when focus entered its page");
@@ -214,8 +228,7 @@ public static class IsolationChecks
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var welcome = assembly.GetType("InkboundAccess.Screens.WelcomeScreen", true);
         var initialize = welcome.GetMethod("Initialize", flags);
-        var track = welcome.GetMethod("Track", flags);
-        var tick = assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true).GetMethod("Tick", flags);
+        var showWhenReady = welcome.GetMethod("ShowWhenReady", flags);
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager)
             .GetField("_fallbackTables", flags).GetValue(null);
         tables.TryGetValue("ui", out var previousTable);
@@ -236,12 +249,11 @@ public static class IsolationChecks
                 manager.Add(loading, announce: false);
                 var menu = new Panel("mainmenu");
                 var play = menu.Add(new Button("mainmenu:play"));
-                track.Invoke(null, new object[] { null, menu });
                 manager.Add(menu, announce: false);
-                tick.Invoke(null, null);
+                showWhenReady.Invoke(null, new object[] { null, menu });
                 Check(manager.ActiveRoot == loading && manager.Get("welcome") == null, "Welcome covered the loading screen");
                 loading.RemoveFromParent(destroy: true);
-                tick.Invoke(null, null);
+                showWhenReady.Invoke(null, new object[] { null, menu });
                 var dialog = (Dialog)manager.ActiveRoot;
                 Check(dialog.Id == "welcome" && dialog.GetContent().Count() == 4 && manager.FocusedWidget == dialog.GetContent()[0],
                     "Welcome did not land on the first of four rows");
@@ -250,9 +262,8 @@ public static class IsolationChecks
 
                 menu = new Panel("mainmenu");
                 play = menu.Add(new Button("mainmenu:play"));
-                track.Invoke(null, new object[] { null, menu });
                 manager.Add(menu, announce: false);
-                tick.Invoke(null, null);
+                showWhenReady.Invoke(null, new object[] { null, menu });
                 dialog = (Dialog)manager.ActiveRoot;
                 if (useEscape) dialog.Cancel();
                 else dialog.ButtonRow.Children.OfType<Button>().Single().Activate();
@@ -265,9 +276,8 @@ public static class IsolationChecks
                 initialize.Invoke(null, new object[] { new ConfigFile(path, false) });
                 menu = new Panel("mainmenu");
                 menu.Add(new Button("mainmenu:play"));
-                track.Invoke(null, new object[] { null, menu });
                 manager.Add(menu, announce: false);
-                tick.Invoke(null, null);
+                showWhenReady.Invoke(null, new object[] { null, menu });
                 Check(manager.ActiveRoot == menu && manager.Get("welcome") == null, "Welcome repeated after reloading its acknowledgement");
                 menu.RemoveFromParent(destroy: true);
             }

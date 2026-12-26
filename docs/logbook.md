@@ -31,7 +31,7 @@ native action locks still apply. Other menu fades are also disabled; their conte
 Opening timestamps appear under `[screen-opening]` in the mod log.
 
 Vestige set rows in Glossary read their current counts, thresholds and bonuses; item buffers
-add further keyword explanations. Tracking quests has its own tutorial. The first visit to each of
+add further keyword explanations. Tracking quests opens on first focus of the Quests and Milestones tab or its page. The first visit to each of
 the Progression and Victory Board tabs explains how to read its progress and claim rewards,
 including when the Logbook opens after a run. See [Tutorials](tutorials.md).
 

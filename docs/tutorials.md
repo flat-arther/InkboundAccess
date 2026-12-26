@@ -120,7 +120,7 @@ can open from the post-run Logbook.
 | `managingitems` | A consumable or vestige that can be dropped is focused in Equipment. Covers Shift+6 and Shift+7 for consumable descriptions. |
 | `managingtrinkets` | A trinket that can be added to or removed from favorites is focused |
 | `appearance` | Focus first enters Appearance |
-| `trackingquests` | A quest that can be tracked or untracked is focused in the Logbook |
+| `trackingquests` | Focus reaches the active Quests and Milestones tab or its page in the Logbook |
 | `progression` | Focus reaches the active Progression tab or its page in the Logbook |
 | `victoryboard` | Focus reaches the active Victory Board tab or its page in the Logbook |
 | `pings` | With a teammate, the game view is ready or an item that can be pinged is focused |
@@ -130,7 +130,7 @@ can open from the post-run Logbook.
 | `hazardaudio` | Directly after Area attacks |
 | `groundhazards` | The player first stands in any ground hazard on their turn, before acting or ending it |
 | `crit` | A critical charge is ready |
-| `vestiges` | The player gets their first vestige |
+| `vestiges` | The Vestige Draft opens and receives focus |
 | `stats` | A drafted stat upgrade or a primary stat increase from equipment, once vestiges have been explained |
 | `fish` | The player picks up their first fish |
 | `multiplayer` | The player arrives in the Atheneum once the game's own condition is met and Party is available |

@@ -17,6 +17,8 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed Tracking quests to open when you first focus Quests and Milestones, and Vestiges to open when you first enter a Vestige Draft.
+- Updated the Victory Board tutorial to explain the Rewards list followed by the Objectives tree.
 - Changed Backspace so you can walk toward the cursor while keeping a binding aimed.
 - Changed automatic travel to take corners more smoothly and look ahead for obstacles so it can reroute while you walk.
 - Replaced polar aiming with direct rotation. Ctrl+Left/Right turns the cursor 30 degrees around you or the casting point. Hold Shift as well for 5 degrees. Arrows and WASD keep their compass directions while aiming.

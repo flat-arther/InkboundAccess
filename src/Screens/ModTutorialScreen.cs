@@ -411,16 +411,6 @@ namespace InkboundAccess.Screens
             if (!WorldModel.Available || !ev.PredictionFlowType.IsRealAny() || ev.WorldStateChange.PlayerEntHandle != Player) return;
             var assets = WorldModel.Application.AssetLibrary;
             if (WorldModel.IsFish(assets, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
-            if (assets.TryGetData<Data.EquipmentData>(ev.WorldStateChange.ItemDataId, out var item, false)
-                && item.EquipmentType == EquipmentType.Accessory) TutorialExplanations.Queue("vestiges");
-        });
-
-        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventOnItemDrafted")]
-        private static void Vestige(EventOnItemDrafted ev) => Guard(() =>
-        {
-            if (WorldModel.Available && ev.WorldStateChange.PlayerUnitHandle == Player
-                && ev.WorldStateChange.ItemData is Data.EquipmentData item && item.EquipmentType == EquipmentType.Accessory)
-                TutorialExplanations.Queue("vestiges");
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventDraftPassiveUpgrade")]
