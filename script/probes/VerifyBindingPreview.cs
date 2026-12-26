@@ -126,14 +126,14 @@ public static class InkboundProbe
             Check(read() == null, "Invalidated simulation leaked a damage preview");
             report.AppendLine("PASS: invalid aim and native invalidation reject old results.");
             targeting.TargetInfo = cone;
-            CheckAimPosition(assembly, preview, new FixVec2(0, 1), checkPolar: true);
+            CheckAimPosition(assembly, preview, new FixVec2(0, 1));
             report.AppendLine("PASS: grid cone reads cursor position; polar cone reads distance and angle.");
             var scaled = new Data.TargetInfo();
             scaled.SetRangeMode(RangeMode.ScaledRadialDistance);
             scaled.SetRange(new ShinyShoe.Ares.Range(0, 8));
             scaled.SetWidth(4);
             targeting.TargetInfo = scaled;
-            CheckAimPosition(assembly, preview, new FixVec2(0, 100), checkPolar: false);
+            CheckAimPosition(assembly, preview, new FixVec2(0, 100));
             report.AppendLine("PASS: grid readout uses the actual cursor distance for scaled areas.");
             targeting.IsTargeting = false;
             result = (string)preview.GetMethod("Append", Static).Invoke(null, new object[] { "Unit", local.Handle });
@@ -170,35 +170,25 @@ public static class InkboundProbe
         return report.ToString();
     }
 
-    static void CheckAimPosition(Assembly assembly, Type preview, FixVec2 delta, bool checkPolar)
+    static void CheckAimPosition(Assembly assembly, Type preview, FixVec2 delta)
     {
         var nav = assembly.GetType("InkboundAccess.Exploration.NavigationCursor");
-        var polar = (ConfigEntry<bool>)nav.GetField("_polar", Static).GetValue(null);
         var position = nav.GetProperty("Position", Static);
         var setPosition = position.GetSetMethod(true);
         var oldPosition = position.GetValue(null);
-        bool wasPolar = polar.Value, save = polar.ConfigFile.SaveOnConfigSet;
         var describe = assembly.GetType("InkboundAccess.Exploration.PositionReadout")
             .GetMethod("Describe", Static, null, new[] { typeof(FixVec2) }, null);
         var read = preview.GetMethod("PositionText", Static);
         try
         {
-            polar.ConfigFile.SaveOnConfigSet = false;
             var origin = (FixVec2)nav.GetProperty("DistanceOrigin", Static).GetValue(null);
             setPosition.Invoke(null, new object[] { origin + delta });
-            polar.Value = false;
             string result = (string)read.Invoke(null, null);
             Check(result == (string)describe.Invoke(null, new object[] { delta }), "Grid aim did not read only the cursor position: " + result);
-            if (!checkPolar) return;
-            polar.Value = true;
-            result = (string)read.Invoke(null, null);
-            Check(result.Contains("1.0 meters") && result.EndsWith(" 0 degrees"), "Polar cone omitted distance or angle: " + result);
         }
         finally
         {
             setPosition.Invoke(null, new[] { oldPosition });
-            polar.Value = wasPolar;
-            polar.ConfigFile.SaveOnConfigSet = save;
         }
     }
 

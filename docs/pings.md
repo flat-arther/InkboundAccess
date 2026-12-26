@@ -10,7 +10,6 @@ still expire normally; accessible ping entries stay in the shared 200-message ch
 | Shift+J | `PingCursor` | Ping the navigation cursor's object, or its ground location |
 | Alt+J | `PingScanner` | Ping the current scanner selection |
 | Ctrl+Enter on an item or its details | `PingEquipment` | Ping the containing binding, consumable or vestige when it has a valid native handle |
-| Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor |
 
 All these actions are remappable through the existing gameplay bindings. World pings are available
 from gameplay and its HUD, with the active-root and world-input locks intact. Item pings follow

@@ -89,22 +89,20 @@ shield.
 
 K and automatic cursor distance/direction readouts use the current casting point by default,
 including the Shardglobe. Ctrl+M > Settings > Navigation > Use casting point for cursor distance switches these
-measurements to the character when turned off. Polar controls and native cast validation still
+measurements to the character when turned off. Rotation controls and native cast validation still
 use the actual casting point. Scanner distances and directions use the cursor by default. Turning off
 Navigation > Use cursor for scanner distance switches them to the character.
 
-Tap or hold arrows to step the combat cursor in grid or polar mode. Shift+P toggles the mode.
+Arrows move aim in compass directions. Shift+arrows use a separate movement setting.
 Binding selection now belongs to the [Equipment HUD](equipment-hud.md): both 1–5 and its tree rows
 submit the native binding button, preserving native selection sounds and selection state. Tree
 activation silently returns focus to gameplay; augment-child activation bubbles to its binding.
-Polar Left/Right rotate around the native
-casting origin in 30-degree steps; Up/Down change distance in 1-metre steps.
-Shift reduces polar steps to 5 degrees and 0.5 metres; Ctrl+Shift reduces them to 1 degree
-and 0.1 metres (polar only). Grid steps are 0.5 metres,
-or 0.1 metres with Shift. Releasing the last arrow reads the resulting position.
-Polar movement applies only while aiming. Arrow adjustments can move beyond the binding's
+Ctrl+Left/Right rotates aim around the native casting origin by 30 degrees, or 5 degrees
+with Ctrl+Shift+Left/Right. P switches primary cursor movement between continuous and stepped.
+Shift+P switches secondary cursor movement. Releasing the last arrow reads the resulting position.
+Arrow adjustments can move beyond the binding's
 range by default. Ctrl+M > Settings > Navigation > Binding range lock (`Navigation.BindingRangeLock`, off by
-default) restricts grid and polar arrow adjustments to the active binding's range, including
+default) restricts manual cursor adjustments to the active binding's range, including
 minimum placement distance where applicable; native unlimited targeting remains unrestricted.
 Leaving the binding's area plays OutOfBinding and returning plays InBinding, measured from the
 actual casting point (`Combat/BindingEdge.cs`). The next position readout states the change once:
@@ -118,12 +116,7 @@ selection has no edge cue, because the cursor is the aim point.
 Scanner placement and walking
 preserve the intended point, even outside range; Enter still uses native cast validation.
 After the character stops walking while aiming, changed cursor coordinates are announced once.
-Polar aim reads the new distance, bearing, or both, depending on what changed. Grid aim reads the
-updated position using your direction settings. If the displayed coordinates stay the same,
-walking adds no position announcement.
-WASD remains compass-based. Optional `Navigation.AimRelativeWalking` enables the previous
-forward/backward/strafe behavior while polar aiming.
-Mode changes preserve the aim and announce the selected controls. Totem bindings retain their native
+WASD remains compass-based. Totem bindings retain their native
 casting origin. See [movement.md](movement.md) for step sizes, repeat timing and saved settings.
 
 Home and `/` (`ScannerMoveToTarget` / `ScannerJumpToTarget`) attach aim to a scanner-selected
@@ -146,17 +139,9 @@ damage prediction. Units reached only by a moved totem's aura (Telekinesis's cir
 with `In aura` after their name, because the cast does nothing to them there. The category
 remains available with zero entries and disappears when aiming
 ends. Page Up/Down browse it; Home or `/` attaches aim. Ordinary scanner categories stay unchanged.
-Automatic polar readouts speak only the adjusted coordinate: distance after radial movement,
-compass direction and angle after rotation, or both coordinates when both were adjusted.
-Target and damage feedback still follows.
-The first binding preview, scanner placement, and K read both coordinates; polar distance is
-measured from the casting origin. Grid aiming reads signed X, Y coordinates in meters by default.
-Set Ctrl+M > Settings > Navigation > Relative coordinates to Off for straight-line distance and compass direction
-during grid aiming, or Always to also use coordinates for other relative positions. The polar aiming
-cursor reads distance and angle. Shorten directions controls abbreviations in compass readouts.
-
-Releasing all cursor arrows requests inspection immediately. Display-identical coordinates stay
-silent. Polar movement reads the adjusted coordinate only; Home and K inspect both coordinates.
+Aiming reads signed X, Y coordinates in meters by default. In Navigation, set Relative
+coordinates to Off for straight-line distance and compass direction. Shorten directions
+controls abbreviations. Releasing all cursor arrows requests inspection immediately.
 Position uses the native casting origin, including casting totems, by default.
 
 Direction/distance queues as its own announcement first, independently of preview readiness.

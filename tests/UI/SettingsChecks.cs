@@ -340,6 +340,30 @@ public static class SettingsChecks
         screen.GetField("_config", Static).SetValue(null, config);
         screen.GetField("_master", Static).SetValue(null, config.Bind("Mod audio", "MasterVolume", 1f,
             new ConfigDescription("", new AcceptableValueRange<float>(0, 1))));
+        var movement = screen.Assembly.GetType("InkboundAccess.Exploration.NavigationCursor")
+            .GetNestedType("MovementSettings", BindingFlags.NonPublic);
+        void BindSecondary(ConfigFile file) => Activator.CreateInstance(movement,
+            BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { file, "CursorFine", false }, null);
+        Activator.CreateInstance(movement, BindingFlags.Instance | BindingFlags.NonPublic, null,
+            new object[] { config, "Cursor", true }, null);
+        var primaryExplore = config[new ConfigDefinition("Navigation", "CursorExplorationSpeed")];
+        var primaryCombat = config[new ConfigDefinition("Navigation", "CursorCombatSpeed")];
+        Check(primaryExplore.BoxedValue.Equals(6f) && primaryCombat.BoxedValue.Equals(4f),
+            "Primary movement defaults to 6 m/s exploring and 4 m/s in combat");
+        primaryExplore.BoxedValue = 2f;
+        primaryCombat.BoxedValue = 1f;
+        config.Bind("Navigation", "CursorFineSpeed", 1.7f);
+        BindSecondary(config);
+        var explore = new ConfigDefinition("Navigation", "CursorFineExplorationSpeed");
+        var combat = new ConfigDefinition("Navigation", "CursorFineCombatSpeed");
+        Check(config[explore].BoxedValue.Equals(1.7f) && config[combat].BoxedValue.Equals(1.7f),
+            "Existing secondary speed initializes both contexts");
+        config[combat].BoxedValue = 2f;
+        config.Save();
+        var restored = new ConfigFile(config.ConfigFilePath, false);
+        BindSecondary(restored);
+        Check(restored[explore].BoxedValue.Equals(1.7f) && restored[combat].BoxedValue.Equals(2f),
+            "Independent secondary speeds survive reload");
         Call(screen, "Open");
         var tree = manager.Get("modsettings:tree");
         foreach (var group in tree.Walk().OfType<TreeItem>())
@@ -356,6 +380,19 @@ public static class SettingsChecks
             manager.BeginTick(); manager.EndTick();
             Check(manager.FocusedWidget == reset, "Focus returns to " + reset.Id);
         }
+        var navigation = (TreeItem)manager.Get("modsettings:tree:navigation");
+        navigation.SetExpanded(true, silent: true);
+        var continuous = (Checkbox)manager.Get("modsettings:value:Navigation:CursorFineContinuous");
+        var outside = manager.Get("modsettings:value:Navigation:CursorFineExplorationSpeed");
+        var inside = manager.Get("modsettings:value:Navigation:CursorFineCombatSpeed");
+        Check(outside.IsHidden() && inside.IsHidden(), "Stepped secondary movement hides both speeds");
+        Check(continuous.Toggle() && !outside.IsHidden() && !inside.IsHidden(),
+            "Continuous secondary movement exposes both speeds");
+        Reset(navigation);
+        Check(primaryExplore.BoxedValue.Equals(6f) && primaryCombat.BoxedValue.Equals(4f),
+            "Navigation restores primary exploration and combat speeds");
+        Check(config[explore].BoxedValue.Equals(1f) && config[combat].BoxedValue.Equals(1f),
+            "Navigation resets both secondary speeds to one meter per second");
         var announcements = (TreeItem)manager.Get("modsettings:tree:announcements");
         var events = (TreeItem)manager.Get(announcements.Id + ":events");
         announcements.SetExpanded(true, silent: true);

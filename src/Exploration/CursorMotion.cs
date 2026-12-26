@@ -4,11 +4,27 @@ namespace InkboundAccess.Exploration
 {
     internal static class CursorMotion
     {
-        internal static void GridOffset(int direction, bool fine, out float x, out float z)
+        internal static void GridOffset(int direction, float step, out float x, out float z)
         {
-            float step = fine ? .1f : .5f;
             x = direction == 3 ? step : direction == 2 ? -step : 0;
             z = direction == 0 ? step : direction == 1 ? -step : 0;
+        }
+
+        internal static void Glide(ref float x, ref float z, float seconds)
+        {
+            // Preserve the faster axis speed when mixing two differently bound directions.
+            float speed = Math.Max(Math.Abs(x), Math.Abs(z));
+            if (speed == 0) return;
+            float scale = Math.Min(seconds, .1f) * speed / (float)Math.Sqrt(x * x + z * z);
+            x *= scale;
+            z *= scale;
+        }
+
+        internal static void Rotate(float x, float z, int degrees, out float east, out float north)
+        {
+            double angle = degrees * Math.PI / 180;
+            east = (float)(x * Math.Cos(angle) + z * Math.Sin(angle));
+            north = (float)(z * Math.Cos(angle) - x * Math.Sin(angle));
         }
 
         internal static bool ClampRadius(ref double x, ref double z, double originX, double originZ,

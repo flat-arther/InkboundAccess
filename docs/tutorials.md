@@ -125,7 +125,7 @@ can open from the post-run Logbook.
 | `victoryboard` | Focus reaches the active Victory Board tab or its page in the Logbook |
 | `pings` | With a teammate, the game view is ready or an item that can be pinged is focused |
 | `reviewbuffers` | The player aims on the second turn or later of a fight, or at any time after the Enemy Turn lesson |
-| `aimingmodes` | The player first switches between grid and polar aiming in combat |
+| `aimingmodes` | The player first rotates the cursor in combat |
 | `areaattacks` | The Guardian fight starts |
 | `hazardaudio` | Directly after Area attacks |
 | `groundhazards` | The player first stands in any ground hazard on their turn, before acting or ending it |

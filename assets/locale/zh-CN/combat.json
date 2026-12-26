@@ -191,8 +191,6 @@
   "binding.kind.ally": "友方",
   "binding.kind.unit": "单位",
   "binding.minimum": "最短{min}米",
-  "binding.polar_distance": "{distance}",
-  "binding.polar_angle": "{direction}，{bearing}度",
   "binding.origin_missing": "施法起点不可用",
   "binding.invalid": "无效的目标或落点",
   "binding.too_far": "超出范围",

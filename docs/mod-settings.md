@@ -86,9 +86,11 @@ the UI > Tooltips preference.
   includes all profiles. The loop interval uses 0.01-second steps and tracking intervals use
   0.05-second steps. Both use 0.25-second page steps. Distances
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor (off by default, so aiming uses the grid), walking relative to aim
-  and Follow cursor while aiming (off by default).
-  Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
+- Navigation includes independent switches for primary and secondary cursor movement.
+  Primary glide speeds default to 6 m/s outside combat and 4 m/s in combat. Both secondary speeds default to 1 m/s.
+  P and Shift+P toggle them respectively. Each shows either exploration and combat speeds or step size
+  and repeat rate. See [movement](movement.md) for defaults. Follow cursor while aiming defaults to off.
+  Binding range lock is off by default. Enabling it keeps manual cursor adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.
   When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
@@ -108,7 +110,6 @@ the UI > Tooltips preference.
   meters north reads “-3, 2”. Grid aiming only limits coordinates to grid aiming. Off uses
   straight-line distance and compass direction. Shorten directions is on by default and uses
   abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
-  The polar aiming cursor uses distance and angle with the chosen direction labels.
 - Announcements > Events has separate checkboxes for including details in the Ctrl+L panel
   and the Events review buffer. Both default to on. Automatic announcements read only the label.
   Each event type and participant has a dropdown with Disabled, Log only and

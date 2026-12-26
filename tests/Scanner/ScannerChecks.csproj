@@ -12,7 +12,6 @@
     <Compile Include="../../src/Exploration/CursorMotion.cs" Link="CursorMotion.cs" />
     <Compile Include="../../src/Exploration/CursorLeash.cs" Link="CursorLeash.cs" />
     <Compile Include="../../src/Exploration/CursorAnchor.cs" Link="CursorAnchor.cs" />
-    <Compile Include="../../src/Exploration/PolarCursorMotion.cs" Link="PolarCursorMotion.cs" />
     <Compile Include="../../src/Exploration/ScanSelection.cs" Link="ScanSelection.cs" />
     <Compile Include="../../src/Exploration/ZoneBoundary.cs" Link="ZoneBoundary.cs" />
     <Compile Include="../../src/Exploration/ScanTaxonomy.cs" Link="ScanTaxonomy.cs" />

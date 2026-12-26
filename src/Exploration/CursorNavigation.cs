@@ -4,7 +4,7 @@ namespace InkboundAccess.Exploration
 {
     internal static class CursorNavigation
     {
-        // Test the entire segment, not just its endpoint: polar steps
+        // Test the entire segment, not just its endpoint: long steps
         // can otherwise land on valid floor on the far side of a wall or gap.
         internal static FixVec2 Clip(TravelNavigation navigation, FixVec2 start, FixVec2 end)
         {

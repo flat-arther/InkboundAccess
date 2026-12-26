@@ -305,7 +305,7 @@ namespace InkboundAccess.Exploration
                 if (walk != Vector2.zero)
                 {
                     Clear();
-                    // Navigation resolves compass or polar aim-relative input to world space.
+                    // Navigation resolves compass input to world space.
                     direction = new FixVec2(walk.x.ToFix(), walk.y.ToFix());
                 }
                 else

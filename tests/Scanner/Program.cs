@@ -79,7 +79,7 @@ internal static class Program
         Equal(-1, PassageDestination.Owner(50, new[] { 100, 200 }), "pruned marker has no owner");
         CheckCursorLeash();
         CheckCursorAnchor();
-        CheckPolarMotion();
+        CheckCursorMotion();
         CheckZoneBoundaries();
         foreach (bool fine in new[] { false, true })
         {
@@ -87,7 +87,7 @@ internal static class Program
             var gridOffsets = new[] { (0f, step), (0f, -step), (-step, 0f), (step, 0f) };
             for (int direction = 0; direction < gridOffsets.Length; direction++)
             {
-                CursorMotion.GridOffset(direction, fine, out float x, out float z);
+                CursorMotion.GridOffset(direction, step, out float x, out float z);
                 Equal(gridOffsets[direction], (x, z), $"grid direction {direction} advances by {step} m");
             }
         }
@@ -389,61 +389,20 @@ internal static class Program
         Equal(12.0, x, "teleport reset lands at player");
     }
 
-    private static void CheckPolarMotion()
+    private static void CheckCursorMotion()
     {
-        Func<PolarCursorMotion, double> radius = p => Math.Sqrt(p.X * p.X + p.Z * p.Z);
-        var polar = new PolarCursorMotion();
-        polar.Reset(0, 5);
-        for (int i = 0; i < 3; i++) polar.Step(1, 0, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.X - 5) < 1e-9 && Math.Abs(polar.Z) < 1e-9, "three turns face east");
-        Equal(true, Math.Abs(radius(polar) - 5) < 1e-9, "turning preserves radius");
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.X - 6) < 1e-9, "normal outward step is one metre");
-        polar.Step(0, -1, 0, 0, CursorStep.Fine);
-        Equal(true, Math.Abs(polar.X - 5.5) < 1e-9, "fine inward step is 0.5 metres");
-        polar.Step(-1, 0, 0, 0, CursorStep.Fine);
-        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9, "fine turn is five degrees");
-        polar.Step(1, 0, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9 && Math.Abs(radius(polar) - 5.5) < 1e-9,
-            "precise turn is one degree and preserves radius");
-        polar.Step(0, 1, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(radius(polar) - 5.6) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9,
-            "precise outward step is 0.1 metres and preserves bearing");
-        polar.Step(0, -1, 0, 0, CursorStep.Precise);
-        polar.Step(-1, 0, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(radius(polar) - 5.5) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9,
-            "precise steps reverse exactly");
-        for (int i = 0; i < 10; i++) polar.Step(0, -1, 0, 0, CursorStep.Normal);
-        Equal(0.0, radius(polar), "inward steps never cross the caster");
-        double remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9 && Math.Abs(radius(polar) - 1) < 1e-9, "outward from caster retains bearing");
-        polar.Step(0, -1, 0, 0, CursorStep.Normal);
-        Equal(true, polar.Step(1, 0, 0, 0, CursorStep.Normal), "turning at zero radius signals speech change");
-        remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9, "outward step uses turn made at caster");
-        for (int i = 0; i < 48; i++) polar.Step(-1, 0, 0, 0, CursorStep.Normal);
-        Equal(true, polar.Heading >= -Math.PI && polar.Heading <= Math.PI, "multiple revolutions retain normalized bearing");
-        polar.Reset(10, 35);
-        polar.Constrain(10, 20, 2, 6);
-        Equal(26.0, polar.Z, "distant placement clamps around offset casting origin");
-        for (int i = 0; i < 100; i++) polar.Step(0, 1, 10, 20, CursorStep.Normal, 2, 6);
-        Equal(26.0, polar.Z, "outward steps stop at placement limit");
-        for (int i = 0; i < 100; i++) polar.Step(0, -1, 10, 20, CursorStep.Normal, 2, 6);
-        Equal(22.0, polar.Z, "inward steps respect minimum placement distance");
-        polar.Reset(5, 0);
-        polar.Constrain(0, 0, 0, 6);
-        polar.RelativeDirection(0, 1, out double walkX, out double walkZ);
-        Equal(true, Math.Abs(walkX - 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "forward follows east-facing aim");
-        polar.RelativeDirection(1, 0, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ + 1) < 1e-9, "right strafes south from east-facing aim");
-        polar.RelativeDirection(0, -1, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX + 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "backward opposes aim");
-        polar.Reset(0, 0);
-        polar.Constrain(0, 0, 0, 6);
-        polar.RelativeDirection(-1, 0, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ - 1) < 1e-9, "zero radius remembers facing");
+        foreach (int fps in new[] { 30, 60, 144 })
+        {
+            float vx = 4, vz = 4;
+            CursorMotion.Glide(ref vx, ref vz, 1f / fps);
+            Equal(true, Math.Abs(Math.Sqrt(vx * vx + vz * vz) * fps - 4) < .00001, "diagonal speed at " + fps);
+        }
+        foreach (int turn in new[] { 30, -30, 5, -5 })
+        {
+            CursorMotion.Rotate(0, 5, turn, out float east, out float north);
+            Equal(true, Math.Abs(Math.Atan2(east, north) * 180 / Math.PI - turn) < .00001, "turn " + turn);
+            Equal(true, Math.Abs(east * east + north * north - 25) < .00001, "rotation preserves distance");
+        }
         double gridX = 10, gridZ = 20;
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 2, 6, Math.PI / 2);
         Equal(true, Math.Abs(gridX - 12) < 1e-9 && Math.Abs(gridZ - 20) < 1e-9,
@@ -451,7 +410,7 @@ internal static class Program
         gridX = 10; gridZ = 25;
         for (int i = 0; i < 80; i++)
         {
-            CursorMotion.GridOffset(3, false, out float x, out float z);
+            CursorMotion.GridOffset(3, .5f, out float x, out float z);
             gridX += x; gridZ += z;
             CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
             if (Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) > 6.000001)

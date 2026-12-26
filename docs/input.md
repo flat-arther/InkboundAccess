@@ -208,7 +208,8 @@ character, navigation cursor and scanner selection. Ctrl+Enter (`PingEquipment`)
 binding, consumable or vestige from any screen exposing its shared item context and a valid
 native instance. The action is absent from data-only previews, new-binding drafts and augment
 drafts, and remains on valid consumable/vestige drafts. Trinket Ctrl+Enter Favorite is unchanged.
-Shift+P (`CursorModeToggle`) switches grid/polar aiming.
+P toggles continuous movement for primary cursor controls and Shift+P for secondary controls.
+Ctrl+Left/Right rotates the cursor by 30 degrees, or 5 degrees with Ctrl+Shift+Left/Right.
 These controls are remappable; see [Multiplayer pings](pings.md) for chat history and review buffers.
 
 Ctrl+Space uses the native End turn / Resume turn flow, including the remaining-Will warning.

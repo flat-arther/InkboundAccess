@@ -191,8 +191,6 @@
   "binding.kind.ally": "味方",
   "binding.kind.unit": "ユニット",
   "binding.minimum": "最小{min}メートル",
-  "binding.polar_distance": "{distance}",
-  "binding.polar_angle": "{direction}、{bearing}度",
   "binding.origin_missing": "発動起点が利用できません",
   "binding.invalid": "対象または指定先が無効です",
   "binding.too_far": "射程外です",

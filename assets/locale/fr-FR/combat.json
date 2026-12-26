@@ -191,8 +191,6 @@
   "binding.kind.ally": "allié",
   "binding.kind.unit": "unité",
   "binding.minimum": "Minimum {min} mètres",
-  "binding.polar_distance": "{distance}",
-  "binding.polar_angle": "{direction}, {bearing} degrés",
   "binding.origin_missing": "Origine de lancement indisponible",
   "binding.invalid": "Cible ou destination invalide",
   "binding.too_far": "Hors de portée",

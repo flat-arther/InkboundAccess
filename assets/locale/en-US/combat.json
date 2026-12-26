@@ -191,8 +191,6 @@
   "binding.kind.ally": "ally",
   "binding.kind.unit": "unit",
   "binding.minimum": "Minimum {min} meters",
-  "binding.polar_distance": "{distance}",
-  "binding.polar_angle": "{direction}, {bearing} degrees",
   "binding.origin_missing": "Casting origin unavailable",
   "binding.invalid": "Invalid target or destination",
   "binding.too_far": "Out of range",

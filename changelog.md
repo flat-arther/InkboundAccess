@@ -8,11 +8,13 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added continuous cursor movement. P switches primary movement between gliding and stepping. Shift+P does the same for secondary movement. Settings > Navigation lets you adjust exploration speed, combat speed, step size and repeat rate for each.
 - Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.
 - Added a positional step sound when the cursor announces coordinates or you press K. On dangerous ground, a second sound follows at its original pitch for one layer and rises with each additional layer. Adjust each volume under Settings > Audio cues > Cursor.
 
 ### Changed
 
+- Replaced polar aiming with direct rotation. Ctrl+Left/Right turns the cursor 30 degrees around you or the casting point. Hold Shift as well for 5 degrees. Arrows and WASD keep their compass directions while aiming.
 - Changed wall tones and enabled object sonar loops to play while you hold a movement key. Cursor keys also count when the camera follows the cursor. When you release the last key, wall tones stop immediately and active sonar pulses finish. Use the Ctrl+Shift shortcuts or Audio cues settings to cycle through Off, While moving and Always.
 
 ### Fixed

@@ -211,13 +211,24 @@ namespace InkboundAccess.Screens
             {
                 var range = number.Description.AcceptableValues as AcceptableValueRange<float>;
                 float min = range?.MinValue ?? 0, max = range?.MaxValue ?? 1;
+                bool speed = key == "CursorExplorationSpeed" || key == "CursorCombatSpeed"
+                    || key == "CursorFineExplorationSpeed" || key == "CursorFineCombatSpeed";
+                bool rate = key == "CursorRate" || key == "CursorFineRate";
+                bool step = key == "CursorStep" || key == "CursorFineStep";
+                Dynamic<bool> hidden = default;
+                if (speed || rate || step)
+                {
+                    string mode = key.StartsWith("CursorFine") ? "CursorFineContinuous" : "CursorContinuous";
+                    var continuous = (ConfigEntry<bool>)_config["Navigation", mode];
+                    hidden = new Dynamic<bool>(() => continuous.Value != speed);
+                }
                 bool percentage = max == 1;
                 double scale = percentage ? 100 : 1;
                 parent.Add(new Slider(Id(entry)) { Label = label, Description = SettingDescription(key),
-                    Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
+                    Hidden = hidden, Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
                     ValueGetter = () => number.Value * scale,
                     ValueSetter = value => { number.Value = (float)(value / scale); ChangedNumber(number); },
-                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") || key.EndsWith("Interval") ? "seconds" : "meters"),
+                    FormatValue = value => Loc.T("modsettings." + (speed ? "speed" : rate ? "rate" : percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") || key.EndsWith("Interval") ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) }) });
             }
             else if (entry is ConfigEntry<int> integer)
@@ -254,7 +265,7 @@ namespace InkboundAccess.Screens
             {
                 case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
-                case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
+                case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
                 case "FollowScanner": case "ShortenDirections": case "BindingRangeLock":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":

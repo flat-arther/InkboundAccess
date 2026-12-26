@@ -43,7 +43,11 @@ For example, to talk to someone, press N until you hear their name. You can walk
 | Key | What it does |
 | --- | --- |
 | W / A / S / D | Walk north, west, south or east |
-| Arrow keys | Move the cursor |
+| Arrow keys | Primary cursor movement, 6 m/s outside combat and 4 m/s in combat by default |
+| Shift+arrow keys | Secondary cursor movement, 0.1 meter steps by default |
+| P / Shift+P | Toggle continuous or stepped movement for primary / secondary cursor controls |
+| Ctrl+Left or Right | Rotate the cursor around you or the casting point by 30 degrees |
+| Ctrl+Shift+Left or Right | Rotate by 5 degrees |
 | C | Bring the cursor back to you so it follows you again |
 | Ctrl+Page Up / Ctrl+Page Down | Change scanner category |
 | Shift+Page Up / Shift+Page Down | Change scanner subcategory |

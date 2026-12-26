@@ -39,33 +39,32 @@ key-down and key-up for movement and cursor holds.
 
 WASD moves the character continuously in fixed world compass directions: W north (+Z), S south, A west, and D east (+X).
 Camera angle does not change these directions; they match the scanner, wall tones, and navigation cursor.
-WASD keeps these compass directions while aiming, including polar aiming. Diagonals remain
-normalized. The optional `Navigation.AimRelativeWalking` setting (default false) restores
-forward/backward/strafe walking along the polar aim bearing for players who prefer it.
+WASD keeps these compass directions while aiming. Diagonals remain normalized.
 These are input directions: the game's collision and navmesh resolution can slide the character along
 an angled boundary, producing sideways movement when pressing into it. A nearby wall tone does not
 necessarily mean that all movement from that key will stop.
-Arrows move a separate exploration/aiming cursor, in and out of combat. Each grid arrow press
-moves 0.5 metres in its compass direction, or 0.1 metres with Shift. Holding an arrow repeats
-the step after a half-second delay, at most once every 0.125 seconds per direction.
-Regular arrow movement stops at native navigation walls and floor edges, in both grid and polar
-mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
+Arrows move the inspection cursor in compass directions in and out of combat.
+Primary cursor movement (arrows by default) glides at 6 metres per second outside combat and
+4 metres per second in combat. Secondary cursor movement (Shift+arrows) steps 0.1 metres at a time.
+P toggles primary movement between continuous and stepped. Shift+P toggles secondary movement independently. Both choices persist under Ctrl+M > Settings > Navigation.
+Each set has separate exploration and combat speeds when continuous. Both secondary speeds
+default to 1 metre per second. An existing secondary speed carries over to both settings.
+Stepped movement has a step size and repeat rate for each set. Primary steps default to 0.5 metres.
+Held steps repeat after half a second, at 8 steps per second by default. Continuous movement
+starts immediately and diagonals travel at the same speed as straight movement.
+Cursor movement stops at walls and floor edges, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
 Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
-Shift+P switches between grid and polar aiming without moving the cursor. Grid is the default;
-the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
-Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
-In polar mode each Left/Right press rotates anticlockwise/clockwise by 30 degrees while preserving
-distance, and Up/Down moves outward/inward by 1 metre while preserving direction. Shift reduces
-these steps to 5 degrees and 0.5 metres, and Ctrl+Shift to 1 degree and 0.1 metres. Holding a
-polar arrow repeats steps after the normal half-second input delay, at most once every 0.2 seconds
-per direction.
+
+Ctrl+Left/Right rotates the cursor anticlockwise/clockwise by 30 degrees at the same distance
+from the center. Ctrl+Shift+Left/Right rotates by 5 degrees. Hold to repeat every 0.2 seconds
+after half a second. Move the cursor away from the center before rotating it.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
 origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
 active binding's range by default. Ctrl+M > Settings > Navigation > Binding range lock, saved as
-`Navigation.BindingRangeLock`, is off by default; enabling it clamps grid and polar arrows to
+`Navigation.BindingRangeLock`, is off by default; enabling it clamps cursor movement to
 the active range, including minimum placement distance where applicable. While aiming,
 crossing the binding's area edge plays InBinding/OutOfBinding, and the next position readout says
 "Past reach", "Within reach", "Outside aura" or similar once; see [targeting.md](targeting.md).
@@ -73,10 +72,7 @@ This check always uses the actual casting point.
 Scanner placement, walking and
 binding changes preserve the intended point even outside casting range; native validation still
 decides whether Enter can cast. Abilities that
-ignore range remain unrestricted. At the center, moving outward uses the remembered bearing
-(initially north). Scanner Home or `/` placement works in either mode without moving the character.
-Turning at the center changes the remembered heading and produces a settled bearing readout;
-moving outward then uses that heading. Walking uses it only with AimRelativeWalking enabled.
+ignore range remain unrestricted. Scanner Home or `/` placement does not move the character.
 Releasing an arrow stops its repeated steps immediately. The cursor keeps its
 world position after deliberate placement. An unused cursor follows the character silently until
 arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks
@@ -93,15 +89,15 @@ casting range. Arrows release tracking and use the usual adjustment readout.
 If the unit dies, disappears or becomes hidden, tracking ends with a short announcement and aim stays
 at its last position; no replacement is selected. Canceling or completing targeting also releases the
 unit and retains the point. Starting another binding preserves deliberate placement. Camera follow
-and grid/polar preference are independent of placement and target tracking.
+and movement settings are independent of placement and target tracking.
 Cursor directions use the scanner's fixed world compass: Up is north (+Z), Right is east (+X).
 Arrow repeats leave position speech for release. After the last arrow is released, the cursor
-reads the final position once if a grid step moved it, even when the rounded text is identical.
+reads the final position once if it moved, even when the rounded text is identical.
 Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
 results, changed hazards and any hovered object not given a result in that readout. Entering a unit
 that was already affected, with an unchanged result, reads its name and current health. Invalid aim and disabled prediction do not wait.
-Polar aiming speaks the changed coordinate only. Home and / repeat position and binding results
+Home and / repeat position and binding results
 or the compact object description, including on an unchanged destination; unchanged room and ground
 information stays silent. Ordinary enemy inspection reads name, current/max HP, shield and compact
 displayed intent. Direct intent says `Attacking Alex: 12 damage`, followed on a new line by
@@ -118,8 +114,7 @@ K and automatic cursor distance/direction readouts use the character as origin o
 Ctrl+M > Settings > Navigation > Use casting point for cursor distance is on by default
 (`Navigation.UseCastingOriginForCursorDistance`): while aiming, these readouts use the current
 native casting point, including the Shardglobe. Turning it off measures from the character instead.
-A missing casting point falls back to the character. This preference controls readouts; polar
-movement and range checks continue to use the native casting origin. Scanner object distances,
+A missing casting point falls back to the character. This preference controls readouts. Rotation and range checks continue to use the native casting origin. Scanner object distances,
 directions, ordering and "here" checks always use the cursor.
 
 When not aiming, cursor distance/direction readouts (including K) append "Not enough movement"
@@ -146,10 +141,11 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Default key | Action ID | Action |
 | --- | --- | --- |
 | W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
-| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Grid 0.5-metre compass steps. Polar 1-metre or 30-degree steps. |
-| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Grid 0.1-metre compass steps. Polar 0.5-metre or 5-degree steps. |
-| Ctrl+Shift+arrows | `CursorNorthPrecise` / `CursorSouthPrecise` / `CursorWestPrecise` / `CursorEastPrecise` | Polar aiming only: 0.1-metre or 1-degree steps. |
-| Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
+| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Move in compass directions, continuous by default |
+| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Move in compass directions, stepped by default |
+| Ctrl+Left/Right | `CursorRotateLeft` / `CursorRotateRight` | Rotate by 30 degrees |
+| Ctrl+Shift+Left/Right | `CursorRotateLeftFine` / `CursorRotateRightFine` | Rotate by 5 degrees |
+| P / Shift+P | `CursorToggle` / `CursorToggleFine` | Switch primary or secondary cursor movement between continuous and stepped movement |
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |
 | Backspace | `CursorMove` | Follow a route to the cursor/object without interacting, in or out of combat |

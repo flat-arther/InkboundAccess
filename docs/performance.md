@@ -320,7 +320,7 @@ warning duplicated through two log sources. Installed production code was unchan
 ## Buffer optimization and gameplay verification (2026-11-23)
 
 The follow-up exercised character movement, held grid-cursor movement, binding selection,
-held polar aiming, walking while aiming, scanner cycling/placement, fixed buffer shortcuts,
+held cursor rotation, walking while aiming, scanner cycling/placement, fixed buffer shortcuts,
 line review and buffer cycling. Commands went through the game-thread input bridge in hidden,
 muted Steam sessions. No desktop input, casts or end-turn commands were sent. Native return
 to the movement anchor followed walking; each final scenario ended at the anchor with 50 HP,

@@ -53,7 +53,7 @@ namespace InkboundAccess.Screens
 
         private static void ActionPerformed(string id) => Guard(() =>
         {
-            if (id == "CursorModeToggle" && UpdateContext() && _combat) TutorialExplanations.Queue("aimingmodes");
+            if (id.StartsWith("CursorRotate", StringComparison.Ordinal) && UpdateContext() && _combat) TutorialExplanations.Queue("aimingmodes");
         });
 
         /// <summary>Current guided objective, or null when there is none to show.</summary>
