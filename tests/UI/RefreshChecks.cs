@@ -816,6 +816,10 @@ public static class RefreshChecks
         edit.MaxCharacters = null;
         Check(edit.InsertText("longer") && edit.Buffer == "1234zlonger", "Native zero/unlimited must not impose a mod cap");
         edit.Multiline = true;
+        string beforeNewline = edit.Buffer;
+        manager.ProcessKey(Key.Enter, shift: true);
+        manager.ProcessKey(Key.Enter, InputPhase.Release, shift: true);
+        Check(edit.Buffer == beforeNewline + "\n" && edit.IsEditing, "Shift+Enter must insert exactly one newline without committing");
         Check(edit.InsertText("\r\nx") && edit.Buffer.EndsWith("\nx"), "Multiline input must retain normalized newlines");
         manager.Destroy();
     }

@@ -11,8 +11,11 @@ namespace NodeUI.Widgets
         LettersOnly,
         NumbersOnly,
         AlphanumericOnly,
-        /// <summary>Digits plus space, '+' and '-', e.g. for signed or relative numbers.</summary>
+        /// <summary>Digits plus a leading '+' and '-', e.g. for signed or relative numbers.</summary>
         NumericSymbols,
+        LettersAndSpaces, AlphanumericAndSpaces, AlphanumericAndSymbols,
+        Integer, Decimal, Hexadecimal, Binary, Email, Url, Phone, Custom,
+        Text = Normal, Letters = LettersOnly, Digits = NumbersOnly, Alphanumeric = AlphanumericOnly,
     }
 
     /// <summary>
@@ -25,25 +28,29 @@ namespace NodeUI.Widgets
     /// <see cref="ReadOnly"/> for navigable text viewers. Cursor positions are UTF-16 offsets ("before this
     /// index"). Read-only fields wrap at the configured review length.
     /// </summary>
-    public class EditBox : Widget, ICharInputHandler
+    public partial class EditBox : Widget, ICharInputHandler
     {
-        private string _value = "", _buffer = "", _original = "";
+        private readonly TextDocument document = new();
+        private string _value { get => document.Value; set => document.Value = value; }
+        private string _buffer { get => document.Buffer; set => document.Buffer = value; }
+        private string _original { get => document.Original; set => document.Original = value; }
         private string _composition = "";
-        private int _cursor;
-        private int? _selStart;
+        private int _cursor { get => document.Cursor; set => document.Cursor = value; }
+        private int? _selStart { get => document.Anchor; set => document.Anchor = value; }
         private int? _lineHint, _preferredColumn;
-        private EditTextLayout _layout;
-        private const int HistoryLimit = 100, SpeakLimit = 500;
+        private const int SpeakLimit = 500;
         private enum ChangeKind { Separate, Typing, Backspace, Delete }
         private ChangeKind _lastChange;
-        private readonly List<(string Text, int Cursor, int? Anchor)> _undo = new List<(string, int, int?)>();
-        private readonly List<(string Text, int Cursor, int? Anchor)> _redo = new List<(string, int, int?)>();
+        public int HistoryLimit { get => document.History.Limit; set => document.History.Limit = value; }
+        public bool CanUndo => document.History.Undo.Count > 0;
+        public bool CanRedo => document.History.Redo.Count > 0;
         private bool _active, _suspended, _readOnly, _alwaysEdit, _enterToCommit = true, _multiline = true;
         private EventSource<ValueChangeEvent> _textChange;
 
         public EditBox(string id = null) : base(id)
         {
             Role = "edit";
+            BindSuggestions();
             BindKeys();
             OnInput.Subscribe(ClaimCharacterKey);
             OnFocus.Subscribe(e =>
@@ -52,8 +59,20 @@ namespace NodeUI.Widgets
                 if (e.Direction == FocusDirection.Enter) OnFocusEnter();
                 else OnFocusLeave(e.OpensHelp);
             });
+            OnDestroying.Subscribe(_ =>
+            {
+                DismissSuggestions();
+                StopValidation();
+                search = "";
+                ReleaseEditHandlers();
+                document.Clear();
+                _composition = "";
+                Conceal();
+            });
             OnUnmounted.Subscribe(e =>
             {
+                DismissSuggestions();
+                StopValidation();
                 if (!_suspended) return;
                 _suspended = false;
                 OnFocusLeave(false);
@@ -123,7 +142,7 @@ namespace NodeUI.Widgets
             set => _multiline = value;
         }
 
-        public bool PasswordMask { get; set; }
+        public bool PasswordMask { get => Sensitive; set => Sensitive = value; }
 
         /// <summary>Every buffer change also becomes the committed text, without commit events.</summary>
         public bool CommitOnBufferChanged { get; set; }
@@ -135,6 +154,7 @@ namespace NodeUI.Widgets
         public void SetText(string text, bool announce = false)
         {
             CheckAlive();
+            DismissSuggestions();
             text = Normalize(text);
             _buffer = text;
             // Read-only viewers anchor at the top so refreshed content doesn't drop the cursor on the last line.
@@ -154,9 +174,9 @@ namespace NodeUI.Widgets
         /// <summary>What the cursor is on: the selection if any, otherwise the current line.</summary>
         public override string GetValue()
         {
-            if (Value.IsSet) return base.GetValue();
+            if (!Sensitive && Value.IsSet) return base.GetValue();
             var buffer = _active ? _buffer : _value;
-            if (buffer == "") return "";
+            if (buffer == "") return Placeholder;
             string text;
             if (_active && SelectionRange() is (int a, int b))
                 text = buffer.Substring(a, b - a);
@@ -166,7 +186,7 @@ namespace NodeUI.Widgets
                 var (start, end) = layout.Line(layout.LineAt(Math.Min(_cursor, buffer.Length), _lineHint));
                 text = buffer.Substring(start, end - start);
             }
-            return Mask(text);
+            return Sensitive ? Mask(text) : text == buffer ? FormatText(text) : text;
         }
 
         /// <summary>The interaction hint for the current edit state, before any caller description.</summary>
@@ -181,7 +201,7 @@ namespace NodeUI.Widgets
         }
 
         internal string Mask(string text) =>
-            PasswordMask && !string.IsNullOrEmpty(text) ? new string('*', text.Length) : text ?? "";
+            PasswordMask && !string.IsNullOrEmpty(text) ? new string(MaskCharacter, AnnouncePasswordLength ? Measure(text) : 1) : text ?? "";
 
         private void Say(string text) => Deliver(text);
 
@@ -199,7 +219,7 @@ namespace NodeUI.Widgets
         /// </summary>
         public void BeginEdit(bool silent = false)
         {
-            if (!silent && !Route("BeginEdit", true)) return;
+            if (!silent && (!NotifyEdit("BeginEdit", true, EditingStarting) || !Route("BeginEdit", true))) return;
             _buffer = _value;
             _active = true;
             _original = _value;
@@ -218,11 +238,12 @@ namespace NodeUI.Widgets
             if (HasFocus) Manager?.UpdateImeTarget();
             if (silent) return;
             Route("BeginEdit", false);
+            NotifyEdit("BeginEdit", false, EditingStarted);
 
             var label = GetLabel();
             if (_selStart != null)
             {
-                if (_buffer.Length > SpeakLimit)
+                if ((!Sensitive || AnnouncePasswordLength) && _buffer.Length > SpeakLimit)
                 {
                     Say(Host.T("edit.activate_selected_count", ("label", label), ("count", _buffer.Length)));
                     return;
@@ -238,23 +259,26 @@ namespace NodeUI.Widgets
 
         public bool Commit()
         {
-            var text = _buffer;
-            var error = CommitValidator?.Invoke(text);
-            if (error != null)
-            {
-                Say(error);
-                return false;
-            }
+            if (!NotifyEdit("Commit", true, Committing)) return false;
+            return ValidateText(Whitespace == TextWhitespace.TrimOnCommit ? Buffer.Trim() : Buffer, true);
+        }
+
+        private bool CommitValidated(string text)
+        {
+            var snapshot = Buffer;
             var old = _value;
             var e = Emit(OnValueChange, new ValueChangeEvent { When = EventWhen.Before, OldValue = old, Value = text });
-            if (e.Prevented || Destroyed) return false;
+            if (e.Prevented || Destroyed || Buffer != snapshot) return false;
             if (!_alwaysEdit) _active = false;
             _selStart = null;
             ResetMovement();
             if (_alwaysEdit) EndGrouping();
             else ClearHistory();
             if (HasFocus) Manager?.UpdateImeTarget();
+            if (_buffer != text) { _buffer = text; _cursor = text.Length; FireTextChanged(); }
             _value = text;
+            RememberInput(text);
+            NotifyEdit("Commit", false, Committed);
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
             if (!_alwaysEdit) Deliver(Host.T("edit.committed", ("text", Mask(text))));
@@ -263,7 +287,9 @@ namespace NodeUI.Widgets
 
         public void Cancel()
         {
-            if (!Route("CancelEdit", true)) return;
+            if (!NotifyEdit("CancelEdit", true, Cancelling) || !Route("CancelEdit", true)) return;
+            DismissSuggestions();
+            StopValidation();
             bool changed = _buffer != _original;
             _active = false;
             _selStart = null;
@@ -273,6 +299,7 @@ namespace NodeUI.Widgets
             ClearHistory();
             if (HasFocus) Manager?.UpdateImeTarget();
             Route("CancelEdit", false);
+            NotifyEdit("CancelEdit", false, Cancelled);
             Deliver(Host.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
@@ -293,14 +320,19 @@ namespace NodeUI.Widgets
         // Leaving mid-edit would strand the buffer, so it is cancelled; AlwaysEdit boxes keep their text live.
         private void OnFocusLeave(bool opensHelp)
         {
+            DismissSuggestions();
+            Conceal();
             if (opensHelp && _active) { _suspended = true; return; }
             EndGrouping();
-            if (_active && !_alwaysEdit) Cancel();
+            if (_active && !_alwaysEdit) { if (ValidateOnFocusLeave) Commit(); else Cancel(); }
             else if (_alwaysEdit && !_readOnly && CommitOnFocusLeave) Commit();
+            else if (ValidateOnFocusLeave) Validate();
         }
 
         private void FireTextChanged()
         {
+            StopValidation();
+            if (LastValidation.Valid == false) { LastValidation = new(); ValidationError = ""; }
             if (!_readOnly) Manager?.TypeToFind.ClearForAction();
             if (CommitOnBufferChanged) _value = _buffer;
             Emit(OnTextChange, new ValueChangeEvent { When = EventWhen.After, Value = _buffer });
@@ -321,9 +353,9 @@ namespace NodeUI.Widgets
         public bool OnCharInput(string text)
         {
             if (!_active) return false;
-            if (_readOnly || !IsEnabled()) return true;
+            if (_readOnly || !IsEnabled() || text == "\r" || text == "\n" || text == "\r\n") return true;
             ReplaceSelection(text, ChangeKind.Typing,
-                accepted => Say(PasswordMask ? "*" : SpeakableChar(accepted)));
+                EchoInput);
             return true;
         }
 
@@ -376,35 +408,25 @@ namespace NodeUI.Widgets
             return ReplaceSelection(text, ChangeKind.Separate, accepted => Say(Mask(SpeakableChar(accepted))));
         }
 
-        private bool ReplaceSelection(string text, ChangeKind kind, Action<string> announce)
+        public bool ReplaceRange(int start, int end, string text)
+        {
+            if (_readOnly || !IsEnabled() || start < 0 || end < start || end > Buffer.Length ||
+                Layout.Floor(start) != start || Layout.Floor(end) != end) return false;
+            if (!string.IsNullOrEmpty(text) && !PrepareInsertion(ref text, start, end, false)) return false;
+            text ??= "";
+            return ApplyEdit(Buffer.Substring(0,start) + text + Buffer.Substring(end), start + text.Length,
+                ChangeKind.Separate, text, _ => {}, start, end, "Replace");
+        }
+
+        private bool ReplaceSelection(string text, ChangeKind kind, Action<string> announce, bool paste = false)
         {
             if (_readOnly || !IsEnabled()) return false;
-            text = Normalize(text);
-            if (!_multiline) text = text.Replace("\n", "");
-            if (Mode != EditMode.Normal)
-            {
-                for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1)
-                    if (!CharAllowed(Mode, text, i)) return false;
-            }
-            if (text.Length == 0) return false;
-
             var (start, end) = SelectionRange() ?? (_cursor, _cursor);
-            if (MaxCharacters is int max)
-            {
-                int room = max - (_buffer.Length - (end - start));
-                if (room <= 0)
-                    return false;
-                if (room < text.Length)
-                {
-                    int accepted = new EditTextLayout(text, 0).Floor(room);
-                    if (accepted == 0) return false;
-                    text = text.Substring(0, accepted);
-                }
-            }
+            if (Overwrite && kind == ChangeKind.Typing && start == end && end < Buffer.Length && Buffer[end] != '\n')
+                end = Layout.Next(end);
+            if (!PrepareInsertion(ref text, start, end, paste)) return false;
             var proposed = _buffer.Substring(0, start) + text + _buffer.Substring(end);
-            if (Validator != null && !Validator(proposed)) return false;
-            ApplyEdit(proposed, start + text.Length, kind, text, announce);
-            return true;
+            return ApplyEdit(proposed, start + text.Length, kind, text, announce, start, end, paste ? "Paste" : kind.ToString());
         }
 
         private (int Start, int End)? SelectionRange() => Range(_selStart, _cursor);
@@ -430,17 +452,34 @@ namespace NodeUI.Widgets
             }
             if (end <= start) return;
             ApplyEdit(_buffer.Remove(start, end - start), start, kind,
-                _buffer.Substring(start, end - start), deleted => Say(Mask(SpeakableChar(deleted))));
+                _buffer.Substring(start, end - start), deleted => { if (Feedback.SpeakDeletion) Say(Mask(SpeakableChar(deleted))); }, start, end, kind.ToString());
         }
 
-        private void ApplyEdit(string text, int cursor, ChangeKind kind, string affected, Action<string> announce)
+        private bool ApplyEdit(string text, int cursor, ChangeKind kind, string affected, Action<string> announce,
+            int start, int end, string origin)
         {
+            var edit = new TextEditEvent { Previous = Buffer, Proposed = text, Range = new TextSelection(start,end),
+                Inserted = text.Substring(start, cursor-start), Origin = origin };
+            TextChanging?.Invoke(this, edit);
+            if (edit.Cancel || Destroyed || Buffer != edit.Previous || edit.Proposed == null) return false;
+            if (edit.Proposed != text)
+            {
+                text = Normalize(edit.Proposed);
+                cursor = Math.Max(0, Math.Min(text.Length, text.Length - (edit.Previous.Length - end)));
+                edit.Proposed = text;
+                affected = text.Substring(Math.Min(start,cursor),Math.Max(0,cursor-start));
+                edit.Inserted = affected;
+                if (!Multiline && text.Contains("\n")) return Reject("edit.invalid");
+                for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text,i) ? 2 : 1)
+                    if (!Allows(text,i)) return Reject("edit.invalid");
+            }
+            if (!AcceptEdit(text) || Destroyed || Buffer != edit.Previous) return false;
             bool changed = _buffer != text;
             if (changed)
             {
                 if (kind == ChangeKind.Separate || _lastChange != kind || SelectionRange() != null)
-                    Push(_undo);
-                _redo.Clear();
+                    document.Push(false);
+                document.History.Redo.Clear();
                 _buffer = text;
             }
             _lastChange = changed ? kind : ChangeKind.Separate;
@@ -449,26 +488,38 @@ namespace NodeUI.Widgets
             int floor = Layout.Floor(cursor);
             _cursor = floor == cursor ? cursor : Layout.Next(floor);
             announce(affected);
-            if (changed) FireTextChanged();
-        }
-
-        private void Push(List<(string Text, int Cursor, int? Anchor)> history)
-        {
-            if (history.Count == HistoryLimit) history.RemoveAt(0);
-            history.Add((_buffer, _cursor, _selStart));
+            if (changed)
+            {
+                FireTextChanged();
+                CheckRemaining(edit.Previous);
+                TextChanged?.Invoke(this, edit);
+                if (ValidateWhileTyping) Validate();
+                RefreshSuggestions();
+            }
+            return true;
         }
 
         private void RestoreEdit(bool redo)
         {
-            var source = redo ? _redo : _undo;
+            var source = redo ? document.History.Redo : document.History.Undo;
             if (source.Count == 0) return;
-            Push(redo ? _undo : _redo);
+            string name = redo ? "Redo" : "Undo";
+            if (!NotifyEdit(name, true, redo ? Redoing : Undoing)) return;
+            var edit = new TextEditEvent { Previous = Buffer, Proposed = source[source.Count-1].Text,
+                Inserted = source[source.Count-1].Text, Range = new TextSelection(0,Buffer.Length), Origin = name };
+            TextChanging?.Invoke(this, edit);
+            if (edit.Cancel || Destroyed || Buffer != edit.Previous || source.Count == 0 || edit.Proposed != source[source.Count-1].Text) return;
+            document.Push(!redo);
             (_buffer, _cursor, _selStart) = source[source.Count - 1];
             source.RemoveAt(source.Count - 1);
             EndGrouping();
             ResetMovement();
             Say(Host.T(redo ? "edit.redone" : "edit.undone"));
             FireTextChanged();
+            TextChanged?.Invoke(this, edit);
+            if (ValidateWhileTyping) Validate();
+            RefreshSuggestions();
+            NotifyEdit(name, false, redo ? Redone : Undone);
         }
 
         private void EndGrouping() => _lastChange = ChangeKind.Separate;
@@ -476,8 +527,8 @@ namespace NodeUI.Widgets
         private void ClearHistory()
         {
             EndGrouping();
-            _undo.Clear();
-            _redo.Clear();
+            document.History.Undo.Clear();
+            document.History.Redo.Clear();
         }
 
         public void SelectAll()
@@ -489,15 +540,13 @@ namespace NodeUI.Widgets
                 Say(Host.T("edit.blank"));
                 return;
             }
-            _selStart = 0;
-            _cursor = _buffer.Length;
-            Say(FormatSelected(_buffer));
+            if (SetSelection(0, Buffer.Length)) Say(FormatSelected(_buffer));
         }
 
         // Selection announcements; long spans collapse to a character count.
 
-        private string FormatSpan(string key, string text) => text.Length > SpeakLimit
-            || (text.Length > 1 && string.IsNullOrWhiteSpace(text))
+        private string FormatSpan(string key, string text) => (!Sensitive || AnnouncePasswordLength) && (text.Length > SpeakLimit
+            || (text.Length > 1 && string.IsNullOrWhiteSpace(text)))
             ? Host.T(key + "_count", ("count", text.Length))
             : Host.T(key, ("text", Mask(SpeakableChar(text))));
 
@@ -509,12 +558,9 @@ namespace NodeUI.Widgets
         private EditTextLayout LayoutFor(string text)
         {
             int width = _readOnly ? Host.ReviewLength() : 0;
-            if (_layout?.Text != text || _layout.Width != width)
-            {
-                _layout = new EditTextLayout(text, width);
-                ResetMovement();
-            }
-            return _layout;
+            var layout = document.Layout(text, width, ResetMovement);
+            layout.WordBoundary = WordBoundary;
+            return layout;
         }
 
         private void ResetMovement() => (_lineHint, _preferredColumn) = (null, null);
@@ -525,6 +571,8 @@ namespace NodeUI.Widgets
         {
             var (start, end) = Layout.Line(line);
             var text = _buffer.Substring(start, end - start);
+            if (Feedback.SpeakIndentation && !Sensitive && text.Length > text.TrimStart().Length)
+                return Host.T("edit.indent", ("count", text.Length - text.TrimStart().Length), ("text", text.TrimStart()));
             return string.IsNullOrWhiteSpace(text) ? Host.T("edit.blank") : Mask(text);
         }
 
@@ -563,14 +611,32 @@ namespace NodeUI.Widgets
 
         private string SpanBetween(int a, int b) => _buffer.Substring(Math.Min(a, b), Math.Abs(a - b));
 
+        public TextSelection Selection => new(_selStart ?? _cursor, _cursor);
+        public bool SetCaret(int position) => SetSelection(position, position);
+        public bool SetSelection(int anchor, int caret)
+        {
+            if (anchor < 0 || caret < 0 || anchor > Buffer.Length || caret > Buffer.Length) return false;
+            var next = new TextSelection(Layout.Floor(anchor), Layout.Floor(caret));
+            bool move = next.Caret != Cursor;
+            bool select = (Selection.Length > 0 || next.Length > 0) && (move || next.Anchor != Selection.Anchor);
+            if (move && !NotifyEdit("Caret", true, CaretMoving, next) ||
+                select && !NotifyEdit("Selection", true, SelectionChanging, next)) return false;
+            EndGrouping();
+            _cursor = next.Caret;
+            _selStart = next.Length == 0 ? null : next.Anchor;
+            if (move) NotifyEdit("Caret", false, CaretMoved, next);
+            if (select) NotifyEdit("Selection", false, SelectionChanged, next);
+            return true;
+        }
+
         private void MoveTo(int target, bool shift, Func<string> landing)
         {
             EndGrouping();
             int oldCursor = _cursor;
             var oldAnchor = _selStart;
-            _cursor = target;
             int anchor = oldAnchor ?? oldCursor;
-            _selStart = shift && anchor != target ? anchor : (int?)null;
+            if (!SetSelection(shift ? anchor : target, target)) return;
+            if (!Feedback.SpeakNavigation) return;
             if (shift) SpeakSelectionChange(anchor, oldCursor);
             else SpeakWithDeselect(landing(), oldAnchor, oldCursor);
         }
@@ -579,6 +645,7 @@ namespace NodeUI.Widgets
         {
             ResetMovement();
             int target;
+            if (direction < 0 && Cursor == 0 || direction > 0 && Cursor == Buffer.Length) Feedback.BoundaryCue?.Invoke();
             if (!word && !shift && SelectionRange() is (int start, int end))
                 target = direction < 0 ? start : end;
             else if (word)
@@ -629,17 +696,23 @@ namespace NodeUI.Widgets
             EndGrouping();
             if (PasswordMask || !(SelectionRange() is (int start, int end))) return;
             var text = _buffer.Substring(start, end - start);
+            string name = cut ? "Cut" : "Copy";
+            if (!NotifyEdit(name, true, cut ? Cutting : Copying)) return;
+            if (cut && !ApplyEdit(_buffer.Remove(start, end - start), start, ChangeKind.Separate, text,
+                    affected => Say(FormatSpan("edit.cut", affected)), start, end, name)) return;
             Host.WriteClipboard(text.Replace("\n", "\r\n"));
-            if (cut)
-                ApplyEdit(_buffer.Remove(start, end - start), start, ChangeKind.Separate, text,
-                    affected => Say(FormatSpan("edit.cut", affected)));
-            else Say(FormatSpan("edit.copied", text));
+            if (!cut) Say(FormatSpan("edit.copied", text));
+            NotifyEdit(name, false, cut ? Cut : Copied);
         }
 
-        private void Paste() => ReplaceSelection(Host.ReadClipboard(), ChangeKind.Separate,
-            accepted => Say(FormatSpan("edit.pasted", accepted)));
-
-        // Bindings. Most apply only while editing and otherwise bubble.
+        public bool AllowPaste { get; set; } = true;
+        private void Paste()
+        {
+            if (!AllowPaste || !NotifyEdit("Paste", true, Pasting)) return;
+            if (ReplaceSelection(Host.ReadClipboard(), ChangeKind.Separate,
+                accepted => { if (Feedback.SpeakPaste) Say(FormatSpan("edit.pasted", accepted)); }, paste: true))
+                NotifyEdit("Paste", false, Pasted);
+        }
 
         private void BindKeys()
         {
@@ -671,6 +744,11 @@ namespace NodeUI.Widgets
                 },
             });
 
+            Bind(new InputBinding { Id = "Indent", Key = Key.Tab, Description = "action.indent",
+                Group = InputBindingGroups.Editing, Available = () => TabText != null && Multiline && !ReadOnly,
+                When = _ => _active && TabText != null && Multiline && !ReadOnly,
+                Action = e => { e.Prevent(); InsertText(TabText); } });
+            BindEdit("Newline", Key.Enter, true, false, "action.newline", InsertNewline, write: true, repeat: false, multiline: true);
             BindEdit("DeleteBack", Key.Backspace, false, false, "action.delete_back",
                 () => Delete(Layout.Previous(_cursor), _cursor, ChangeKind.Backspace), write: true);
             BindEdit("DeleteWordBack", Key.Backspace, false, true, "action.delete_word_back",

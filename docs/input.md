@@ -63,6 +63,7 @@ shortcuts also work inside menus and text fields; sharing leaves focus and the c
 | Ctrl+V or Shift+Insert | Paste at the caret or replace the selection in an editable field |
 | Backspace / Delete, Ctrl+Backspace / Delete | Delete a character, a word or the current selection |
 | Ctrl+Z, Ctrl+Y | Undo or redo an edit |
+| Shift+Enter | Insert a newline while editing a writable multiline field |
 | Tab / Shift+Tab | Move to the next or previous control |
 
 The read-only Help reader groups complete sentences using the [review section length](mod-settings.md).
@@ -71,7 +72,11 @@ authored lines. Single-line fields remove line breaks from pasted text. Pasting 
 breaks preserves the selection. Up/Down stay editing commands while the field is active.
 Setup naming, display-name changes, redemption, chat, feedback and appearance hex editors
 read their character limits from their corresponding native input field. Zero means unlimited.
-The limit applies to typing and paste, including when replacing a selection.
+The limit applies to typing, Shift+Enter and paste, including when replacing a selection.
+Feedback also accepts plain Enter for a newline. Single-line chat keeps Enter for sending.
+Fields can opt into suggestions. While suggestions are open, Up and Down browse matches,
+Tab accepts the current match and Escape dismisses the suggestions. Fields that explicitly
+enable indentation use Tab to insert indentation when no suggestions are open.
 
 ## Gameplay and menus
 

@@ -15,6 +15,7 @@ public readonly struct AccessibilityState
     public bool Busy { get; }
     public bool Required { get; }
     public string? ValidationError { get; }
+    public bool Sensitive { get; }
     public bool ReadOnly { get; }
 
     internal AccessibilityState(Widget widget)
@@ -28,6 +29,7 @@ public readonly struct AccessibilityState
         Busy = widget.Busy.Get();
         Required = widget.Required.Get();
         ValidationError = widget.ValidationError.Get();
+        Sensitive = widget is Widgets.EditBox { Sensitive: true };
         ReadOnly = widget is Widgets.EditBox editor && editor.ReadOnly;
     }
 }

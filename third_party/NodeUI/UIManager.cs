@@ -808,7 +808,13 @@ namespace NodeUI
         }
 
         /// <summary>Start of a frame, before input.</summary>
-        public void BeginTick() => _completionTick++;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Action> editWork = new();
+        internal void PostEdit(Action work) => editWork.Enqueue(work);
+        public void BeginTick()
+        {
+            _completionTick++;
+            while (editWork.TryDequeue(out var work)) work();
+        }
 
         /// <summary>End of a frame: runs due completions, then the pending focus announcement.</summary>
         public void EndTick()

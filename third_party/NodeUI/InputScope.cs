@@ -64,7 +64,8 @@ namespace NodeUI
             {
                 bool? before = payload is ActionEvent a ? a.When == EventWhen.Before :
                     payload is ValueChangeEvent v ? v.When == EventWhen.Before : (bool?)null;
-                if (before.HasValue && !widget.Route(source.Name, before.Value, payload,
+                if (before.HasValue && !widget.Route(source.Name, before.Value,
+                    widget is Widgets.EditBox { Sensitive: true } && payload is ValueChangeEvent ? null : payload,
                     payload is ActionEvent input && input.Input != null ? ActionOrigin.Input : ActionOrigin.Programmatic)
                     && before.Value) { payload.Prevent(); return payload; }
             }

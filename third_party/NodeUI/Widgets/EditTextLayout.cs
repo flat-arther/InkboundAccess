@@ -30,7 +30,7 @@ namespace NodeUI.Widgets
             AddLines(start, text.Length);
         }
 
-        private static int[] CharacterStarts(string text)
+        internal static int[] CharacterStarts(string text)
         {
             // Older Unity runtimes can split emoji sequences even when StringInfo handles accents.
             var starts = new List<int>();
@@ -75,12 +75,14 @@ namespace NodeUI.Widgets
             return char.IsWhiteSpace(c) && c != '\u00A0' && c != '\u202F' ? WordPart.Space : WordPart.Word;
         }
 
+        internal Func<string,int,int,bool> WordBoundary;
         private bool BreakBetween(int left, int right)
         {
             var part = PartAt(left);
             if (part != PartAt(right)) return true;
             if (part != WordPart.Word) return false;
 
+            if (WordBoundary != null) return WordBoundary(Text,left,right);
             // Plain Windows EDIT stops before prefixes and after suffixes, e.g. a+b and a-b.
             char before = Text[left], after = Text[right];
             return "!-?|}\u2014".IndexOf(before) >= 0 || "$%(+[\\{\u2014".IndexOf(after) >= 0;
@@ -96,7 +98,7 @@ namespace NodeUI.Widgets
             return start;
         }
 
-        private int WordEnd(int pos)
+        internal int WordEnd(int pos)
         {
             if (pos == Text.Length) return pos;
             int end = Next(pos);
