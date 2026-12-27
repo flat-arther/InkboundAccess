@@ -6,9 +6,9 @@ $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
     $dotnetRoot = Split-Path (Get-Command dotnet).Source -Parent
-    $sdk = Get-ChildItem "$dotnetRoot/sdk" -Directory | Where-Object Name -Like '10.*' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    $sdk = Get-ChildItem "$dotnetRoot/sdk" -Directory | Where-Object { $_.Name -as [version] -and ([version]$_.Name).Major -ge 10 } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
     $pack = Get-ChildItem "$dotnetRoot/packs/Microsoft.NETCore.App.Ref" -Directory | Where-Object Name -Like '10.*' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-    if (!$sdk -or !$pack) { throw '.NET 10 SDK and reference pack are required' }
+    if (!$sdk -or !$pack) { throw '.NET SDK 10 or newer and the .NET 10 reference pack are required' }
     $output = Join-Path $root 'tests/Voting/bin/direct'
     [void][IO.Directory]::CreateDirectory($output)
     $response = @('/target:exe', ('/out:"' + $output + '/VotingChecks.dll"'))
