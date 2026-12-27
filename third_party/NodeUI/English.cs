@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace NodeUI;
 
-internal static class English
+public static class English
 {
     internal static readonly Dictionary<string,string> Text = new()
     {
@@ -113,7 +113,7 @@ internal static class English
         ["value.unchecked"] = "not checked",
     };
 
-    internal static string Format(string key, (string Name,object? Value)[] args)
+    public static string Format(string key, (string Name,object? Value)[] args)
     {
         if (!Text.TryGetValue(key, out var text)) return key;
         foreach (var (name,value) in args) text = text.Replace("{" + name + "}", value?.ToString() ?? "");

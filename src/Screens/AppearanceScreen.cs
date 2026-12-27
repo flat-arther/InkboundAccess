@@ -275,9 +275,9 @@ namespace InkboundAccess.Screens
             };
             hex.CommitValidator = text => AppearanceColors.TryHex(text, out _) ? null : Loc.T("appearance.hex_invalid");
             FocusSound(hex, () => area.HexInputField.Button);
-            hex.OnInput.Subscribe(e =>
+            hex.OnInput.Subscribe(input =>
             {
-                if (e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
+                if (input is KeyboardInput e && e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
                     SelectSound(() => area.HexInputField.Button);
             });
             hex.OnValueChange.Subscribe(e =>

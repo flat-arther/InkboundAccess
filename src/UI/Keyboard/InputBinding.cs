@@ -13,7 +13,7 @@ namespace NodeUI
     }
 
     /// <summary>One key transition (or a held-key repeat) delivered to the UI manager.</summary>
-    public sealed partial class InputEvent
+    public sealed class KeyboardInput : InputEvent
     {
         private bool _speechSilenced;
 
@@ -22,7 +22,7 @@ namespace NodeUI
         {
             if (_speechSilenced || Phase != InputPhase.Press || IsRepeat) return;
             _speechSilenced = true;
-            Host.Silence();
+            KeyboardHost.Silence();
         }
 
         public Key Key { get; set; }
@@ -57,8 +57,8 @@ namespace NodeUI
         public bool Ctrl;
         public bool Alt;
         public bool Gui;
-        public Action<InputEvent> Action;
-        public Func<InputEvent, bool> When;
+        public Action<KeyboardInput> Action;
+        public Func<KeyboardInput, bool> When;
         public bool AllowDisabled;
         /// <summary>False for single actions: consume held repeats without running again.</summary>
         public bool AllowRepeat = true;
@@ -74,12 +74,12 @@ namespace NodeUI
         /// <summary>While unavailable, the handler leaves the key for the next scope instead of consuming it.</summary>
         public bool PassThrough;
 
-        public bool Matches(InputEvent e) =>
+        public bool Matches(KeyboardInput e) =>
             Key == e.Key && Shift == e.Shift && Ctrl == e.Ctrl && Alt == e.Alt && Gui == e.Gui
             && (Phase == InputPhase.Change || Phase == e.Phase);
 
         /// <summary>Same key and modifiers in any phase.</summary>
-        public bool MatchesChord(InputEvent e) =>
+        public bool MatchesChord(KeyboardInput e) =>
             Key == e.Key && Shift == e.Shift && Ctrl == e.Ctrl && Alt == e.Alt && Gui == e.Gui;
 
         public InputBinding Validate()

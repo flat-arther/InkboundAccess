@@ -24,7 +24,7 @@ public static class TypeaheadChecks
     {
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var input = new InputEvent(); Set(input, "Key", key); Set(input, "Phase", phase); manager.Dispatch(input);
+            var input = new KeyboardInput(); Set(input, "Key", key); Set(input, "Phase", phase); manager.Dispatch(input);
         }
     }
     static void Type(UIManager manager, string text)
@@ -167,9 +167,9 @@ public static class TypeaheadChecks
         Focus(manager, outside);
         foreach (var key in new[] { Key.Backspace, Key.Escape })
         {
-            var input = new InputEvent(); Set(input, "Key", key); Set(input, "Phase", InputPhase.Press);
+            var input = new KeyboardInput(); Set(input, "Key", key); Set(input, "Phase", InputPhase.Press);
             manager.Dispatch(input);
-            Check(!(bool)typeof(InputEvent).GetField("_speechSilenced", Instance).GetValue(input),
+            Check(!(bool)typeof(KeyboardInput).GetField("_speechSilenced", Instance).GetValue(input),
                 "Inactive search leaves unbound " + key + " speech uninterrupted");
         }
         Focus(manager, origin); Type(manager, "h");

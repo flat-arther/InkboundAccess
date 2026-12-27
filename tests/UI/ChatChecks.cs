@@ -21,7 +21,7 @@ using InputBinding = NodeUI.InputBinding;
 public static class ChatChecks
 {
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
-    private static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ChatScreen", true);
+    private static readonly Type Adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.ChatScreen", true);
     private static int checks;
     private static object Call(string method, params object[] args) => Adapter.GetMethod(method, Static).Invoke(null, args);
     private static object Get(string field) => Adapter.GetField(field, Static).GetValue(null);
@@ -168,8 +168,7 @@ public static class ChatChecks
         var manager = new UIManager();
         var review = (ReviewBuffers)Activator.CreateInstance(typeof(ReviewBuffers), BindingFlags.Instance | BindingFlags.NonPublic,
             null, new object[] { manager }, null);
-        var gestures = (System.Collections.Generic.List<InputBinding>)typeof(UIManager)
-            .GetField("_gestures", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
+        var gestures = manager.GetGestures();
         var keys = new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6,
             Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
         try
@@ -375,7 +374,7 @@ public static class ChatChecks
         try
         {
             Check(root.Children.Select(c => c.Id).SequenceEqual(new[] { "chat:message", "chat:channel", "chat:history", "chat:filters" }), "Panel order without a redundant Close button");
-            Check(input.AlwaysEdit && input.EnterToCommit && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
+            Check(input.AlwaysEdit && input.CommitOnActivation && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
             Check(channel.Options.Count == 2 && channel.Options[0].Value.Equals(WebSocketMessage.ChatMode.Local)
                 && channel.Options[1].Value.Equals(WebSocketMessage.ChatMode.Party), "Send-channel choices");
             Check(filters.Children.Count == 6, "Communication filters include independent voiced and unvoiced NPC settings");

@@ -54,7 +54,7 @@ namespace NodeUI.Widgets
         {
             var label = GetLabel().Split('\n')[0];
             if (!Activate(input)) return false;
-            Deliver(Host.T("input.button_pressed", ("label", label)));
+            Deliver(Services.T("input.button_pressed", ("label", label)));
             return true;
         }
 
@@ -65,16 +65,16 @@ namespace NodeUI.Widgets
         {
             if (widget.IsHidden() || !widget.IsEnabled())
             {
-                if (Host.Tracing) Host.Trace($"[ui] Activation blocked for hidden or disabled {widget.Id}");
+                if (widget.Services.Tracing) widget.Services.Trace($"[ui] Activation blocked for hidden or disabled {widget.Id}");
                 return false;
             }
             var e = widget.EmitEvent(widget.OnActivation, new ActionEvent { When = EventWhen.Before, Input = input });
             if (e.Prevented || widget.Destroyed)
             {
-                if (Host.Tracing) Host.Trace($"[ui] Activation cancelled for {widget.Id}, destroyed={widget.Destroyed}");
+                if (widget.Services.Tracing) widget.Services.Trace($"[ui] Activation cancelled for {widget.Id}, destroyed={widget.Destroyed}");
                 return false;
             }
-            if (Host.Debugging) Host.LogDebug($"[ui] Activate {widget.Id}");
+            if (widget.Services.Debugging) widget.Services.LogDebug($"[ui] Activate {widget.Id}");
             widget.Complete(widget.OnActivation, new ActionEvent { When = EventWhen.After, Input = input });
             return true;
         }
@@ -98,14 +98,14 @@ namespace NodeUI.Widgets
         }
     }
 
-    /// <summary>The in-game view. Game action bindings (<see cref="Host.RegisterGameAction"/>) apply only here.</summary>
+    /// <summary>The in-game view. Game action bindings (<see cref="Services.RegisterGameAction"/>) apply only here.</summary>
     public partial class GameView : Widget
     {
         public GameView(string id = null) : base(id)
         {
             Role = "silent";
             ExpansionMode = ExpansionMode.None;
-            Label = new Dynamic<string>(() => Host.T("game_view"));
+            Label = new Dynamic<string>(() => Services.T("game_view"));
         }
 
 

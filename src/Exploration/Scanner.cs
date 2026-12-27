@@ -119,7 +119,7 @@ namespace InkboundAccess.Exploration
             Filter();
             int index = Selection.Review(Ids, direction);
             if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
-            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
+            if (Selection.Wrapped) UIManager.Instance?.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -150,7 +150,7 @@ namespace InkboundAccess.Exploration
             string header = direction == 0 ? Loc.T("scanner.list", new { category = Label, count = total }) : null;
             if (total == 0) { Announce(header ?? Loc.T("scanner.empty", new { category = Label })); return; }
             int index = previous < 0 ? (direction < 0 ? total - 1 : 0) : previous + direction;
-            if (index < 0 || index >= total) UIManager.PlayNavigationWrap();
+            if (index < 0 || index >= total) UIManager.Instance?.PlayNavigationWrap();
             index = (index + total) % total;
             if (index < singles)
             {
@@ -285,7 +285,7 @@ namespace InkboundAccess.Exploration
             ClearGroup();
             int index = Selection.Browse(Ids, direction);
             if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
-            if (Selection.Wrapped) UIManager.PlayNavigationWrap();
+            if (Selection.Wrapped) UIManager.Instance?.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
@@ -297,7 +297,7 @@ namespace InkboundAccess.Exploration
             bool wrapped = false;
             do { _category = Step(_category, direction, count, ref wrapped); }
             while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
-            if (wrapped) UIManager.PlayNavigationWrap();
+            if (wrapped) UIManager.Instance?.PlayNavigationWrap();
             _subcategory = 0;
             Selection.Reset();
             AnnounceList();
@@ -314,7 +314,7 @@ namespace InkboundAccess.Exploration
             bool wrapped = false;
             do { _subcategory = Step(_subcategory, direction, count, ref wrapped); }
             while (_subcategory != 0 && !HasItems(children[_subcategory - 1].Key));
-            if (wrapped) UIManager.PlayNavigationWrap();
+            if (wrapped) UIManager.Instance?.PlayNavigationWrap();
             Selection.Reset();
             AnnounceList();
         }

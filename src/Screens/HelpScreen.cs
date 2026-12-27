@@ -126,14 +126,14 @@ namespace InkboundAccess.Screens
         }
 
         internal static string Conflicts(UIManager manager) => Message.Join("\n",
-            (from gesture in manager.Gestures
+            (from gesture in manager.Keyboard().Gestures
              where FixedKeys.Contains(gesture.Id)
              from action in ModInput.GetGameBindings()
              where action.Key == gesture.Key && action.Shift == gesture.Shift && action.Ctrl == gesture.Ctrl
                 && action.Alt == gesture.Alt && action.Gui == gesture.Gui
              select Message.Raw(Loc.T("help.key_conflict", new
              {
-                 key = UIManager.ChordText(gesture), help = Loc.T(gesture.Description), action = Loc.T(action.Description),
+                 key = KeyboardScope.ChordText(gesture), help = Loc.T(gesture.Description), action = Loc.T(action.Description),
              }))).ToArray()).Resolve();
     }
 }

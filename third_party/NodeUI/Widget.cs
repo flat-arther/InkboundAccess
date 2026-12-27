@@ -73,11 +73,26 @@ namespace NodeUI
         /// <summary>Children of this widget speak "n of m".</summary>
         public bool PositionChildren { get; set; }
 
+        public void RememberChild(Widget child)
+        {
+            CheckAlive();
+            if (child != null && child.Parent != this) throw new ArgumentException("Expected a direct child.", nameof(child));
+            LastFocusedChild = child;
+            LastFocusedKey = child?.EffectiveFocusKey;
+        }
+
+        public void RememberChildKey(string key)
+        {
+            CheckAlive();
+            LastFocusedChild = null;
+            LastFocusedKey = key;
+        }
+
         public Widget LastFocusedChild { get; internal set; }
         public string LastFocusedKey { get; internal set; }
 
         /// <summary>Roots only: controls underneath keep unfinished edits, open lists and searches while this has focus.</summary>
-        internal bool PreservesPreviousFocus { get; set; }
+        public bool PreservesPreviousFocus { get; set; }
 
         internal bool Unmounting;
         internal int MountRevision;
@@ -111,7 +126,7 @@ namespace NodeUI
         /// <summary>Optional live description renderer. Returning null uses the ordinary Description.</summary>
         public Func<string> DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
         /// <summary>Additional text for the focused widget's Interface review buffer.</summary>
-        internal Func<string[]> ReviewDetails { get; set; }
+        public Func<string[]> ReviewDetails { get; set; }
         public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
 
         /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>
@@ -253,8 +268,17 @@ namespace NodeUI
         protected virtual bool PerformQuickNav(InputEvent input, bool exact) => Manager.SetFocus(this, exact: exact);
 
         public Func<string> ShortcutText { get; set; }
-        partial void BindQuickNav();
-        partial void UnbindQuickNav();
+        public string ShortcutDescription => QuickNavHelp;
+        public bool CanInvokeShortcut(bool exact) => IsMounted && !IsHidden() && CanQuickNav(exact);
+        public bool InvokeShortcut(InputEvent input, bool exact = false)
+        {
+            if (!CanInvokeShortcut(exact)) return false;
+            var request = Emit(_quickNavEvent, new ActionEvent { When = EventWhen.Before, Input = input });
+            if (request.Prevented || !CanInvokeShortcut(exact) || !PerformQuickNav(input, exact)) return false;
+            if (IsMounted && _quickNavEvent != null)
+                Complete(_quickNavEvent, new ActionEvent { When = EventWhen.After, Input = input });
+            return true;
+        }
         public bool Focus(bool announce = true) => Manager != null && Manager.SetFocus(this, announce);
 
         // Tree mutation. Whole detached trees are validated before an attached hierarchy changes.
@@ -450,14 +474,14 @@ namespace NodeUI
 
         internal void NotifyMounted()
         {
-            BindQuickNav();
+
             Emit(_mounted, new WidgetEvent());
         }
 
         internal void NotifyUnmounted()
         {
             if (this is Widgets.RowCollection rows) rows.CancelPageRequest();
-            UnbindQuickNav();
+
             Emit(_unmounted, new WidgetEvent());
         }
 
@@ -525,7 +549,7 @@ namespace NodeUI
         protected void Deliver(string text)
         {
             if (Manager != null) Manager.Announce(text);
-            else Host.Say(text);
+            else Services.Say(text);
         }
 
         internal bool IsCollectionSelected()
@@ -539,14 +563,14 @@ namespace NodeUI
         {
             var state = _state.Get() ?? "";
             if (CheckedState is CheckState check)
-                state = Join(state, Host.T(check == CheckState.Mixed ? "value.mixed" :
+                state = Join(state, Services.T(check == CheckState.Mixed ? "value.mixed" :
                     check == CheckState.Checked ? "value.checked" : "value.unchecked"));
             if (ExpandedState is bool open) state = Join(state, ExpansionText(open));
-            if (Selected.Get() || IsCollectionSelected()) state = Join(state, Host.T("state.selected"));
-            if (Busy.Get()) state = Join(state, Host.T("state.busy"));
-            if (Required.Get()) state = Join(state, Host.T("state.required"));
+            if (Selected.Get() || IsCollectionSelected()) state = Join(state, Services.T("state.selected"));
+            if (Busy.Get()) state = Join(state, Services.T("state.busy"));
+            if (Required.Get()) state = Join(state, Services.T("state.required"));
             if (ValidationError.IsSet) state = Join(state, ValidationError.Get());
-            if (!IsEnabled()) state = Join(Host.T("state.disabled"), state);
+            if (!IsEnabled()) state = Join(Services.T("state.disabled"), state);
             return state;
         }
 
@@ -556,7 +580,7 @@ namespace NodeUI
         {
             var result = SearchPosition;
             if (result.HasValue)
-                return Host.T("position", ("index", result.Value.Index), ("total", result.Value.Total));
+                return Services.T("position", ("index", result.Value.Index), ("total", result.Value.Total));
             for (var ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
             {
                 if (!(ancestor is ICellPositionProvider provider)) continue;
@@ -567,7 +591,7 @@ namespace NodeUI
             {
                 if (Parent is Widgets.RowCollection rows && rows.HasPageSource) return rows.SourcePosition(this);
                 var (index, total) = GetVisiblePosition();
-                if (index > 0) return Host.T("position", ("index", index), ("total", total));
+                if (index > 0) return Services.T("position", ("index", index), ("total", total));
             }
             return "";
         }
@@ -582,7 +606,7 @@ namespace NodeUI
             return new SpeechInfo
             {
                 Label = label,
-                Role = roleKey != null && Host.Has(roleKey) ? Host.T(roleKey) : "",
+                Role = roleKey != null && Services.Has(roleKey) ? Services.T(roleKey) : "",
                 Shortcut = ShortcutText?.Invoke() ?? "",
                 Value = value,
                 Description = description,
@@ -600,7 +624,7 @@ namespace NodeUI
             var order = elements != null && elements.Count > 0 ? elements : GetSpeechOrder();
             foreach (var element in order)
             {
-                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !Host.Allows(element, Role)) continue;
+                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !Services.Allows(element, Role)) continue;
                 var text = info.Get(element);
                 if (!string.IsNullOrEmpty(text)) parts.Add(text);
             }

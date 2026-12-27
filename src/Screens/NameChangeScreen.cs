@@ -51,15 +51,15 @@ namespace InkboundAccess.Screens
                 // The shipped field has no titleLocEvent; its native screen caption names the action.
                 Label = new Dynamic<string>(() => GameText.UI("UI_NameChange_ChangeName")), Multiline = false,
                 AlwaysEdit = true,
-                EnterToCommit = false,
+                CommitOnActivation = false,
                 MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
                     ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
                 Description = new Dynamic<string>(() => Loc.T("appearance.name_help", new { action = GameText.Label(visual.confirmButton) })),
             };
             _name.SetFocusSound(() => Guard(() => { if (Usable) visual.inputFieldContainer.Button.PlayHoverAudio(); }));
-            _name.OnInput.Subscribe(e => Guard(() =>
+            _name.OnInput.Subscribe(input => Guard(() =>
             {
-                if (Usable && e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
+                if (input is KeyboardInput e && Usable && e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
                     visual.inputFieldContainer.Button.PlaySelectAudio();
             }));
             _name.OnValueChange.Subscribe(e => Guard(() =>

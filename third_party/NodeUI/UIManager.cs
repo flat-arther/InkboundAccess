@@ -48,7 +48,7 @@ namespace NodeUI
         {
             internal Widget Root;
             internal List<(string Key, int Index)> Chain;
-            internal string Key;
+            public string Key { get; internal set; }
         }
 
         private const int MaxPasses = 32;
@@ -78,9 +78,10 @@ namespace NodeUI
         private EventSource<FocusChangedEvent> _focusChanged;
         private EventSource<WidgetEvent> _started, _stopped, _destroyedEvent;
 
+        public UIOptions Options { get; }
         public static UIManager Instance { get; private set; }
 
-        public Action<string> Output { get; set; } = Host.Say;
+        public Action<string> Output { get; set; }
         public event Action<string> Announced;
         public void Announce(string text)
         {
@@ -89,16 +90,19 @@ namespace NodeUI
             Announced?.Invoke(text);
         }
 
-        public UIManager()
+        public UIManager() : this(Host.Default) { Instance = this; }
+
+        public UIManager(UIOptions options)
         {
-            Instance = this;
-            RegisterAction(new UIAction { Id = "UI.ReadPath", AllowRepeat = false, Description = "input.read_focus_path",
+            Options = options ?? throw new ArgumentNullException(nameof(options));
+            Output = options.Say;
+            RegisterAction(new UIAction { Id = "UI.ReadPath", Global = true, AllowRepeat = false, Description = "input.read_focus_path",
                 Action = e => { e.Prevent(); ReadPath(); } });
             TypeToFind = new TypeToFind(this);
-            RegisterAction(new UIAction { Id = "Search.Clear", AllowRepeat = false,
+            RegisterAction(new UIAction { Id = "Search.Clear", Global = true, AllowRepeat = false,
                 Description = "modsettings.search_clear", When = e => TypeToFind.HasQuery,
                 Action = e => { TypeToFind.ClearActive(); e.Prevent(); } });
-            RegisterAction(new UIAction { Id = "Search.Backspace",
+            RegisterAction(new UIAction { Id = "Search.Backspace", Global = true,
                 Description = "modsettings.search_backspace", When = e => TypeToFind.HasQuery,
                 Action = e => { TypeToFind.BackspaceActive(); e.Prevent(); } });
         }
@@ -193,7 +197,7 @@ namespace NodeUI
         private bool Visible(Widget widget) => widget != null && widget.Manager == this && !widget.IsHidden();
 
         /// <summary>The widget focus lands on when moving to <paramref name="widget"/>: its deepest default descendant.</summary>
-        internal Widget FocusTarget(Widget widget, int direction)
+        public Widget FocusTarget(Widget widget, int direction)
         {
             if (!Visible(widget)) return null;
             var child = direction != 0 ? widget.GetEntryChild(direction) : widget.GetDefaultChild();
@@ -310,7 +314,7 @@ namespace NodeUI
                         var top = GetTop();
                         if (_topRoot != top || ActiveRoot != top)
                         {
-                            if (Host.Tracing) Host.Trace($"[ui] Active root {_topRoot?.Id ?? "(none)"} -> {top?.Id ?? "(none)"}");
+                            if (Services.Tracing) Services.Trace($"[ui] Active root {_topRoot?.Id ?? "(none)"} -> {top?.Id ?? "(none)"}");
                             _topRoot = top;
                             SetFocus(top, announce);
                         }
@@ -330,7 +334,7 @@ namespace NodeUI
                     }
                     passes++;
                 } while (_changes.Count > 0 && passes < MaxPasses);
-                if (_changes.Count > 0) Host.LogError("[UI] Recursive change handlers exceeded 32 passes");
+                if (_changes.Count > 0) Services.LogError("[UI] Recursive change handlers exceeded 32 passes");
             }
             finally
             {
@@ -360,7 +364,7 @@ namespace NodeUI
                 _queue.Add(root);
                 SortQueue();
                 Attach(root);
-                if (Host.Debugging) Host.LogDebug($"[ui] Mounted {root.Id}, depth={_queue.Count}");
+                if (Services.Debugging) Services.LogDebug($"[ui] Mounted {root.Id}, depth={_queue.Count}");
                 Changed(ChangeKind.Add, root);
                 var top = GetTop();
                 _topRoot = top;
@@ -387,7 +391,7 @@ namespace NodeUI
             Batch(() =>
             {
                 _queue.Remove(root);
-                if (Host.Debugging) Host.LogDebug($"[ui] Removed {root.Id}, depth={_queue.Count}");
+                if (Services.Debugging) Services.LogDebug($"[ui] Removed {root.Id}, depth={_queue.Count}");
                 Detach(root);
                 root.QueueOrder = 0;
                 Changed(ChangeKind.Remove, root);
@@ -407,7 +411,7 @@ namespace NodeUI
             _focusAnnouncement = null;
             Batch(() =>
             {
-                ResetAdapter();
+                InputReset?.Invoke();
                 SetFocus((Widget)null, false);
                 foreach (var root in GetQueue()) Remove(root.Id, destroy, false);
                 _topRoot = null;
@@ -419,16 +423,16 @@ namespace NodeUI
             CheckAlive();
             if (Running) return;
             Running = true;
-            Attachment = Host.Attach(this);
-            StartAdapter();
-            _charSubscription = Host.SubscribeText(DispatchChar);
+            Attachment = Services.Attach(this);
+            Options.ConnectInput?.Invoke(this);
+            _charSubscription = Services.SubscribeText(DispatchChar);
             UpdateImeTarget();
             Emit(_started, new WidgetEvent());
         }
 
         internal void UpdateImeTarget()
         {
-            Host.SetImeTarget(Running ? ImeTargetForFocus() : null);
+            Services.SetImeTarget(Running ? ImeTargetForFocus() : null);
         }
 
         internal Func<string, bool> ImeTargetForFocus()
@@ -452,13 +456,12 @@ namespace NodeUI
         {
             Attachment?.Dispose();
             Attachment = null;
-            StopAdapter();
+            if (Running) Stopping?.Invoke();
             _charSubscription?.Dispose();
             _charSubscription = null;
-            Host.SetImeTarget(null);
+            if (Running) Services.SetImeTarget(null);
             Clear();
             _history.Clear();
-            ClearBindings();
             Running = false;
             ReleaseResources(true);
             Emit(_stopped, new WidgetEvent());
@@ -469,6 +472,9 @@ namespace NodeUI
             if (Destroyed || Destroying) return;
             Destroying = true;
             Stop();
+            ClearBindings();
+            Stopping = InputReset = null;
+            FocusPathChanged = null;
             ReleaseResources(false);
             Destroyed = true;
             Destroying = false;
@@ -502,13 +508,13 @@ namespace NodeUI
         {
             var oldPath = _currentPath;
             int divergence = Divergence(oldPath, path);
-            if (Host.Debugging)
-                Host.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
+            if (Services.Debugging)
+                Services.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
             if (path.Count > 0 && oldPath.Count > 0 && oldPath[0] == path[0] && PathValid(oldPath))
                 Remember(oldPath[oldPath.Count - 1], path[path.Count - 1]);
             _currentPath = path;
             TypeToFind.FocusChanged(path);
-            AdapterFocusChanged(path);
+            FocusPathChanged?.Invoke(path);
             _focusRevision++;
             for (int i = 0; i < path.Count - 1; i++)
             {
@@ -571,21 +577,21 @@ namespace NodeUI
         /// <summary>Default wrap listener: every container wrap, including type-to-find results, clicks.</summary>
         internal void HandleNavigationWrap() => PlayNavigationWrap();
 
-        internal static void PlayNavigationWrap()
+        public void PlayNavigationWrap()
         {
-            try { Host.Play("NavigationWrap"); }
-            catch (Exception e) { Host.LogError($"[UIManager] wrap sound: {e}"); }
+            try { Services.Play("NavigationWrap"); }
+            catch (Exception e) { Services.LogError($"[UIManager] wrap sound: {e}"); }
         }
 
         /// <summary>One focus sound per focus change: the deepest newly entered widget that has one wins.</summary>
-        private static void PlayFocusSound(List<Widget> path, int divergence)
+        private void PlayFocusSound(List<Widget> path, int divergence)
         {
             for (int i = path.Count - 1; i >= divergence; i--)
             {
                 var sound = path[i].FocusSound;
                 if (sound == null) continue;
                 try { sound(); }
-                catch (Exception e) { Host.LogError($"[UIManager] focus sound of {path[i].Id}: {e}"); }
+                catch (Exception e) { Services.LogError($"[UIManager] focus sound of {path[i].Id}: {e}"); }
                 return;
             }
         }
@@ -626,7 +632,7 @@ namespace NodeUI
             var path = widget == null ? new List<Widget>() : BuildFocusPath(widget, direction, exact);
             if (path == null)
             {
-                if (Host.Tracing) Host.Trace($"[focus] No valid path to {widget?.Id}, exact={exact}");
+                if (Services.Tracing) Services.Trace($"[focus] No valid path to {widget?.Id}, exact={exact}");
                 return false;
             }
             if (_currentPath.SequenceEqual(path)) return true;
@@ -670,7 +676,7 @@ namespace NodeUI
         private void RepairFocus(bool announce)
         {
             if (_currentPath.Count == 0 || PathValid(_currentPath)) return;
-            Host.Trace("[focus] Repairing invalid focus path");
+            Services.Trace("[focus] Repairing invalid focus path");
             var top = GetTop();
             for (int i = _currentPath.Count - 1; i >= 0; i--)
             {
@@ -713,7 +719,7 @@ namespace NodeUI
             if (root == null || capture == null || capture.Root != root || root.Manager != this) return false;
             if (root.Root != GetTop())
             {
-                Host.Trace("[focus] Remembered selection for inactive root");
+                Services.Trace("[focus] Remembered selection for inactive root");
                 PrepareFocus(root, capture.Key);
                 return false;
             }
@@ -741,7 +747,7 @@ namespace NodeUI
             bool preserve = announcement != null && announcement.Root == root.Root && matched
                 && announcement.Key == target.EffectiveFocusKey;
             bool restored = SetFocus(target, announce ?? !matched);
-            if (Host.Tracing) Host.Trace($"[focus] Restore {root.Id}, matched={matched}, target={target.Id}, restored={restored}");
+            if (Services.Tracing) Services.Trace($"[focus] Restore {root.Id}, matched={matched}, target={target.Id}, restored={restored}");
             if (restored && preserve && FocusedWidget == target)
             {
                 announcement.Revision = _focusRevision;
@@ -835,10 +841,10 @@ namespace NodeUI
             _completions.AddRange(queued);
         }
 
-        private static void Run(Action callback, string owner)
+        private void Run(Action callback, string owner)
         {
             try { callback(); }
-            catch (Exception e) { Host.LogError(Host.T("input.handler_error", ("handler", owner ?? "UIManager"), ("error", e.ToString()))); }
+            catch (Exception e) { Services.LogError(Services.T("input.handler_error", ("handler", owner ?? "UIManager"), ("error", e.ToString()))); }
         }
 
         // Speech.
@@ -874,12 +880,12 @@ namespace NodeUI
                 }
                 catch (Exception e)
                 {
-                    Host.LogError(Host.T("input.handler_error", ("handler", widget.Id), ("error", e.ToString())));
+                    Services.LogError(Services.T("input.handler_error", ("handler", widget.Id), ("error", e.ToString())));
                 }
             }
             for (int i = 0; i < path.Count; ++i)
                 if (path[i] is Widgets.CollectionContainer collection && collection.ShouldSpeakPage(path.LastOrDefault(), i >= divergence))
-                    parts.Add(Host.T("pagination.page", ("page", collection.CurrentPage), ("pages", collection.PageCount)));
+                    parts.Add(Services.T("pagination.page", ("page", collection.CurrentPage), ("pages", collection.PageCount)));
             return parts;
         }
 

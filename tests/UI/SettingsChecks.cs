@@ -44,7 +44,7 @@ public static class SettingsChecks
     {
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var e = new InputEvent(); SetInput(e, "Key", key); SetInput(e, "Phase", phase); manager.Dispatch(e);
+            var e = new KeyboardInput(); SetInput(e, "Key", key); SetInput(e, "Phase", phase); manager.Dispatch(e);
         }
     }
     static void Char(UIManager manager, string text)
@@ -191,9 +191,10 @@ public static class SettingsChecks
                 "Action labels include both current bindings");
             Check(actionRow.Children[0].GetLabel() == "Primary binding" && actionRow.Children[1].GetLabel() == "Secondary binding",
                 "Slot rows use primary and secondary names");
-            Check(UIManager.KeyName(Key.Backslash) == "Backslash" && UIManager.KeyName(Key.LeftBracket) == "Left bracket"
-                && UIManager.KeyName(Key.RightBracket) == "Right bracket", "Symbol keys use localized words");
-            Check((string)Call(typeof(UIManager), "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
+            string KeyName(Key key) => (string)Call(typeof(KeyboardInput).Assembly.GetType("NodeUI.KeyboardScope"), "KeyName", key);
+            Check(KeyName(Key.Backslash) == "Backslash" && KeyName(Key.LeftBracket) == "Left bracket"
+                && KeyName(Key.RightBracket) == "Right bracket", "Symbol keys use localized words");
+            Check((string)Call(typeof(KeyboardInput).Assembly.GetType("NodeUI.KeyboardScope"), "ChordText", new InputBinding { Key = Key.Numpad1, Ctrl = true }) == "Control+Numpad 1",
                 "Modified numpad chords retain the keypad distinction");
             File.WriteAllText(prefix + ".json", "{\"metadata\":\"keep\",\"GameActions\":{\"UnknownAction\":false,\"ScannerMoveToTarget\":{\"Binding1\":false,\"Binding2\":{\"Key\":\"F7\"}}}}");
             ModInput.LoadGameBindings();

@@ -145,7 +145,7 @@ public partial class EditBox
         Feedback.RejectionCue?.Invoke();
         InputRejected?.Invoke(this, EventArgs.Empty);
         if (key == "edit.limit") LimitReached?.Invoke(this, EventArgs.Empty);
-        if (AnnounceRejections && HasFocus) Say(Host.T(key));
+        if (AnnounceRejections && HasFocus) Say(Services.T(key));
         return false;
     }
 }

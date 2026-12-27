@@ -100,7 +100,7 @@ public partial class Dropdown
         if (SelectionSummary != null) return SelectionSummary(selected);
         if (selected.Length == 0) return preservedLabel ?? Placeholder;
         if (selected.Length == 1) return selected[0].Label.Get() ?? "";
-        return Host.T("dropdown.selected", ("count",selected.Length));
+        return Services.T("dropdown.selected", ("count",selected.Length));
     }
 
     private void BeginSession()
@@ -149,7 +149,7 @@ public partial class Dropdown
     private bool RejectSelection()
     {
         SelectionRejected?.Invoke(this, EventArgs.Empty);
-        if (HasFocus) Deliver(Host.T("dropdown.rejected"));
+        if (HasFocus) Deliver(Services.T("dropdown.rejected"));
         return false;
     }
 

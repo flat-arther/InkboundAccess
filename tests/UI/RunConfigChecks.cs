@@ -6,7 +6,7 @@ using NodeUI.Widgets;
 // Exercise production loading transitions without Unity, network requests or speech.
 public static class RunConfigChecks
 {
-    private static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.RunConfigScreen", true);
+    private static readonly Type Adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.RunConfigScreen", true);
     private static FieldInfo Field(string name) => Adapter.GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
     private static void Call(string name, params object[] args) => Adapter.GetMethod(name,
         BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, args);
@@ -55,7 +55,7 @@ public static class RunConfigChecks
         Call("FinishLoading");
         Check(!(bool)Field("_pending").GetValue(null) && (bool)Field("_dirty").GetValue(null),
             "Completion did not request authoritative repopulation");
-        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
+        var lifecycle = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
         var updates = (System.Collections.Generic.HashSet<Action>)lifecycle.GetField("Updates", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
         Check(System.Linq.Enumerable.Any(updates, action => action.Method.DeclaringType == Adapter && action.Method.Name == "Tick"),
             "Completion without a native visual refresh must schedule the accessible update");

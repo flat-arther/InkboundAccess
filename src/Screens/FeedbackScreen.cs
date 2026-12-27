@@ -113,7 +113,7 @@ namespace InkboundAccess.Screens
                     return string.IsNullOrWhiteSpace(label) ? Loc.T("feedback.text") : label;
                 }),
                 Description = new Dynamic<string>(() => Loc.T("feedback.attachments")),
-                AlwaysEdit = true, Multiline = true, EnterToCommit = false,
+                AlwaysEdit = true, Multiline = true, CommitOnActivation = false,
                 MaxCharacters = nativeInput.characterLimit > 0 ? (int?)nativeInput.characterLimit : null,
                 Hidden = new Dynamic<bool>(() => !OnlinePage),
                 Enabled = new Dynamic<bool>(() => !_pending && field.enabled && nativeInput.interactable),

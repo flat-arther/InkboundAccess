@@ -273,7 +273,7 @@ namespace NodeUI.Widgets
             int rows = tiers.Select(t => t.Children.Count).DefaultIfEmpty(0).Max();
             for (int column = 0; column < tiers.Count; column++)
                 if (widget.Parent == tiers[column])
-                    return Host.T("grid_position", ("row", tiers[column].GetChildIndex(widget) + 1), ("rows", rows), ("column", column + 1), ("columns", tiers.Count));
+                    return Services.T("grid_position", ("row", tiers[column].GetChildIndex(widget) + 1), ("rows", rows), ("column", column + 1), ("columns", tiers.Count));
             return "";
         }
     }

@@ -103,11 +103,11 @@ public partial class Widget : IExpandable
         protected virtual string ExpansionText(bool open)
         {
             if (IsLeaf()) return "";
-            var value = Host.T(Expanded ? "value.expanded" : "value.collapsed");
-            if (Expanded && SpeakItemCount && (Host.TreeCounts() ?? true))
+            var value = Services.T(Expanded ? "value.expanded" : "value.collapsed");
+            if (Expanded && SpeakItemCount && (Services.TreeCounts() ?? true))
             {
                 int count = GetVisibleChildren().Count;
-                value = Join(value, Host.T(count == 1 ? "tree.item_count_one" : "tree.item_count", ("count", count)));
+                value = Join(value, Services.T(count == 1 ? "tree.item_count_one" : "tree.item_count", ("count", count)));
             }
             return value;
         }

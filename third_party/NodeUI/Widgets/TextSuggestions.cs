@@ -104,7 +104,7 @@ public partial class EditBox
         DismissSuggestions();
         if (!ReplaceCompletion(0, Buffer.Length, text)) return false;
         historyIndex = next;
-        Say(Buffer.Length == 0 ? Host.T("edit.empty_draft") : Buffer);
+        Say(Buffer.Length == 0 ? Services.T("edit.empty_draft") : Buffer);
         return true;
     }
 
@@ -137,7 +137,7 @@ public partial class EditBox
             while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
             if (options.FirstWordOnly && start != 0)
             {
-                if (open) Say(Host.T("edit.no_suggestions"));
+                if (open) Say(Services.T("edit.no_suggestions"));
                 return;
             }
         }
@@ -184,7 +184,7 @@ public partial class EditBox
         matches = results.Take(options.ResultLimit > 0 ? options.ResultLimit : int.MaxValue).ToArray();
         if (open)
         {
-            if (matches.Length == 0) { Say(Host.T("edit.no_suggestions")); return; }
+            if (matches.Length == 0) { Say(Services.T("edit.no_suggestions")); return; }
             var first = matches[0];
             if (!NotifyEdit("OpenSuggestions", true, SuggestionsOpening, first) || matches.FirstOrDefault() != first) return;
             SuggestionsOpen = true;
@@ -206,7 +206,7 @@ public partial class EditBox
         }
         if (options == null || Sensitive || options.Mode == CompletionMode.Append || previous.Select(t => t.Text).SequenceEqual(matches.Select(t => t.Text))) return;
         if (options.Announcement is SuggestionAnnouncement.Count or SuggestionAnnouncement.Both)
-            Say(Host.T(matches.Length == 1 ? "edit.one_suggestion" : "edit.suggestion_count", ("count", matches.Length)));
+            Say(Services.T(matches.Length == 1 ? "edit.one_suggestion" : "edit.suggestion_count", ("count", matches.Length)));
         if (matches.Length > 0 && options.Announcement is SuggestionAnnouncement.First or SuggestionAnnouncement.Both)
             ReadSuggestion();
     }
@@ -214,7 +214,7 @@ public partial class EditBox
     private void ReadSuggestion()
     {
         var item = matches[choice];
-        Say(Host.T("edit.suggestion", ("text", item.Label), ("index", choice+1), ("total", matches.Length)));
+        Say(Services.T("edit.suggestion", ("text", item.Label), ("index", choice+1), ("total", matches.Length)));
         if (!string.IsNullOrEmpty(item.Description)) Say(item.Description);
     }
 

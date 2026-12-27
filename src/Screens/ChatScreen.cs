@@ -149,7 +149,7 @@ namespace InkboundAccess.Screens
             {
                 Label = new Dynamic<string>(() => Loc.T("chat.message", new { channel = ChannelName(CurrentMode) })),
                 Description = new Dynamic<string>(() => CanSend ? "" : Loc.T("chat.unavailable")),
-                AlwaysEdit = true, EnterToCommit = true, CommitOnFocusLeave = false, Multiline = false,
+                AlwaysEdit = true, CommitOnActivation = true, CommitOnFocusLeave = false, Multiline = false,
                 Suggestions = CommandSuggestions,
                 MaxCharacters = _visual?.inputFieldContainer.inputField.InputField.characterLimit > 0
                     ? (int?)_visual.inputFieldContainer.inputField.InputField.characterLimit : null,

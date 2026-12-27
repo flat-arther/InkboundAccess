@@ -81,17 +81,13 @@ namespace InkboundAccess.Screens
         {
             foreach (var widget in panel.Walk())
             {
-                widget.LastFocusedChild = null;
-                widget.LastFocusedKey = null;
+                widget.RememberChild(null);
             }
-            panel.LastFocusedChild = tabs;
-            panel.LastFocusedKey = tabs.EffectiveFocusKey;
-            tabs.LastFocusedChild = tabs.TabStrip;
-            tabs.LastFocusedKey = tabs.TabStrip.EffectiveFocusKey;
+            panel.RememberChild(tabs);
+            tabs.RememberChild(tabs.TabStrip);
             if (tabs.ActiveIndex < 0 || tabs.ActiveIndex >= tabs.TabStrip.Children.Count) return;
             var tab = tabs.TabStrip.Children[tabs.ActiveIndex];
-            tabs.TabStrip.LastFocusedChild = tab;
-            tabs.TabStrip.LastFocusedKey = tab.EffectiveFocusKey;
+            tabs.TabStrip.RememberChild(tab);
         }
 
         /// <summary>

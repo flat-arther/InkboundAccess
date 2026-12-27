@@ -242,7 +242,7 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => Fallback(GameText.Of(container.titleLocEvent), "main_menu.character_name")),
                 AlwaysEdit = true,
                 Multiline = false,
-                EnterToCommit = false,
+                CommitOnActivation = false,
                 MaxCharacters = limit > 0 ? limit : (int?)null,
             };
             _nameBox.SetText(container.Text);

@@ -147,7 +147,7 @@ public partial class Dropdown
         CancelLoading();
         request = new CancellationTokenSource();
         LoadFailed = false;
-        if (HasFocus) Deliver(Host.T("dropdown.loading"));
+        if (HasFocus) Deliver(Services.T("dropdown.loading"));
         _ = LoadOptions(Manager,request.Token);
     }
     private async Task LoadOptions(UIManager manager,CancellationToken token)
@@ -165,7 +165,7 @@ public partial class Dropdown
             LoadFailed = options == null;
             if (LoadFailed)
             {
-                if (HasFocus) Deliver(Host.T("dropdown.failed"));
+                if (HasFocus) Deliver(Services.T("dropdown.failed"));
                 Signal("LoadFailed",false,LoadingFailed);
                 return;
             }
@@ -173,7 +173,7 @@ public partial class Dropdown
             Signal("Load",false,Loaded);
             if (!options.Any(o => !o.Hidden.Get()))
             {
-                if (HasFocus) Deliver(Host.T("dropdown.empty"));
+                if (HasFocus) Deliver(Services.T("dropdown.empty"));
             }
             else if (IsFocused && !IsOpen) Open();
         });

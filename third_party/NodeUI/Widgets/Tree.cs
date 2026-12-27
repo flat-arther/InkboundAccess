@@ -63,11 +63,11 @@ namespace NodeUI.Widgets
 
         /// <summary>Right expands and enters in one step; Left collapses the parent when leaving a child.</summary>
         private bool? _simplifyNavigation;
-        public bool SimplifyNavigation { get => _simplifyNavigation ?? Host.SimpleTrees() ?? false; set => _simplifyNavigation = value; }
+        public bool SimplifyNavigation { get => _simplifyNavigation ?? Services.SimpleTrees() ?? false; set => _simplifyNavigation = value; }
 
         /// <summary>Home/End move within the current level rather than the whole tree.</summary>
         private bool? _homeEndCurrentDepth;
-        public bool HomeEndCurrentDepth { get => _homeEndCurrentDepth ?? Host.TreeLevelEdges() ?? true; set => _homeEndCurrentDepth = value; }
+        public bool HomeEndCurrentDepth { get => _homeEndCurrentDepth ?? Services.TreeLevelEdges() ?? true; set => _homeEndCurrentDepth = value; }
 
         private List<Widget> FlatRows() => NavigationRows();
 

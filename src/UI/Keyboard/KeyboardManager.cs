@@ -4,23 +4,21 @@ using System.Linq;
 using System.Collections.Generic;
 namespace NodeUI
 {
-    public sealed partial class UIManager
+    internal sealed partial class KeyboardScope
     {
         private IDisposable _inputSubscription, _resetSubscription;
-        partial void StartAdapter()
+        public void StartAdapter()
         {
-            _inputSubscription = Host.SubscribeInput(Dispatch);
-            _resetSubscription = Host.SubscribeReset(CancelEnterKeyOwnership);
+            _inputSubscription = KeyboardHost.SubscribeInput(Dispatch);
+            _resetSubscription = KeyboardHost.SubscribeReset(CancelEnterKeyOwnership);
         }
-        partial void StopAdapter()
+        private void StopAdapter()
         {
             _inputSubscription?.Dispose();
             _resetSubscription?.Dispose();
             _inputSubscription = _resetSubscription = null;
             _gestures.Clear();
         }
-        partial void ResetAdapter() => CancelEnterKeyOwnership();
-        partial void AdapterFocusChanged(List<Widget> path) => CancelEnterKeyOwnershipOutsidePath(path);
         private readonly List<InputBinding> _gestures = new List<InputBinding>();
         private bool _enterKeyIsDown;
         private Widget _enterKeyDownOwner;
@@ -37,20 +35,20 @@ namespace NodeUI
 
         internal IReadOnlyList<InputBinding> Gestures => _gestures;
 
-        internal bool IsGestureChord(InputEvent input) => _gestures.Any(b => b.MatchesChord(input));
+        internal bool IsGestureChord(KeyboardInput input) => _gestures.Any(b => b.MatchesChord(input));
 
         internal static string ChordText(InputBinding binding)
         {
             if (binding == null) return Host.T("modsettings.unbound");
-            return Host.T("modsettings.chord", ("ctrl", binding.Ctrl ? Host.T("modsettings.ctrl") : ""), ("alt", binding.Alt ? Host.T("modsettings.alt") : ""), ("shift", binding.Shift ? Host.T("modsettings.shift") : ""), ("gui", binding.Gui ? Host.T("modsettings.gui") : ""), ("key", UIManager.KeyName(binding.Key)));
+            return Host.T("modsettings.chord", ("ctrl", binding.Ctrl ? Host.T("modsettings.ctrl") : ""), ("alt", binding.Alt ? Host.T("modsettings.alt") : ""), ("shift", binding.Shift ? Host.T("modsettings.shift") : ""), ("gui", binding.Gui ? Host.T("modsettings.gui") : ""), ("key", KeyboardScope.KeyName(binding.Key)));
         }
 
         public static string KeyName(Key key)
         {
             var locKey = "key." + key;
-            if (Host.Has(locKey)) return Host.T(locKey);
+            if (Host.Default.Has(locKey)) return Host.T(locKey);
             // Keys without a localized name follow the user's keyboard layout.
-            return Host.KeyName(key) ?? key.ToString();
+            return KeyboardHost.KeyName(key) ?? key.ToString();
         }
 
         // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
@@ -61,16 +59,16 @@ namespace NodeUI
             _enterKeyDownOwner = null;
         }
 
-        private void CancelEnterKeyOwnershipOutsidePath(List<Widget> path)
+        private void CancelEnterKeyOwnershipOutsidePath(IReadOnlyList<Widget> path)
         {
             if (_enterKeyIsDown && !path.Contains(_enterKeyDownOwner)) CancelEnterKeyOwnership();
         }
 
-        private bool PathOwnsEnter(InputEvent e)
+        private bool PathOwnsEnter(KeyboardInput e)
         {
-            for (int i = _currentPath.Count - 1; i >= 0; i--)
+            for (int i = Manager.CurrentPath.Count - 1; i >= 0; i--)
             {
-                var widget = _currentPath[i];
+                var widget = Manager.CurrentPath[i];
                 if (widget.IsHidden()) continue;
                 if (widget.GetBindings().Any(b => b.Key == e.Key && b.MatchesChord(e))) return true;
             }
@@ -81,7 +79,7 @@ namespace NodeUI
         /// Retain ownership protection for any explicitly release-bound Enter action. Default actions
         /// execute on press, and single-action bindings consume repeats after focus changes.
         /// </summary>
-        private bool GuardEnter(InputEvent e)
+        private bool GuardEnter(KeyboardInput e)
         {
             if (e.Key != Key.Enter && e.Key != Key.NumpadEnter) return false;
             bool ownsEnter = PathOwnsEnter(e);
@@ -90,12 +88,12 @@ namespace NodeUI
                 if (ownsEnter && !_enterKeyIsDown)
                 {
                     _enterKeyIsDown = true;
-                    _enterKeyDownOwner = FocusedWidget;
+                    _enterKeyDownOwner = Manager.FocusedWidget;
                 }
             }
             else if (_enterKeyIsDown)
             {
-                bool ownsRelease = _enterKeyDownOwner == FocusedWidget;
+                bool ownsRelease = _enterKeyDownOwner == Manager.FocusedWidget;
                 CancelEnterKeyOwnership();
                 if (!ownsRelease)
                 {
@@ -111,7 +109,7 @@ namespace NodeUI
             return false;
         }
 
-        private bool HandleGestures(InputEvent e)
+        private bool HandleGestures(KeyboardInput e)
         {
             foreach (var binding in _gestures.ToArray())
             {
@@ -129,30 +127,31 @@ namespace NodeUI
         public bool ProcessKey(Key key, InputPhase phase = InputPhase.Press, bool shift = false,
             bool ctrl = false, bool alt = false, bool gui = false, bool repeat = false)
         {
-            var input = new InputEvent { Key = key, Phase = phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui, IsRepeat = repeat };
+            var input = new KeyboardInput { Key = key, Phase = phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui, IsRepeat = repeat };
             Dispatch(input);
             return input.Prevented;
         }
 
-        public void Dispatch(InputEvent e)
+        public void Dispatch(KeyboardInput e)
         {
-            ValidateInputFocus();
+            Manager.Refresh();
+            e.Target = Manager.FocusedWidget;
             if (e.Key == Key.NumpadEnter) e.Key = Key.Enter;
-            if (FocusedWidget is IKeyCapture capture)
+            if (Manager.FocusedWidget is IKeyCapture capture)
             {
-                e.Target = FocusedWidget;
+                e.Target = Manager.FocusedWidget;
                 capture.CaptureInput(e);
                 e.Prevent();
                 return;
             }
             if (GuardEnter(e) || HandleGestures(e)) return;
-            if (TypeToFind.HasQuery && !e.Ctrl && !e.Shift && !e.Alt && !e.Gui
-                && (e.Key == Key.Escape || (e.Key == Key.Backspace && !(FocusedWidget is Widgets.EditBox editor && editor.IsEditing))))
+            if (Manager.HasSearchQuery && !e.Ctrl && !e.Shift && !e.Alt && !e.Gui
+                && (e.Key == Key.Escape || (e.Key == Key.Backspace && !(Manager.FocusedWidget is Widgets.EditBox editor && editor.IsEditing))))
             {
                 HandleInput(e);
                 if (e.Prevented) return;
             }
-            var widget = FocusedWidget;
+            var widget = Manager.FocusedWidget;
             e.Target = widget;
             while (widget != null)
             {
@@ -163,7 +162,7 @@ namespace NodeUI
                 widget = parent;
             }
             HandleInput(e);
-            if (TrapInput) e.Prevent();
+            if (Manager.TrapInput) e.Prevent();
         }
 
     }

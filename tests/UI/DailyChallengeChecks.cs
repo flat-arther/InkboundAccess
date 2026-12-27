@@ -8,7 +8,7 @@ using NodeUI.Widgets;
 
 public static class DailyChallengeChecks
 {
-    private static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.DailyChallengeDetailsScreen", true);
+    private static readonly Type Adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.DailyChallengeDetailsScreen", true);
     private static FieldInfo Field(string name) => Adapter.GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
     private static void Call(string name) => Adapter.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     private static int checks;
@@ -74,7 +74,7 @@ public static class DailyChallengeChecks
         Adapter.GetMethod("RefreshFinished", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { null, 2 });
         Check(!(bool)Field("_pending").GetValue(null) && rows.Count == 1 && (string)model.GetField("Id", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rows[0]) == "unavailable",
             "A missing-data completion must replace loading with the unavailable result");
-        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
+        var lifecycle = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle", true);
         var updates = (HashSet<Action>)lifecycle.GetField("Updates", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
         Check(System.Linq.Enumerable.Any(updates, action => action.Method.DeclaringType == Adapter && action.Method.Name == "Tick"),
             "A missing-data completion must schedule its accessible update without another visual event");

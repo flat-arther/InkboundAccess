@@ -24,7 +24,7 @@ namespace NodeUI
             {
                 var binding = Bindings[0];
                 string text = binding.HelpText?.Invoke() ?? binding.Description;
-                return Host.Has(text) ? Host.T(text) : text;
+                return Host.Default.Has(text) ? Host.T(text) : text;
             }
         }
 
@@ -54,7 +54,7 @@ namespace NodeUI
                 {
                     if (binding.Description == null && binding.HelpText == null) continue;
                     try { Check(owner, binding); }
-                    catch (Exception e) { Host.LogError($"[inputhelp:{binding.Id}] {e}"); }
+                    catch (Exception e) { Host.Default.LogError($"[inputhelp:{binding.Id}] {e}"); }
                 }
             }
 
@@ -63,7 +63,7 @@ namespace NodeUI
                 var key = binding.Key == Key.NumpadEnter ? Key.Enter : binding.Key;
                 var chord = (key, binding.Shift, binding.Ctrl, binding.Alt, binding.Gui);
                 if (claimed.Contains(chord)) return;
-                var test = new InputEvent
+                var test = new KeyboardInput
                 {
                     Key = key, Shift = binding.Shift, Ctrl = binding.Ctrl, Alt = binding.Alt, Gui = binding.Gui,
                     Phase = binding.Phase == InputPhase.Release ? InputPhase.Release : InputPhase.Press,
@@ -84,9 +84,9 @@ namespace NodeUI
                 entry.Bindings.Add(binding);
             }
 
-            Offer(null, manager.Gestures);
+            Offer(null, manager.Keyboard().Gestures);
             // An active search takes these keys before the focused control.
-            if (manager.TypeToFind.HasQuery)
+            if (manager.HasSearchQuery)
                 Offer(manager, manager.GetBindings().Where(b => !b.Shift && !b.Ctrl && !b.Alt && !b.Gui
                     && (b.Key == Key.Escape || (b.Key == Key.Backspace && !(focus is EditBox editor && editor.IsEditing)))));
             for (var widget = focus; widget != null; widget = widget.Parent)
@@ -104,7 +104,7 @@ namespace NodeUI
         {
             var binding = Collect(manager).Find(s => s.Owner == owner && s.ActionId == actionId)?.Bindings[0];
             if (binding == null) return false;
-            void Send(InputPhase phase) => binding.Action(new InputEvent
+            void Send(InputPhase phase) => binding.Action(new KeyboardInput
             {
                 Key = binding.Key, Shift = binding.Shift, Ctrl = binding.Ctrl, Alt = binding.Alt, Gui = binding.Gui,
                 Phase = phase, IsTap = true, Target = manager.FocusedWidget, CurrentTarget = owner as Widget,

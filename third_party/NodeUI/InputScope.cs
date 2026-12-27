@@ -13,6 +13,7 @@ namespace NodeUI
     /// </summary>
     public abstract partial class InputScope
     {
+        public UIOptions Services => (this as UIManager ?? (this as Widget)?.Manager)?.Options ?? Host.Default;
         private List<Action> _cleanups = new List<Action>();
         private List<Action> _mountCleanups = new List<Action>();
         private List<IEventSource> _sources;
@@ -89,7 +90,7 @@ namespace NodeUI
                 if (!active) return;
                 active = false;
                 try { cleanup(); }
-                catch (Exception e) { Host.LogError(Host.T("input.handler_error", ("handler", DebugName), ("error", e.ToString()))); }
+                catch (Exception e) { Services.LogError(Services.T("input.handler_error", ("handler", DebugName), ("error", e.ToString()))); }
             }
             list.Add(Release);
             return Release;

@@ -1,19 +1,19 @@
-#nullable disable warnings
+#nullable enable
 using System;
 
 namespace NodeUI
 {
     public enum ActionPhase { Started, Repeated, Released }
 
-    public sealed partial class InputEvent : EventPayload
+    public class InputEvent : EventPayload
     {
-        public string ActionId { get; internal set; }
+        public string ActionId { get; internal set; } = "";
         public ActionPhase ActionPhase { get; internal set; }
         /// <summary>Focused widget when dispatch started.</summary>
-        public Widget Target { get; set; }
+        public Widget? Target { get; set; }
 
         /// <summary>Widget whose bindings are being matched.</summary>
-        public Widget CurrentTarget { get; set; }
+        public Widget? CurrentTarget { get; set; }
 
     }
 
@@ -23,7 +23,7 @@ namespace NodeUI
     /// </summary>
     public sealed class CharInputEvent : EventPayload
     {
-        public string Text { get; set; }
+        public string Text { get; set; } = "";
     }
 
     /// <summary>Action categories, which focus help leaves out for parents.</summary>
@@ -36,17 +36,28 @@ namespace NodeUI
 
     public sealed class UIAction
     {
-        public string Id;
-        public string Description;
-        public string Group;
-        public Func<string> HelpText;
-        public Func<bool> Available;
-        public Func<InputEvent,bool> When;
-        public Action<InputEvent> Action;
-        public bool AllowDisabled, PassThrough, Unusual;
-        public bool AllowRepeat = true;
-        public ActionPhase Phase = ActionPhase.Started;
+        public string Id { get; init; } = "";
+        public string? Description { get; set; }
+        public string? Group { get; set; }
+        public Func<string>? HelpText { get; set; }
+        public Func<bool>? Available { get; set; }
+        public Func<InputEvent,bool>? When { get; set; }
+        public Action<InputEvent> Action { get; set; } = null!;
+        public bool AllowDisabled { get; set; }
+        public bool PassThrough { get; set; }
+        public bool Unusual { get; set; }
+        public int Priority { get; set; }
+        public bool Global { get; set; }
+        public bool AllowRepeat { get; set; } = true;
+        public ActionPhase Phase { get; set; } = ActionPhase.Started;
         internal bool Accepts(ActionPhase phase) => Phase == phase ||
             phase == ActionPhase.Repeated && Phase == ActionPhase.Started && AllowRepeat;
     }
 }
+
+#if NETSTANDARD2_0
+namespace System.Runtime.CompilerServices
+{
+    internal static class IsExternalInit { }
+}
+#endif

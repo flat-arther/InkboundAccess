@@ -20,8 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Compile the pinned NodeUI sources into each hotload generation. Keyboard mappings live in UI/Keyboard. -->
-    <Compile Include="..\third_party\NodeUI\**\*.cs" Exclude="..\third_party\NodeUI\obj\**;..\third_party\NodeUI\bin\**" />
+    <ProjectReference Include="..\third_party\NodeUI\NodeUI.csproj" />
     <None Remove="Host\**\*" />
     <Compile Remove="Host\**\*.cs;Diagnostics\CSharpEvaluator.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
     <ProjectReference Include="Host\InkboundAccess.Host.csproj" />
@@ -59,10 +58,10 @@
 
   <Target Name="CheckLoadstarInstall" BeforeTargets="DeployToGame" Condition="'$(ModuleOnly)' == 'true'">
     <ItemGroup>
-      <LoadstarRuntime Include="loadstar.dll;Loadstar.Net.dll;netstandard.dll" />
+      <LoadstarRuntime Include="NodeUI.dll;loadstar.dll;Loadstar.Net.dll;netstandard.dll" />
     </ItemGroup>
     <Error Condition="!Exists('$(PluginDir)\%(LoadstarRuntime.Identity)')"
-           Text="Loadstar is missing. Close Inkbound and run a full deployment." />
+           Text="A required runtime DLL is missing. Close Inkbound and run a full deployment." />
     <GetFileHash Files="@(LoadstarRuntime->'$(PluginDir)\%(Identity)')">
       <Output TaskParameter="Items" ItemName="InstalledLoadstar" />
     </GetFileHash>
@@ -105,7 +104,7 @@
     <Delete Files="@(RetiredBackend->'$(TargetDir)%(Identity)');@(RetiredBackend->'$(PluginDir)\%(Identity)')" Condition="'$(ModuleOnly)' != 'true'" />
     <Delete Files="@(RetiredAudio->'$(TargetDir)assets\audio\%(Identity)');@(RetiredAudio->'$(PluginDir)\assets\audio\%(Identity)')" />
     <ItemGroup>
-      <DeployFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
+      <DeployFiles Include="$(TargetDir)NodeUI.dll;$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
       <DeployFiles Include="@(None->'$(TargetDir)%(Filename)%(Extension)')" Condition="'%(Extension)' == '.dll'" />
       <DeployAssets Include="..\assets\**\*" />
       <DeployLicenses Include="..\third_party\prism\LICENSES\**\*;..\third_party\loadstar\*.txt" />

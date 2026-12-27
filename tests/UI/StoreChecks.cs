@@ -19,16 +19,16 @@ public static class StoreChecks
 {
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
-    private static readonly Type Catalog = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.StoreCatalog", true);
-    private static readonly Type Screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.StoreScreen", true);
+    private static readonly Type Catalog = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.StoreCatalog", true);
+    private static readonly Type Screen = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.StoreScreen", true);
     private static int checks;
     private static object Call(string name, params object[] args) => Catalog.GetMethod(name, Static).Invoke(null, args);
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
     private static void Press(UIManager manager, UnityEngine.InputSystem.Key key)
     {
-        var input = new InputEvent();
-        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { NodeUI.InputPhase.Press });
+        var input = new KeyboardInput();
+        typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+        typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { NodeUI.InputPhase.Press });
         manager.Dispatch(input);
     }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));

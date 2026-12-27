@@ -47,7 +47,7 @@ namespace InkboundAccess.Screens
             _code = new EditBox("redeem:code")
             {
                 Label = new Dynamic<string>(() => GameText.UI("UI_CodeRedeem_RedeemCode")),
-                Multiline = false, AlwaysEdit = true, EnterToCommit = false,
+                Multiline = false, AlwaysEdit = true, CommitOnActivation = false,
                 MaxCharacters = visual.inputFieldContainer.inputField.InputField.characterLimit > 0
                     ? (int?)visual.inputFieldContainer.inputField.InputField.characterLimit : null,
             };

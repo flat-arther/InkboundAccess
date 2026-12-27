@@ -78,7 +78,7 @@ namespace NodeUI
             if (!scope.Route("Search", true, proposed, ActionOrigin.Search)) return true;
             _query = proposed;
             scope.Route("Search", false, _query, ActionOrigin.Search);
-            if (_query.Length == 0) { Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true; }
+            if (_query.Length == 0) { Reset(); _manager.Announce(_manager.Services.T("modsettings.search_cleared")); return true; }
             CancelSearchLoad();
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
@@ -109,7 +109,7 @@ namespace NodeUI
             if (!scope.Route("Search", true, "", ActionOrigin.Search)) return true;
             Reset();
             scope.Route("Search", false, "", ActionOrigin.Search);
-            _manager.Announce(Host.T("modsettings.search_cleared"));
+            _manager.Announce(_manager.Services.T("modsettings.search_cleared"));
             return true;
         }
 
@@ -177,6 +177,6 @@ namespace NodeUI
             if (scope is Tree) foreach (var node in scope.Walk().Where(w => w.Expanded)) node.ClearDescent();
         }
 
-        private void NoMatch() => _manager.Announce(Host.T("modsettings.search_no_match"));
+        private void NoMatch() => _manager.Announce(_manager.Services.T("modsettings.search_no_match"));
     }
 }

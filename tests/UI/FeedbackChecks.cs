@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 public static class FeedbackChecks
 {
-    private static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.FeedbackScreen", true);
+    private static readonly Type Adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.FeedbackScreen", true);
     private const BindingFlags Flags = BindingFlags.Static | BindingFlags.NonPublic;
     private static int checks;
     private static void Check(bool value, string message)
@@ -18,7 +18,7 @@ public static class FeedbackChecks
 
     public static string Run()
     {
-        var field = typeof(UIManager).Assembly.GetType("InkboundAccess.Plugin").GetField("Log", Flags);
+        var field = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Plugin").GetField("Log", Flags);
         var previous = field.GetValue(null);
         using (var log = new BepInEx.Logging.ManualLogSource("FeedbackChecks"))
         {
@@ -31,7 +31,7 @@ public static class FeedbackChecks
     private static string CheckEditor()
     {
         var manager = new UIManager();
-        var input = new EditBox("feedback:text") { AlwaysEdit = true, Multiline = true, EnterToCommit = false };
+        var input = new EditBox("feedback:text") { AlwaysEdit = true, Multiline = true, CommitOnActivation = false };
         Call("BindNewline", input);
         int submissions = 0;
         var submit = new Button("feedback:submit", () => submissions++);
@@ -42,10 +42,10 @@ public static class FeedbackChecks
         manager.Add(root, announce: false, focusTarget: input);
         void Send(Key key, InputPhase phase = InputPhase.Press, bool repeat = false, bool ctrl = false)
         {
-            var e = new InputEvent();
+            var e = new KeyboardInput();
             foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)phase),
                 ("IsRepeat", (object)repeat), ("Ctrl", (object)ctrl) })
-                typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(e, new[] { pair.Item2 });
+                typeof(KeyboardInput).GetProperty(pair.Item1).GetSetMethod(true).Invoke(e, new[] { pair.Item2 });
             manager.Dispatch(e);
         }
         void Flush() { manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick(); }

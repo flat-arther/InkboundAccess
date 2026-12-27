@@ -139,7 +139,7 @@ namespace InkboundAccess.Screens
         {
             var binding = focus.GetBinding(id);
             return binding != null && focus.IsEnabled()
-                && (binding.When == null || binding.When(new NodeUI.InputEvent { Target = focus, CurrentTarget = focus }))
+                && (binding.When == null || binding.When(new NodeUI.KeyboardInput { Target = focus, CurrentTarget = focus }))
                 && (binding.Available == null || binding.Available());
         }
 

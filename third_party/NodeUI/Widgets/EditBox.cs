@@ -52,7 +52,7 @@ namespace NodeUI.Widgets
             Role = "edit";
             BindSuggestions();
             RegisterEditingActions();
-            AttachAdapter();
+
             OnFocus.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;
@@ -195,7 +195,7 @@ namespace NodeUI.Widgets
         {
             var description = base.GetDescription();
             if (_readOnly) return description;
-            var hint = _alwaysEdit ? Host.T("edit.hint_type") : !_active ? Host.T("edit.hint_press_enter") : "";
+            var hint = _alwaysEdit ? Services.T("edit.hint_type") : !_active ? Services.T("edit.hint_press_enter") : "";
             if (hint == "") return description;
             if (description == "") return hint;
             return hint + " " + description;
@@ -246,15 +246,15 @@ namespace NodeUI.Widgets
             {
                 if ((!Sensitive || AnnouncePasswordLength) && _buffer.Length > SpeakLimit)
                 {
-                    Say(Host.T("edit.activate_selected_count", ("label", label), ("count", _buffer.Length)));
+                    Say(Services.T("edit.activate_selected_count", ("label", label), ("count", _buffer.Length)));
                     return;
                 }
                 var spoken = Mask(_buffer);
-                Say(Host.T("edit.activate_selected", ("label", label), ("text", spoken == "" ? Host.T("edit.blank") : spoken)));
+                Say(Services.T("edit.activate_selected", ("label", label), ("text", spoken == "" ? Services.T("edit.blank") : spoken)));
             }
             else
             {
-                Say(Host.T("edit.activate", ("label", label), ("text", LineText(CurrentLine))));
+                Say(Services.T("edit.activate", ("label", label), ("text", LineText(CurrentLine))));
             }
         }
 
@@ -282,7 +282,7 @@ namespace NodeUI.Widgets
             NotifyEdit("Commit", false, Committed);
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
-            if (!_alwaysEdit) Deliver(Host.T("edit.committed", ("text", Mask(text))));
+            if (!_alwaysEdit) Deliver(Services.T("edit.committed", ("text", Mask(text))));
             return true;
         }
 
@@ -301,7 +301,7 @@ namespace NodeUI.Widgets
             if (HasFocus) Manager?.UpdateImeTarget();
             Route("CancelEdit", false);
             NotifyEdit("CancelEdit", false, Cancelled);
-            Deliver(Host.T("edit.cancelled"));
+            Deliver(Services.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
 
@@ -373,11 +373,11 @@ namespace NodeUI.Widgets
             }
         }
 
-        internal static string SpeakableChar(string ch)
+        internal string SpeakableChar(string ch)
         {
-            if (ch == "" || ch == "\n") return Host.T("edit.blank");
-            if (ch == " ") return Host.T("key.Space");
-            if (ch == "\t") return Host.T("key.Tab");
+            if (ch == "" || ch == "\n") return Services.T("edit.blank");
+            if (ch == " ") return Services.T("key.Space");
+            if (ch == "\t") return Services.T("key.Tab");
             return ch;
         }
 
@@ -497,7 +497,7 @@ namespace NodeUI.Widgets
             source.RemoveAt(source.Count - 1);
             EndGrouping();
             ResetMovement();
-            Say(Host.T(redo ? "edit.redone" : "edit.undone"));
+            Say(Services.T(redo ? "edit.redone" : "edit.undone"));
             FireTextChanged();
             TextChanged?.Invoke(this, edit);
             if (ValidateWhileTyping) Validate();
@@ -520,7 +520,7 @@ namespace NodeUI.Widgets
             ResetMovement();
             if (_buffer.Length == 0)
             {
-                Say(Host.T("edit.blank"));
+                Say(Services.T("edit.blank"));
                 return;
             }
             if (SetSelection(0, Buffer.Length)) Say(FormatSelected(_buffer));
@@ -530,8 +530,8 @@ namespace NodeUI.Widgets
 
         private string FormatSpan(string key, string text) => (!Sensitive || AnnouncePasswordLength) && (text.Length > SpeakLimit
             || (text.Length > 1 && string.IsNullOrWhiteSpace(text)))
-            ? Host.T(key + "_count", ("count", text.Length))
-            : Host.T(key, ("text", Mask(SpeakableChar(text))));
+            ? Services.T(key + "_count", ("count", text.Length))
+            : Services.T(key, ("text", Mask(SpeakableChar(text))));
 
         private string FormatSelected(string text) => FormatSpan("edit.selected", text);
         private string FormatUnselected(string text) => FormatSpan("edit.unselected", text);
@@ -540,7 +540,7 @@ namespace NodeUI.Widgets
 
         private EditTextLayout LayoutFor(string text)
         {
-            int width = _readOnly ? Host.ReviewLength() : 0;
+            int width = _readOnly ? Services.ReviewLength() : 0;
             var layout = document.Layout(text, width, ResetMovement);
             layout.WordBoundary = WordBoundary;
             return layout;
@@ -555,8 +555,8 @@ namespace NodeUI.Widgets
             var (start, end) = Layout.Line(line);
             var text = _buffer.Substring(start, end - start);
             if (Feedback.SpeakIndentation && !Sensitive && text.Length > text.TrimStart().Length)
-                return Host.T("edit.indent", ("count", text.Length - text.TrimStart().Length), ("text", text.TrimStart()));
-            return string.IsNullOrWhiteSpace(text) ? Host.T("edit.blank") : Mask(text);
+                return Services.T("edit.indent", ("count", text.Length - text.TrimStart().Length), ("text", text.TrimStart()));
+            return string.IsNullOrWhiteSpace(text) ? Services.T("edit.blank") : Mask(text);
         }
 
         private string CharText(int pos) => Mask(SpeakableChar(Layout.CharacterAt(pos)));
@@ -684,7 +684,7 @@ namespace NodeUI.Widgets
             if (!NotifyEdit(name, true, cut ? Cutting : Copying)) return;
             if (cut && !ApplyEdit(_buffer.Remove(start, end - start), start, ChangeKind.Separate, text,
                     affected => Say(FormatSpan("edit.cut", affected)), start, end, name)) return;
-            Host.WriteClipboard(text.Replace("\n", "\r\n"));
+            Services.WriteClipboard(text.Replace("\n", "\r\n"));
             if (!cut) Say(FormatSpan("edit.copied", text));
             NotifyEdit(name, false, cut ? Cut : Copied);
         }
@@ -693,12 +693,12 @@ namespace NodeUI.Widgets
         private void Paste()
         {
             if (!AllowPaste || !NotifyEdit("Paste", true, Pasting)) return;
-            if (ReplaceSelection(Host.ReadClipboard(), ChangeKind.Separate,
+            if (ReplaceSelection(Services.ReadClipboard(), ChangeKind.Separate,
                 accepted => { if (Feedback.SpeakPaste) Say(FormatSpan("edit.pasted", accepted)); }, paste: true))
                 NotifyEdit("Paste", false, Pasted);
         }
 
-        partial void AttachAdapter();
+
         private void RegisterEditingActions()
         {
             RegisterAction(new UIAction

@@ -66,13 +66,13 @@ public partial class EditBox
     public void ReadCounts()
     {
         if (Sensitive && !AnnouncePasswordLength) return;
-        Say(Host.T("edit.counts", ("characters", CharacterCount), ("words", WordCount)));
-        if (Remaining.HasValue) Say(Host.T("edit.remaining", ("count", Remaining.Value)));
+        Say(Services.T("edit.counts", ("characters", CharacterCount), ("words", WordCount)));
+        if (Remaining.HasValue) Say(Services.T("edit.remaining", ("count", Remaining.Value)));
     }
     public void ReadPosition()
     {
         if (Sensitive && !AnnouncePasswordLength) return;
-        Say(Host.T("edit.location", ("line", CurrentLine + 1), ("column", Layout.Column(CurrentLine,Cursor) + 1),
+        Say(Services.T("edit.location", ("line", CurrentLine + 1), ("column", Layout.Column(CurrentLine,Cursor) + 1),
             ("selected", Measure(GetSelectedText()))));
     }
 
@@ -95,7 +95,7 @@ public partial class EditBox
         if (char.IsPunctuation(accepted,0) && (Feedback.Punctuation == PunctuationEcho.None ||
             Feedback.Punctuation == PunctuationEcho.Some && !".,!?".Contains(accepted))) return;
         Say(Feedback.Capitals && char.IsUpper(accepted,0)
-            ? Host.T("edit.capital", ("letter", accepted)) : SpeakableChar(accepted));
+            ? Services.T("edit.capital", ("letter", accepted)) : SpeakableChar(accepted));
     }
 
     private void CheckRemaining(string previous)
@@ -104,6 +104,6 @@ public partial class EditBox
         int left = Remaining.Value;
         int old = MaxLength.Value - Measure(previous);
         if (Feedback.RemainingThresholds.Any(n => old > n && left <= n))
-            Say(Host.T("edit.remaining", ("count", left)));
+            Say(Services.T("edit.remaining", ("count", left)));
     }
 }

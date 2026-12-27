@@ -3,15 +3,15 @@ using NodeUI.Widgets;
 
 namespace NodeUI;
 
-public abstract partial class InputScope
+internal sealed partial class KeyboardScope
 {
-    partial void ActionRemoved(string id)
+    private void ActionRemoved(string id)
     {
         _bindings.RemoveAll(b => b.Source?.Id == id);
-        if (this is UIManager manager) manager.UnbindGesture(id);
+        if (owner is UIManager manager) UnbindGesture(id);
     }
 
-    partial void ActionRegistered(UIAction action)
+    private void ActionRegistered(UIAction action)
     {
         void Map(Key key, bool shift = false, bool ctrl = false, bool alt = false, string id = null)
         {
@@ -24,26 +24,26 @@ public abstract partial class InputScope
                 Unusual = action.Unusual, PassThrough = action.PassThrough,
                 Available = () => action.Available?.Invoke() ?? true,
                 When = e => !(key == Key.Space && action.Id == "Activate" &&
-                    this is Button { Parent.Parent: Dropdown dropdown } && dropdown.List.Selection.Multiple)
+                    owner is Button { Parent.Parent: Dropdown dropdown } && dropdown.List.Selection.Multiple)
                     && (action.When?.Invoke(e) ?? true),
                 Action = e => action.Action(e)
             };
-            if (this is UIManager manager && action.Id == "UI.ReadPath") manager.BindGesture(binding);
+            if (owner is UIManager manager && action.Id == "UI.ReadPath") BindGesture(binding);
             else Bind(binding);
         }
 
         switch (action.Id)
         {
             case "Activate":
-                if (this is Item) Map(Key.Enter);
+                if (owner is Item) Map(Key.Enter);
                 else
                 {
                     Map(Key.Enter, id: "Activate:Enter");
-                    if (this is not MenuItem) Map(Key.Space, id: "Activate:Space");
+                    if (owner is not MenuItem) Map(Key.Space, id: "Activate:Space");
                 }
                 break;
             case "Toggle":
-                if (this is TriStateCheckbox) Map(Key.Space);
+                if (owner is TriStateCheckbox) Map(Key.Space);
                 else
                 {
                     Map(Key.Enter, id: "Toggle:Enter");
@@ -56,8 +56,8 @@ public abstract partial class InputScope
                 Map(Key.DownArrow, alt: true, id: "OpenAlt");
                 break;
             case "EditOrCommit": Map(Key.Enter, id: "Enter"); break;
-            case "Previous": Map(this is HorizontalList ? Key.LeftArrow : Key.UpArrow); break;
-            case "Next": Map(this is HorizontalList ? Key.RightArrow : Key.DownArrow); break;
+            case "Previous": Map(owner is HorizontalList ? Key.LeftArrow : Key.UpArrow); break;
+            case "Next": Map(owner is HorizontalList ? Key.RightArrow : Key.DownArrow); break;
             case "UI.ReadPath": Map(Key.F2, shift: true); break;
             case "Search.Clear": Map(Key.Escape); break;
             case "Search.Backspace": Map(Key.Backspace); break;

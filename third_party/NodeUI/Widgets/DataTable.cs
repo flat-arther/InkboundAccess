@@ -140,14 +140,14 @@ namespace NodeUI.Widgets
             if (RowIndex > 0) return Column.GetCell(Row) ?? "";
             var label = Column.Header.Get() ?? "";
             if (Table.SortColumnKey == Column.Key)
-                return Join(label, Host.T(Table.SortAscending ? Column.SortAscendingDescription : Column.SortDescendingDescription));
-            if (Table.SortFeedbackColumnKey == Column.Key) return Join(label, Host.T("table.sort_natural"));
+                return Join(label, Services.T(Table.SortAscending ? Column.SortAscendingDescription : Column.SortDescendingDescription));
+            if (Table.SortFeedbackColumnKey == Column.Key) return Join(label, Services.T("table.sort_natural"));
             return label;
         }
 
         public override string GetDescription()
         {
-            if (RowIndex == 0) return Column.SortKey != null ? Host.T("table.sort_help") : "";
+            if (RowIndex == 0) return Column.SortKey != null ? Services.T("table.sort_help") : "";
             return Column.GetDescription?.Invoke(Row) ?? "";
         }
 
@@ -171,7 +171,7 @@ namespace NodeUI.Widgets
             var info = base.GetInfo();
             if (RowIndex == 0)
             {
-                info.Position = Host.T("table.header_position", ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
+                info.Position = Services.T("table.header_position", ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
                 return info;
             }
             bool force = !IsFocused || Table.LastSpokenRowKey == null || Table.LastSpokenColumnKey == null;
@@ -180,7 +180,7 @@ namespace NodeUI.Widgets
             if (force || Table.LastSpokenColumnKey != Column.Key) AddUnique(parts, Column.Header.Get());
             AddUnique(parts, GetLabel());
             info.Label = string.Join("\n", parts);
-            info.Position = Host.T("grid_position", ("row", SearchPosition?.Index ?? RowIndex), ("rows", SearchPosition?.Total ?? Table.RowCount), ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
+            info.Position = Services.T("grid_position", ("row", SearchPosition?.Index ?? RowIndex), ("rows", SearchPosition?.Total ?? Table.RowCount), ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
             return info;
         }
 
@@ -311,7 +311,7 @@ namespace NodeUI.Widgets
                 if (string.IsNullOrEmpty(column.Key) || !keys.Add(column.Key)) throw new ArgumentException("Table columns need unique keys");
                 if (column.GetCell == null) throw new ArgumentException("Table cell getter required");
                 if (!column.Header.IsSet) throw new ArgumentException("Table header required");
-                if (column.SortKey != null && (!Host.Has(column.SortAscendingDescription) || !Host.Has(column.SortDescendingDescription)))
+                if (column.SortKey != null && (!Services.Has(column.SortAscendingDescription) || !Services.Has(column.SortDescendingDescription)))
                     throw new ArgumentException("Localized sort descriptions required");
             }
             Columns = list;

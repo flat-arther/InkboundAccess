@@ -269,7 +269,7 @@ namespace InkboundAccess.Screens
                 foreach (var child in old) parent.RemoveChild(child, destroy: true);
                 foreach (var child in items) parent.AddChild(child, index++);
                 foreach (var item in items.SelectMany(child => child.Walk()))
-                    if (remembered.TryGetValue(item.EffectiveFocusKey, out var key)) item.LastFocusedKey = key;
+                    if (remembered.TryGetValue(item.EffectiveFocusKey, out var key)) item.RememberChildKey(key);
                 if (capture != null) manager.RestoreFocus(parent, capture);
             }
             if (manager != null) manager.Batch(Update); else Update();

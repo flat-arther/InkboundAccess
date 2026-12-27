@@ -37,8 +37,8 @@ public static class InputHelpChecks
     {
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var input = new InputEvent();
-            void Set(string name, object value) => typeof(InputEvent).GetProperty(name).GetSetMethod(true).Invoke(input, new[] { value });
+            var input = new KeyboardInput();
+            void Set(string name, object value) => typeof(KeyboardInput).GetProperty(name).GetSetMethod(true).Invoke(input, new[] { value });
             Set("Key", key); Set("Ctrl", ctrl); Set("Shift", shift); Set("Phase", phase);
             manager.Dispatch(input);
         }
@@ -119,10 +119,10 @@ public static class InputHelpChecks
     {
         bool Silenced(Key key, InputPhase phase, bool repeat = false)
         {
-            var input = new InputEvent();
-            typeof(InputEvent).GetProperty("Key").SetValue(input, key);
-            typeof(InputEvent).GetProperty("Phase").SetValue(input, phase);
-            typeof(InputEvent).GetProperty("IsRepeat").SetValue(input, repeat);
+            var input = new KeyboardInput();
+            typeof(KeyboardInput).GetProperty("Key").SetValue(input, key);
+            typeof(KeyboardInput).GetProperty("Phase").SetValue(input, phase);
+            typeof(KeyboardInput).GetProperty("IsRepeat").SetValue(input, repeat);
             Call(typeof(ModInput), "Dispatch", input);
             return (bool)Get(input, "_speechSilenced");
         }

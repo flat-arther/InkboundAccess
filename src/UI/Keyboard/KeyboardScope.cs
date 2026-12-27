@@ -7,17 +7,39 @@ namespace NodeUI
     /// <summary>A focused chord-capture control receives keys before global gestures.</summary>
     public interface IKeyCapture : ITextInputBlocker
     {
-        void CaptureInput(InputEvent input);
+        void CaptureInput(KeyboardInput input);
     }
 
-    public abstract partial class InputScope
+    internal sealed partial class KeyboardScope
     {
+        private readonly InputScope owner;
+        private UIManager Manager => (UIManager)owner;
+        public KeyboardScope(InputScope scope)
+        {
+            owner = scope;
+            foreach (var action in scope.Actions) ActionRegistered(action);
+            scope.ActionRegistered += ActionRegistered;
+            scope.ActionRemoved += ActionRemoved;
+            scope.BindingsCleared += ClearPhysicalBindings;
+            if (scope is UIManager manager)
+            {
+                manager.Stopping += StopAdapter;
+                manager.InputReset += CancelEnterKeyOwnership;
+                manager.FocusPathChanged += CancelEnterKeyOwnershipOutsidePath;
+            }
+        }
+
+        private void CheckAlive()
+        {
+            if (owner.Destroyed || owner.Destroying) throw new ObjectDisposedException(owner.DebugName);
+        }
+
         private readonly List<InputBinding> _bindings = new List<InputBinding>();
         private sealed class GameActionBinding
         {
             internal string Id, Description;
-            internal Action<InputEvent> Action;
-            internal Func<InputEvent, bool> When;
+            internal Action<KeyboardInput> Action;
+            internal Func<KeyboardInput, bool> When;
             internal Func<bool> Available;
         }
         private readonly List<GameActionBinding> _gameActions = new List<GameActionBinding>();
@@ -46,10 +68,10 @@ namespace NodeUI
         }
 
         /// <summary>Keys an <see cref="OnInput"/> handler consumes before any binding, so help can leave them out.</summary>
-        internal virtual bool ClaimsInput(InputEvent e) => false;
+
 
         /// <summary>Resolve both player chords live, so rebinding also updates already-mounted screens.</summary>
-        public void BindGameAction(string id, Action<InputEvent> action = null, string description = null, Func<InputEvent, bool> when = null,
+        public void BindGameAction(string id, Action<KeyboardInput> action = null, string description = null, Func<KeyboardInput, bool> when = null,
             Func<bool> available = null)
         {
             CheckAlive();
@@ -59,14 +81,14 @@ namespace NodeUI
 
         public void UnbindGameAction(string id) => _gameActions.RemoveAll(binding => binding.Id == id);
 
-        public virtual IReadOnlyList<InputBinding> GetBindings()
+        public IReadOnlyList<InputBinding> GetBindings()
         {
             var result = new List<InputBinding>(_bindings);
             foreach (var source in _gameActions)
             {
                 if (source.Available != null && !source.Available()) continue;
                 int slot = 0;
-                foreach (var binding in Host.GetGameBindings().Where(b => b.Id == source.Id))
+                foreach (var binding in KeyboardHost.GetGameBindings().Where(b => b.Id == source.Id))
                 {
                     var copy = binding.WithChord(binding.Key, binding.Shift, binding.Ctrl, binding.Alt, binding.Gui);
                     copy.Id = source.Id + ":chord:" + slot++;
@@ -79,30 +101,28 @@ namespace NodeUI
                     result.Add(copy);
                 }
             }
+            if (owner is Widgets.GameView) result.AddRange(KeyboardHost.GetGameBindings());
             return result;
         }
 
-        partial void ClearPhysicalBindings() { _bindings.Clear(); _gameActions.Clear(); }
+        private void ClearPhysicalBindings() { _bindings.Clear(); _gameActions.Clear(); }
 
-        protected void InvokeBinding(InputBinding binding, InputEvent e)
+        private void InvokeBinding(InputBinding binding, KeyboardInput e)
         {
-            e.ActionId = binding.Source?.Id ?? binding.Id;
-            e.ActionPhase = e.Phase == InputPhase.Release ? ActionPhase.Released :
+            var phase = e.Phase == InputPhase.Release ? ActionPhase.Released :
                 e.IsRepeat ? ActionPhase.Repeated : ActionPhase.Started;
-            var target = this as Widget ?? (this as UIManager)?.FocusedWidget;
-            if (target != null && !target.Route("Command", true, binding, ActionOrigin.Input))
+            var action = binding.Source ?? new UIAction
             {
-                e.Prevent();
-                return;
-            }
-            binding.Action(e);
-            target?.Route("Command", false, binding, ActionOrigin.Input);
+                Id = binding.Id, AllowDisabled = binding.AllowDisabled, Phase = phase,
+                Action = input => binding.Action((KeyboardInput)input)
+            };
+            owner.ExecuteAction(action, e, phase);
         }
 
-        public virtual void HandleInput(InputEvent e)
+        public void HandleInput(KeyboardInput e)
         {
-            e.CurrentTarget = this as Widget;
-            _input?.Throw(e);
+            owner.PreviewInput(e);
+            if (ClaimsInput(e)) e.Prevent();
             if (e.Prevented) return;
             foreach (var binding in GetBindings())
             {
@@ -111,9 +131,9 @@ namespace NodeUI
                 // Explicit release-bound actions still silence on the initial down transition.
                 if (e.Phase == InputPhase.Press && binding.Phase == InputPhase.Release
                     && binding.MatchesChord(e) && (binding.When == null || binding.When(e))
-                    && (IsEnabled() || binding.AllowDisabled)) e.SilenceBeforeAction();
+                    && (owner.IsEnabled() || binding.AllowDisabled)) e.SilenceBeforeAction();
                 if (!binding.Matches(e) || (binding.When != null && !binding.When(e))) continue;
-                if (IsEnabled() || binding.AllowDisabled)
+                if (owner.IsEnabled() || binding.AllowDisabled)
                 {
                     e.SilenceBeforeAction();
                     InvokeBinding(binding, e);

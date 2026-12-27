@@ -1,5 +1,5 @@
 using InputBinding = NodeUI.InputBinding;
-using InputEvent = NodeUI.InputEvent;
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -54,7 +54,7 @@ namespace InkboundAccess.Input
         private static bool _imeComposing, _imeEnded;
         private static readonly StringBuilder _imeCommit = new StringBuilder();
 
-        public static readonly EventSource<InputEvent> Input = new EventSource<InputEvent>("Input");
+        public static readonly EventSource<KeyboardInput> Input = new EventSource<KeyboardInput>("Input");
         public static readonly EventSource<EventPayload> Reset = new EventSource<EventPayload>("Input.Reset");
         public static readonly EventSource<CharInputEvent> CharInput = new EventSource<CharInputEvent>("Input.Char");
 
@@ -481,7 +481,7 @@ namespace InkboundAccess.Input
             return _imeKeys.Contains(key);
         }
 
-        private static void Dispatch(InputEvent e)
+        private static void Dispatch(KeyboardInput e)
         {
             // Fixed global shortcut, even during composition or key capture. Keep Ctrl held for chords.
             if (e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) e.SilenceBeforeAction();
@@ -489,9 +489,9 @@ namespace InkboundAccess.Input
             else Input.Throw(e);
         }
 
-        private static InputEvent Deliver(Key key, InputPhase phase, bool isRepeat)
+        private static KeyboardInput Deliver(Key key, InputPhase phase, bool isRepeat)
         {
-            var e = new InputEvent
+            var e = new KeyboardInput
             {
                 Key = key,
                 Phase = phase,

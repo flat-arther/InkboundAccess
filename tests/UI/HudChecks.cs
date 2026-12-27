@@ -20,7 +20,7 @@ public static class HudChecks
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
     private static int checks;
-    private static Type Adapter(string name) => typeof(UIManager).Assembly.GetType("InkboundAccess.Screens." + name, true);
+    private static Type Adapter(string name) => typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens." + name, true);
     private static object Call(string type, string name, params object[] args) => Adapter(type).GetMethod(name, Static).Invoke(null, args);
     private static T Field<T>(string type, string name) => (T)Adapter(type).GetField(name, Static).GetValue(null);
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }

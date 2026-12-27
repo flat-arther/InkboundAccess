@@ -35,7 +35,7 @@ namespace NodeUI.Widgets
             Transparent = true;
             TabStrip = AddChild(new HorizontalList(Id + ":tabs")
             {
-                Label = new Dynamic<string>(() => Host.T("tab_strip")),
+                Label = new Dynamic<string>(() => Services.T("tab_strip")),
                 WrapAround = true,
                 PositionChildren = true,
             });
@@ -76,7 +76,7 @@ namespace NodeUI.Widgets
                 Id = "SelectPage." + index, AllowRepeat = false,
                 Group = ActionGroups.Navigation, When = e => Present(),
                 Available = () => Present() && GetTab(index).IsEnabled(),
-                HelpText = () => Host.T("input.select_tab", ("label", GetTab(index).GetLabel())),
+                HelpText = () => Services.T("input.select_tab", ("label", GetTab(index).GetLabel())),
                 Action = e => { e.Prevent(); if (index != ActiveIndex) SetActivePage(index); },
             });
         }
@@ -90,7 +90,7 @@ namespace NodeUI.Widgets
 
         /// <summary>Land on the tab strip, rather than the active page, when focus first enters.</summary>
         private bool? _focusTabStripOnFirstEntry;
-        public bool FocusTabStripOnFirstEntry { get => _focusTabStripOnFirstEntry ?? Host.FocusTabs() ?? false; set => _focusTabStripOnFirstEntry = value; }
+        public bool FocusTabStripOnFirstEntry { get => _focusTabStripOnFirstEntry ?? Services.FocusTabs() ?? false; set => _focusTabStripOnFirstEntry = value; }
 
         public EventSource<SelectionChangedEvent> OnSelectionChanged => Source(ref _selectionChanged, "SelectionChanged");
 

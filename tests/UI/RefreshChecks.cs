@@ -330,9 +330,9 @@ public static class RefreshChecks
             "Conversation did not announce the quest-name row");
         void Send(InputPhase phase, bool repeat = false)
         {
-            var input = new InputEvent();
+            var input = new KeyboardInput();
             foreach (var pair in new[] { ("Key", (object)Key.Enter), ("Phase", (object)phase), ("IsRepeat", (object)repeat) })
-                typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
+                typeof(KeyboardInput).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
             manager.Dispatch(input);
         }
         foreach (var mode in new[] { ShinyShoe.NpcDialogueType.NpcText, ShinyShoe.NpcDialogueType.NarratorText,
@@ -366,7 +366,7 @@ public static class RefreshChecks
 
     private static void WithTestLog(Action action)
     {
-        var field = typeof(UIManager).Assembly.GetType("InkboundAccess.Plugin")
+        var field = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Plugin")
             .GetField("Log", BindingFlags.Static | BindingFlags.NonPublic);
         var previous = field.GetValue(null);
         using (var log = new BepInEx.Logging.ManualLogSource("NavigationChecks"))
@@ -444,10 +444,10 @@ public static class RefreshChecks
 
     private static void Send(UIManager manager, Key key, bool shift = false, bool ctrl = false, bool alt = false, bool repeat = false)
     {
-        var input = new InputEvent();
+        var input = new KeyboardInput();
         foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)InputPhase.Press),
             ("Shift", (object)shift), ("Ctrl", (object)ctrl), ("Alt", (object)alt), ("IsRepeat", (object)repeat) })
-            typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
+            typeof(KeyboardInput).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
         manager.Dispatch(input);
     }
 
@@ -470,7 +470,7 @@ public static class RefreshChecks
         manager.SetFocus(view, announce: false);
         bool Listed(Key key)
         {
-            var collect = typeof(UIManager).Assembly.GetType("NodeUI.InputHelp")
+            var collect = typeof(NodeUI.KeyboardInput).Assembly.GetType("NodeUI.InputHelp")
                 .GetMethod("Collect", BindingFlags.Static | BindingFlags.Public);
             foreach (var entry in (System.Collections.IEnumerable)collect.Invoke(null, new object[] { manager }))
                 if ((string)entry.GetType().GetField("ActionId", BindingFlags.Instance | BindingFlags.Public)
@@ -582,7 +582,7 @@ public static class RefreshChecks
             "Direct focus lost closed dropdown speech");
 
         var message = root.Add(new EditBox("chat:message") {
-            AlwaysEdit = true, Multiline = false, EnterToCommit = true, CommitOnFocusLeave = false
+            AlwaysEdit = true, Multiline = false, CommitOnActivation = true, CommitOnFocusLeave = false
         });
         int commits = 0;
         message.OnValueChange.Subscribe(e => { if (e.When == EventWhen.Before) commits++; });
@@ -957,9 +957,9 @@ public static class RefreshChecks
         manager.Add(root, announce: false, focusTarget: child);
         int transitions = 0;
         manager.OnFocusChanged.Subscribe(e => { if (e.When == EventWhen.Before) transitions++; });
-        var left = new InputEvent();
-        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(left, new object[] { Key.LeftArrow });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(left, new object[] { InputPhase.Press });
+        var left = new KeyboardInput();
+        typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(left, new object[] { Key.LeftArrow });
+        typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(left, new object[] { InputPhase.Press });
         manager.Dispatch(left);
         Check(manager.FocusedWidget == parent && !parent.Expanded,
             "Simplified Left must collapse and focus the parent");
@@ -1072,9 +1072,9 @@ public static class RefreshChecks
         enabled = true;
         hidden = true;
         Check(!manager.SetFocus(first) && !first.Activate(), "Hidden predicates are live at focus and activation without refresh");
-        var input = new InputEvent();
-        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.DownArrow });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { InputPhase.Press });
+        var input = new KeyboardInput();
+        typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.DownArrow });
+        typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { InputPhase.Press });
         manager.Dispatch(input);
         Check(manager.FocusedWidget == second && activations == 0, "Input repairs a hidden focus from live predicates");
         hidden = false;
@@ -1106,7 +1106,7 @@ public static class RefreshChecks
 
     private static void CheckScheduledUpdates()
     {
-        var lifecycle = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle");
+        var lifecycle = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.ScreenLifecycle");
         var schedule = lifecycle.GetMethod("Schedule", BindingFlags.Static | BindingFlags.NonPublic);
         var tick = lifecycle.GetMethod("Tick", BindingFlags.Static | BindingFlags.NonPublic);
         var shutdown = lifecycle.GetMethod("Shutdown", BindingFlags.Static | BindingFlags.NonPublic);
@@ -1127,7 +1127,7 @@ public static class RefreshChecks
 
     private static void CheckNativeDialogShortcuts()
     {
-        var method = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.SimpleDialogScreen")
+        var method = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.SimpleDialogScreen")
             .GetMethod("Shortcut", BindingFlags.Static | BindingFlags.NonPublic);
         var option = method.GetParameters()[0].ParameterType;
         Key Resolve(string name) => (Key)method.Invoke(null, new[] { Enum.Parse(option, name) });
@@ -1184,7 +1184,7 @@ public static class RefreshChecks
 
     private static void CheckThanksDialog()
     {
-        var screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.ThanksScreen", true);
+        var screen = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.ThanksScreen", true);
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         var parse = screen.GetMethod("Parse", flags);
         var show = screen.GetMethod("Show", flags);
@@ -1218,7 +1218,7 @@ public static class RefreshChecks
 
     private static void CheckUpdateDialog()
     {
-        var screen = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.UpdateScreen", true);
+        var screen = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.UpdateScreen", true);
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         var parse = screen.GetMethod("NewerVersion", flags);
         string Read(string tag, string draft = "false", string preview = "false")
@@ -1301,9 +1301,9 @@ public static class RefreshChecks
     {
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var input = new InputEvent();
-            typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-            typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new KeyboardInput();
+            typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+            typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             manager.Dispatch(input);
         }
         manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick();
@@ -1311,7 +1311,7 @@ public static class RefreshChecks
 
     private static void CheckTutorialRows()
     {
-        var content = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.TutorialDialogContent", true);
+        var content = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.TutorialDialogContent", true);
         var create = content.GetMethod("Create", BindingFlags.Static | BindingFlags.NonPublic);
         var refresh = content.GetMethod("Refresh", BindingFlags.Static | BindingFlags.NonPublic);
         var rowType = content.Assembly.GetType("InkboundAccess.Screens.TutorialRow", true);
@@ -1430,9 +1430,9 @@ public static class RefreshChecks
             {
                 foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
                 {
-                    var input = new InputEvent();
-                    typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-                    typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+                    var input = new KeyboardInput();
+                    typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+                    typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
                     manager.Dispatch(input);
                 }
             }
@@ -1496,9 +1496,9 @@ public static class RefreshChecks
         manager.Add(root, announce: false, focusTarget: open);
         void Send(Key key, InputPhase phase, bool repeat = false)
         {
-            var input = new InputEvent();
+            var input = new KeyboardInput();
             foreach (var pair in new[] { ("Key", (object)key), ("Phase", (object)phase), ("IsRepeat", (object)repeat) })
-                typeof(InputEvent).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
+                typeof(KeyboardInput).GetProperty(pair.Item1).GetSetMethod(true).Invoke(input, new[] { pair.Item2 });
             manager.Dispatch(input);
         }
         void Flush() { manager.EndTick(); manager.BeginTick(); manager.EndTick(); manager.BeginTick(); }
@@ -1530,7 +1530,7 @@ public static class RefreshChecks
 
     private static void CheckPartyInviteIds(UIManager manager)
     {
-        var assembly = typeof(UIManager).Assembly;
+        var assembly = typeof(NodeUI.KeyboardInput).Assembly;
         var hud = assembly.GetType("InkboundAccess.Screens.PartyHud", true);
         var key = (string)hud.GetField("InviteActionKey", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
         var rowFactory = assembly.GetType("InkboundAccess.Screens.LivePartyBuild", true)

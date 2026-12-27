@@ -70,7 +70,7 @@ public partial class EditBox
 
     private ValidationResult CheckText(string text)
     {
-        ValidationResult Error(string code) => new(Host.T("edit." + code), code);
+        ValidationResult Error(string code) => new(Services.T("edit." + code), code);
         if (Required.Get() && string.IsNullOrWhiteSpace(text)) return Error("required");
         if (Measure(text) < MinLength || Words(text) < MinWords) return Error("short");
         if (Measure(text) > MaxLength || MaxWords.HasValue && Words(text) > MaxWords ||
@@ -123,7 +123,7 @@ public partial class EditBox
             if (validation != request || Manager != manager || Destroyed) return;
             validation = null;
             request.Dispose();
-            FinishValidation(text, result ?? new ValidationResult(Host.T("edit.invalid")), commit);
+            FinishValidation(text, result ?? new ValidationResult(Services.T("edit.invalid")), commit);
         });
     }
 

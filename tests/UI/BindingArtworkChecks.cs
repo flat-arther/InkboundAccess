@@ -73,9 +73,9 @@ public static class BindingArtworkChecks
         manager.Add(root, announce: false, focusTarget: details);
         void Send(bool repeat = false, InputPhase phase = InputPhase.Press)
         {
-            var input = new InputEvent();
+            var input = new KeyboardInput();
             foreach (var pair in new[] { ("Key", (object)Key.F2), ("Phase", (object)phase), ("IsRepeat", (object)repeat) })
-                typeof(InputEvent).GetProperty(pair.Item1).SetValue(input, pair.Item2);
+                typeof(KeyboardInput).GetProperty(pair.Item1).SetValue(input, pair.Item2);
             manager.Dispatch(input);
         }
         Send();

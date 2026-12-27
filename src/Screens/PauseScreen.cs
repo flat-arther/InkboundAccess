@@ -149,8 +149,7 @@ namespace InkboundAccess.Screens
             // Each new opening starts on Resume. Covering the menu with Settings preserves its history.
             foreach (var widget in _root.Walk())
             {
-                widget.LastFocusedChild = null;
-                widget.LastFocusedKey = null;
+                widget.RememberChild(null);
             }
         });
 

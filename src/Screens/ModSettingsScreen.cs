@@ -511,8 +511,8 @@ namespace InkboundAccess.Screens
                     Label = new Dynamic<string>(() => Loc.T("modsettings.action_bindings", new
                     {
                         action = Loc.T(action.Description),
-                        primary = UIManager.ChordText(ModInput.GetActionBinding(action.Id, 0)),
-                        secondary = UIManager.ChordText(ModInput.GetActionBinding(action.Id, 1)),
+                        primary = KeyboardScope.ChordText(ModInput.GetActionBinding(action.Id, 0)),
+                        secondary = KeyboardScope.ChordText(ModInput.GetActionBinding(action.Id, 1)),
                     })),
                 };
                 for (int i = 0; i < 2; i++)
@@ -520,7 +520,7 @@ namespace InkboundAccess.Screens
                     int slot = i;
                     var binding = group.Add(new Item(group.Id + ":slot:" + slot) {
                         Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
-                        State = new Dynamic<string>(() => UIManager.ChordText(ModInput.GetActionBinding(action.Id, slot))) });
+                        State = new Dynamic<string>(() => KeyboardScope.ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });
                     binding.Add(new Button(binding.Id + ":unbind", () => SaveAndSpeak(action.Id, null, slot: slot)) { Label = L("unbind") });
                     binding.Add(new Button(binding.Id + ":reset", () => SaveAndSpeak(action.Id, null, reset: true, slot: slot)) { Label = L("reset_defaults") });
@@ -546,22 +546,21 @@ namespace InkboundAccess.Screens
         {
             if (!SaveBinding(id, chord, reset, slot)) return;
             var saved = ModInput.GetActionBinding(id, slot);
-            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = UIManager.ChordText(saved) }));
+            ScreenReader.Say(saved == null ? Loc.T("modsettings.unbound") : Loc.T("modsettings.binding_set", new { chord = KeyboardScope.ChordText(saved) }));
         }
 
         private sealed class Capture : Widget, IKeyCapture
         {
-            internal Action<InputEvent> Captured;
+            internal Action<KeyboardInput> Captured;
             internal Capture() : base("modsettings:capture:key") { }
-            public void CaptureInput(InputEvent e) => HandleInput(e);
-            public override void HandleInput(InputEvent e)
+            public void CaptureInput(KeyboardInput e)
             {
                 // Route capture through shared dispatch, including its initial-key speech policy.
                 if (e.Key == Key.LeftShift || e.Key == Key.RightShift || e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl
                     || e.Key == Key.LeftAlt || e.Key == Key.RightAlt || e.Key == Key.LeftMeta || e.Key == Key.RightMeta) { e.Prevent(); return; }
-                Bind(new InputBinding { Id = "Capture", Key = e.Key, Shift = e.Shift, Ctrl = e.Ctrl, Alt = e.Alt, Gui = e.Gui,
+                this.Bind(new InputBinding { Id = "Capture", Key = e.Key, Shift = e.Shift, Ctrl = e.Ctrl, Alt = e.Alt, Gui = e.Gui,
                     AllowRepeat = false, Description = "modsettings.rebind", Action = input => { input.Prevent(); Captured(input); } });
-                base.HandleInput(e);
+                this.HandleInput(e);
             }
         }
 
@@ -578,7 +577,7 @@ namespace InkboundAccess.Screens
             capture.Captured = e =>
             {
                 if (e.Key == Key.Escape) { Dismiss(); return; }
-                bool reserved = manager.IsGestureChord(e);
+                bool reserved = manager.Keyboard().IsGestureChord(e);
                 var current = ModInput.GetActionBinding(action.Id, slot);
                 var clash = ModInput.GetGameBindings().FirstOrDefault(b => !ReferenceEquals(b, current) && b.MatchesChord(e));
                 if (reserved || clash != null)

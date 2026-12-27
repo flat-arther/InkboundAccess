@@ -110,7 +110,7 @@ namespace InkboundAccess.Screens
             string keys = null;
             foreach (var binding in entry.Bindings)
             {
-                string chord = UIManager.ChordText(binding);
+                string chord = KeyboardScope.ChordText(binding);
                 keys = keys == null ? chord : Loc.T("inputhelp.keys", new { first = keys, second = chord });
             }
             return Loc.T("binding_help", new { keys, action = entry.Text });
