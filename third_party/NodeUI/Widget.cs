@@ -587,6 +587,13 @@ namespace NodeUI
             else Host.Say(text);
         }
 
+        internal bool IsCollectionSelected()
+        {
+            for (var p = Parent; p != null; p = p.Parent)
+                if (p is Widgets.CollectionContainer collection && collection.SelectedRow(this)) return true;
+            return false;
+        }
+
         public virtual string GetState()
         {
             var state = _state.Get() ?? "";
@@ -594,7 +601,7 @@ namespace NodeUI
                 state = Join(state, Host.T(check == CheckState.Mixed ? "value.mixed" :
                     check == CheckState.Checked ? "value.checked" : "value.unchecked"));
             if (ExpandedState is bool open) state = Join(state, ExpansionText(open));
-            if (Selected.Get()) state = Join(state, Host.T("state.selected"));
+            if (Selected.Get() || IsCollectionSelected()) state = Join(state, Host.T("state.selected"));
             if (Busy.Get()) state = Join(state, Host.T("state.busy"));
             if (Required.Get()) state = Join(state, Host.T("state.required"));
             if (ValidationError.IsSet) state = Join(state, ValidationError.Get());

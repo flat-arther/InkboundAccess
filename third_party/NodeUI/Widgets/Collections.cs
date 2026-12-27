@@ -18,25 +18,8 @@ public sealed class TriStateCheckbox : ValueWidget<CheckState>
 }
 
 /// <summary>Selection lives independently of focus and survives row virtualization.</summary>
-public sealed class Selection<TKey> where TKey : notnull
-{
-    private readonly HashSet<TKey> keys = new();
-    public bool Multiple { get; }
-    public Selection(bool multiple = false) => Multiple = multiple;
-    public bool Contains(TKey key) => keys.Contains(key);
-    public TKey[] Snapshot() => keys.ToArray();
-    public bool Set(Widget owner, TKey key, bool selected)
-    {
-        if (selected == Contains(key)) return false;
-        return owner.Perform("Selection", () =>
-        {
-            if (!Multiple && selected) keys.Clear();
-            if (selected) keys.Add(key);
-            else keys.Remove(key);
-            owner.Refresh();
-        }, (key, selected));
-    }
-}
+public sealed class Selection<TKey>(bool multiple = false)
+    : SelectionModel<TKey>(multiple ? SelectionMode.Multiple : SelectionMode.Single) where TKey : notnull { }
 
 public sealed class RadioButton : Button
 {

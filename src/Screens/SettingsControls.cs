@@ -120,6 +120,8 @@ namespace InkboundAccess.Screens
                         select(index);
                     }),
                 }.Mirror(game);
+                // One subscription survives option refreshes, including confirmation of the current choice.
+                Widget.OptionActivating += (_, _) => Guard(Widget.Id + " select", _game.PlaySelectAudio);
                 Widget.Listen(Widget.OnOpened, e =>
                 {
                     if (e.When != EventWhen.Before) return;
@@ -154,14 +156,6 @@ namespace InkboundAccess.Screens
                     {
                         Id = index.ToString(), Value = index, Label = label,
                     }));
-                    // Native option navigation is silent. Submitting the dropdown button plays its
-                    // select sound, including confirming the already-selected option.
-                    foreach (var row in Widget.List.Children)
-                        row.Listen(row.OnActivation, e =>
-                        {
-                            if (e.When == EventWhen.Before && Widget.IsEnabled() && !Widget.IsHidden())
-                                Guard(Widget.Id + " select", _game.PlaySelectAudio);
-                        }, priority: 1);
                 }
                 // Browsing an accessible list must not be reset by a native page refresh.
                 if (!Widget.IsOpen)

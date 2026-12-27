@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace NodeUI.Widgets
 {
-    public sealed class DropdownOption
+    public class DropdownOption
     {
         public string Id;
         public Dynamic<string> Label;
@@ -13,6 +13,8 @@ namespace NodeUI.Widgets
         public Dynamic<bool> Enabled;
         public Dynamic<bool> Hidden;
         public Dynamic<string> Description;
+        public Dynamic<string> DisabledReason;
+        public string[] Keywords = Array.Empty<string>();
     }
 
     public sealed class OptionFocusEvent : WidgetEvent
@@ -27,7 +29,7 @@ namespace NodeUI.Widgets
     /// A collapsed choice: Enter or Space opens a trapped list of options, Enter picks one, Escape closes.
     /// The value is the selected option's Value.
     /// </summary>
-    public class Dropdown : Container
+    public partial class Dropdown : Container
     {
         private readonly List<DropdownOption> _options = new List<DropdownOption>();
         private EventSource<ActionEvent> _opened, _closed;
@@ -45,25 +47,30 @@ namespace NodeUI.Widgets
                 TrapInput = true,
             });
             List.Speech.Position = false;
+            List.ChildExpansion = ExpansionMode.None;
+            ConfigureChoices();
             foreach (var key in new[] { Key.Enter, Key.Space })
                 Bind(new InputBinding
                 {
                     Id = "Open:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open",
-                    Available = () => !IsOpen && _options.Count > 0,
+                    Available = () => !IsOpen && CanOpen,
+                    When = _ => !IsOpen,
                     Action = e => { e.Prevent(); Open(); },
                 });
             List.Bind(new InputBinding
             {
                 Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
-                Action = e => { e.Prevent(); Close(); },
+                Action = e => { e.Prevent(); Cancel(); },
             });
             Listen(OnFocus, e =>
             {
-                if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave && !e.OpensHelp) Close(restoreFocus: false, silent: true);
+                if (e.When == EventWhen.Before && e.Direction == FocusDirection.Leave && !e.OpensHelp) CloseCore(DropdownCloseReason.FocusLost, false, true);
             });
             if (options != null) SetOptions(options);
         }
 
+        // Closed controls must not start an ancestor list's typeahead session.
+        public override bool OnCharInput(string text) => !IsOpen && IsFocused;
         public ListWidget List { get; }
         public bool IsOpen { get; private set; }
         public string SelectedId { get; private set; }
@@ -89,84 +96,41 @@ namespace NodeUI.Widgets
         public override string GetValue()
         {
             if (Value.IsSet) return base.GetValue();
-            return _options.FirstOrDefault(o => o.Id == SelectedId)?.Label.Get() ?? "";
+            return Summary();
         }
 
         private string RowId(string optionId) => Id + ":option:" + optionId;
 
         public void SetOptions(IEnumerable<DropdownOption> options)
         {
-            var rows = new List<Widget>();
-            var normalized = new List<DropdownOption>();
-            var ids = new HashSet<string>();
-            int index = 0;
-            foreach (var option in options)
-            {
-                index++;
-                var id = option.Id ?? index.ToString();
-                if (!ids.Add(id)) throw new ArgumentException("Dropdown options need unique IDs");
-                var choice = new DropdownOption
-                {
-                    Id = id, Label = option.Label, Value = option.Value ?? id,
-                    Enabled = option.Enabled, Hidden = option.Hidden, Description = option.Description,
-                };
-                normalized.Add(choice);
-                var row = new MenuItem(RowId(id))
-                {
-                    Label = option.Label,
-                    FocusKey = EffectiveFocusKey + ":option:" + id,
-                    Enabled = option.Enabled,
-                    Hidden = option.Hidden,
-                    Description = option.Description,
-                };
-                row.Listen(row.OnActivation, e =>
-                {
-                    if (e.When == EventWhen.Before && !SetSelected(id)) e.Prevent();
-                });
-                row.Listen(row.OnFocus, e => Emit(_optionFocus, new OptionFocusEvent
-                {
-                    When = e.When, Direction = e.Direction, OptionId = id, Value = choice.Value,
-                }));
-                rows.Add(row);
-            }
-            List.ReplaceChildren(rows);
-            _options.Clear();
-            _options.AddRange(normalized);
-            if (SelectedId == null) return;
-            var selected = _options.FirstOrDefault(o => o.Id == SelectedId);
-            if (selected != null) RawValue = selected.Value;
-            else
-            {
-                SelectedId = null;
-                RawValue = null;
-            }
+            ReconcileOptions(options);
         }
 
         private UIManager.FocusCapture _quickNavReturn;
 
         protected override string QuickNavHelp => "input.open_dropdown";
         protected override bool CanQuickNav(bool exact) =>
-            !IsOpen && IsEnabled() && List.Children.Any(row => !row.IsLocallyHidden());
+            !IsOpen && IsEnabled() && CanOpen;
 
         protected override bool PerformQuickNav(InputEvent input, bool exact)
         {
             var manager = Manager;
             var origin = manager.CaptureFocus(input.CurrentTarget ?? Root);
             if (!Open()) return false;
-            // Enter the choices directly, without a stop on the closed control.
-            var row = List.GetChildById(RowId(SelectedId ?? ""));
-            if (row == null || row.IsHidden()) row = List.GetVisibleChildren().FirstOrDefault();
             _quickNavReturn = origin;
-            if (row != null && manager.SetFocus(row)) return true;
+            if (FocusChoice()) return true;
             Close(restoreFocus: false, silent: true);
             return false;
         }
 
         public bool Open()
         {
-            if (IsOpen || !IsEnabled() || _options.Count == 0) return false;
+            if (IsOpen || !IsEnabled() || IsHidden() || !CanOpen) return false;
+            if (!_options.Any(o => !o.Hidden.Get())) { ReloadOptions(); return false; }
+            if (!Signal("Open", true, Opening)) return false;
             var e = Emit(OnOpened, new ActionEvent { When = EventWhen.Before });
-            if (e.Prevented || Destroyed) return false;
+            if (e.Prevented || Destroyed || !_options.Any(o => !o.Hidden.Get())) return false;
+            BeginSession();
             IsOpen = true;
             Manager?.TypeToFind.ClearForAction();
             int revision = ++_openRevision;
@@ -174,21 +138,31 @@ namespace NodeUI.Widgets
             {
                 if (_openRevision != revision || !IsOpen) return;
                 Emit(_opened, new ActionEvent { When = EventWhen.After });
+                Signal("Open", false, Opened);
                 if (Manager != null && !Destroyed && IsFocused)
-                    Manager.SetFocus(List.GetChildById(RowId(SelectedId ?? "")) ?? List.Children.FirstOrDefault());
+                    FocusChoice();
             });
             return true;
         }
 
-        public bool Close(bool restoreFocus = true, bool silent = false)
+        public bool Close(bool restoreFocus = true, bool silent = false) =>
+            CloseCore(DropdownCloseReason.Programmatic, restoreFocus, silent);
+
+        private bool CloseCore(DropdownCloseReason reason, bool restoreFocus = true, bool silent = false)
         {
             if (!IsOpen) return false;
             if (!silent)
             {
+                if (!Signal("Close", true, Closing, reason)) return false;
                 var e = Emit(OnClosed, new ActionEvent { When = EventWhen.Before });
                 if (e.Prevented || Destroyed) return false;
             }
+            if (!silent && reason != DropdownCloseReason.Cancelled && reason != DropdownCloseReason.Confirmed && CommitMode == SelectionCommitMode.OnClose && !CommitPending(false)) return false;
+            CancelLoading();
+            LastCloseReason = reason;
             IsOpen = false;
+            ActiveOption = null;
+            List.Selection.Reset(selectedIds);
             if (!silent) Manager?.TypeToFind.ClearForAction();
             var origin = _quickNavReturn;
             _quickNavReturn = null;
@@ -203,7 +177,7 @@ namespace NodeUI.Widgets
             DeferCompletion(() =>
             {
                 if (_openRevision != revision || IsOpen) return;
-                if (!silent) Emit(_closed, new ActionEvent { When = EventWhen.After });
+                if (!silent) { Emit(_closed, new ActionEvent { When = EventWhen.After }); Signal("Close", false, Closed, reason); }
                 if (Manager != null && !Destroyed && restoreFocus && HasFocus) Manager.SetFocus(this);
             });
             return true;
@@ -225,67 +199,16 @@ namespace NodeUI.Widgets
             return SetSelected(_options[index].Id, silent);
         }
 
-        public bool ClearSelection(bool silent = false) => ApplySelection(null, null, silent);
+        public bool ClearSelection(bool silent = false) => SetSelectedIds(Array.Empty<string>(), silent);
 
         public bool SetSelected(string id, bool silent = false)
         {
-            var choice = _options.FirstOrDefault(o => o.Id == id);
-            if (choice == null) return false;
-            var row = List.GetChildById(RowId(id));
-            if (!silent && (!row.IsEnabled() || row.IsLocallyHidden() || !IsEnabled())) return false;
-            return ApplySelection(id, choice.Value, silent);
-        }
-
-        // The ValueChange handlers and setter may rebuild the screen this dropdown lives in, so focus captures
-        // during them prefer this dropdown.
-        private bool ApplySelection(string id, object value, bool silent)
-        {
-            if (!silent && (!IsEnabled() || IsHidden())) return false;
-            if (SelectedId == id && Equals(RawValue, value))
-            {
-                if (!silent) Close();
-                return false;
-            }
-            var manager = Manager;
-            var restoreOverride = manager?.FocusRestoreKeyOverride;
-            var old = RawValue;
-            if (!silent)
-            {
-                if (manager != null) manager.FocusRestoreKeyOverride = EffectiveFocusKey;
-                var e = Emit(OnValueChange, new ValueChangeEvent { When = EventWhen.Before, OldValue = old, Value = value });
-                if (manager != null) manager.FocusRestoreKeyOverride = restoreOverride;
-                if (Destroyed)
-                {
-                    if (!e.Prevented) manager?.Refocus();
-                    return !e.Prevented;
-                }
-                if (e.Prevented) return false;
-            }
-            SelectedId = id;
-            RawValue = value;
-            if (silent) return true;
-            if (manager != null) manager.FocusRestoreKeyOverride = EffectiveFocusKey;
-            ValueSetter?.Invoke(value);
-            if (manager != null) manager.FocusRestoreKeyOverride = restoreOverride;
-            if (Destroyed)
-            {
-                manager?.Refocus();
-                return true;
-            }
-            Manager?.TypeToFind.ClearForAction();
-            DeferCompletion(() =>
-            {
-                if (manager != null) manager.FocusRestoreKeyOverride = EffectiveFocusKey;
-                Emit(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = value });
-                if (manager != null) manager.FocusRestoreKeyOverride = restoreOverride;
-                if (!Destroyed && CloseOnSelect) Close();
-            });
-            return true;
+            return id != null && SetSelectedIds(new[] { id }, silent);
         }
 
         protected internal override void OpenForDescendantFocus()
         {
-            if (_options.Count > 0) IsOpen = true;
+            if (!IsOpen && CanOpen) { BeginSession(); IsOpen = true; }
         }
     }
 }

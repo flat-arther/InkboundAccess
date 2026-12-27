@@ -33,7 +33,7 @@ public sealed class PageChange
 }
 
 /// <summary>Logical pages over a collection's navigation order. Page numbers start at one.</summary>
-public abstract class CollectionContainer : Container
+public abstract partial class CollectionContainer : Container
 {
     private int remembered = 1;
     private bool previewing;

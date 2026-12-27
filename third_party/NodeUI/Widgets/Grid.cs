@@ -114,6 +114,9 @@ namespace NodeUI.Widgets
             return target.GetChildIndex(widget);
         }
 
+        internal IEnumerable<Widget> SelectionCells() =>
+            AllTiers().SelectMany(t => t.Children).Where(c => !c.IsHidden() && c.IsEnabled());
+
         private List<Container> AllTiers() => _columns.SelectMany(c => c.Tiers).ToList();
 
         private static Widget Filler() => new Widget { Hidden = true };

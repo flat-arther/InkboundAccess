@@ -25,7 +25,7 @@ public readonly struct AccessibilityState
         Focused = widget.IsFocused;
         Checked = widget.CheckedState;
         Expanded = widget.ExpandedState;
-        Selected = widget.Selected.IsSet ? widget.Selected.Get() : null;
+        Selected = widget.IsCollectionSelected() ? true : widget.Selected.IsSet ? widget.Selected.Get() : null;
         Busy = widget.Busy.Get();
         Required = widget.Required.Get();
         ValidationError = widget.ValidationError.Get();

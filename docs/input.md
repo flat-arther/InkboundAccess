@@ -78,6 +78,20 @@ Fields can opt into suggestions. While suggestions are open, Up and Down browse 
 Tab accepts the current match and Escape dismisses the suggestions. Fields that explicitly
 enable indentation use Tab to insert indentation when no suggestions are open.
 
+## Dropdowns and collection selection
+
+Enter, Space or Alt+Down opens a dropdown. Printable characters do nothing while it is
+closed. Once open, type to search and use Up and Down to browse. Enter confirms the
+choice. Space also confirms in a single-choice dropdown. Escape clears an active search
+first, then cancels. Alt+Up closes the dropdown. In a panel, Tab or Shift+Tab closes
+the dropdown and moves to the next or previous control.
+
+Collections can opt into multiple selection. Space toggles an option in a multiple-choice
+dropdown and Enter confirms the pending choices. Ctrl+Space toggles a row, Ctrl+A
+selects eligible rows and Shift+Up or Shift+Down extends a range in extended mode.
+In ordinary collections, Space keeps a focused control's own action when present.
+Existing game settings remain single-choice.
+
 ## Gameplay and menus
 
 During the prologue's first fight, End turn is blocked on the first turn until a binding is
