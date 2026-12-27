@@ -34,6 +34,9 @@ public partial class Dropdown
         string id = option.Id;
         var row = new Button(RowId(id)) { DataKey = id, FocusKey = OptionKey(id), Role = "option", ExpansionMode = ExpansionMode.None };
         row.Speech.Role = false;
+        row.RegisterAction(new UIAction { Id = "ToggleOption", Description = "action.toggle",
+            Available = () => List.Selection.Multiple, When = _ => List.Selection.Multiple,
+            AllowRepeat = false, Action = e => { e.Prevent(); row.Activate(e); } });
         row.Selected = new Dynamic<bool>(() => List.Selection.Contains(id));
         row.Listen(row.OnActivation,e =>
         {

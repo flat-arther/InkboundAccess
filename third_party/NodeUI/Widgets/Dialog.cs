@@ -9,7 +9,7 @@ namespace NodeUI.Widgets
     /// Modal panel: traps input, Escape cancels, Enter triggers the default action. Content rows come first,
     /// then a row of action buttons navigated with Left/Right.
     /// </summary>
-    public class Dialog : Panel
+    public partial class Dialog : Panel
     {
         private EventSource<ActionEvent> _cancel;
 
@@ -19,16 +19,16 @@ namespace NodeUI.Widgets
             TrapInput = true;
             WrapAround = true;
             BindListNavigation();
-            Unbind("PagePrevious");
-            Unbind("PageNext");
-            Bind(new InputBinding
+            RemoveAction("PagePrevious");
+            RemoveAction("PageNext");
+            RegisterAction(new UIAction
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Id = "Cancel", AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Cancel(e); },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "DefaultAction", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                Id = "DefaultAction", AllowRepeat = false, Description = "action.activate",
                 Available = () => DefaultAction is IActivatable && Contains(DefaultAction) && DefaultAction.IsEnabled() && !DefaultAction.IsHidden(),
                 Action = e =>
                 {
@@ -62,7 +62,7 @@ namespace NodeUI.Widgets
         public void BlockCancel()
         {
             OnCancel.Subscribe(e => { if (e.When == EventWhen.Before) e.Prevent(); });
-            var binding = GetBinding("Cancel");
+            var binding = GetAction("Cancel");
             if (binding != null) binding.Available = () => false;
         }
 
@@ -100,15 +100,15 @@ namespace NodeUI.Widgets
                 if (buttons.Count == 0) { DefaultAction = null; return; }
                 var row = new HorizontalList(Id + ":buttons", navigation: false) { Transparent = true, PositionChildren = false, WrapAround = false };
                 row.BindTabNavigation();
-                row.BindNavigation(Key.UpArrow, Key.DownArrow);
-                row.Bind(new InputBinding
+                row.BindNavigation();
+                row.RegisterAction(new UIAction
                 {
-                    Id = "PreviousButton", Key = Key.LeftArrow, Description = "action.previous_item", Group = InputBindingGroups.Navigation,
+                    Id = "PreviousButton", Description = "action.previous_item", Group = ActionGroups.Navigation,
                     Action = e => { if (row.Navigate(-1)) e.Prevent(); },
                 });
-                row.Bind(new InputBinding
+                row.RegisterAction(new UIAction
                 {
-                    Id = "NextButton", Key = Key.RightArrow, Description = "action.next_item", Group = InputBindingGroups.Navigation,
+                    Id = "NextButton", Description = "action.next_item", Group = ActionGroups.Navigation,
                     Action = e => { if (row.Navigate(1)) e.Prevent(); },
                 });
                 row.AddChildren(buttons);
@@ -119,17 +119,6 @@ namespace NodeUI.Widgets
             if (Manager != null) Manager.Batch(Set);
             else Set();
             return ButtonRow;
-        }
-
-        /// <summary>Assign Alt shortcuts in action-row order, scoped to the whole dialog. None leaves a button unbound.</summary>
-        public void SetActionShortcuts(params Key[] keys)
-        {
-            var buttons = ButtonRow?.Children ?? Array.Empty<Widget>();
-            if (keys.Length != buttons.Count) throw new ArgumentException("Expected one key per dialog action.", nameof(keys));
-            // A reused dialog can move the same key between buttons.
-            foreach (var button in buttons) button.ClearQuickNav();
-            for (int i = 0; i < keys.Length; i++)
-                if (keys[i] != Key.None) buttons[i].QuickNav(keys[i], this);
         }
 
         public void SetDefaultActionWidget(Widget widget)

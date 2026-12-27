@@ -10,7 +10,7 @@ public sealed class TriStateCheckbox : ValueWidget<CheckState>
     public TriStateCheckbox(string id) : base(id)
     {
         Role = "checkbox";
-        Bind(new InputBinding { Id = "Toggle", Key = Key.Space, Description = "action.toggle", AllowRepeat = false,
+        RegisterAction(new UIAction { Id = "Toggle", Description = "action.toggle", AllowRepeat = false,
             Action = e => { e.Prevent(); SetValue(GetRawValue() == CheckState.Checked ? CheckState.Unchecked : CheckState.Checked); } });
     }
     public override CheckState? CheckedState => GetRawValue();

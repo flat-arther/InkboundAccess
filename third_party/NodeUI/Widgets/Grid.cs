@@ -20,21 +20,21 @@ namespace NodeUI.Widgets
             Role = "grid";
             ChildExpansion = ExpansionMode.None;
             WrapAround = false;
-            BindMove("Up", Key.UpArrow, false, "action.up", () => Manager?.TypeToFind.Navigate(this, -1) == true || NavigateVertical(-1));
-            BindMove("Down", Key.DownArrow, false, "action.down", () => Manager?.TypeToFind.Navigate(this, 1) == true || NavigateVertical(1));
-            BindMove("Left", Key.LeftArrow, false, "action.left", () => NavigateHorizontal(-1));
-            BindMove("Right", Key.RightArrow, false, "action.right", () => NavigateHorizontal(1));
-            BindMove("First", Key.Home, false, "action.first_item", () => NavigateTierEdge(-1));
-            BindMove("Last", Key.End, false, "action.last_item", () => NavigateTierEdge(1));
-            BindMove("FirstGrid", Key.Home, true, "action.grid_first", () => NavigateGridEdge(-1));
-            BindMove("LastGrid", Key.End, true, "action.grid_last", () => NavigateGridEdge(1));
-            BindMove("PreviousColumn", Key.LeftArrow, true, "action.previous_column", () => NavigateColumn(-1));
-            BindMove("NextColumn", Key.RightArrow, true, "action.next_column", () => NavigateColumn(1));
+            BindMove("Up", "action.up", () => Manager?.TypeToFind.Navigate(this, -1) == true || NavigateVertical(-1));
+            BindMove("Down", "action.down", () => Manager?.TypeToFind.Navigate(this, 1) == true || NavigateVertical(1));
+            BindMove("Left", "action.left", () => NavigateHorizontal(-1));
+            BindMove("Right", "action.right", () => NavigateHorizontal(1));
+            BindMove("First", "action.first_item", () => NavigateTierEdge(-1));
+            BindMove("Last", "action.last_item", () => NavigateTierEdge(1));
+            BindMove("FirstGrid", "action.grid_first", () => NavigateGridEdge(-1));
+            BindMove("LastGrid", "action.grid_last", () => NavigateGridEdge(1));
+            BindMove("PreviousColumn", "action.previous_column", () => NavigateColumn(-1));
+            BindMove("NextColumn", "action.next_column", () => NavigateColumn(1));
         }
 
-        private void BindMove(string id, Key key, bool ctrl, string description, Func<bool> move) => Bind(new InputBinding
+        private void BindMove(string id, string description, Func<bool> move) => RegisterAction(new UIAction
         {
-            Id = id, Key = key, Ctrl = ctrl, Description = description, Group = InputBindingGroups.Navigation,
+            Id = id, Description = description, Group = ActionGroups.Navigation,
             Action = e => { if (move()) e.Prevent(); },
         });
 

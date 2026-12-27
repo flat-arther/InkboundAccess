@@ -56,7 +56,8 @@
   - `UI/NodeAdapter.cs` connects NodeUI to the game thread, localization, Prism, audio,
     preferences, review buffers, clipboard, key names and input. The independent NodeUI repository
     targets .NET Standard 2.0 and .NET 10. Inkbound embeds the pinned sources in
-    `third_party/NodeUI/` in each reloadable module. Unity supplies the key enum in this build.
+    `third_party/NodeUI/` in each reloadable module. The host adapter in `UI/Keyboard/` maps
+    Unity key transitions to widget actions and supplies shortcut help and capture.
     To update from a committed checkout run `script/update-nodeui.ps1 -Repository ../NodeUI`.
     The pinned revision is recorded in `third_party/NodeUI/REVISION`. Edit the upstream repository
     first. Build and run its tests and Native AOT consumer before updating the pin.

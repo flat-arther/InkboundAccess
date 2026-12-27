@@ -55,14 +55,14 @@ public partial class Dropdown
             new SearchCandidate(row, row.GetLabel(),index+1, SearchDescription(byId[(string)row.DataKey],descriptions)));
         SelectionMode = SelectionMode.Single;
         // The option handles Space. Ctrl+Space and ranges use the list's selection model.
-        List.Unbind("SelectRow");
-        List.GetBinding("SelectRows").Action = e =>
+        List.RemoveAction("SelectRow");
+        List.GetAction("SelectRows").Action = e =>
         {
             e.Prevent();
             List.Selection.Replace(List,_options.Where(o => !o.Hidden.Get() && o.Enabled.Get(true)).Select(o => o.Id));
         };
-        List.GetBinding("SelectToggle").When = _ => List.Selection.Multiple;
-        List.GetBinding("SelectToggle").Available = () => List.Selection.Multiple;
+        List.GetAction("SelectToggle").When = _ => List.Selection.Multiple;
+        List.GetAction("SelectToggle").Available = () => List.Selection.Multiple;
         List.Selection.SelectionChanged += (_,change) =>
         {
             if (!IsOpen) return;
@@ -72,13 +72,10 @@ public partial class Dropdown
         };
         List.Selection.SelectionRejected += (_,_) => RejectSelection();
         List.Selection.SelectionLimitReached += (_,_) => SelectionLimitReached?.Invoke(this,EventArgs.Empty);
-        Bind(new InputBinding { Id = "OpenAlt", Key = Key.DownArrow, Alt = true, Description = "action.open",
-            When = _ => !IsOpen && CanOpen, Action = e => { e.Prevent(); Open(); } });
-        List.Bind(new InputBinding { Id = "CloseAlt", Key = Key.UpArrow, Alt = true, Description = "action.cancel",
+        List.RegisterAction(new UIAction { Id = "CloseOptions", Description = "action.cancel",
             Action = e => { e.Prevent(); if (CommitMode == SelectionCommitMode.OnClose) Close(); else Cancel(); } });
         foreach (bool backwards in new[] { false,true })
-            List.Bind(new InputBinding { Id = backwards ? "PreviousControl" : "NextControl", Key = Key.Tab, Shift = backwards,
-                Description = backwards ? "action.previous_stop" : "action.next_stop",
+            List.RegisterAction(new UIAction { Id = backwards ? "PreviousControl" : "NextControl", Description = backwards ? "action.previous_stop" : "action.next_stop",
                 Action = e => { e.Prevent(); LeaveByTab(backwards ? -1 : 1); } });
         OnUnmounted.Subscribe(_ => {
             CancelLoading();
@@ -122,7 +119,7 @@ public partial class Dropdown
     {
         if (!IsOpen || !Signal("Option",true,OptionActivating,option)) return false;
         bool ok;
-        if (List.Selection.Multiple && input?.Key == Key.Space)
+        if (List.Selection.Multiple && input?.ActionId == "ToggleOption")
         {
             ok = List.ToggleCurrentSelection();
         }

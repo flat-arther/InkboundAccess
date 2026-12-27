@@ -44,15 +44,15 @@ namespace NodeUI.Widgets
         public int HistoryLimit { get => document.History.Limit; set => document.History.Limit = value; }
         public bool CanUndo => document.History.Undo.Count > 0;
         public bool CanRedo => document.History.Redo.Count > 0;
-        private bool _active, _suspended, _readOnly, _alwaysEdit, _enterToCommit = true, _multiline = true;
+        private bool _active, _suspended, _readOnly, _alwaysEdit, _commitOnActivation = true, _multiline = true;
         private EventSource<ValueChangeEvent> _textChange;
 
         public EditBox(string id = null) : base(id)
         {
             Role = "edit";
             BindSuggestions();
-            BindKeys();
-            OnInput.Subscribe(ClaimCharacterKey);
+            RegisterEditingActions();
+            AttachAdapter();
             OnFocus.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;
@@ -128,11 +128,11 @@ namespace NodeUI.Widgets
         /// <summary>Commit guard: returns null to allow, or an error message that is spoken and blocks the commit.</summary>
         public Func<string, string> CommitValidator { get; set; }
 
-        /// <summary>Enter commits. When off, Enter while editing bubbles up (e.g. to a dialog's default action).</summary>
-        public bool EnterToCommit
+        /// <summary>Allow EditOrCommit to commit an active edit.</summary>
+        public bool CommitOnActivation
         {
-            get => _enterToCommit;
-            set => _enterToCommit = value;
+            get => _commitOnActivation;
+            set => _commitOnActivation = value;
         }
 
         /// <summary>Allows newline input. Single-line fields keep all cursor and selection commands.</summary>
@@ -379,24 +379,6 @@ namespace NodeUI.Widgets
             if (ch == "\t") return Host.T("key.Tab");
             return ch;
         }
-
-        /// <summary>
-        /// While editing, presses of keys that type characters are claimed so the game never sees them; the
-        /// character itself arrives as text input. AltGr (Ctrl+Alt) chords type characters on many layouts.
-        /// </summary>
-        private void ClaimCharacterKey(InputEvent e)
-        {
-            if (ClaimsInput(e)) e.Prevent();
-        }
-
-        internal override bool ClaimsInput(InputEvent e) =>
-            _active && e.Phase == InputPhase.Press && !e.Gui && e.Ctrl == e.Alt && IsCharacterKey(e.Key);
-
-        private static bool IsCharacterKey(Key key) =>
-            key == Key.Space
-            || (key >= Key.Backquote && key <= Key.Digit0)
-            || (key >= Key.NumpadDivide && key <= Key.Numpad9)
-            || (key >= Key.OEM1 && key <= Key.OEM5);
 
         // Mutation.
 
@@ -714,12 +696,13 @@ namespace NodeUI.Widgets
                 NotifyEdit("Paste", false, Pasted);
         }
 
-        private void BindKeys()
+        partial void AttachAdapter();
+        private void RegisterEditingActions()
         {
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "Enter", Key = Key.Enter, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.edit_enter",
-                Available = () => !_active || (!_readOnly && _enterToCommit), PassThrough = true,
+                Id = "EditOrCommit", AllowRepeat = false, Description = "action.edit_enter",
+                Available = () => !_active || (!_readOnly && _commitOnActivation), PassThrough = true,
                 Action = e =>
                 {
                     if (!_active)
@@ -728,14 +711,14 @@ namespace NodeUI.Widgets
                         BeginEdit();
                         return;
                     }
-                    if (_readOnly || !_enterToCommit) return;
+                    if (_readOnly || !_commitOnActivation) return;
                     e.Prevent();
                     Commit();
                 },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.edit_cancel",
+                Id = "Cancel", AllowRepeat = false, Description = "action.edit_cancel",
                 When = _ => _active && !_alwaysEdit,
                 Action = e =>
                 {
@@ -744,73 +727,71 @@ namespace NodeUI.Widgets
                 },
             });
 
-            Bind(new InputBinding { Id = "Indent", Key = Key.Tab, Description = "action.indent",
-                Group = InputBindingGroups.Editing, Available = () => TabText != null && Multiline && !ReadOnly,
+            RegisterAction(new UIAction { Id = "Indent", Description = "action.indent",
+                Group = ActionGroups.Editing, Available = () => TabText != null && Multiline && !ReadOnly,
                 When = _ => _active && TabText != null && Multiline && !ReadOnly,
                 Action = e => { e.Prevent(); InsertText(TabText); } });
-            BindEdit("Newline", Key.Enter, true, false, "action.newline", InsertNewline, write: true, repeat: false, multiline: true);
-            BindEdit("DeleteBack", Key.Backspace, false, false, "action.delete_back",
+            BindEdit("Newline", "action.newline", InsertNewline, write: true, repeat: false, multiline: true);
+            BindEdit("DeleteBack", "action.delete_back",
                 () => Delete(Layout.Previous(_cursor), _cursor, ChangeKind.Backspace), write: true);
-            BindEdit("DeleteWordBack", Key.Backspace, false, true, "action.delete_word_back",
+            BindEdit("DeleteWordBack", "action.delete_word_back",
                 () => Delete(Layout.WordLeft(_cursor), _cursor, ChangeKind.Separate), write: true);
-            BindEdit("DeleteForward", Key.Delete, false, false, "action.delete_forward",
+            BindEdit("DeleteForward", "action.delete_forward",
                 () => Delete(_cursor, Layout.Next(_cursor), ChangeKind.Delete), write: true);
-            BindEdit("DeleteWordForward", Key.Delete, false, true, "action.delete_word_forward",
+            BindEdit("DeleteWordForward", "action.delete_word_forward",
                 () => Delete(_cursor, Layout.WordRight(_cursor), ChangeKind.Separate), write: true);
 
-            BindEdit("CursorLeft", Key.LeftArrow, false, false, "action.cursor_left", () => MoveCursor(-1, false, false));
-            BindEdit("SelectLeft", Key.LeftArrow, true, false, "action.select_left", () => MoveCursor(-1, true, false));
-            BindEdit("WordLeft", Key.LeftArrow, false, true, "action.word_left", () => MoveCursor(-1, false, true));
-            BindEdit("SelectWordLeft", Key.LeftArrow, true, true, "action.select_word_left", () => MoveCursor(-1, true, true));
-            BindEdit("CursorRight", Key.RightArrow, false, false, "action.cursor_right", () => MoveCursor(1, false, false));
-            BindEdit("SelectRight", Key.RightArrow, true, false, "action.select_right", () => MoveCursor(1, true, false));
-            BindEdit("WordRight", Key.RightArrow, false, true, "action.word_right", () => MoveCursor(1, false, true));
-            BindEdit("SelectWordRight", Key.RightArrow, true, true, "action.select_word_right", () => MoveCursor(1, true, true));
+            BindEdit("CursorLeft", "action.cursor_left", () => MoveCursor(-1, false, false));
+            BindEdit("SelectLeft", "action.select_left", () => MoveCursor(-1, true, false));
+            BindEdit("WordLeft", "action.word_left", () => MoveCursor(-1, false, true));
+            BindEdit("SelectWordLeft", "action.select_word_left", () => MoveCursor(-1, true, true));
+            BindEdit("CursorRight", "action.cursor_right", () => MoveCursor(1, false, false));
+            BindEdit("SelectRight", "action.select_right", () => MoveCursor(1, true, false));
+            BindEdit("WordRight", "action.word_right", () => MoveCursor(1, false, true));
+            BindEdit("SelectWordRight", "action.select_word_right", () => MoveCursor(1, true, true));
 
-            BindEdit("LineStart", Key.Home, false, false, "action.line_start",
+            BindEdit("LineStart", "action.line_start",
                 () => MoveToEdge(false, false));
-            BindEdit("SelectToLineStart", Key.Home, true, false, "action.select_to_line_start",
+            BindEdit("SelectToLineStart", "action.select_to_line_start",
                 () => MoveToEdge(false, true));
-            BindEdit("LineEnd", Key.End, false, false, "action.line_end",
+            BindEdit("LineEnd", "action.line_end",
                 () => MoveToEdge(true, false));
-            BindEdit("SelectToLineEnd", Key.End, true, false, "action.select_to_line_end",
+            BindEdit("SelectToLineEnd", "action.select_to_line_end",
                 () => MoveToEdge(true, true));
-            BindEdit("DocumentStart", Key.Home, false, true, "action.document_start",
+            BindEdit("DocumentStart", "action.document_start",
                 () => MoveToEdge(false, false, document: true));
-            BindEdit("DocumentEnd", Key.End, false, true, "action.document_end",
+            BindEdit("DocumentEnd", "action.document_end",
                 () => MoveToEdge(true, false, document: true));
-            BindEdit("SelectToDocumentStart", Key.Home, true, true, "action.select_to_document_start",
+            BindEdit("SelectToDocumentStart", "action.select_to_document_start",
                 () => MoveToEdge(false, true, document: true));
-            BindEdit("SelectToDocumentEnd", Key.End, true, true, "action.select_to_document_end",
+            BindEdit("SelectToDocumentEnd", "action.select_to_document_end",
                 () => MoveToEdge(true, true, document: true));
 
-            BindEdit("LineUp", Key.UpArrow, false, false, "action.line_up", () => MoveLine(-1, false));
-            BindEdit("LineDown", Key.DownArrow, false, false, "action.line_down", () => MoveLine(1, false));
-            BindEdit("SelectLineUp", Key.UpArrow, true, false, "action.select_line_up", () => MoveLine(-1, true));
-            BindEdit("SelectLineDown", Key.DownArrow, true, false, "action.select_line_down", () => MoveLine(1, true));
+            BindEdit("LineUp", "action.line_up", () => MoveLine(-1, false));
+            BindEdit("LineDown", "action.line_down", () => MoveLine(1, false));
+            BindEdit("SelectLineUp", "action.select_line_up", () => MoveLine(-1, true));
+            BindEdit("SelectLineDown", "action.select_line_down", () => MoveLine(1, true));
 
-            BindEdit("ParagraphUp", Key.UpArrow, false, true, "action.paragraph_up", () => MoveParagraph(false, false), multiline: true);
-            BindEdit("ParagraphDown", Key.DownArrow, false, true, "action.paragraph_down", () => MoveParagraph(true, false), multiline: true);
-            BindEdit("SelectParagraphUp", Key.UpArrow, true, true, "action.select_paragraph_up", () => MoveParagraph(false, true), multiline: true);
-            BindEdit("SelectParagraphDown", Key.DownArrow, true, true, "action.select_paragraph_down", () => MoveParagraph(true, true), multiline: true);
+            BindEdit("ParagraphUp", "action.paragraph_up", () => MoveParagraph(false, false), multiline: true);
+            BindEdit("ParagraphDown", "action.paragraph_down", () => MoveParagraph(true, false), multiline: true);
+            BindEdit("SelectParagraphUp", "action.select_paragraph_up", () => MoveParagraph(false, true), multiline: true);
+            BindEdit("SelectParagraphDown", "action.select_paragraph_down", () => MoveParagraph(true, true), multiline: true);
 
-            BindEdit("Copy", Key.C, false, true, "action.copy", () => Copy(), repeat: false);
-            BindEdit("Cut", Key.X, false, true, "action.cut", () => Copy(cut: true), write: true, repeat: false);
-            BindEdit("CutDelete", Key.Delete, true, false, "action.cut", () => Copy(cut: true), write: true, repeat: false);
-            BindEdit("Paste", Key.V, false, true, "action.paste", Paste, write: true, repeat: false);
-            BindEdit("PasteInsert", Key.Insert, true, false, "action.paste", Paste, write: true, repeat: false);
-            BindEdit("Undo", Key.Z, false, true, "action.undo_edit", () => RestoreEdit(false), write: true, repeat: false);
-            BindEdit("Redo", Key.Y, false, true, "action.redo_edit", () => RestoreEdit(true), write: true, repeat: false);
-            BindEdit("SelectAll", Key.A, false, true, "action.select_all", SelectAll, repeat: false);
+            BindEdit("Copy", "action.copy", () => Copy(), repeat: false);
+            BindEdit("Cut", "action.cut", () => Copy(cut: true), write: true, repeat: false);
+            BindEdit("Paste", "action.paste", Paste, write: true, repeat: false);
+            BindEdit("Undo", "action.undo_edit", () => RestoreEdit(false), write: true, repeat: false);
+            BindEdit("Redo", "action.redo_edit", () => RestoreEdit(true), write: true, repeat: false);
+            BindEdit("SelectAll", "action.select_all", SelectAll, repeat: false);
         }
 
         /// <summary>A press binding (so held keys repeat) that only acts, and only claims the key, while editing.</summary>
-        private void BindEdit(string id, Key key, bool shift, bool ctrl, string description, Action action,
+        private void BindEdit(string id, string description, Action action,
             bool write = false, bool repeat = true, bool multiline = false)
         {
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = id, Key = key, Shift = shift, Ctrl = ctrl, Description = description, Group = InputBindingGroups.Editing,
+                Id = id, Description = description, Group = ActionGroups.Editing,
                 When = _ => _active && (!write || !_readOnly) && (!multiline || _multiline),
                 AllowRepeat = repeat,
                 Action = e =>

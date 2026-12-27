@@ -1,5 +1,13 @@
 # Keyboard input and remapping
 
+NodeUI defines named widget actions. Inkbound maps them to Unity keys in
+`src/UI/Keyboard/WidgetBindings.cs`. Multiple chords can invoke the same action.
+The adapter owns key phases, repeat handling, shortcut help and capture. It checks
+global gestures and active search first, then routes from focus through ancestors
+and finally to manager bindings. Edit boxes receive committed text separately.
+Keep game action remapping in ModInput. The upstream NodeUI repository documents
+the suggested per-widget profile in `docs/actions.md` outside the source pin.
+
 Inside a tab control, Ctrl+1 through Ctrl+9 select the first nine tabs and Ctrl+0
 selects the tenth. Use the number row. Hidden and disabled tabs keep their positions
 and cannot be selected. Direct selection follows Ctrl+Tab focus behavior. From the

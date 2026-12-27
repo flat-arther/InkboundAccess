@@ -81,16 +81,16 @@ public abstract partial class CollectionContainer
         set
         {
             Selection.Mode = value;
-            if (GetBinding("SelectToggle") != null) return;
-            void AddKey(string id, Key key, bool ctrl, bool shift, Func<bool> available, Action run) =>
-                Bind(new InputBinding { Id = id, Key = key, Ctrl = ctrl, Shift = shift, Group = InputBindingGroups.Navigation,
+            if (GetAction("SelectToggle") != null) return;
+            void AddSelectionAction(string id, Func<bool> available, Action run) =>
+                RegisterAction(new UIAction { Id = id, Group = ActionGroups.Navigation,
                     Description = "action." + id, Available = available, When = _ => available(),
                     Action = e => { e.Prevent(); run(); } });
-            AddKey("SelectToggle",Key.Space,true,false, () => SelectionMode != SelectionMode.None, () => ToggleCurrentSelection());
-            AddKey("SelectRow",Key.Space,false,false, () => SelectionMode != SelectionMode.None, () => ToggleCurrentSelection());
-            AddKey("SelectRows",Key.A,true,false, () => Selection.Multiple, () => SelectAllRows());
-            AddKey("ExtendUp",Key.UpArrow,false,true, () => SelectionMode == SelectionMode.Extended, () => ExtendSelection(-1));
-            AddKey("ExtendDown",Key.DownArrow,false,true, () => SelectionMode == SelectionMode.Extended, () => ExtendSelection(1));
+            AddSelectionAction("SelectToggle", () => SelectionMode != SelectionMode.None, () => ToggleCurrentSelection());
+            AddSelectionAction("SelectRow", () => SelectionMode != SelectionMode.None, () => ToggleCurrentSelection());
+            AddSelectionAction("SelectRows", () => Selection.Multiple, () => SelectAllRows());
+            AddSelectionAction("ExtendUp", () => SelectionMode == SelectionMode.Extended, () => ExtendSelection(-1));
+            AddSelectionAction("ExtendDown", () => SelectionMode == SelectionMode.Extended, () => ExtendSelection(1));
         }
     }
     public Func<Widget,string>? SelectionKey { get; set; }

@@ -47,10 +47,9 @@ namespace NodeUI.Widgets
             WrapAround = false;
             UseDirectionalEntry = false;
             if (row == null) return;
-            foreach (var key in new[] { Key.Enter, Key.Space })
-                Bind(new InputBinding
+                RegisterAction(new UIAction
                 {
-                    Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+                    Id = "Activate", AllowRepeat = false, Description = "action.activate",
                     Available = () => Table.HasRowActivationSubscribers, PassThrough = true,
                     Action = e => { if (Activate(e)) e.Prevent(); },
                 });
@@ -104,10 +103,9 @@ namespace NodeUI.Widgets
                 Speech.Role = true;
             }
             if ((rowIndex == 0 && column.SortKey != null) || (rowIndex > 0 && column.OnActivate != null))
-                foreach (var key in new[] { Key.Enter, Key.Space })
-                    Bind(new InputBinding
+                    RegisterAction(new UIAction
                     {
-                        Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = rowIndex == 0 ? "action.sort" : "action.activate",
+                        Id = "Activate", AllowRepeat = false, Description = rowIndex == 0 ? "action.sort" : "action.activate",
                         Action = e => { if (Activate(e)) e.Prevent(); },
                     });
             Listen(OnFocus, e =>
@@ -225,18 +223,18 @@ namespace NodeUI.Widgets
             TypeToFindEnabled = true;
             Role = "table";
             ChildExpansion = ExpansionMode.None;
-            BindMove("Up", Key.UpArrow, false, false, -1, NavigateVertical);
-            BindMove("Down", Key.DownArrow, false, false, 1, NavigateVertical);
-            BindMove("Left", Key.LeftArrow, false, false, -1, NavigateHorizontal);
-            BindMove("Right", Key.RightArrow, false, false, 1, NavigateHorizontal);
-            BindMove("First", Key.Home, false, false, -1, NavigateDataEdge);
-            BindMove("Last", Key.End, false, false, 1, NavigateDataEdge);
-            BindMove("RowFirst", Key.Home, true, false, -1, NavigateRowEdge);
-            BindMove("RowLast", Key.End, true, false, 1, NavigateRowEdge);
-            BindMove("TableFirst", Key.Home, false, true, -1, NavigateTableEdge);
-            BindMove("TableLast", Key.End, false, true, 1, NavigateTableEdge);
-            BindMove("PreviousColumn", Key.LeftArrow, false, true, -1, NavigateHeaderColumn);
-            BindMove("NextColumn", Key.RightArrow, false, true, 1, NavigateHeaderColumn);
+            BindMove("Up", -1, NavigateVertical);
+            BindMove("Down", 1, NavigateVertical);
+            BindMove("Left", -1, NavigateHorizontal);
+            BindMove("Right", 1, NavigateHorizontal);
+            BindMove("First", -1, NavigateDataEdge);
+            BindMove("Last", 1, NavigateDataEdge);
+            BindMove("RowFirst", -1, NavigateRowEdge);
+            BindMove("RowLast", 1, NavigateRowEdge);
+            BindMove("TableFirst", -1, NavigateTableEdge);
+            BindMove("TableLast", 1, NavigateTableEdge);
+            BindMove("PreviousColumn", -1, NavigateHeaderColumn);
+            BindMove("NextColumn", 1, NavigateHeaderColumn);
             Listen(OnFocus, e =>
             {
                 if (e.When != EventWhen.Before || e.Direction != FocusDirection.Enter) return;
@@ -246,14 +244,13 @@ namespace NodeUI.Widgets
             });
         }
 
-        private void BindMove(string id, Key key, bool shift, bool ctrl, int direction, Func<int, bool> move) => Bind(new InputBinding
+        private void BindMove(string id, int direction, Func<int, bool> move) => RegisterAction(new UIAction
         {
-            Id = id, Key = key, Shift = shift, Ctrl = ctrl,
-            Description = "action.table." + id,
+            Id = id, Description = "action.table." + id,
             // Header keys are not standard, so focus help includes them.
-            Group = id.EndsWith("Column", StringComparison.Ordinal) ? null : InputBindingGroups.Navigation,
+            Group = id.EndsWith("Column", StringComparison.Ordinal) ? null : ActionGroups.Navigation,
             Available = () => !id.EndsWith("Column", StringComparison.Ordinal) || FocusedCell() != null, PassThrough = true,
-            Action = e => { if ((!shift && !ctrl && (key == Key.UpArrow || key == Key.DownArrow)
+            Action = e => { if (((id == "Up" || id == "Down")
                 && Manager?.TypeToFind.Navigate(this, direction) == true) || move(direction)) e.Prevent(); },
         });
 

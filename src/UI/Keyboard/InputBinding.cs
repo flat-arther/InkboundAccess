@@ -1,6 +1,7 @@
 #nullable disable warnings
 using System;
-
+using System.Linq;
+using System.Collections.Generic;
 namespace NodeUI
 {
     public enum InputPhase
@@ -12,7 +13,7 @@ namespace NodeUI
     }
 
     /// <summary>One key transition (or a held-key repeat) delivered to the UI manager.</summary>
-    public sealed class InputEvent : EventPayload
+    public sealed partial class InputEvent
     {
         private bool _speechSilenced;
 
@@ -34,23 +35,7 @@ namespace NodeUI
         public bool Alt { get; set; }
         public bool Gui { get; set; }
 
-        /// <summary>Focused widget when dispatch started.</summary>
-        public Widget Target { get; set; }
-
-        /// <summary>Widget whose bindings are being matched.</summary>
-        public Widget CurrentTarget { get; set; }
-
     }
-
-    /// <summary>
-    /// One typed character from the OS text input, after the keyboard layout and dead keys are applied. A
-    /// surrogate pair arrives as a single two-char string. Prevented when a widget consumed it.
-    /// </summary>
-    public sealed class CharInputEvent : EventPayload
-    {
-        public string Text { get; set; }
-    }
-
     /// <summary>Standard keys, which focus help leaves out for parents.</summary>
     public static class InputBindingGroups
     {
@@ -62,6 +47,7 @@ namespace NodeUI
     /// <summary>A key chord plus the action it triggers. Description is a "ui" locale key or literal text.</summary>
     public sealed class InputBinding
     {
+        internal UIAction Source;
         public string Id;
         public Key Key;
         /// <summary>Optional second default chord, using the same modifiers and action.</summary>
@@ -110,4 +96,5 @@ namespace NodeUI
             HelpText = HelpText, Group = Group, Unusual = Unusual, Available = Available, PassThrough = PassThrough,
         };
     }
+
 }

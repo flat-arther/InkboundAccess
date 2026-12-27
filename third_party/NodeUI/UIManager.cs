@@ -54,7 +54,6 @@ namespace NodeUI
         private const int MaxPasses = 32;
 
         private readonly List<Widget> _queue = new List<Widget>();
-        private readonly List<InputBinding> _gestures = new List<InputBinding>();
         private readonly Dictionary<string, Widget> _widgetsById = new Dictionary<string, Widget>();
         private List<Widget> _currentPath = new List<Widget>();
         private List<Change> _changes = new List<Change>();
@@ -73,9 +72,7 @@ namespace NodeUI
         private int _focusRevision;
         private int _completionTick;
         private int _completionGeneration;
-        private bool _enterKeyIsDown;
-        private Widget _enterKeyDownOwner;
-        private IDisposable _inputSubscription, _resetSubscription, _charSubscription;
+        private IDisposable _charSubscription;
 
         private EventSource<ChangesEvent> _queueChanged, _changed;
         private EventSource<FocusChangedEvent> _focusChanged;
@@ -95,14 +92,13 @@ namespace NodeUI
         public UIManager()
         {
             Instance = this;
-            BindGesture(new InputBinding { Id = "UI.ReadPath", Key = Key.F2, Shift = true,
-                Phase = InputPhase.Press, AllowRepeat = false, Description = "input.read_focus_path",
+            RegisterAction(new UIAction { Id = "UI.ReadPath", AllowRepeat = false, Description = "input.read_focus_path",
                 Action = e => { e.Prevent(); ReadPath(); } });
             TypeToFind = new TypeToFind(this);
-            Bind(new InputBinding { Id = "Search.Clear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+            RegisterAction(new UIAction { Id = "Search.Clear", AllowRepeat = false,
                 Description = "modsettings.search_clear", When = e => TypeToFind.HasQuery,
                 Action = e => { TypeToFind.ClearActive(); e.Prevent(); } });
-            Bind(new InputBinding { Id = "Search.Backspace", Key = Key.Backspace, Phase = InputPhase.Press,
+            RegisterAction(new UIAction { Id = "Search.Backspace",
                 Description = "modsettings.search_backspace", When = e => TypeToFind.HasQuery,
                 Action = e => { TypeToFind.BackspaceActive(); e.Prevent(); } });
         }
@@ -144,21 +140,6 @@ namespace NodeUI
                 if (FocusTarget(root, 0) != null) return root;
             return null;
         }
-
-        /// <summary>Global bindings, matched before the focus path and never trapped.</summary>
-        public InputBinding BindGesture(InputBinding binding)
-        {
-            binding.Validate();
-            UnbindGesture(binding.Id);
-            _gestures.Add(binding);
-            return binding;
-        }
-
-        public void UnbindGesture(string id) => _gestures.RemoveAll(b => b.Id == id);
-
-        internal IReadOnlyList<InputBinding> Gestures => _gestures;
-
-        internal bool IsGestureChord(InputEvent input) => _gestures.Any(b => b.MatchesChord(input));
 
         // Queue.
 
@@ -426,7 +407,7 @@ namespace NodeUI
             _focusAnnouncement = null;
             Batch(() =>
             {
-                CancelEnterKeyOwnership();
+                ResetAdapter();
                 SetFocus((Widget)null, false);
                 foreach (var root in GetQueue()) Remove(root.Id, destroy, false);
                 _topRoot = null;
@@ -439,8 +420,7 @@ namespace NodeUI
             if (Running) return;
             Running = true;
             Attachment = Host.Attach(this);
-            _inputSubscription = Host.SubscribeInput(Dispatch);
-            _resetSubscription = Host.SubscribeReset(CancelEnterKeyOwnership);
+            StartAdapter();
             _charSubscription = Host.SubscribeText(DispatchChar);
             UpdateImeTarget();
             Emit(_started, new WidgetEvent());
@@ -456,7 +436,7 @@ namespace NodeUI
             for (int i = _currentPath.Count - 1; i >= 0; i--)
             {
                 var widget = _currentPath[i];
-                if (widget is IKeyCapture) return null;
+                if (widget is ITextInputBlocker) return null;
                 if (widget is Widgets.EditBox editor && editor.IsEditing)
                     return editor.CanCompose ? editor.UpdateComposition : (Func<string, bool>)null;
                 if (widget is Widgets.Container scope && TypeToFind.CanSearch(scope))
@@ -472,15 +452,13 @@ namespace NodeUI
         {
             Attachment?.Dispose();
             Attachment = null;
-            _inputSubscription?.Dispose();
-            _resetSubscription?.Dispose();
+            StopAdapter();
             _charSubscription?.Dispose();
-            _inputSubscription = _resetSubscription = _charSubscription = null;
+            _charSubscription = null;
             Host.SetImeTarget(null);
             Clear();
             _history.Clear();
             ClearBindings();
-            _gestures.Clear();
             Running = false;
             ReleaseResources(true);
             Emit(_stopped, new WidgetEvent());
@@ -530,7 +508,7 @@ namespace NodeUI
                 Remember(oldPath[oldPath.Count - 1], path[path.Count - 1]);
             _currentPath = path;
             TypeToFind.FocusChanged(path);
-            CancelEnterKeyOwnershipOutsidePath(path);
+            AdapterFocusChanged(path);
             _focusRevision++;
             for (int i = 0; i < path.Count - 1; i++)
             {
@@ -936,101 +914,6 @@ namespace NodeUI
 
         public bool ReadPath() => SpeakPath(_currentPath, 0);
 
-        internal static string ChordText(InputBinding binding)
-        {
-            if (binding == null) return Host.T("modsettings.unbound");
-            return Host.T("modsettings.chord", ("ctrl", binding.Ctrl ? Host.T("modsettings.ctrl") : ""), ("alt", binding.Alt ? Host.T("modsettings.alt") : ""), ("shift", binding.Shift ? Host.T("modsettings.shift") : ""), ("gui", binding.Gui ? Host.T("modsettings.gui") : ""), ("key", UIManager.KeyName(binding.Key)));
-        }
-
-        public static string KeyName(Key key)
-        {
-            var locKey = "key." + key;
-            if (Host.Has(locKey)) return Host.T(locKey);
-            // Keys without a localized name follow the user's keyboard layout.
-            return Host.KeyName(key) ?? key.ToString();
-        }
-
-        // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
-
-        public void CancelEnterKeyOwnership()
-        {
-            _enterKeyIsDown = false;
-            _enterKeyDownOwner = null;
-        }
-
-        private void CancelEnterKeyOwnershipOutsidePath(List<Widget> path)
-        {
-            if (_enterKeyIsDown && !path.Contains(_enterKeyDownOwner)) CancelEnterKeyOwnership();
-        }
-
-        private bool PathOwnsEnter(InputEvent e)
-        {
-            for (int i = _currentPath.Count - 1; i >= 0; i--)
-            {
-                var widget = _currentPath[i];
-                if (widget.IsHidden()) continue;
-                if (widget.GetBindings().Any(b => b.Key == e.Key && b.MatchesChord(e))) return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Retain ownership protection for any explicitly release-bound Enter action. Default actions
-        /// execute on press, and single-action bindings consume repeats after focus changes.
-        /// </summary>
-        private bool GuardEnter(InputEvent e)
-        {
-            if (e.Key != Key.Enter && e.Key != Key.NumpadEnter) return false;
-            bool ownsEnter = PathOwnsEnter(e);
-            if (e.Phase == InputPhase.Press)
-            {
-                if (ownsEnter && !_enterKeyIsDown)
-                {
-                    _enterKeyIsDown = true;
-                    _enterKeyDownOwner = FocusedWidget;
-                }
-            }
-            else if (_enterKeyIsDown)
-            {
-                bool ownsRelease = _enterKeyDownOwner == FocusedWidget;
-                CancelEnterKeyOwnership();
-                if (!ownsRelease)
-                {
-                    e.Prevent();
-                    return true;
-                }
-            }
-            else if (ownsEnter)
-            {
-                e.Prevent();
-                return true;
-            }
-            return false;
-        }
-
-        private bool HandleGestures(InputEvent e)
-        {
-            foreach (var binding in _gestures.ToArray())
-            {
-                if (binding.Matches(e) && e.IsRepeat && !binding.AllowRepeat) { e.Prevent(); return true; }
-                if (e.Phase == InputPhase.Press && binding.Phase == InputPhase.Release
-                    && binding.MatchesChord(e) && (binding.When == null || binding.When(e))) e.SilenceBeforeAction();
-                if (!binding.Matches(e) || (binding.When != null && !binding.When(e))) continue;
-                e.SilenceBeforeAction();
-                InvokeBinding(binding, e);
-                if (e.Prevented) return true;
-            }
-            return false;
-        }
-
-        public bool ProcessKey(Key key, InputPhase phase = InputPhase.Press, bool shift = false,
-            bool ctrl = false, bool alt = false, bool gui = false, bool repeat = false)
-        {
-            var input = new InputEvent { Key = key, Phase = phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui, IsRepeat = repeat };
-            Dispatch(input);
-            return input.Prevented;
-        }
-
         public bool ProcessText(string text)
         {
             var input = new CharInputEvent { Text = text };
@@ -1039,38 +922,6 @@ namespace NodeUI
         }
 
         public bool Compose(string text) => ImeTargetForFocus()?.Invoke(text) == true;
-
-        public void Dispatch(InputEvent e)
-        {
-            ValidateInputFocus();
-            if (e.Key == Key.NumpadEnter) e.Key = Key.Enter;
-            if (FocusedWidget is IKeyCapture capture)
-            {
-                e.Target = FocusedWidget;
-                capture.CaptureInput(e);
-                e.Prevent();
-                return;
-            }
-            if (GuardEnter(e) || HandleGestures(e)) return;
-            if (TypeToFind.HasQuery && !e.Ctrl && !e.Shift && !e.Alt && !e.Gui
-                && (e.Key == Key.Escape || (e.Key == Key.Backspace && !(FocusedWidget is Widgets.EditBox editor && editor.IsEditing))))
-            {
-                HandleInput(e);
-                if (e.Prevented) return;
-            }
-            var widget = FocusedWidget;
-            e.Target = widget;
-            while (widget != null)
-            {
-                var parent = widget.Parent;
-                widget.HandleInput(e);
-                if (widget.TrapInput) e.Prevent();
-                if (e.Prevented) return;
-                widget = parent;
-            }
-            HandleInput(e);
-            if (TrapInput) e.Prevent();
-        }
 
         /// <summary>Offers a typed character to the focus path, leaf first, until a handler consumes it.</summary>
         public void DispatchChar(CharInputEvent e)

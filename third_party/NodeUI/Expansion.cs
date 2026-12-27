@@ -41,10 +41,10 @@ public partial class Widget : IExpandable
         {
             if (_branchBindings || ExpansionMode == ExpansionMode.None) return;
             _branchBindings = true;
-            void KeyAction(Key key, string description, Func<bool> when, Func<bool> run)
+            void BranchAction(string id, string description, Func<bool> when, Func<bool> run)
             {
-                Bind(new InputBinding { Id = "Branch." + key, Key = key, Description = description,
-                    Group = InputBindingGroups.Navigation, AllowDisabled = true, Available = when,
+                RegisterAction(new UIAction { Id = id, Description = description,
+                    Group = ActionGroups.Navigation, AllowDisabled = true, Available = when,
                     When = _ => when(), Action = e => { if (run()) e.Prevent(); } });
             }
             bool Local() => Expanded && EffectiveExpansion == ExpansionMode.Submenu;
@@ -61,10 +61,10 @@ public partial class Widget : IExpandable
                 var child = GetVisibleChildren().FirstOrDefault();
                 return child != null && Manager.SetFocus(child);
             }
-            KeyAction(Key.RightArrow, "action.expand", CanEnter, EnterBranch);
-            KeyAction(Key.Enter, "action.open", () => CanEnter() && !HasActivationSubscribers, EnterBranch);
-            KeyAction(Key.LeftArrow, "action.collapse", () => Local() || (Expanded && !InTree()), () => Collapse());
-            KeyAction(Key.Escape, "action.collapse", Local, () => Collapse());
+            BranchAction("Branch.Expand", "action.expand", CanEnter, EnterBranch);
+            BranchAction("Branch.Open", "action.open", () => CanEnter() && !HasActivationSubscribers, EnterBranch);
+            BranchAction("Branch.Collapse", "action.collapse", () => Local() || (Expanded && !InTree()), () => Collapse());
+            BranchAction("Branch.Cancel", "action.collapse", Local, () => Collapse());
             bool Step(int delta)
             {
                 if (this is RowCollection collection && collection.PagingEnabled) return collection.Navigate(delta);
@@ -73,8 +73,8 @@ public partial class Widget : IExpandable
                 int i = rows.IndexOf(GetFocusedChild());
                 return Manager.SetFocus(rows[(i + delta + rows.Count) % rows.Count]);
             }
-            KeyAction(Key.UpArrow, "action.previous_item", Local, () => Step(-1));
-            KeyAction(Key.DownArrow, "action.next_item", Local, () => Step(1));
+            BranchAction("Branch.Previous", "action.previous_item", Local, () => Step(-1));
+            BranchAction("Branch.Next", "action.next_item", Local, () => Step(1));
         }
 
         private IEnumerable<Widget> Ancestors()

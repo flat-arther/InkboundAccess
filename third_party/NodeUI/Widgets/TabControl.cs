@@ -46,41 +46,39 @@ namespace NodeUI.Widgets
                 int index = _pages.FindIndex(p => p.Page == e.Child);
                 if (index >= 0) ForgetPage(index);
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "NextControl", Key = Key.Tab, Description = "action.next_stop", Group = InputBindingGroups.Navigation,
+                Id = "NextControl", Description = "action.next_stop", Group = ActionGroups.Navigation,
                 Action = e =>
                 {
                     var page = ActivePage;
                     if (TabStrip.HasFocus && page != null && Manager.SetFocus(page, direction: 1)) e.Prevent();
                 },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_stop", Group = InputBindingGroups.Navigation,
+                Id = "PreviousControl", Description = "action.previous_stop", Group = ActionGroups.Navigation,
                 Action = e =>
                 {
                     var page = ActivePage;
                     if (page != null && page.HasFocus && Manager.SetFocus(_pages[ActiveIndex].Tab)) e.Prevent();
                 },
             });
-            var digits = new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5,
-                Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
-            for (int i = 0; i < digits.Length; i++)
+            RegisterAction(new UIAction { Id = "NextPage", Description = "action.next_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(1)) e.Prevent(); } });
+            RegisterAction(new UIAction { Id = "PreviousPage", Description = "action.previous_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(-1)) e.Prevent(); } });
+        }
+
+        private void RegisterPageAction(int index)
+        {
+            bool Present() => index < PageCount && !GetTab(index).IsHidden();
+            RegisterAction(new UIAction
             {
-                int index = i;
-                bool Present() => index < PageCount && !GetTab(index).IsHidden();
-                Bind(new InputBinding
-                {
-                    Id = "SelectPage." + index, Key = digits[index], Ctrl = true, AllowRepeat = false,
-                    Group = InputBindingGroups.Navigation, When = e => Present(),
-                    Available = () => Present() && GetTab(index).IsEnabled(),
-                    HelpText = () => Host.T("input.select_tab", ("label", GetTab(index).GetLabel())),
-                    Action = e => { e.Prevent(); if (index != ActiveIndex) SetActivePage(index); },
-                });
-            }
-            Bind(new InputBinding { Id = "NextPage", Key = Key.Tab, Ctrl = true, Description = "action.next_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(1)) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PreviousPage", Key = Key.Tab, Ctrl = true, Shift = true, Description = "action.previous_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(-1)) e.Prevent(); } });
+                Id = "SelectPage." + index, AllowRepeat = false,
+                Group = ActionGroups.Navigation, When = e => Present(),
+                Available = () => Present() && GetTab(index).IsEnabled(),
+                HelpText = () => Host.T("input.select_tab", ("label", GetTab(index).GetLabel())),
+                Action = e => { e.Prevent(); if (index != ActiveIndex) SetActivePage(index); },
+            });
         }
 
         internal bool CanChangePage() => _pages.Exists(p => p.Page != ActivePage && !p.Page.IsLocallyHidden() && p.Tab.IsEnabled());
@@ -124,6 +122,7 @@ namespace NodeUI.Widgets
             void Add()
             {
                 _pages.Add((page, tab));
+                RegisterPageAction(_pages.Count - 1);
                 if (ActiveIndex < 0) ActiveIndex = 0;
                 TabStrip.AddChild(tab);
                 AddChild(page);
@@ -141,6 +140,7 @@ namespace NodeUI.Widgets
         {
             var tab = _pages[index].Tab;
             _pages.RemoveAt(index);
+            RemoveAction("SelectPage." + _pages.Count);
             if (index < ActiveIndex) ActiveIndex--;
             ActiveIndex = _pages.Count == 0 ? -1 : System.Math.Max(0, System.Math.Min(_pages.Count - 1, ActiveIndex));
             TabStrip.RemoveChild(tab, destroy: true);

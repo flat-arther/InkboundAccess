@@ -49,17 +49,16 @@ namespace NodeUI.Widgets
             List.Speech.Position = false;
             List.ChildExpansion = ExpansionMode.None;
             ConfigureChoices();
-            foreach (var key in new[] { Key.Enter, Key.Space })
-                Bind(new InputBinding
+                RegisterAction(new UIAction
                 {
-                    Id = "Open:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.open",
+                    Id = "Open", AllowRepeat = false, Description = "action.open",
                     Available = () => !IsOpen && CanOpen,
                     When = _ => !IsOpen,
                     Action = e => { e.Prevent(); Open(); },
                 });
-            List.Bind(new InputBinding
+            List.RegisterAction(new UIAction
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Id = "Cancel", AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Cancel(); },
             });
             Listen(OnFocus, e =>

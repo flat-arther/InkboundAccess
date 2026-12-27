@@ -37,14 +37,13 @@ namespace NodeUI.Widgets
         public Button(string id = null, Action activated = null) : base(id)
         {
             Role = "button";
-            BindActivation(Key.Enter);
-            BindActivation(Key.Space);
+            BindActivation();
             if (activated != null) OnActivation.Subscribe(e => { if (e.When == EventWhen.After) activated(); });
         }
 
-        private void BindActivation(Key key) => Bind(new InputBinding
+        private void BindActivation() => RegisterAction(new UIAction
         {
-            Id = "Activate:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.activate",
+            Id = "Activate", AllowRepeat = false, Description = "action.activate",
             Action = e => { e.Prevent(); Activate(e); },
         });
 
@@ -87,7 +86,6 @@ namespace NodeUI.Widgets
         public MenuItem(string id = null, Action activated = null) : base(id, activated)
         {
             Role = "menu_item";
-            Unbind("Activate:" + Key.Space);
             Speech.Role = false;
         }
     }
@@ -101,7 +99,7 @@ namespace NodeUI.Widgets
     }
 
     /// <summary>The in-game view. Game action bindings (<see cref="Host.RegisterGameAction"/>) apply only here.</summary>
-    public class GameView : Widget
+    public partial class GameView : Widget
     {
         public GameView(string id = null) : base(id)
         {
@@ -110,11 +108,6 @@ namespace NodeUI.Widgets
             Label = new Dynamic<string>(() => Host.T("game_view"));
         }
 
-        public override IReadOnlyList<InputBinding> GetBindings()
-        {
-            var bindings = new List<InputBinding>(base.GetBindings());
-            bindings.AddRange(Host.GetGameBindings());
-            return bindings;
-        }
+
     }
 }

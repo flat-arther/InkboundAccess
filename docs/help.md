@@ -118,7 +118,7 @@ when none of these has any.
 
 ## Implementation
 
-- `UI/InputHelp.cs` collects input bindings in `UIManager.Dispatch` order without running them.
+- `UI/Keyboard/InputHelp.cs` collects input bindings in `UIManager.Dispatch` order without running them.
 - `Screens/InputHelpScreen.cs` handles Ctrl+H and Shift+F1. `Screens/HelpScreen.cs` is Ctrl+M > Help and
   checks for key conflicts. `Screens/HelpOverlay.cs` has their shared layer and owner rules.
 - `Screens/HelpGuide.cs` supplies the reference categories and topics. Help uses one read-only `EditBox`, with a

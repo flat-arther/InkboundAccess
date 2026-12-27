@@ -5,27 +5,14 @@ using System.Linq;
 
 namespace NodeUI
 {
-    /// <summary>A focused chord-capture control receives keys before global gestures.</summary>
-    public interface IKeyCapture
-    {
-        void CaptureInput(InputEvent input);
-    }
+    public interface ITextInputBlocker { }
 
     /// <summary>
-    /// Behaviour shared by widgets and the manager: key bindings, input handling, lazily created events, and
+    /// Behaviour shared by widgets and the manager: actions, input handling, lazily created events, and
     /// scoped cleanups released on destruction (or on unmount, for mount-owned resources).
     /// </summary>
-    public abstract class InputScope
+    public abstract partial class InputScope
     {
-        private readonly List<InputBinding> _bindings = new List<InputBinding>();
-        private sealed class GameActionBinding
-        {
-            internal string Id, Description;
-            internal Action<InputEvent> Action;
-            internal Func<InputEvent, bool> When;
-            internal Func<bool> Available;
-        }
-        private readonly List<GameActionBinding> _gameActions = new List<GameActionBinding>();
         private List<Action> _cleanups = new List<Action>();
         private List<Action> _mountCleanups = new List<Action>();
         private List<IEventSource> _sources;
@@ -34,7 +21,7 @@ namespace NodeUI
         public bool Destroyed { get; protected set; }
         public bool Destroying { get; protected set; }
 
-        /// <summary>Stops input dispatch at this scope: keys the focus path doesn't handle never reach ancestors.</summary>
+        /// <summary>Stops input dispatch at this scope: actions the focus path doesn't handle never reach ancestors.</summary>
         public bool TrapInput { get; set; }
 
         /// <summary>Thrown before bindings are matched; preventing it skips this scope's bindings.</summary>
@@ -84,105 +71,6 @@ namespace NodeUI
         protected void CheckAlive()
         {
             if (Destroyed || Destroying) throw new InvalidOperationException($"{DebugName} is destroyed");
-        }
-
-        public InputBinding Bind(InputBinding binding)
-        {
-            CheckAlive();
-            binding.Validate();
-            Unbind(binding.Id);
-            _bindings.Add(binding);
-            return binding;
-        }
-
-        public void Unbind(string id) => _bindings.RemoveAll(b => b.Id == id);
-
-        public InputBinding GetBinding(string id) => _bindings.Find(b => b.Id == id);
-
-        /// <summary>Name what activating this control does, for input binding help.</summary>
-        public void DescribeActivation(string description, Func<bool> available = null)
-        {
-            foreach (var binding in _bindings.Where(b => b.Id == "Activate" || b.Id.StartsWith("Activate:", StringComparison.Ordinal)))
-            {
-                binding.Description = description;
-                // The control still consumes the key while the action is unavailable.
-                if (available != null) { binding.Available = available; binding.PassThrough = false; }
-            }
-        }
-
-        /// <summary>Keys an <see cref="OnInput"/> handler consumes before any binding, so help can leave them out.</summary>
-        internal virtual bool ClaimsInput(InputEvent e) => false;
-
-        /// <summary>Resolve both player chords live, so rebinding also updates already-mounted screens.</summary>
-        public void BindGameAction(string id, Action<InputEvent> action = null, string description = null, Func<InputEvent, bool> when = null,
-            Func<bool> available = null)
-        {
-            CheckAlive();
-            _gameActions.RemoveAll(b => b.Id == id);
-            _gameActions.Add(new GameActionBinding { Id = id, Action = action, Description = description, When = when, Available = available });
-        }
-
-        public void UnbindGameAction(string id) => _gameActions.RemoveAll(binding => binding.Id == id);
-
-        public virtual IReadOnlyList<InputBinding> GetBindings()
-        {
-            var result = new List<InputBinding>(_bindings);
-            foreach (var source in _gameActions)
-            {
-                if (source.Available != null && !source.Available()) continue;
-                int slot = 0;
-                foreach (var binding in Host.GetGameBindings().Where(b => b.Id == source.Id))
-                {
-                    var copy = binding.WithChord(binding.Key, binding.Shift, binding.Ctrl, binding.Alt, binding.Gui);
-                    copy.Id = source.Id + ":chord:" + slot++;
-                    if (source.Action != null)
-                    {
-                        copy.Action = source.Action; copy.When = source.When;
-                        copy.HelpText = null; copy.Available = null; copy.PassThrough = false;
-                    }
-                    if (source.Description != null) copy.Description = source.Description;
-                    result.Add(copy);
-                }
-            }
-            return result;
-        }
-
-        protected void ClearBindings() { _bindings.Clear(); _gameActions.Clear(); }
-
-        protected void InvokeBinding(InputBinding binding, InputEvent e)
-        {
-            var target = this as Widget ?? (this as UIManager)?.FocusedWidget;
-            if (target != null && !target.Route("Command", true, binding, ActionOrigin.Input))
-            {
-                e.Prevent();
-                return;
-            }
-            binding.Action(e);
-            target?.Route("Command", false, binding, ActionOrigin.Input);
-        }
-
-        public virtual void HandleInput(InputEvent e)
-        {
-            e.CurrentTarget = this as Widget;
-            _input?.Throw(e);
-            if (e.Prevented) return;
-            foreach (var binding in GetBindings())
-            {
-                // Consume the held chord even if the first press changed focus or availability.
-                if (binding.Matches(e) && e.IsRepeat && !binding.AllowRepeat) { e.Prevent(); return; }
-                // Explicit release-bound actions still silence on the initial down transition.
-                if (e.Phase == InputPhase.Press && binding.Phase == InputPhase.Release
-                    && binding.MatchesChord(e) && (binding.When == null || binding.When(e))
-                    && (IsEnabled() || binding.AllowDisabled)) e.SilenceBeforeAction();
-                if (!binding.Matches(e) || (binding.When != null && !binding.When(e))) continue;
-                if (IsEnabled() || binding.AllowDisabled)
-                {
-                    e.SilenceBeforeAction();
-                    InvokeBinding(binding, e);
-                }
-                else e.Prevent();
-                if (e.Prevented) return;
-            }
         }
 
         /// <summary>

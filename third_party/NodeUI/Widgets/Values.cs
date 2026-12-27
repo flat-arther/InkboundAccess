@@ -54,10 +54,9 @@ namespace NodeUI.Widgets
         public Checkbox(string id = null) : base(id)
         {
             Role = "checkbox";
-            foreach (var key in new[] { Key.Enter, Key.Space })
-                Bind(new InputBinding
+                RegisterAction(new UIAction
                 {
-                    Id = "Toggle:" + key, Key = key, Phase = InputPhase.Press, AllowRepeat = false, Description = "action.toggle",
+                    Id = "Toggle", AllowRepeat = false, Description = "action.toggle",
                     Action = e => { e.Prevent(); Toggle(); },
                 });
         }
@@ -83,18 +82,18 @@ namespace NodeUI.Widgets
         public Slider(string id = null) : base(id)
         {
             Role = "slider";
-            BindStep("Decrease", Key.LeftArrow, -1, false, "action.decrease");
-            BindStep("Increase", Key.RightArrow, 1, false, "action.increase");
-            BindStep("PageDecrease", Key.PageDown, -1, true, "action.page_decrease");
-            BindStep("PageIncrease", Key.PageUp, 1, true, "action.page_increase");
-            Bind(new InputBinding
+            BindStep("Decrease", -1, false, "action.decrease");
+            BindStep("Increase", 1, false, "action.increase");
+            BindStep("PageDecrease", -1, true, "action.page_decrease");
+            BindStep("PageIncrease", 1, true, "action.page_increase");
+            RegisterAction(new UIAction
             {
-                Id = "Minimum", Key = Key.Home, Description = "action.minimum", Group = InputBindingGroups.Standard,
+                Id = "Minimum", Description = "action.minimum", Group = ActionGroups.Standard,
                 Action = e => { e.Prevent(); SetValue(GetRange().Min); },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "Maximum", Key = Key.End, Description = "action.maximum", Group = InputBindingGroups.Standard,
+                Id = "Maximum", Description = "action.maximum", Group = ActionGroups.Standard,
                 Action = e => { e.Prevent(); SetValue(GetRange().Max); },
             });
         }
@@ -122,9 +121,9 @@ namespace NodeUI.Widgets
 
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
-        private void BindStep(string id, Key key, int direction, bool page, string description) => Bind(new InputBinding
+        private void BindStep(string id, int direction, bool page, string description) => RegisterAction(new UIAction
         {
-            Id = id, Key = key, Description = description, Group = InputBindingGroups.Standard,
+            Id = id, Description = description, Group = ActionGroups.Standard,
             Action = e => { e.Prevent(); Increment(direction, page); },
         });
 

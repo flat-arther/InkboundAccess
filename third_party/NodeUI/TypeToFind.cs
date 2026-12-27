@@ -32,7 +32,7 @@ namespace NodeUI
         internal void ClearForAction() => Reset();
 
         internal bool CanSearch(Container scope) => scope.TypeToFindEnabled
-            && !_manager.CurrentPath.Any(w => w is GameView || w is IKeyCapture);
+            && !_manager.CurrentPath.Any(w => w is GameView || w is ITextInputBlocker);
 
         internal bool UpdateComposition(Container scope, string text)
         {

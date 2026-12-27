@@ -14,13 +14,13 @@ namespace NodeUI.Widgets
         public Container(string id = null, bool navigation = false) : base(id)
         {
             ExpansionMode = ExpansionMode.None;
-            if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
-            Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace", Group = InputBindingGroups.Standard,
+            if (navigation) BindNavigation();
+            RegisterAction(new UIAction { Id = "SearchBackspace", Description = "modsettings.search_backspace", Group = ActionGroups.Standard,
                 When = e => Manager?.TypeToFind.Active(this) == true,
                 Action = e => { if (Manager?.TypeToFind.Backspace(this) == true) e.Prevent(); } });
-            Bind(new InputBinding { Id = "SearchClear", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
+            RegisterAction(new UIAction { Id = "SearchClear", AllowRepeat = false,
                 When = e => Manager?.TypeToFind.Active(this) == true,
-                Description = "modsettings.search_clear", Group = InputBindingGroups.Standard, Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
+                Description = "modsettings.search_clear", Group = ActionGroups.Standard, Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
         }
 
         public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
@@ -181,46 +181,46 @@ namespace NodeUI.Widgets
             return MoveTo(candidates[index], direction: direction);
         }
 
-        public void BindNavigation(Key previousKey, Key nextKey)
+        public void BindNavigation()
         {
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "Previous", Key = previousKey, Description = "action.previous_item", Group = InputBindingGroups.Navigation,
+                Id = "Previous", Description = "action.previous_item", Group = ActionGroups.Navigation,
                 Action = e => { if (Manager?.TypeToFind.Navigate(this, -1) == true || Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "Next", Key = nextKey, Description = "action.next_item", Group = InputBindingGroups.Navigation,
+                Id = "Next", Description = "action.next_item", Group = ActionGroups.Navigation,
                 Action = e => { if (Manager?.TypeToFind.Navigate(this, 1) == true || Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
         }
 
         internal void BindTabNavigation()
         {
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "NextControl", Key = Key.Tab, Description = "action.next_stop", Group = InputBindingGroups.Navigation,
+                Id = "NextControl", Description = "action.next_stop", Group = ActionGroups.Navigation,
                 Action = e => { if (Navigate(1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
-            Bind(new InputBinding
+            RegisterAction(new UIAction
             {
-                Id = "PreviousControl", Key = Key.Tab, Shift = true, Description = "action.previous_stop", Group = InputBindingGroups.Navigation,
+                Id = "PreviousControl", Description = "action.previous_stop", Group = ActionGroups.Navigation,
                 Action = e => { if (Navigate(-1) || ConsumeNavigationAtBoundary) e.Prevent(); },
             });
         }
 
         public void BindListNavigation()
         {
-            BindNavigation(Key.UpArrow, Key.DownArrow);
+            BindNavigation();
             BindEdgeNavigation();
         }
 
         protected void BindEdgeNavigation()
         {
-            Bind(new InputBinding { Id = "First", Key = Key.Home, Description = "action.first_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateToFirst()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "Last", Key = Key.End, Description = "action.last_item", Group = InputBindingGroups.Navigation, Action = e => { if (NavigateToLast()) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PagePrevious", Key = Key.PageUp, Description = "action.previous_page", Group = InputBindingGroups.Navigation, Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
-            Bind(new InputBinding { Id = "PageNext", Key = Key.PageDown, Description = "action.next_page", Group = InputBindingGroups.Navigation, Action = e => { if (NavigatePage(1)) e.Prevent(); } });
+            RegisterAction(new UIAction { Id = "First", Description = "action.first_item", Group = ActionGroups.Navigation, Action = e => { if (NavigateToFirst()) e.Prevent(); } });
+            RegisterAction(new UIAction { Id = "Last", Description = "action.last_item", Group = ActionGroups.Navigation, Action = e => { if (NavigateToLast()) e.Prevent(); } });
+            RegisterAction(new UIAction { Id = "PagePrevious", Description = "action.previous_page", Group = ActionGroups.Navigation, Action = e => { if (NavigatePage(-1)) e.Prevent(); } });
+            RegisterAction(new UIAction { Id = "PageNext", Description = "action.next_page", Group = ActionGroups.Navigation, Action = e => { if (NavigatePage(1)) e.Prevent(); } });
         }
     }
 
@@ -248,7 +248,7 @@ namespace NodeUI.Widgets
             PositionChildren = false;
             if (navigation)
             {
-                BindNavigation(Key.LeftArrow, Key.RightArrow);
+                BindNavigation();
                 BindEdgeNavigation();
             }
         }
