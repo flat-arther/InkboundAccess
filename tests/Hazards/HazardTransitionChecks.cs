@@ -9,6 +9,11 @@ static class HazardTransitionChecks
 
     internal static void Run()
     {
+        Check(HazardTransitions.CursorPitch(1) == 1f, "One cursor danger layer plays at original pitch");
+        Check(Math.Abs(HazardTransitions.CursorPitch(2) - Math.Pow(2, 1.0 / 6)) < .00001,
+            "Second cursor layer adds two semitones");
+        Check(HazardTransitions.CursorPitch(7) == 2f && HazardTransitions.CursorPitch(14) == 4f,
+            "Cursor pitch rises an octave per six extra layers and caps at two octaves");
         var queue = new HazardTransitions();
         void Update(params string[] keys) => queue.Update(keys);
         Update();

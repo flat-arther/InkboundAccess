@@ -30,6 +30,7 @@ namespace InkboundAccess.Localization
         private static string _root;
         private static string _language = Fallback;
         private static bool _listening;
+        private static readonly HashSet<string> ReportedFallbacks = new HashSet<string>();
 
         public static string Language => _language;
 
@@ -63,6 +64,7 @@ namespace InkboundAccess.Localization
             if (!_listening) return;
             var language = CurrentGameLanguage();
             if (language == _language) return;
+            ReportedFallbacks.Clear();
             _language = language;
             _tables.Clear();
             if (language != Fallback) LoadLanguage(language, _tables);
@@ -89,7 +91,11 @@ namespace InkboundAccess.Localization
             if (_language != Fallback && _tables.TryGetValue(table, out var t) && t.TryGetValue(key, out var v))
                 return v;
             if (_fallbackTables.TryGetValue(table, out var ft) && ft.TryGetValue(key, out var fv))
+            {
+                if (ModLog.Tracing && _language != Fallback && ReportedFallbacks.Add(table + "." + key))
+                    ModLog.Trace($"[loc] {_language} using {Fallback} for {table}.{key}");
                 return fv;
+            }
             return null;
         }
 

@@ -39,7 +39,7 @@ internal static class Program
         var native = Regex.Matches(source, @"\[""(\w+)""\] = new Native \{([^}]*)\}")
             .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
         var lessons = Enum.GetValues(typeof(Lesson)).Cast<Lesson>().Where(LessonProgress.HasDialog).Select(x => x.ToString()).ToArray();
-        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(new[] { TutorialCatalog.Welcome, "tabs", "tables" }).ToArray();
+        var ids = lessons.Concat(TutorialCatalog.Popups).Concat(TutorialCatalog.Shapes).Concat(new[] { TutorialCatalog.Welcome, "tabs", "tables" }).ToArray();
         Check(native.Keys.All(ids.Contains), "Native text belongs to a current tutorial");
         Check(ids.Distinct().Count() == ids.Length, "Lessons and popups have distinct IDs");
         foreach (string id in ids)
@@ -54,7 +54,9 @@ internal static class Program
             Check(text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 140, "Dialog stays concise: " + id);
             Check(text.Split('\n').All(row => row.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length <= 48), "Short rows: " + id);
         }
-        var listed = new[] { TutorialCatalog.Welcome }.Concat(TutorialCatalog.HelpGroups.SelectMany(group => group.Value)).ToArray();
+        foreach (string id in TutorialCatalog.Shapes)
+            Check(!locale["tutorial.text." + id].Contains('\n') && !TutorialCatalog.IsPopup(id), "Single inline shape hint: " + id);
+        var listed = new[] { TutorialCatalog.Welcome }.Concat(TutorialCatalog.Shapes).Concat(TutorialCatalog.HelpGroups.SelectMany(group => group.Value)).ToArray();
         Check(listed.Length == ids.Length && !ids.Except(listed).Any(), "Help lists every tutorial exactly once");
         Check(TutorialCatalog.HelpGroups[0].Value.SequenceEqual(lessons), "Help lists the prologue in lesson order");
         foreach (var group in TutorialCatalog.HelpGroups)
@@ -132,7 +134,10 @@ internal static class Program
         }
         Check(locale["tutorial.current_objective"] == "Tutorial objective\n{objective}" && locale["tutorial.text.Walk"].Contains("{quests}"),
             "Objectives have a header, and the first lesson gives the key that repeats them");
-        int words = locale.Where(x => Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound|sonar)\.|walltones$|preview_sound$)"))
+        // Inline lessons have their own per-announcement limit. Preserve the existing dialog budget.
+        foreach (string id in TutorialCatalog.Shapes)
+            Check(locale["tutorial.text." + id].Split(' ').Length <= 20, "Short inline hint: " + id);
+        int words = locale.Where(x => !TutorialCatalog.Shapes.Contains(x.Key.Split('.').Last()) && Regex.IsMatch(x.Key, @"^tutorial\.((title|text|objective|hazard|sound|sonar)\.|walltones$|preview_sound$)"))
             .Sum(x => x.Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length);
         Check(words < 3300, "Mod tutorial text stays within budget: " + words);
     }

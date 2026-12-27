@@ -39,7 +39,8 @@ namespace InkboundAccess.Screens
             SaveSeen();
             _pendingSaved = config.Bind("Tutorial progress", "Pending2." + profile, "", "Tutorials waiting to be shown.");
             foreach (string key in _pendingSaved.Value.Split('|').Where(TutorialCatalog.IsPopup))
-                if (!_seen.Contains(key) && !Pending.Contains(key)) Pending.Add(key);
+                // Older profiles queued Vestiges after picking up an item.
+                if (key != "vestiges" && !_seen.Contains(key) && !Pending.Contains(key)) Pending.Add(key);
             SavePending();
         }
 
@@ -113,13 +114,16 @@ namespace InkboundAccess.Screens
         {
             bool hud = root == GameViewScreen.Root;
             if (focus == null || (!hud && !PanelRoots.Contains(root.Id))) return null;
-            string screenTip = root.Id == "appearance" && Needs("appearance") ? "appearance" : null;
+            string screenTip = root.Id == "appearance" && Needs("appearance") ? "appearance"
+                : root.Id == "upgradedraft" && Needs("vestiges") && root.GetChildById("upgradedraft:choices") is Tree
+                    ? "vestiges" : null;
             // A dialog would cancel typing and close an open list.
             for (var widget = focus; widget != null; widget = widget.Parent)
             {
                 if ((widget is EditBox box && box.IsEditing) || (widget is Dropdown list && list.IsOpen)) return null;
                 if (root.Id != "logbook" || !(widget is TabControl tabs)) continue;
-                string tip = tabs.ActivePage?.Id == "logbook:Season" ? "progression"
+                string tip = tabs.ActivePage?.Id == "logbook:Quests" ? "trackingquests"
+                    : tabs.ActivePage?.Id == "logbook:Season" ? "progression"
                     : tabs.ActivePage?.Id == "logbook:VictoryBoard" ? "victoryboard" : null;
                 if (tip != null && Needs(tip) && tabs.GetTab(tabs.ActiveIndex).IsEnabled()) screenTip = tip;
             }
@@ -129,9 +133,6 @@ namespace InkboundAccess.Screens
             // The focused control must be one these input bindings work on.
             if (hud && Needs("managingitems") && Works(focus, "Drop")) return "managingitems";
             if (root.Id == "trinkets" && Needs("managingtrinkets") && Works(focus, "Favorite")) return "managingtrinkets";
-            if (root.Id == "logbook" && Needs("trackingquests") && (Works(focus, "Untrack")
-                || (focus.GetBinding("Activate")?.Description == "logbook.toggle_tracking" && Works(focus, "Activate"))))
-                return "trackingquests";
             if (Needs("pings") && !(focus is GameView) && HasTeammate() && ChatScreen.CanPingItem(focus)) return "pings";
             return null;
         }

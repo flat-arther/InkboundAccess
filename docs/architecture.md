@@ -40,8 +40,10 @@
     obstacle checks; `HazardNavigation` scopes native navmesh
     queries and collision checks to one tick, including current arena and movement limits.
     `ScannerMovement` follows validated routes using native movement input; `TravelNavigation`
-    scopes cross-mesh surface queries and object/zone approaches. `TravelSearch` retains only
-    copied points for bounded incremental searches. `NavigationCollision` shares exact filtered
+    scopes cross-mesh surface queries and object/zone approaches. `TravelMesh` imports copied
+    native polygons and directed crossings for Loadstar corridor and funnel queries. It retries
+    obstructed routes through portal midpoints. The follower checks each movement command,
+    looks ahead for obstructions and replans on the mesh. `NavigationCollision` shares exact filtered
     character-width sweeps with hazard guidance. See [Movement](movement.md).
     `CursorNavigation` reuses continuous surface checks to clip inspection movement at walls
     and floor edges without treating units and pickups as cursor obstacles.

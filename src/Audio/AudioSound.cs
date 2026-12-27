@@ -41,7 +41,7 @@ namespace InkboundAccess.Audio
             Refresh();
         }
 
-        internal void SetSonar(float east, float north, float distance, float volume)
+        internal void SetSonar(float east, float north, float distance, float volume, float pitch = 1)
         {
             const float width = 1.5f;
             if (distance <= .01f) east = north = 0;
@@ -51,7 +51,7 @@ namespace InkboundAccess.Audio
             _source.Flags &= ~SourceFlags.Relative;
             _source.Bounds = Bounds.Point(new Vec3(east, 0, -north));
             _source.PanWidth = width;
-            _source.Pitch = 1;
+            _source.Pitch = pitch;
             _source.Gain = volume;
             Refresh();
         }

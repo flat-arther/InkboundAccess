@@ -72,6 +72,7 @@ namespace InkboundAccess.Screens
                     AddEntry(chat, ChatScreen.LocalSoundVolume);
                     AddEntry(chat, ChatScreen.PartySoundVolume);
                 });
+                BuildGroup(audio, "cursor_audio", cursor => Section(cursor, "Cursor audio"));
                 BuildGroup(audio, "walls", walls => Section(walls, "Wall tones"));
                 BuildGroup(audio, "hazards", hazards =>
                 {
@@ -85,6 +86,7 @@ namespace InkboundAccess.Screens
             BuildControls(Group(_tree, "controls"));
             _speech = Group(_tree, "speech");
             BuildSpeech();
+            AddEntry(_tree, ModLog.Bind(_config));
             Action speechChanged = () => ScreenLifecycle.Schedule(RefreshSpeech);
             ScreenReader.SettingsChanged += speechChanged;
             _root.Own(() => ScreenReader.SettingsChanged -= speechChanged);
@@ -157,7 +159,20 @@ namespace InkboundAccess.Screens
             Exposed.Add(entry);
             string key = entry.Definition.Key;
             var label = L("key." + key);
-            if (entry is ConfigEntry<EventOutput> output)
+            if (entry is ConfigEntry<Verbosity> logging)
+            {
+                var options = Enum.GetValues(typeof(Verbosity)).Cast<Verbosity>()
+                    .Select(level => new DropdownOption { Id = level.ToString(), Value = level,
+                        Label = L("logging." + level), Description = L("option.LoggingLevel." + level) });
+                var dropdown = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                    Value = new Dynamic<string>(() => Loc.T("modsettings.logging." + logging.Value)),
+                    ValueSetter = value => logging.Value = (Verbosity)value });
+                dropdown.SetValue(logging.Value, silent: true);
+                dropdown.Listen(dropdown.OnOpened, e => { if (e.When == EventWhen.Before) dropdown.SetValue(logging.Value, silent: true); });
+            }
+            else if (entry is ConfigEntry<AudioLoopMode> loop)
+                AddLoopMode(parent, loop, label);
+            else if (entry is ConfigEntry<EventOutput> output)
                 parent.Add(EventOutputControls.Create(Id(entry), output,
                     new Dynamic<string>(() => Loc.T("log.filter." + entry.Definition.Key))));
             else if (entry is ConfigEntry<HazardAudioMode> hazardMode)
@@ -196,13 +211,24 @@ namespace InkboundAccess.Screens
             {
                 var range = number.Description.AcceptableValues as AcceptableValueRange<float>;
                 float min = range?.MinValue ?? 0, max = range?.MaxValue ?? 1;
+                bool speed = key == "CursorExplorationSpeed" || key == "CursorCombatSpeed"
+                    || key == "CursorFineExplorationSpeed" || key == "CursorFineCombatSpeed";
+                bool rate = key == "CursorRate" || key == "CursorFineRate";
+                bool step = key == "CursorStep" || key == "CursorFineStep";
+                Dynamic<bool> hidden = default;
+                if (speed || rate || step)
+                {
+                    string mode = key.StartsWith("CursorFine") ? "CursorFineContinuous" : "CursorContinuous";
+                    var continuous = (ConfigEntry<bool>)_config["Navigation", mode];
+                    hidden = new Dynamic<bool>(() => continuous.Value != speed);
+                }
                 bool percentage = max == 1;
                 double scale = percentage ? 100 : 1;
                 parent.Add(new Slider(Id(entry)) { Label = label, Description = SettingDescription(key),
-                    Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
+                    Hidden = hidden, Min = min * scale, Max = max * scale, Step = percentage ? 1 : .1, PageStep = percentage ? 10 : 1,
                     ValueGetter = () => number.Value * scale,
                     ValueSetter = value => { number.Value = (float)(value / scale); ChangedNumber(number); },
-                    FormatValue = value => Loc.T("modsettings." + (percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") || key.EndsWith("Interval") ? "seconds" : "meters"),
+                    FormatValue = value => Loc.T("modsettings." + (speed ? "speed" : rate ? "rate" : percentage ? "percent" : key.Contains("Period") || key.EndsWith("Gap") || key.EndsWith("Interval") ? "seconds" : "meters"),
                         new { value = value.ToString("0.##", CultureInfo.CurrentCulture) }) });
             }
             else if (entry is ConfigEntry<int> integer)
@@ -215,6 +241,23 @@ namespace InkboundAccess.Screens
             }
         }
 
+        private static void AddLoopMode(Container parent, ConfigEntry<AudioLoopMode> entry, Dynamic<string> label,
+            Func<AudioLoopMode> inherited = null)
+        {
+            var options = Enum.GetValues(typeof(AudioLoopMode)).Cast<AudioLoopMode>()
+                .Where(mode => inherited != null || mode != AudioLoopMode.Inherit)
+                .Select(mode => new DropdownOption { Id = mode.ToString(), Value = mode,
+                    Label = new Dynamic<string>(() => Loc.T("audio_loop." + mode)) });
+            var choice = parent.Add(new Dropdown(Id(entry), options) { Label = label,
+                Description = new Dynamic<string>(() => Loc.T("audio_loop.help")),
+                Value = new Dynamic<string>(() => entry.Value == AudioLoopMode.Inherit && inherited != null
+                    ? Loc.T("sonar.inherit", new { value = Loc.T("audio_loop." + inherited()) })
+                    : Loc.T("audio_loop." + entry.Value)),
+                ValueSetter = value => entry.Value = (AudioLoopMode)value });
+            choice.SetValue(entry.Value, silent: true);
+            choice.Listen(choice.OnOpened, e => { if (e.When == EventWhen.Before) choice.SetValue(entry.Value, silent: true); });
+        }
+
         private static Dynamic<string> SettingDescription(string key)
         {
             // Explain consequences and unfamiliar navigation only; names and units speak for themselves.
@@ -222,9 +265,9 @@ namespace InkboundAccess.Screens
             {
                 case "InsideBed": case "BedVolume": case "OutsideGuidanceVolume": case "InsideGuidanceVolume": case "ExitPulsePeriod": case "ExitRoundGap":
                 case "StackedTransitions": case "TransitionVolume":
-                case "AimRelativeWalking": case "PolarCursor": case "FollowCursorWhileAiming": case "TreeHomeEndCurrentDepth":
+                case "FollowCursor": case "TreeHomeEndCurrentDepth":
                 case "UseCastingOriginForCursorDistance": case "UseCursorOriginForScannerDistance":
-                case "FollowScanner": case "ShortenDirections": case "BindingRangeLock":
+                case "FollowScanner": case "ShortenDirections": case "BindingRangeLock": case "BindingShapeHints":
                 case "SimplifyTreeNavigation": case "FocusTabStripOnFirstEntry": case "TokenSplitLength":
                     return L("help." + key);
                 default: return default;
@@ -261,6 +304,11 @@ namespace InkboundAccess.Screens
         private static void ChangedNumber(ConfigEntry<float> number)
         {
             string section = number.Definition.Section, key = number.Definition.Key;
+            if (section == "Cursor audio")
+            {
+                Preview(key == "CursorStepVolume" ? "CursorStep" : "CursorHazard", number.Value);
+                return;
+            }
             if (section == "Chat audio")
             {
                 Preview(key == "ChatLocalVolume" ? "ChatLocal" : "ChatParty", number.Value);

@@ -43,14 +43,18 @@ For example, to talk to someone, press N until you hear their name. You can walk
 | Key | What it does |
 | --- | --- |
 | W / A / S / D | Walk north, west, south or east |
-| Arrow keys | Move the cursor |
+| Arrow keys | Primary cursor movement, 6 m/s outside combat and 4 m/s in combat by default |
+| Shift+arrow keys | Secondary cursor movement, 0.1 meter steps by default |
+| P / Shift+P | Toggle continuous or stepped movement for primary / secondary cursor controls |
+| Ctrl+Left or Right | Rotate the cursor around you or the casting point by 30 degrees |
+| Ctrl+Shift+Left or Right | Rotate by 5 degrees |
 | C | Bring the cursor back to you so it follows you again |
 | Ctrl+Page Up / Ctrl+Page Down | Change scanner category |
 | Shift+Page Up / Shift+Page Down | Change scanner subcategory |
 | Page Up / Page Down | Browse the current category |
-| N / Shift+N | Find the next or previous character |
+| N / Shift+N | Review single targets in combat or characters outside combat |
 | M / Shift+M | Find the next or previous item or service |
-| V / Shift+V | Find the next or previous portal or route |
+| V / Shift+V | Review target groups in combat or travel destinations outside combat. Groups are empty until you aim a binding. |
 | Home or Slash | Put the cursor on the scanner selection |
 | End or Apostrophe | Hear the direction and distance to the selection |
 | Backspace | Walk towards the cursor |
@@ -66,6 +70,8 @@ Before you end your turn, press Space while you're not aiming. If you're standin
 | Key | What it does |
 | --- | --- |
 | 1 to 5 | Select a binding |
+| Enter | Beyond reach, review a proposed move and press again to walk into range. Press again after arriving to cast. |
+| Shift+Enter | Try to cast from here without moving |
 | 6 or 7 | Select a consumable, then press Enter to use it |
 | Shift+1 to Shift+7 | Read a binding or consumable without selecting it |
 | Period / Shift+Period | Browse enemies forward or backward |

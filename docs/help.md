@@ -51,7 +51,7 @@ when the native dialog changes actions. Bind fields individually with `QuickNav`
 
 Choose Help from the [accessibility menu](mod-settings.md). Its categories are
 **Interface and settings**, **World navigation**, **Combat**, **Audio**, **Runs and equipment**,
-**Multiplayer**, and **Tutorials**. The categories start collapsed the first time you open Help.
+**Multiplayer**, **Binding shape hints**, and **Tutorials**. The categories start collapsed the first time you open Help.
 Reopening Help during the same game session focuses the last topic you visited and opens its branch.
 The text field appears after you focus a topic.
 Reference articles use paragraphs. **Audio** has separate Wall tones, Object sonar and Hazard audio

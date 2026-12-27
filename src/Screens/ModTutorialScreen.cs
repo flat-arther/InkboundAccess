@@ -24,6 +24,7 @@ namespace InkboundAccess.Screens
     {
         private const string OpeningNpc = "wyfkaLuJ";
         private static ConfigFile _config;
+        private static ConfigEntry<bool> _shapeHints;
         private static ConfigEntry<string> _saved;
         private static LessonProgress _lesson;
         private static string _profile, _lastObjective, _objectiveStep, _lastCombatState;
@@ -42,6 +43,8 @@ namespace InkboundAccess.Screens
         internal static void Initialize(ConfigFile config)
         {
             _config = config;
+            _shapeHints = config.Bind("Navigation", "BindingShapeHints", true,
+                "Explain the binding shape each time aiming starts.");
             ModInput.GameActionPerformed += ActionPerformed;
         }
 
@@ -51,9 +54,16 @@ namespace InkboundAccess.Screens
             Close();
         }
 
+        internal static string ShapeTip(Data.TargetInfo.IReadonly info)
+        {
+            if (_shapeHints?.Value != true) return null;
+            string id = CombatTutorials.Shape(info);
+            return id == null ? null : Loc.T("tutorial.text." + id);
+        }
+
         private static void ActionPerformed(string id) => Guard(() =>
         {
-            if (id == "CursorModeToggle" && UpdateContext() && _combat) TutorialExplanations.Queue("aimingmodes");
+            if (id.StartsWith("CursorRotate", StringComparison.Ordinal) && UpdateContext() && _combat) TutorialExplanations.Queue("aimingmodes");
         });
 
         /// <summary>Current guided objective, or null when there is none to show.</summary>
@@ -411,16 +421,6 @@ namespace InkboundAccess.Screens
             if (!WorldModel.Available || !ev.PredictionFlowType.IsRealAny() || ev.WorldStateChange.PlayerEntHandle != Player) return;
             var assets = WorldModel.Application.AssetLibrary;
             if (WorldModel.IsFish(assets, ev.WorldStateChange.ItemDataId)) TutorialExplanations.Queue("fish");
-            if (assets.TryGetData<Data.EquipmentData>(ev.WorldStateChange.ItemDataId, out var item, false)
-                && item.EquipmentType == EquipmentType.Accessory) TutorialExplanations.Queue("vestiges");
-        });
-
-        [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventOnItemDrafted")]
-        private static void Vestige(EventOnItemDrafted ev) => Guard(() =>
-        {
-            if (WorldModel.Available && ev.WorldStateChange.PlayerUnitHandle == Player
-                && ev.WorldStateChange.ItemData is Data.EquipmentData item && item.EquipmentType == EquipmentType.Accessory)
-                TutorialExplanations.Queue("vestiges");
         });
 
         [HarmonyPostfix, HarmonyPatch(typeof(TutorialSystem), "HandleEventDraftPassiveUpgrade")]

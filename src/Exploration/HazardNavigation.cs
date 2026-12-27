@@ -16,7 +16,7 @@ namespace InkboundAccess.Exploration
         private readonly VoltWorld _physics;
         private readonly VoltBody _body;
         private readonly FixVec2 _anchor, _arena, _actual;
-        private readonly Fix _movementRadius, _maxMovementRadius, _fenceRadius, _bodyRadius;
+        private readonly Fix _movementRadius, _fenceRadius, _bodyRadius;
         private readonly bool _canMove;
         private readonly Dictionary<int, NavigationQuery> _queries = new Dictionary<int, NavigationQuery>();
 
@@ -33,12 +33,11 @@ namespace InkboundAccess.Exploration
             var units = world.GetUnitCombatDBRo();
             _canMove = _body != null && WorldEngineHelper.EvalMovementAllowed(world, local, units.GetMovementContext(local));
             WorldEngineHelper.CalculateMaxMovementRadiusForPlayer(local, units, out var radius, out var unused);
-            _maxMovementRadius = radius;
-            _movementRadius = FixMath.Max(Fix.Zero, radius - .11f.ToFix());
+            _movementRadius = radius;
             _anchor = units.GetLastWorldPositionInCombat(local);
             _actual = world.GetWorldBoardDBRo().GetEntityPosition(local);
             _arena = world.GetWorldBoardDBRo().GetEntityPosition(zone);
-            _fenceRadius = FixMath.Max(Fix.Zero, world.GetCombatZoneDBRo().GetFenceRadius(zone) - .11f.ToFix());
+            _fenceRadius = world.GetCombatZoneDBRo().GetFenceRadius(zone);
         }
 
         private static FixVec2 Fixed(Point p) => new FixVec2(((float)p.X).ToFix(), ((float)p.Z).ToFix());
@@ -48,9 +47,8 @@ namespace InkboundAccess.Exploration
             if (!_canMove) return false;
             var p = Fixed(point);
             // A real character at the native movement boundary may still move inward.
-            // Exempt only that starting point from the conservative planning margin.
             if ((p - _actual).GetMagnitude() < .01f.ToFix() && OnMesh(point)) return true;
-            return (p - _anchor).GetMagnitude() <= _movementRadius && (p - _arena).GetMagnitude() < _fenceRadius
+            return (p - _anchor).GetMagnitude() < _movementRadius && (p - _arena).GetMagnitude() < _fenceRadius
                 && OnMesh(point);
         }
 
@@ -61,9 +59,9 @@ namespace InkboundAccess.Exploration
             var p = Fixed(point);
             // Match native binding/pickup movement commitment: floor displacement to tenths.
             var spent = FixMath.Floor((center - _anchor).GetMagnitude() * 10) / (Fix)10;
-            var remaining = FixMath.Max(Fix.Zero, _maxMovementRadius - spent - .11f.ToFix());
+            var remaining = FixMath.Max(Fix.Zero, _movementRadius - spent);
             if ((p - center).GetMagnitude() < .01f.ToFix() && OnMesh(point)) return true;
-            return (p - center).GetMagnitude() <= remaining && (p - _arena).GetMagnitude() < _fenceRadius
+            return (p - center).GetMagnitude() < remaining && (p - _arena).GetMagnitude() < _fenceRadius
                 && OnMesh(point);
         }
 

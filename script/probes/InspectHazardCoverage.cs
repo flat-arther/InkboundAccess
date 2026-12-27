@@ -69,12 +69,26 @@ public static class InkboundQuery
         foreach (object zone in (IEnumerable)Mod("Combat.ThreatZones").GetMethod("Collect", Members)
             .Invoke(null, new object[] { world, local })) zones.Add(zone);
         var boundary = Mod("Exploration.TelegraphBoundary");
+        var field = Activator.CreateInstance(Mod("Exploration.HazardField"), true);
+        Mod("Exploration.HazardAudioSystem").GetMethod("CollectField", Members)
+            .Invoke(null, new object[] { world, local, center, field, null, false });
+        var contains = field.GetType().GetMethod("Contains", Members);
+        var point = Mod("Exploration.ZoneBoundary+Point");
+        var danger = Mod("Combat.ThreatZones").GetMethod("DangerAt", Members);
+        int clear = 0, unsafeArrivals = 0;
         var mismatches = new List<object>(); int tested = 0, missed = 0;
         // Move only the independent world copy; the real player and saved run stay untouched.
         for (int x = -6; x <= 6; x++) for (int y = -6; y <= 6; y++)
         {
-            var position = center + new FixVec2(Fix.Ratio(x, 4), Fix.Ratio(y, 4));
+            var position = center + new FixVec2(Fix.Ratio(x, 2), Fix.Ratio(y, 2));
             world.GetWorldBoardDB().SetEntityPosition(local, position);
+            var sample = Activator.CreateInstance(point, Members, null,
+                new object[] { (double)position.X.ToFloat(), (double)position.Y.ToFloat() }, null);
+            if (!(bool)contains.Invoke(field, new[] { sample }))
+            {
+                clear++;
+                if ((bool)danger.Invoke(null, new object[] { world, local, position })) unsafeArrivals++;
+            }
             foreach (object zone in zones)
             {
                 var owner = (EntityHandle)Field(zone, "Owner");
@@ -96,6 +110,7 @@ public static class InkboundQuery
                 }
             }
         }
-        return DevContext.Object("tested", tested, "missedHits", missed, "examples", mismatches);
+        return DevContext.Object("tested", tested, "missedHits", missed, "examples", mismatches,
+            "audioClear", clear, "dangerousOnArrival", unsafeArrivals);
     }
 }

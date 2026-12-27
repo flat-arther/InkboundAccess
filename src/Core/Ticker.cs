@@ -52,6 +52,7 @@ namespace InkboundAccess
             // end of frame N + 1.
             Run(manager.EndTick, "ui");
             manager.BeginTick();
+            ModLog.FlushPending();
         }
 
         internal void Stop()
@@ -95,8 +96,16 @@ namespace InkboundAccess
 
         internal static void Run(Action action, string name)
         {
+            long start = ModLog.Debugging && (name == "screen-lifecycle" || name == "ui" || name == "events-log")
+                ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             try { action(); }
             catch (Exception e) { Plugin.Log.LogError($"[tick:{name}] {e}"); }
+            if (start != 0)
+            {
+                long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                if (elapsed >= System.Diagnostics.Stopwatch.Frequency / 20)
+                    Plugin.Log.LogDebug($"[performance] {name} took {elapsed * 1000 / System.Diagnostics.Stopwatch.Frequency} ms");
+            }
         }
     }
 }

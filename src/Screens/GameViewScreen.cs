@@ -56,6 +56,7 @@ namespace InkboundAccess.Screens
 
         internal static void SetGameState(GameState state)
         {
+            Plugin.Log?.LogInfo($"[game] State {state}");
             if (Root == null || UIManager.Instance == null) return;
             if (state == GameState.World)
             {

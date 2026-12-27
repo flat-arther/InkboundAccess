@@ -191,8 +191,6 @@
   "binding.kind.ally": "Verbündeten",
   "binding.kind.unit": "Einheit",
   "binding.minimum": "Mindestens {min} Meter",
-  "binding.polar_distance": "{distance}",
-  "binding.polar_angle": "{direction}, {bearing} Grad",
   "binding.origin_missing": "Wirkungsort nicht verfügbar",
   "binding.invalid": "Ungültiges Ziel oder Zielort",
   "binding.too_far": "Außer Reichweite",

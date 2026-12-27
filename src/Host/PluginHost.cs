@@ -12,7 +12,7 @@ namespace InkboundAccess
     {
         public const string ModGuid = "inkbound.access";
         public const string ModName = "Inkbound Access";
-        public const string ModVersion = "0.5.1";
+        public const string ModVersion = "0.6.0";
 
         private void Awake()
         {

@@ -40,7 +40,7 @@ namespace InkboundAccess.Exploration
         }
 
         internal static void Add(List<ScanItem> items, WorldState.IReadonly world, EntityHandle local, Vector3 origin,
-            bool compareAtOrigin = false)
+            EntityHandle cursorRoom, bool compareAtOrigin = false)
         {
             var app = WorldModel.Application;
             var library = app.AssetLibrary;
@@ -53,8 +53,9 @@ namespace InkboundAccess.Exploration
                 navigation.TryGetNavMeshInstanceWithPointInBounds(new FixVec2(origin.x.ToFix(), origin.z.ToFix()), out containing);
             var rooms = new HashSet<EntityHandle>();
             if (current.IsValid) rooms.Add(current);
+            if (cursorRoom.IsValid) rooms.Add(cursorRoom);
             var passages = new Dictionary<EntityHandle, string>();
-            var details = new Dictionary<EntityHandle, (string Description, int East, int North, bool AtTarget, bool Back)>();
+            var details = new Dictionary<EntityHandle, (string Description, int East, int North, bool OnBridge, bool AtTarget, bool Back)>();
             foreach (var source in generation.GetActiveStageChunks())
             {
                 int from = RoomPassages.Number(source, world, library);
@@ -66,14 +67,17 @@ namespace InkboundAccess.Exploration
                     if (to == 0) continue;
                     var bridges = generation.GetOutgoingBridgesForChunk(source)
                         .Where(b => b.GetDirection() == connection.GetDirection()).Select(b => b.GetChunkHandle()).ToArray();
-                    if (current != source && current != target && !bridges.Any(b => b == current)) continue;
+                    bool Adjacent(EntityHandle room) => room.IsValid && (room == source || room == target || bridges.Any(b => b == room));
+                    bool byPlayer = Adjacent(current);
+                    if (!byPlayer && !Adjacent(cursorRoom)) continue;
+                    var reference = byPlayer ? current : cursorRoom;
+                    var position = byPlayer ? world.GetWorldBoardDBRo().GetEntityPosition(local) : NavigationCursor.Position;
                     rooms.Add(source); rooms.Add(target);
                     foreach (var bridge in bridges)
                     {
                         if (!generation.GetChunkIsUnlocked(bridge)
                             || !world.GetWorldBoardDBRo().GetHasEntity(bridge)) continue;
-                        var delta = world.GetWorldBoardDBRo().GetEntityPosition(local)
-                            - world.GetWorldBoardDBRo().GetEntityPosition(bridge);
+                        var delta = position - world.GetWorldBoardDBRo().GetEntityPosition(bridge);
                         int east = 0, north = 0;
                         switch (connection.GetDirection())
                         {
@@ -85,12 +89,12 @@ namespace InkboundAccess.Exploration
                         double? progress = east == 0 && north == 0 ? (double?)null
                             : east * delta.X.ToFloat() + north * delta.Y.ToFloat();
                         int destination = PassageDestination.Resolve(from, to,
-                            RoomPassages.Number(current, world, library), progress);
+                            RoomPassages.Number(reference, world, library), progress);
                         passages[bridge] = destination > 0
                             ? Loc.T("scanner.passage_to_zone", new { name = Name(destination == from ? source : target, world) })
                             : Loc.T("scanner.passage");
                         details[bridge] = (Loc.T("scanner.passage_between", new { source = from, destination = to }),
-                            east, north, current == target, destination == from);
+                            east, north, reference == bridge, reference == target, destination == from);
                     }
                 }
             }
@@ -123,7 +127,7 @@ namespace InkboundAccess.Exploration
                         item.PassageAudio = new PassageDestination.AudioEnds(
                             new ZoneBoundary.Point(min.X.ToFloat(), min.Z.ToFloat()),
                             new ZoneBoundary.Point(max.X.ToFloat(), max.Z.ToFloat()),
-                            info.East, info.North, current == handle, info.AtTarget, info.Back);
+                            info.East, info.North, info.OnBridge, info.AtTarget, info.Back);
                 }
                 item.Nodes.Add(passage ? "travel.passages" : "environment.rooms");
                 items.Add(item);
@@ -147,7 +151,7 @@ namespace InkboundAccess.Exploration
             var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
             if (!navigation.TryGetNavMeshInstanceWithPointInBounds(position, out var room)) return null;
             var zones = new List<ScanItem>();
-            Add(zones, world, local, position.FixVec2ToVector3());
+            Add(zones, world, local, position.FixVec2ToVector3(), RoomPassages.FollowedRoom(world));
             return zones.Find(z => z.Id == room.Handle);
         }
     }

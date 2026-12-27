@@ -21,6 +21,10 @@ namespace InkboundAccess.Exploration
             InkboundAccess.Localization.Message.Raw(QuestMarker)).Resolve();
         internal PassageDestination.AudioEnds? PassageAudio;
         public bool IsZone;
+        internal FixedPointy.Fix? PickupRadius;
+        public bool IsPickup => PickupRadius.HasValue;
+        // Pickup zones are inspectable ground. Only solid objects and room zones need an approach.
+        internal ScanItem TravelTarget => IsPickup ? null : this;
         public bool IsHere;
         /// <summary>The object's anchor (centre). Cursor placement and walking target this point.</summary>
         public Vector3 Position;

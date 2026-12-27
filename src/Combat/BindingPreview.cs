@@ -21,53 +21,14 @@ namespace InkboundAccess.Combat
     {
         private static readonly PreviewReadout Readout = new PreviewReadout();
         private static readonly BindingReadState Pending = new BindingReadState();
-        private static string _lastPosition, _lastDistance, _lastAngle, _lastValidity;
+        private static string _lastPosition, _lastValidity;
         private static float _nextRead;
         private static readonly BindingSimulation Simulation = new BindingSimulation();
         private static readonly HashSet<int> ImmuneTargets = new HashSet<int>();
         private static BindingAim _immuneAim;
         private static string _announcedAbility;
-        private static bool _firstPreview;
-        private static AimCoordinates? _walkBaseline;
+        private static FixVec2? _walkBaseline;
         private static bool _walkPending;
-
-        private readonly struct AimCoordinates
-        {
-            internal readonly bool Polar;
-            private readonly FixVec2 _delta;
-            private readonly double _zeroHeading;
-
-            internal AimCoordinates(FixVec2 delta, double heading, bool polar)
-            {
-                _delta = delta;
-                _zeroHeading = polar && delta == FixVec2.Zero ? heading : 0;
-                Polar = polar;
-            }
-
-            internal string ReadWalkChanges(AimCoordinates before)
-            {
-                if (_delta == before._delta && _zeroHeading == before._zeroHeading) return null;
-                if (!Polar)
-                {
-                    _lastPosition = PositionReadout.Describe(_delta);
-                    return _lastPosition == PositionReadout.Describe(before._delta) ? null : _lastPosition;
-                }
-                before.ReadPolar(out var distance, out var angle);
-                ReadPolar(out _lastDistance, out _lastAngle);
-                return Join(_lastDistance != distance ? _lastDistance : null, _lastAngle != angle ? _lastAngle : null);
-            }
-
-            internal void ReadPolar(out string distance, out string angle)
-            {
-                distance = Loc.T("binding.polar_distance", new { distance = Spatial.Meters(_delta.GetMagnitude().ToFloat()) });
-                double heading = _delta == FixVec2.Zero ? _zeroHeading : Math.Atan2(_delta.X.ToFloat(), _delta.Y.ToFloat());
-                int bearing = (int)Math.Round(heading * 180 / Math.PI + 360) % 360;
-                angle = Loc.T("binding.polar_angle", new
-                {
-                    bearing, direction = PositionReadout.Direction(Math.Sin(heading), Math.Cos(heading)),
-                });
-            }
-        }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TargetingSystem), "HandleAbilityActivateEvent")]
         private static void Activated()
@@ -91,6 +52,7 @@ namespace InkboundAccess.Combat
                     foreach (var handle in FindImmuneTargets(targeting.GetEntityHandle(), targeting.GetTargetInfo(),
                         targeting.GetPointerPos(), comps.predictedWorldStateRo, comps.assetLibrary)) ImmuneTargets.Add(handle.Handle);
                     _immuneAim = new BindingAim(targeting, comps.predictedWorldStateRo);
+                    if (ModLog.Tracing) ModLog.Trace($"[combat] Settled aim valid={targeting.TargetIsValid}, immune={ImmuneTargets.Count}");
                 }
                 if (!targeting.TargetIsValid) { Invalidate(); return; }
                 if (Simulation.Aim != null && Simulation.Aim.Matches(targeting, comps.predictedWorldStateRo)) return;
@@ -253,9 +215,7 @@ namespace InkboundAccess.Combat
 
         internal static string PositionText()
         {
-            string distance = _lastDistance, angle = _lastAngle;
-            try { return CursorPositionLine(detailed: true); }
-            finally { _lastDistance = distance; _lastAngle = angle; }
+            return CursorPositionLine(true, out _);
         }
 
         internal static void Tick()
@@ -280,19 +240,18 @@ namespace InkboundAccess.Combat
             {
                 _announcedAbility = ability;
                 Readout.Reset(); ResetPosition();
-                _firstPreview = aiming;
                 Pending.SpokenRevision = NavigationCursor.CursorRevision;
                 Pending.OutcomeRevision = aiming ? NavigationCursor.CursorRevision : -1;
-                if (aiming) NavigationCursor.Announce(Describe());
+                if (aiming) NavigationCursor.Announce(Message.Join("\n", Message.Raw(Describe()),
+                    Message.MaybeRaw(ModTutorialScreen.ShapeTip(targeting.GetTargetInfo()))).Resolve());
             }
             if (!aiming) Invalidate();
-            var aimPosition = aiming ? new AimCoordinates(NavigationCursor.Position - NavigationCursor.DistanceOrigin,
-                NavigationCursor.PolarHeading, NavigationCursor.PolarMode) : default;
+            var aimPosition = aiming ? NavigationCursor.Position - NavigationCursor.DistanceOrigin : default;
             bool walking = aiming && NavigationCursor.World.GetWorldBoardDBRo().GetEntityIsMoving(NavigationCursor.Player);
             if (aiming)
             {
                 // Preserve the last resting coordinates while the native board reports movement.
-                if (!_walkBaseline.HasValue || _walkBaseline.Value.Polar != aimPosition.Polar)
+                if (!_walkBaseline.HasValue)
                     _walkBaseline = aimPosition;
                 _walkPending |= walking;
                 if (!_walkPending) _walkBaseline = aimPosition;
@@ -315,18 +274,20 @@ namespace InkboundAccess.Combat
             _nextRead = Time.unscaledTime + .15f;
             Pending.SpokenRevision = NavigationCursor.CursorRevision;
             string position = null;
+            bool hasCoordinates = false;
             if (walkStopped && !repeat)
             {
-                position = aimPosition.ReadWalkChanges(_walkBaseline.Value);
-                NavigationCursor.ConsumePolarReadout();
+                position = PositionReadout.Describe(aimPosition);
+                if (position == PositionReadout.Describe(_walkBaseline.Value)) position = null;
+                else _lastPosition = position;
+                hasCoordinates = !string.IsNullOrWhiteSpace(position);
             }
             else if (moved || repeat)
             {
-                position = CursorPositionLine(detailed: repeat);
-                if (!repeat && !NavigationCursor.PolarMode && !NavigationCursor.CursorPositionReadRequired
+                position = CursorPositionLine(repeat, out hasCoordinates);
+                if (!repeat && !NavigationCursor.CursorPositionReadRequired
                     && position == _lastPosition) position = null;
-                else if (!NavigationCursor.PolarMode) _lastPosition = position;
-                NavigationCursor.ConsumePolarReadout();
+                else _lastPosition = position;
                 if (walking) _walkBaseline = aimPosition;
             }
             if (walkStopped)
@@ -337,7 +298,12 @@ namespace InkboundAccess.Combat
             Pending.Requested = false;
             // Orientation is independent of simulation readiness and always queues first.
             bool scannerBrowsing = Pending.ScannerReadout != null;
-            NavigationCursor.Announce(scannerBrowsing && !aiming ? Pending.ScannerReadout : position);
+            if (scannerBrowsing && !aiming) NavigationCursor.Announce(Pending.ScannerReadout);
+            else
+            {
+                if (hasCoordinates && position != null) NavigationCursor.PlayCursorStep();
+                NavigationCursor.Announce(position);
+            }
             string validity = aiming && !targeting.TargetIsValid
                 ? BindingAvailability.Failure(targeting.AbilityHandle) ?? TargetFailure() : null;
             string validityReadout = null;
@@ -366,7 +332,6 @@ namespace InkboundAccess.Combat
                     Pending.PreviewDetailed = false;
                     Pending.OutcomeRevision = -1;
                     Pending.OutcomeDetailed = false;
-                    _firstPreview = false;
                 }
                 else
                 {
@@ -417,7 +382,7 @@ namespace InkboundAccess.Combat
         private static void ResetPosition()
         {
             ResetWalkReadout();
-            _lastPosition = _lastDistance = _lastAngle = _lastValidity = null;
+            _lastPosition = _lastValidity = null;
             Pending.ClearDetails();
             Pending.ClearScanner();
         }
@@ -428,32 +393,16 @@ namespace InkboundAccess.Combat
             _walkPending = false;
         }
 
-        private static string CursorPositionLine(bool detailed)
+        private static string CursorPositionLine(bool detailed, out bool hasCoordinates)
         {
             bool aiming = NavigationCursor.Aiming;
             var delta = NavigationCursor.Position - NavigationCursor.DistanceOrigin;
-            var position = NavigationCursor.PolarMode
-                ? PolarPositionLine(detailed || _firstPreview, forceRepeat: detailed)
-                : PositionReadout.Describe(delta);
+            var position = PositionReadout.Describe(delta);
+            hasCoordinates = !string.IsNullOrWhiteSpace(position);
             return Message.Join("\n", Message.Raw(position),
                 aiming ? Message.MaybeRaw(BindingEdge.Readout(detailed)) : null,
                 !aiming && MovementAnchor.OutOfRange(NavigationCursor.World, NavigationCursor.Player, NavigationCursor.Position)
                     ? Message.Raw(Loc.T("nav.not_enough_movement")) : null).Resolve();
-        }
-
-        private static string PolarPositionLine(bool full, bool forceRepeat = false)
-        {
-            var origin = NavigationCursor.DistanceOrigin;
-            var delta = NavigationCursor.Position - origin;
-            // Turning around a remote caster can change both coordinates relative to the character.
-            int changed = full || NavigationCursor.PolarReadout == 0 || origin != NavigationCursor.CastingOrigin
-                ? 3 : NavigationCursor.PolarReadout;
-            new AimCoordinates(delta, NavigationCursor.PolarHeading, polar: true).ReadPolar(out var distance, out var angle);
-            bool repeat = Pending.Requested || forceRepeat;
-            string readDistance = (changed & 1) != 0 && (repeat || distance != _lastDistance) ? distance : null;
-            string readAngle = (changed & 2) != 0 && (repeat || angle != _lastAngle) ? angle : null;
-            _lastDistance = distance; _lastAngle = angle;
-            return Join(readDistance, readAngle);
         }
 
         internal static string Describe()
@@ -520,7 +469,7 @@ namespace InkboundAccess.Combat
         {
             var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own, followUp: followUp);
             if (zone != null) return zone;
-            string origin = own && !followUp ? ZoneShapeText.Origin(info) : null;
+            string origin = ZoneShapeText.AimOrigin(info, own, followUp);
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             double min = info.GetRangeRo().GetMinRange().ToFloat();
             string range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", culture);
@@ -549,7 +498,7 @@ namespace InkboundAccess.Combat
                     // The first projectile is fixed length; a minimum range leaves a gap before it.
                     string kindKey = info.GetRangeMode() == RangeMode.Bounce_PlayerOnly ? "bounce" : "spread";
                     parts.Add(Text("binding.shape." + kindKey + (origin != null ? "_from" : ""), args));
-                    ZoneShapeText.AddGap(parts, min);
+                    ZoneShapeText.AddGap(parts, min, origin);
                     parts.Add(Text("binding.shape." + kindKey + "s", args));
                     span = false; break;
                 }

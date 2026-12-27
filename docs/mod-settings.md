@@ -20,6 +20,10 @@ Discord, Patreon and game verification links announce “Opening in browser” w
 they hand the link to the browser. The main menu DLC button announces “Opening in Steam
 overlay” when Steam handles the link and “Opening in browser” otherwise.
 
+Audio cues > Cursor has separate Step volume and Hazard volume sliders. Each adjustment
+previews that sound. Both default to 100%. Set either to zero to mute it independently.
+The hazard sound still plays on dangerous ground when the step is muted.
+
 Audio cues > Chat provides independent Local and Party player-message volumes, including
 your own messages. Adjusting a slider previews its paper-and-ink cue; zero mutes it. Reset
 settings restores both volumes to 100%. Master mod volume also applies. These volumes are
@@ -42,6 +46,10 @@ commits a dropdown choice and Escape cancels browsing. Sliders consume Left/Righ
 and Home/End before tree navigation. Volumes use 1-percent steps and 10-percent page steps;
 distance and interval sliders use 0.1-unit steps and 1-unit page steps. Distances are meters,
 intervals seconds. Changes apply and persist immediately. Closing is not cancellation.
+Wall tones and each Object sonar category have Off, While moving and Always playback modes.
+Enabled loops default to While moving. Hold a movement key, or hold a cursor key while
+the camera follows the cursor. Sonar profiles can also inherit the Global category mode.
+
 Fresh installs and resets use 100% master volume and 40% wall tones with a 6.072 m range.
 Overall hazard volume starts at 100%. Relative to that level, transitions use 75%, inside
 guidance 100%, outside guidance 35% and the inside bed 35%. Hazard range is 15 m
@@ -78,14 +86,17 @@ the UI > Tooltips preference.
   includes all profiles. The loop interval uses 0.01-second steps and tracking intervals use
   0.05-second steps. Both use 0.25-second page steps. Distances
   use 0.5-meter steps and 5-meter page steps. See [Object sonar](sonar.md).
-- Navigation: polar combat cursor (off by default, so aiming uses the grid), walking relative to aim
-  and Follow cursor while aiming (off by default).
-  Binding range lock is off by default. Enabling it keeps grid and polar arrow adjustments within
+- Navigation includes independent switches for primary and secondary cursor movement.
+  Primary glide speeds default to 6 m/s outside combat and 4 m/s in combat. Both secondary speeds default to 1 m/s.
+  P and Shift+P toggle them respectively. Each shows either exploration and combat speeds or step size
+  and repeat rate. See [movement](movement.md) for defaults. Camera follows cursor is off by default.
+  Check it to move the camera and positional audio with the navigation cursor. Shift+C toggles the
+  same setting. The choice persists across maps and restarts.
+  Binding shape hints is on by default. It adds one line explaining the shape each time
+  you start aiming. Turning it off keeps the normal description and Help entries.
+  Binding range lock is off by default. Enabling it keeps manual cursor adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.
-  When enabled, camera follow switches to the cursor during aiming and restores the previous mode afterward;
-  Shift+C can override it for the current aim. Positional audio follows the same mode. These edit the same values used
-  by existing gameplay shortcuts; they do not change native movement eligibility.
   Use casting point for cursor distance is also on by default. K and automatic cursor readouts
   measure from the current casting point (including the Shardglobe) while aiming; disabling it
   measures from the character. Use cursor for scanner distance is on by default. Scanner distances,
@@ -100,7 +111,6 @@ the UI > Tooltips preference.
   meters north reads “-3, 2”. Grid aiming only limits coordinates to grid aiming. Off uses
   straight-line distance and compass direction. Shorten directions is on by default and uses
   abbreviations such as N, W and NW in compass readouts. Turn it off for full direction names.
-  The polar aiming cursor uses distance and angle with the chosen direction labels.
 - Announcements > Events has separate checkboxes for including details in the Ctrl+L panel
   and the Events review buffer. Both default to on. Automatic announcements read only the label.
   Each event type and participant has a dropdown with Disabled, Log only and
@@ -133,6 +143,27 @@ the UI > Tooltips preference.
   controls appear. SAPI and OneCore default to full volume and Microsoft David if available,
   otherwise the current system voice. Speed defaults to 70% for SAPI and 50% for OneCore. Screen readers
   keep their own voice settings. Selection applies immediately; there is no retry or test button.
+
+## Logging level
+
+Open Mod Settings and select **Logging level** at the end of the settings tree. Changes take
+effect immediately and persist in the Diagnostics section of `BepInEx/config/inkbound.access.cfg`
+under `LoggingLevel`. Reset to defaults restores **Trace** during beta.
+
+| Level | What it adds to the levels above |
+| --- | --- |
+| Error | Failures and exceptions |
+| Warning | Unexpected conditions and recovery warnings |
+| Info | Module startup, shutdown, scene and game state changes |
+| Debug | UI and focus changes, combat and movement actions, settings changes and slow UI or event processing |
+| Trace | Focus recovery, activation decisions, speech delivery metadata, targeting, event filtering and localization fallback |
+
+For a bug report, include the time of the issue and the relevant part of
+`BepInEx/logs/InkboundAccess/current.log`. Times are UTC. The file continues across game launches and
+module reloads. At 5 MiB it rolls over to `previous-1.log`, keeping three previous files.
+Review logs before sharing them. Exceptions can include local paths. Logging excludes key and audio
+playback traces. Speech diagnostics record lengths and delivery state without announcement text.
+The separate Debug speech history is described in [Debugging](debugging.md).
 
 ## Speech detection
 

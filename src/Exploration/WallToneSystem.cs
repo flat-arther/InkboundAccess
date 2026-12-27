@@ -25,16 +25,21 @@ namespace InkboundAccess.Exploration
         private static readonly float[] Volumes = new float[4];
         private static readonly float[] AppliedVolumes = new float[4];
         internal static readonly float[] Distances = new float[4];
-        private static ConfigEntry<bool> _enabled;
+        private static ConfigEntry<AudioLoopMode> _mode;
         private static ConfigEntry<float> _range, _volume;
-        private static bool _playing, _failed;
+        private static bool _looping, _failed;
         private static float _nextSample, _lastRange;
         private static bool _lastCursorMode;
         internal static bool CursorMode => NavigationCursor.FollowCursor;
 
         internal static void Initialize(ConfigFile config)
         {
-            _enabled = config.Bind("Wall tones", "Enabled", true, "Sound movement clearance at the character, or boundaries at the navigation cursor.");
+            var previous = config.Bind("Wall tones", "Enabled", true);
+            config.Remove(previous.Definition);
+            _mode = config.Bind("Wall tones", "WallToneMode", AudioLoopMode.WhileMoving,
+                "When to play wall tones. Choose Off, WhileMoving or Always.");
+            if (!previous.Value) _mode.Value = AudioLoopMode.Off;
+            else if (_mode.Value == AudioLoopMode.Inherit) _mode.Value = AudioLoopMode.WhileMoving;
             _range = config.Bind("Wall tones", "Range", 6.072f,
                 new ConfigDescription("Detection range in meters.", new AcceptableValueRange<float>(.1f, 12.192f)));
             _volume = config.Bind("Wall tones", "Volume", .4f,
@@ -47,8 +52,8 @@ namespace InkboundAccess.Exploration
                 {
                     e.Prevent();
                     if (e.IsRepeat) return;
-                    _enabled.Value = !_enabled.Value;
-                    NavigationCursor.Announce(Loc.T(_enabled.Value ? "walltones.on" : "walltones.off"));
+                    _mode.Value = _mode.Value.Next();
+                    NavigationCursor.Announce(Loc.T("walltones.mode", new { mode = Loc.T("audio_loop." + _mode.Value) }));
                 },
             });
         }
@@ -63,10 +68,21 @@ namespace InkboundAccess.Exploration
             if (audio == null || _failed) return;
             try
             {
-                if (!_enabled.Value || !NavigationCursor.Active
+                if (!NavigationCursor.Active || _mode.Value == AudioLoopMode.Off
                     || WorldModel.Application.CameraState.updateMode != CameraSystem.State.UpdateMode.Gameplay
                     || WorldModel.Application.Targeting.CinematicIsPlaying)
                 { Mute(); return; }
+
+                if (!NavigationCursor.AllowsLoop(_mode.Value))
+                {
+                    if (_looping)
+                    {
+                        audio.StopTag("walltones");
+                        _looping = false;
+                        _nextSample = 0;
+                    }
+                    return;
+                }
 
                 var center = NavigationCursor.AudioCenter;
                 float range = _range.Value;
@@ -76,11 +92,13 @@ namespace InkboundAccess.Exploration
                     _nextSample = Time.unscaledTime + SimUpdateRate.UpdateRate;
                     _lastCursorMode = cursorMode;
                     _lastRange = range;
+                    using (var surface = cursorMode ? new TravelNavigation(NavigationCursor.World, NavigationCursor.Player,
+                        WorldModel.Application.GetWorldClientRo().GetNavigationRo()) : null)
                     for (int i = 0; i < Sounds.Length; i++)
                     {
                         var direction = Directions[i];
                         var fixedDirection = new FixVec2(direction.x.ToFix(), direction.y.ToFix());
-                        Distances[i] = cursorMode ? CursorDistance(center, fixedDirection, range)
+                        Distances[i] = cursorMode ? CursorDistance(surface, center, fixedDirection, range)
                             : MovementPrediction.Measure(center, fixedDirection, range);
                     }
                 }
@@ -90,16 +108,17 @@ namespace InkboundAccess.Exploration
                     // The shared backend supplies equal-power gains for every direction.
                     Volumes[i] = t * t * _volume.Value;
                 }
-                if (!_playing)
+                if (!_looping)
                 {
                     for (int i = 0; i < Sounds.Length; i++)
                     {
-                        audio.SetVolume(Sounds[i], 0);
+                        audio.SetVolume(Sounds[i], Volumes[i]);
+                        AppliedVolumes[i] = Volumes[i];
                         audio.Play(Sounds[i], new PlaybackOptions { Loop = true, Pan = Pans[i] });
                     }
-                    _playing = true;
+                    _looping = true;
                 }
-                ApplyVolumes();
+                else ApplyVolumes();
             }
             catch (Exception e)
             {
@@ -113,21 +132,21 @@ namespace InkboundAccess.Exploration
         private static void Mute()
         {
             _nextSample = 0;
-            if (!_playing) return;
             Array.Clear(Volumes, 0, Volumes.Length);
             ApplyVolumes();
         }
 
-        internal static float CursorDistance(FixVec2 origin, FixVec2 direction, float range)
+        internal static float CursorDistance(TravelNavigation surface, FixVec2 origin, FixVec2 direction, float range)
         {
-            var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
-            if (!navigation.GetClosestPointOnNavMesh(origin, range.ToFix(), out var nearest)) return range;
-            float offMesh = (nearest - origin).GetMagnitude().ToFloat();
-            if (offMesh > .01f) return offMesh;
-            var hit = new RaycastResult();
-            // Game RaycastResult.Distance is squared; use the actual hit position.
-            return navigation.Raycast(nearest, origin + direction * range.ToFix(), ref hit) && hit.Hit
-                ? (hit.Position - origin).GetMagnitude().ToFloat() : range;
+            if (!surface.CursorFloor(origin))
+            {
+                var navigation = WorldModel.Application.GetWorldClientRo().GetNavigationRo();
+                return navigation.GetClosestPointOnNavMesh(origin, range.ToFix(), out var nearest)
+                    ? (nearest - origin).GetMagnitude().ToFloat() : range;
+            }
+            var end = origin + direction * range.ToFix();
+            var clipped = CursorNavigation.Clip(surface, origin, end);
+            return clipped == end ? range : (clipped - origin).GetMagnitude().ToFloat();
         }
 
         private static void ApplyVolumes()

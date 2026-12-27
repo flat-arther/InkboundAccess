@@ -60,6 +60,7 @@ namespace InkboundAccess.Exploration
             var viewers = app.GetAppViewersDBRo();
             var library = app.AssetLibrary;
             var narrative = limitToArea ? NarrativeArea.ForPlayer(world, local, library) : default;
+            var cursorRoom = RoomPassages.FollowedRoom(world);
             GameText.Localization = app.GetLocalizationRo();
             origin = comparisonOrigin ?? Position(local, world, viewers);
             var contacts = new List<EntityHandle>();
@@ -80,23 +81,30 @@ namespace InkboundAccess.Exploration
                         : !area.Allows(board.GetEntityPosition(handle)))) continue;
                     if (!narrative.Allows(board.GetEntityPosition(handle))) continue;
                     if (!viewers.TryGetViewer<IDataViewerEntityGeneral>(handle, out var visual) || !IsVisible(visual)) continue;
-                    var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library);
+                    var item = markerDecoration ? new ScanItem { Id = handle.Handle } : Build(handle, type, local, world, library, cursorRoom);
                     if (item == null) continue;
                     item.Position = Position(handle, world, viewers);
                     if (markers.TryGetValue(handle.Handle, out var marker)) QuestMarkers.Apply(item, marker);
+                    // Cursor hits need the center and radius. Scanner entries point to the nearest edge.
+                    if (includeTelegraphs && item.IsPickup) item.IsZone = true;
                     if (!item.IsZone) item.Footprint = Footprint(handle, type, world);
                     // Match object inspection: native point contacts, then the copied footprint.
                     if (includeTelegraphs && !item.IsZone) item.IsHere = contacts.Contains(handle) || item.Contains(origin);
-                    if (includeTelegraphs && type == EntityType.CombatZone)
+                    if (includeTelegraphs && (item.IsPickup || type == EntityType.CombatZone))
                     {
                         var center = board.GetEntityPosition(handle);
+                        var radius = item.PickupRadius ?? world.GetCombatZoneDBRo().GetFenceRadius(handle);
                         var edge = ZoneBoundary.Circle(new ZoneBoundary.Point(origin.x, origin.z),
-                            new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()),
-                            world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
-                        item.IsHere = ZoneBoundary.InCircle(new ZoneBoundary.Point(origin.x, origin.z),
-                            new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()),
-                            world.GetCombatZoneDBRo().GetFenceRadius(handle).ToFloat());
+                            new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()), radius.ToFloat());
+                        item.IsHere = (new FixVec2(origin.x.ToFix(), origin.z.ToFix()) - center).GetMagnitude() <= radius;
                         item.Position = new Vector3((float)edge.X, item.Position.y, (float)edge.Z);
+                        // Rounding a diagonal edge to cursor coordinates can put Home just outside.
+                        if (item.IsPickup && (new FixVec2(item.Position.x.ToFix(), item.Position.z.ToFix()) - center).GetMagnitude() > radius)
+                        {
+                            var inset = ZoneBoundary.Circle(new ZoneBoundary.Point(origin.x, origin.z),
+                                new ZoneBoundary.Point(center.X.ToFloat(), center.Y.ToFloat()), radius.ToFloat() - .001f);
+                            item.Position = new Vector3((float)inset.X, item.Position.y, (float)inset.Z);
+                        }
                     }
                     if (string.IsNullOrWhiteSpace(item.Name)) item.Name = Loc.T("scanner.unnamed");
                     // Units are numbered by UnitNames; other objects free their numbers once gone.
@@ -113,7 +121,9 @@ namespace InkboundAccess.Exploration
                     if (LoggedFailures.Add(handle.Handle)) Plugin.Log.LogError($"[scanner:entity {handle}] {e}");
                 }
             }
-            RoomZones.Add(items, world, local, origin, compareAtOrigin: comparisonOrigin.HasValue);
+            RoomZones.Add(items, world, local, origin, cursorRoom, compareAtOrigin: comparisonOrigin.HasValue);
+            // Exits can lie inside the fence. Exclude them from scanner and sonar alike.
+            if (limitToArea && NavigationCursor.InCombat) items.RemoveAll(item => item.In("travel"));
             MovementAnchor.Add(items, world, local, origin);
             if (includeTelegraphs) ScannerTelegraphs.Add(items, world, local, comparisonOrigin, includeZoneDetails);
             return items;
@@ -167,7 +177,8 @@ namespace InkboundAccess.Exploration
             return null;
         }
 
-        private static ScanItem Build(EntityHandle handle, EntityType type, EntityHandle local, WorldState.IReadonly world, AssetLibrary library)
+        private static ScanItem Build(EntityHandle handle, EntityType type, EntityHandle local, WorldState.IReadonly world,
+            AssetLibrary library, EntityHandle cursorRoom)
         {
             var item = new ScanItem { Id = handle.Handle };
             switch (type)
@@ -200,7 +211,7 @@ namespace InkboundAccess.Exploration
                 case EntityType.Interactable:
                     if (!InteractableHelper.TryGetInteractableData(handle, world.GetInteractableDBRo(), library, out var interactable)) return null;
                     if (InteractableUsedUp(handle, interactable, world, local)) return null;
-                    if (!RoomPassages.AvailableHere(handle, interactable, world, library, local)) return null;
+                    if (!RoomPassages.AvailableHere(handle, interactable, world, library, local, cursorRoom)) return null;
                     bool hasState = InteractableHelper.TryGetCurrentInteractionStateHandle(interactable, handle, local,
                         world.GetInteractableDBRo(), out var machine, out var state);
                     ReadInteractableText(handle, interactable, world, library, Application.GetLocalizationRo(), item);
@@ -231,6 +242,7 @@ namespace InkboundAccess.Exploration
                     if (pickups.TryGetIsRemoved(handle, out bool removed) && removed) return null;
                     if (!pickups.TryGetPickupDataGuid(handle, out string pickupId)
                         || !library.TryGetData<Data.PickupData>(pickupId, out var pickup, false)) return null;
+                    item.PickupRadius = InteractableHelper.GetInteractionDistance(handle, type, true, world, library);
                     item.Name = GameText.Key(pickup.NameKey);
                     using (PickupLocalizationContext.GetFromPool(local, handle, library, world, out var pickupContext))
                         item.Description = GameText.Format(pickup.DescriptionKey, pickupContext);

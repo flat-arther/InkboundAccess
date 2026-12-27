@@ -34,8 +34,8 @@ No new shortcut is introduced. The Ctrl+M Audio glossary previews the outside to
 both pointer variants with descriptions of their meanings.
 
 The listening position follows the same character/cursor choice as the camera.
-Shift+C switches that choice; aiming automatically follows the cursor by default,
-as configured under Navigation > Follow cursor while aiming. In cursor mode, the exit survey begins at the hypothetical cursor location, but
+Shift+C toggles Navigation > Camera follows cursor. The default is to follow the character.
+In cursor mode, the exit survey begins at the hypothetical cursor location, but
 destinations must still fit the character's current movement region and arena. An out-of-budget
 or off-mesh cursor does not receive clear-ground pulses.
 

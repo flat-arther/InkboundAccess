@@ -199,7 +199,7 @@ namespace InkboundAccess.Screens
             {
                 case "ReadMovementAnchor": case "ReturnMovementAnchor": case "CursorMove": return "movement";
                 case "ListenerToggle": return "cursor";
-                case "WorldConfirm": case "WorldCancel": case "WorldEndTurn": case "BindingReadPreview":
+                case "CastFromHere": case "WorldConfirm": case "WorldCancel": case "WorldEndTurn": case "BindingReadPreview":
                 case "BindingReadDetailedPreview": case "IncomingSummary": case "IncomingDetails": return "combat";
                 case "HazardAudioToggle": case "WallTonesToggle": return "sounds";
             }

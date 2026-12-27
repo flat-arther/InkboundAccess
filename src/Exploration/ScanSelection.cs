@@ -38,9 +38,15 @@ namespace InkboundAccess.Exploration
                 Wrapped = next < 0 || next >= ids.Count;
                 _index = (next + ids.Count) % ids.Count;
             }
-            Selected = ids[_index];
-            _entered = true;
+            SelectAt(ids, _index);
             return _index;
+        }
+
+        public void SelectAt(IList<int> ids, int index)
+        {
+            _index = index;
+            Selected = ids[index];
+            _entered = true;
         }
     }
 }

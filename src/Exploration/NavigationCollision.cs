@@ -7,7 +7,12 @@ namespace InkboundAccess.Exploration
     internal static class NavigationCollision
     {
         internal static bool Clear(VoltWorld physics, VoltBody mover, Fix radius, FixVec2 a, FixVec2 b)
+            => Clear(physics, mover, radius, a, b, out _);
+
+        internal static bool Clear(VoltWorld physics, VoltBody mover, Fix radius, FixVec2 a, FixVec2 b,
+            out VoltAABB obstacle)
         {
+            obstacle = default;
             if (mover == null) return false;
             VoltBodyFilter filter = body => body != mover && !body.IsTrigger
                 && mover.CanCollide(body) && body.CanCollide(mover);
@@ -17,6 +22,7 @@ namespace InkboundAccess.Exploration
             for (int i = 0; i < candidates.Count; i++)
             {
                 var body = candidates[i];
+                obstacle = body.AABB;
                 if (body.QueryCircle(b, radius, 0, true)) return false;
                 if (delta.GetMagnitude() <= .001f.ToFix()) continue;
                 var local = body.GetState(0).WorldToBodyRay(ref ray);

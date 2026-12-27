@@ -22,6 +22,9 @@ try {
     foreach ($name in Get-Content src/obj/Release/net472/release-files.txt) {
         Add-PackageFile "$game/$plugin/$name" "$plugin/$name"
     }
+    foreach ($name in 'loadstar.dll','Loadstar.Net.dll','netstandard.dll') {
+        if (!$files.Contains("$plugin/$name")) { throw "Missing Loadstar dependency in release package: $name" }
+    }
     foreach ($file in Get-ChildItem third_party/runtime/*.txt) {
         Add-PackageFile $file.FullName "$plugin/native/LICENSES/$($file.Name)"
     }

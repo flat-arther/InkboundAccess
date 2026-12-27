@@ -25,7 +25,7 @@ namespace InkboundAccess.Screens
         {
             if (!Started.TryGetValue(name, out var start)) return;
             double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-            Plugin.Log.LogInfo($"[screen-opening] {name}: {stage} at {ms:F1} ms");
+            Plugin.Log.LogDebug($"[screen-opening] {name}: {stage} at {ms:F1} ms");
             if (stage == "accessible focus") Started.Remove(name);
         }
 

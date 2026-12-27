@@ -68,12 +68,16 @@ namespace InkboundAccess.Speech
         // Readouts always queue. Bound actions silence once on their initial key press.
         public static void Say(string text)
         {
-            if (!CanSpeak(_gameFocused)) return;
+            if (!CanSpeak(_gameFocused)) { ModLog.Trace("[speech] Suppressed while unfocused"); return; }
             text = TextUtil.ForSpeech(text);
             if (string.IsNullOrWhiteSpace(text)) return;
             Plugin.Log.LogDebug($"Say: {text}");
             Diagnostics.DebugBridge.RecordSpeech(text, false);
-            if (_backend == IntPtr.Zero || Diagnostics.DebugTestMute.Muted) return;
+            if (_backend == IntPtr.Zero || Diagnostics.DebugTestMute.Muted)
+            {
+                ModLog.Trace("[speech] Output unavailable or muted");
+                return;
+            }
 
             var result = Prism.prism_backend_output(_backend, text, false);
             if (result == Prism.Error.BackendNotAvailable)

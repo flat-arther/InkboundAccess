@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using InkboundAccess.Exploration;
+using InkboundAccess.Combat;
 
 // Exercise production spatial/selection code without loading Unity or the game process.
 namespace InkboundAccess.Localization
@@ -34,8 +35,31 @@ internal static class Program
             throw new Exception(scenario + ": expected " + expected + ", got " + actual);
         _checks++;
     }
+    private static void CheckGroupAim()
+    {
+        var lone = new List<GroupAim.Disc> { new(5, 0, .2) };
+        bool reachable = false;
+        GroupAim.Circles(lone, 0, 4, 1, (x, y) =>
+            reachable |= x * x + y * y <= 16 && (x - 5) * (x - 5) + y * y <= 1.44);
+        Equal(true, reachable, "A lone target beyond cast range can be reached by the circle edge");
+
+        var pair = new List<GroupAim.Disc> { new(-5, -.6, .2), new(-5, .6, .2) };
+        bool line = false, cone = false, circle = false;
+        GroupAim.Directions(pair, 0, 6, 1, false, (x, y) =>
+            line |= x < 0 && pair.All(u => Math.Abs(x * u.Y - y * u.X) / 6 <= .5 + u.Radius));
+        Equal(true, line, "Line between two units across the angle wrap");
+        GroupAim.Directions(pair, 0, 6, 16, true, (x, y) =>
+            cone |= pair.All(u => (x * u.X + y * u.Y) / (6 * Math.Sqrt(25.36)) >= Math.Cos(8 * Math.PI / 180)));
+        Equal(true, cone, "Cone between two units");
+        GroupAim.Circles(pair, 3, 4.5, .6, (x, y) =>
+            circle |= x * x + y * y <= 4.5 * 4.5 && x * x + y * y >= 9 &&
+                pair.All(u => Math.Pow(x - u.X, 2) + Math.Pow(y - u.Y, 2) <= Math.Pow(.6 + u.Radius, 2)));
+        Equal(true, circle, "Circle catches two units beyond placement range");
+    }
+
     public static void Main()
     {
+        CheckGroupAim();
         CheckInteractableLifecycle();
         foreach (var (east, north) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
         {
@@ -79,7 +103,7 @@ internal static class Program
         Equal(-1, PassageDestination.Owner(50, new[] { 100, 200 }), "pruned marker has no owner");
         CheckCursorLeash();
         CheckCursorAnchor();
-        CheckPolarMotion();
+        CheckCursorMotion();
         CheckZoneBoundaries();
         foreach (bool fine in new[] { false, true })
         {
@@ -87,7 +111,7 @@ internal static class Program
             var gridOffsets = new[] { (0f, step), (0f, -step), (-step, 0f), (step, 0f) };
             for (int direction = 0; direction < gridOffsets.Length; direction++)
             {
-                CursorMotion.GridOffset(direction, fine, out float x, out float z);
+                CursorMotion.GridOffset(direction, step, out float x, out float z);
                 Equal(gridOffsets[direction], (x, z), $"grid direction {direction} advances by {step} m");
             }
         }
@@ -189,7 +213,7 @@ internal static class Program
         Equal("units.allies", ScanTaxonomy.Categories[0].Children[1].Key, "Allies is under Units");
         Equal("units.enemies", ScanTaxonomy.Categories[0].Children[2].Key, "Enemies is under Units");
         Equal(false, Array.Exists(ScanTaxonomy.Categories, c => c.Key == "npcs"), "Characters is not a separate root");
-        Equal(6, ScanTaxonomy.Categories.Length, "six main categories");
+        Equal(7, ScanTaxonomy.Categories.Length, "six exploration categories plus Targets");
         Equal("travel", ScanTaxonomy.Categories[1].Key, "travel follows units");
         Equal(false, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key.EndsWith(".rooms")), "travel excludes rooms");
         Equal(true, ScanTaxonomy.Categories[1].Children.Exists(c => c.Key == "travel.passages"), "travel includes passages");
@@ -199,16 +223,21 @@ internal static class Program
         Equal("environment", ScanTaxonomy.Categories[4].Key, "environment follows combat");
         Equal("quests", ScanTaxonomy.Categories[5].Key, "quest interactions follows environment");
         Equal(7, ScanTaxonomy.CategoryCount(false), "exploration has Everything and six categories");
-        Equal(8, ScanTaxonomy.CategoryCount(true), "aiming adds a category even without eligible units");
-        int validCategory = ScanTaxonomy.ValidTargetsCategory;
+        Equal(8, ScanTaxonomy.CategoryCount(true), "combat includes the Targets slot even without a binding");
+        int validCategory = ScanTaxonomy.Categories.Length;
         ScanTaxonomy.ReviewCategory("units.characters", true, out int reviewCategory, out int reviewChild);
-        Equal(validCategory, reviewCategory, "character review switches to valid targets while aiming");
-        Equal(0, reviewChild, "valid target review clears the previous subcategory");
+        Equal(validCategory, reviewCategory, "N selects Targets in combat");
+        Equal("targets.single", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "N selects Single targets");
+        ScanTaxonomy.ReviewCategory("travel", true, out reviewCategory, out reviewChild);
+        Equal("targets.groups", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "V selects Groups throughout combat");
+        ScanTaxonomy.ReviewCategory("travel", false, out reviewCategory, out reviewChild);
+        Equal("travel", ScanTaxonomy.CategoryKey(reviewCategory), "V reviews travel outside combat");
+        Equal(0, ScanTaxonomy.NormalizeCategory(reviewCategory, true), "combat clears Travel selection");
         ScanTaxonomy.ReviewCategory("units.characters", false, out reviewCategory, out reviewChild);
         Equal("units.characters", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "character review outside aiming");
         ScanTaxonomy.ReviewCategory("units.enemies", true, out reviewCategory, out reviewChild);
         Equal("units.enemies", ScanTaxonomy.Categories[reviewCategory - 1].Children[reviewChild - 1].Key, "enemy review remains available while aiming");
-        Equal("validTargets", ScanTaxonomy.CategoryKey(validCategory), "aiming category is after quest interactions");
+        Equal("targets", ScanTaxonomy.CategoryKey(validCategory), "Targets follows Quest interactions");
         for (int flags = 0; flags < 64; flags++)
         {
             var expected = QuestMarkerKind.None;
@@ -220,10 +249,9 @@ internal static class Program
         foreach (QuestMarkerKind kind in Enum.GetValues(typeof(QuestMarkerKind)))
             if (kind != QuestMarkerKind.None)
                 Equal(false, string.IsNullOrWhiteSpace(InkboundAccess.Localization.Loc.T("quests.marker." + kind)), "marker localization " + kind);
-        Equal("Valid targets", InkboundAccess.Localization.Loc.T("scanner.category.validTargets"), "dynamic category has localized label");
-        Equal(validCategory, ScanTaxonomy.NormalizeCategory(validCategory, true), "empty valid category remains while aiming");
-        Equal(0, ScanTaxonomy.NormalizeCategory(validCategory, false), "leaving aim returns removed category to Everything");
-        Equal(1, ScanTaxonomy.NormalizeCategory(1, false), "leaving aim preserves ordinary category");
+        Equal(validCategory, ScanTaxonomy.NormalizeCategory(validCategory, true), "Targets remains throughout combat");
+        Equal(0, ScanTaxonomy.NormalizeCategory(validCategory, false), "leaving combat returns Targets to Everything");
+        Equal(1, ScanTaxonomy.NormalizeCategory(1, false), "leaving combat preserves ordinary category");
         Equal((string)null, ScanTaxonomy.CategoryKey(0), "Everything has no category filter");
 
         var leaves = new HashSet<string>();
@@ -389,61 +417,20 @@ internal static class Program
         Equal(12.0, x, "teleport reset lands at player");
     }
 
-    private static void CheckPolarMotion()
+    private static void CheckCursorMotion()
     {
-        Func<PolarCursorMotion, double> radius = p => Math.Sqrt(p.X * p.X + p.Z * p.Z);
-        var polar = new PolarCursorMotion();
-        polar.Reset(0, 5);
-        for (int i = 0; i < 3; i++) polar.Step(1, 0, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.X - 5) < 1e-9 && Math.Abs(polar.Z) < 1e-9, "three turns face east");
-        Equal(true, Math.Abs(radius(polar) - 5) < 1e-9, "turning preserves radius");
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.X - 6) < 1e-9, "normal outward step is one metre");
-        polar.Step(0, -1, 0, 0, CursorStep.Fine);
-        Equal(true, Math.Abs(polar.X - 5.5) < 1e-9, "fine inward step is 0.5 metres");
-        polar.Step(-1, 0, 0, 0, CursorStep.Fine);
-        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9, "fine turn is five degrees");
-        polar.Step(1, 0, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9 && Math.Abs(radius(polar) - 5.5) < 1e-9,
-            "precise turn is one degree and preserves radius");
-        polar.Step(0, 1, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(radius(polar) - 5.6) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 86) < 1e-9,
-            "precise outward step is 0.1 metres and preserves bearing");
-        polar.Step(0, -1, 0, 0, CursorStep.Precise);
-        polar.Step(-1, 0, 0, 0, CursorStep.Precise);
-        Equal(true, Math.Abs(radius(polar) - 5.5) < 1e-9 && Math.Abs(polar.Heading * 180 / Math.PI - 85) < 1e-9,
-            "precise steps reverse exactly");
-        for (int i = 0; i < 10; i++) polar.Step(0, -1, 0, 0, CursorStep.Normal);
-        Equal(0.0, radius(polar), "inward steps never cross the caster");
-        double remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9 && Math.Abs(radius(polar) - 1) < 1e-9, "outward from caster retains bearing");
-        polar.Step(0, -1, 0, 0, CursorStep.Normal);
-        Equal(true, polar.Step(1, 0, 0, 0, CursorStep.Normal), "turning at zero radius signals speech change");
-        remembered = polar.Heading;
-        polar.Step(0, 1, 0, 0, CursorStep.Normal);
-        Equal(true, Math.Abs(polar.Heading - remembered) < 1e-9, "outward step uses turn made at caster");
-        for (int i = 0; i < 48; i++) polar.Step(-1, 0, 0, 0, CursorStep.Normal);
-        Equal(true, polar.Heading >= -Math.PI && polar.Heading <= Math.PI, "multiple revolutions retain normalized bearing");
-        polar.Reset(10, 35);
-        polar.Constrain(10, 20, 2, 6);
-        Equal(26.0, polar.Z, "distant placement clamps around offset casting origin");
-        for (int i = 0; i < 100; i++) polar.Step(0, 1, 10, 20, CursorStep.Normal, 2, 6);
-        Equal(26.0, polar.Z, "outward steps stop at placement limit");
-        for (int i = 0; i < 100; i++) polar.Step(0, -1, 10, 20, CursorStep.Normal, 2, 6);
-        Equal(22.0, polar.Z, "inward steps respect minimum placement distance");
-        polar.Reset(5, 0);
-        polar.Constrain(0, 0, 0, 6);
-        polar.RelativeDirection(0, 1, out double walkX, out double walkZ);
-        Equal(true, Math.Abs(walkX - 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "forward follows east-facing aim");
-        polar.RelativeDirection(1, 0, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ + 1) < 1e-9, "right strafes south from east-facing aim");
-        polar.RelativeDirection(0, -1, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX + 1) < 1e-9 && Math.Abs(walkZ) < 1e-9, "backward opposes aim");
-        polar.Reset(0, 0);
-        polar.Constrain(0, 0, 0, 6);
-        polar.RelativeDirection(-1, 0, out walkX, out walkZ);
-        Equal(true, Math.Abs(walkX) < 1e-9 && Math.Abs(walkZ - 1) < 1e-9, "zero radius remembers facing");
+        foreach (int fps in new[] { 30, 60, 144 })
+        {
+            float vx = 4, vz = 4;
+            CursorMotion.Glide(ref vx, ref vz, 1f / fps);
+            Equal(true, Math.Abs(Math.Sqrt(vx * vx + vz * vz) * fps - 4) < .00001, "diagonal speed at " + fps);
+        }
+        foreach (int turn in new[] { 30, -30, 5, -5 })
+        {
+            CursorMotion.Rotate(0, 5, turn, out float east, out float north);
+            Equal(true, Math.Abs(Math.Atan2(east, north) * 180 / Math.PI - turn) < .00001, "turn " + turn);
+            Equal(true, Math.Abs(east * east + north * north - 25) < .00001, "rotation preserves distance");
+        }
         double gridX = 10, gridZ = 20;
         CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 2, 6, Math.PI / 2);
         Equal(true, Math.Abs(gridX - 12) < 1e-9 && Math.Abs(gridZ - 20) < 1e-9,
@@ -451,7 +438,7 @@ internal static class Program
         gridX = 10; gridZ = 25;
         for (int i = 0; i < 80; i++)
         {
-            CursorMotion.GridOffset(3, false, out float x, out float z);
+            CursorMotion.GridOffset(3, .5f, out float x, out float z);
             gridX += x; gridZ += z;
             CursorMotion.ClampRadius(ref gridX, ref gridZ, 10, 20, 0, 6, 0);
             if (Math.Sqrt(Math.Pow(gridX - 10, 2) + Math.Pow(gridZ - 20, 2)) > 6.000001)

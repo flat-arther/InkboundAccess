@@ -66,6 +66,7 @@ namespace InkboundAccess.Screens
                 if (change.Root.Destroyed) continue;
                 try
                 {
+                    if (ModLog.Tracing) ModLog.Trace($"[ui] Native state changed for {change.Root.Id}");
                     change.Changed?.Invoke();
                     change.Root.Manager?.RootStateChanged(change.Root);
                 }

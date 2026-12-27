@@ -20,7 +20,7 @@ namespace InkboundAccess.Exploration
 
         // Every relative position shares one format, so scanner, hazard and cursor readouts stay comparable while aiming.
         internal static string Describe(double dx, double dz) =>
-            Describe(dx, dz, NavigationCursor.Aiming && !NavigationCursor.PolarMode);
+            Describe(dx, dz, NavigationCursor.Aiming);
 
         private static string Describe(double dx, double dz, bool gridAiming)
         {

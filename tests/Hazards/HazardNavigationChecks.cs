@@ -77,6 +77,7 @@ static class HazardNavigationChecks
         bool AfterCommit(double x, double z, double originX, double originZ) =>
             (bool)type.GetMethod("AllowedAfterCommit", Fields).Invoke(scope, new[] { P(x, z), P(originX, originZ) });
         Check(Allowed(3, 0), "Clear destination inside movement and arena is allowed");
+        Check(Allowed(7.99, 0) && !Allowed(8, 0), "Allow travel right up to the native fence");
         Check(!Allowed(9, 0), "Arena fence limits exit destinations");
         Check(Link(3, 0), "Clear corridor is reachable despite native Raycast returning false for no hit");
         navigation.Wall = true; Check(!Link(3, 0), "Native navmesh wall blocks exit corridor"); navigation.Wall = false;
@@ -100,6 +101,7 @@ static class HazardNavigationChecks
         obstacle.collisionUnitsAllowedToCollide.Add(player);
         Check(!Link(4, 0), "Per-player collider inclusion is respected");
         world.GetUnitCombatDB().SetStat(player, "kvrYgaKv", 20); scope = Scope();
+        Check(Allowed(1.99, 0) && !Allowed(2, 0), "Use the full interior of the native movement circle");
         Check(!Allowed(3, 0) && Allowed(1, 0), "Native movement radius filters destinations");
         world.GetWorldBoardDB().SetEntityPosition(player, V(2, 0)); scope = Scope();
         Check(Allowed(2, 0), "Actual player may start at native boundary and move inward");
@@ -111,8 +113,8 @@ static class HazardNavigationChecks
         Check(Allowed(-.6, 0) && !AfterCommit(-.6, 0, 3.5, 0),
             "An exit reachable by backtracking now can exceed movement after commitment");
         Check(AfterCommit(.5, 0, 3.5, 0), "An exit within remaining movement stays available after commitment");
-        Check(AfterCommit(.25, 0, 3.59, 0), "Commitment floors spent movement to native tenths");
-        Check(!AfterCommit(.25, 0, 3.6, 0), "Next native tenth reduces the post-commit radius");
+        Check(AfterCommit(.15, 0, 3.59, 0), "Commitment floors spent movement to native tenths");
+        Check(!AfterCommit(.15, 0, 3.6, 0), "Next native tenth reduces the post-commit radius");
         Check(!AfterCommit(8, 0, 3.5, 0), "Post-commit destinations retain arena restrictions");
 
         var audio = mod.GetType("InkboundAccess.Exploration.HazardAudioSystem", true);
@@ -135,6 +137,50 @@ static class HazardNavigationChecks
         Check(!Warning(.48), "Plain variant when clear ground fits after commitment");
         Check(!Warning(-.52), "Another post-commit clear exit prevents a false warning for a farther pointer");
         shapes.Clear();
+
+        var assist = mod.GetType("InkboundAccess.Combat.AssistedCast", true);
+        var approach = assist.GetMethod("Approach", statics);
+        FixVec2? Plan(double aim, double reach, double budget, Func<FixVec2, bool> valid)
+            => (FixVec2?)approach.Invoke(null, new object[] {
+                V(0, 0), V(aim, 0), F(reach), V(0, 0), F(budget), field, valid, false, 0 });
+        Check(!Plan(2, 3, 6, p => true).HasValue, "Inside reach, cast without assistance");
+        Check(!Plan(5, 5, 6, p => true).HasValue, "At maximum reach, cast without assistance");
+        Check(!Plan(7, 5, 1, p => true).HasValue, "Do not propose unaffordable movement");
+        Check(!Plan(7, 5, 6, p => false).HasValue, "Reject every blocked or invalid approach");
+        var direct = Plan(7, 5, 6, p => true).Value;
+        Check(direct.X > F(2.03) && direct.X < F(2.07) && direct.Y == Fix.Zero, "Stop just inside reach");
+        Circle(1.6);
+        var safer = Plan(7, 5, 6, p => true).Value;
+        Check((safer - V(3.5, 0)).GetMagnitude() > F(1.6), "Prefer clear ground over a shorter dangerous approach");
+        Check(Plan(7, 5, 6, p => p.Y == Fix.Zero).Value == direct, "A dangerous approach can still be offered");
+        shapes.Clear();
+
+        var targeting = mod.GetType("InkboundAccess.Combat.CursorTargeting", true);
+        var movement = mod.GetType("InkboundAccess.Exploration.ScannerMovement", true);
+        var offer = assist.GetField("_offer", statics);
+        var approachGuard = movement.GetField("_castCurrent", statics);
+        bool Flag(string name) => (bool)targeting.GetField(name, statics).GetValue(null);
+        void Confirm(bool here) => targeting.GetMethod("Confirm", statics).Invoke(null, new object[] { here });
+        void Cancel() => targeting.GetMethod("CancelPending", statics).Invoke(null, null);
+        Confirm(true);
+        Check(Flag("_confirm") && Flag("_fromHere"), "Shift+Enter can cast without an offer");
+        Cancel();
+        offer.SetValue(null, System.Runtime.Serialization.FormatterServices.GetUninitializedObject(assist));
+        Confirm(true);
+        Check(offer.GetValue(null) == null && Flag("_fromHere"), "Shift+Enter declines the offer");
+        Cancel();
+        approachGuard.SetValue(null, new Func<bool>(() => true));
+        Confirm(false);
+        Check(!Flag("_confirm"), "Another Enter cannot cast mid-approach");
+        Cancel();
+        Check(approachGuard.GetValue(null) == null && !Flag("_confirm"), "Cancellation ends the approach");
+        approachGuard.SetValue(null, new Func<bool>(() => true));
+        movement.GetMethod("Complete", statics).Invoke(null, null);
+        Check(approachGuard.GetValue(null) == null && !Flag("_confirm")
+            && targeting.GetField("_queuedAim", statics).GetValue(null) == null, "Arrival leaves casting idle");
+        Confirm(false);
+        Check(Flag("_confirm") && !Flag("_fromHere"), "A fresh Enter requests normal casting after arrival");
+        Cancel();
 
         var combatArea = mod.GetType("InkboundAccess.Exploration.CombatArea", true);
         var forPlayer = combatArea.GetMethod("ForPlayer", BindingFlags.Static | BindingFlags.NonPublic);

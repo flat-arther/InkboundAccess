@@ -39,33 +39,38 @@ key-down and key-up for movement and cursor holds.
 
 WASD moves the character continuously in fixed world compass directions: W north (+Z), S south, A west, and D east (+X).
 Camera angle does not change these directions; they match the scanner, wall tones, and navigation cursor.
-WASD keeps these compass directions while aiming, including polar aiming. Diagonals remain
-normalized. The optional `Navigation.AimRelativeWalking` setting (default false) restores
-forward/backward/strafe walking along the polar aim bearing for players who prefer it.
+WASD keeps these compass directions while aiming. Diagonals remain normalized.
 These are input directions: the game's collision and navmesh resolution can slide the character along
 an angled boundary, producing sideways movement when pressing into it. A nearby wall tone does not
 necessarily mean that all movement from that key will stop.
-Arrows move a separate exploration/aiming cursor, in and out of combat. Each grid arrow press
-moves 0.5 metres in its compass direction, or 0.1 metres with Shift. Holding an arrow repeats
-the step after a half-second delay, at most once every 0.125 seconds per direction.
-Regular arrow movement stops at native navigation walls and floor edges, in both grid and polar
-mode, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
-Units and pickups do not block inspection. Home and `/` place the cursor directly on the scanner
+Arrows move the inspection cursor in compass directions in and out of combat.
+Primary cursor movement (arrows by default) glides at 6 metres per second outside combat and
+4 metres per second in combat. Secondary cursor movement (Shift+arrows) steps 0.1 metres at a time.
+P toggles primary movement between continuous and stepped. Shift+P toggles secondary movement independently. Both choices persist under Ctrl+M > Settings > Navigation.
+Each set has separate exploration and combat speeds when continuous. Both secondary speeds
+default to 1 metre per second. An existing secondary speed carries over to both settings.
+Stepped movement has a step size and repeat rate for each set. Primary steps default to 0.5 metres.
+Held steps repeat after half a second, at 8 steps per second by default. Continuous movement
+starts immediately and diagonals travel at the same speed as straight movement.
+Cursor movement stops at walls and floor edges, even when there is valid floor beyond the boundary. Connected room passages remain traversable.
+Short steps can land between the floor meshes of an unlocked room and its open passage.
+The cursor checks both facing edges along the passage axis and spans gaps up to one meter.
+The same check applies in both directions. Locked passages and unrelated gaps remain blocked.
+Units and pickups do not block inspection. Cursor hover and the sounds for entering and leaving use
+each combat pickup's full interaction radius. When objects overlap, the nearest center wins
+unless you jumped to a pickup with the scanner. That pickup takes priority until you move the cursor.
+Home and `/` place the cursor directly on the scanner
 target, and unit tracking follows its native position without wall clipping. C returns directly to the character.
 Ctrl+M > Settings > Navigation > Navigation cursor follows scanner is off by default. When enabled,
 scanner browsing and quick review also place the cursor like Home, including unit aim tracking.
-Shift+P switches between grid and polar aiming without moving the cursor. Grid is the default;
-the choice is saved as `Navigation.PolarCursor` in `BepInEx/config/inkbound.access.cfg`.
-Polar controls apply only while aiming an ability; the cursor otherwise uses grid movement.
-In polar mode each Left/Right press rotates anticlockwise/clockwise by 30 degrees while preserving
-distance, and Up/Down moves outward/inward by 1 metre while preserving direction. Shift reduces
-these steps to 5 degrees and 0.5 metres, and Ctrl+Shift to 1 degree and 0.1 metres. Holding a
-polar arrow repeats steps after the normal half-second input delay, at most once every 0.2 seconds
-per direction.
+
+Ctrl+Left/Right rotates the cursor anticlockwise/clockwise by 30 degrees at the same distance
+from the center. Ctrl+Shift+Left/Right rotates by 5 degrees. Hold to repeat every 0.2 seconds
+after half a second. Move the cursor away from the center before rotating it.
 The center is the character, or the native casting totem while aiming a totem binding. Changing
 origin preserves the cursor's world position. Explicit arrow adjustments can move outside the
 active binding's range by default. Ctrl+M > Settings > Navigation > Binding range lock, saved as
-`Navigation.BindingRangeLock`, is off by default; enabling it clamps grid and polar arrows to
+`Navigation.BindingRangeLock`, is off by default; enabling it clamps cursor movement to
 the active range, including minimum placement distance where applicable. While aiming,
 crossing the binding's area edge plays InBinding/OutOfBinding, and the next position readout says
 "Past reach", "Within reach", "Outside aura" or similar once; see [targeting.md](targeting.md).
@@ -73,10 +78,7 @@ This check always uses the actual casting point.
 Scanner placement, walking and
 binding changes preserve the intended point even outside casting range; native validation still
 decides whether Enter can cast. Abilities that
-ignore range remain unrestricted. At the center, moving outward uses the remembered bearing
-(initially north). Scanner Home or `/` placement works in either mode without moving the character.
-Turning at the center changes the remembered heading and produces a settled bearing readout;
-moving outward then uses that heading. Walking uses it only with AimRelativeWalking enabled.
+ignore range remain unrestricted. Scanner Home or `/` placement does not move the character.
 Releasing an arrow stops its repeated steps immediately. The cursor keeps its
 world position after deliberate placement. An unused cursor follows the character silently until
 arrows, Home or `/` place it, or aiming begins. A placed cursor stays fixed as the character walks
@@ -93,15 +95,15 @@ casting range. Arrows release tracking and use the usual adjustment readout.
 If the unit dies, disappears or becomes hidden, tracking ends with a short announcement and aim stays
 at its last position; no replacement is selected. Canceling or completing targeting also releases the
 unit and retains the point. Starting another binding preserves deliberate placement. Camera follow
-and grid/polar preference are independent of placement and target tracking.
+and movement settings are independent of placement and target tracking.
 Cursor directions use the scanner's fixed world compass: Up is north (+Z), Right is east (+X).
 Arrow repeats leave position speech for release. After the last arrow is released, the cursor
-reads the final position once if a grid step moved it, even when the rounded text is identical.
+reads the final position once if it moved, even when the rounded text is identical.
 Direction/distance announces separately first. While
 aiming, the remaining inspection waits for the matching enabled preview, then reads grouped binding
 results, changed hazards and any hovered object not given a result in that readout. Entering a unit
 that was already affected, with an unchanged result, reads its name and current health. Invalid aim and disabled prediction do not wait.
-Polar aiming speaks the changed coordinate only. Home and / repeat position and binding results
+Home and / repeat position and binding results
 or the compact object description, including on an unchanged destination; unchanged room and ground
 information stays silent. Ordinary enemy inspection reads name, current/max HP, shield and compact
 displayed intent. Direct intent says `Attacking Alex: 12 damage`, followed on a new line by
@@ -118,8 +120,7 @@ K and automatic cursor distance/direction readouts use the character as origin o
 Ctrl+M > Settings > Navigation > Use casting point for cursor distance is on by default
 (`Navigation.UseCastingOriginForCursorDistance`): while aiming, these readouts use the current
 native casting point, including the Shardglobe. Turning it off measures from the character instead.
-A missing casting point falls back to the character. This preference controls readouts; polar
-movement and range checks continue to use the native casting origin. Scanner object distances,
+A missing casting point falls back to the character. This preference controls readouts. Rotation and range checks continue to use the native casting origin. Scanner object distances,
 directions, ordering and "here" checks always use the cursor.
 
 When not aiming, cursor distance/direction readouts (including K) append "Not enough movement"
@@ -146,15 +147,17 @@ selects character or cursor camera follow. See [targeting](targeting.md) for gro
 | Default key | Action ID | Action |
 | --- | --- | --- |
 | W / S / A / D | `MoveNorth` / `MoveSouth` / `MoveWest` / `MoveEast` | Move character north / south / west / east, including while aiming |
-| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Grid 0.5-metre compass steps. Polar 1-metre or 30-degree steps. |
-| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Grid 0.1-metre compass steps. Polar 0.5-metre or 5-degree steps. |
-| Ctrl+Shift+arrows | `CursorNorthPrecise` / `CursorSouthPrecise` / `CursorWestPrecise` / `CursorEastPrecise` | Polar aiming only: 0.1-metre or 1-degree steps. |
-| Shift+P | `CursorModeToggle` | Switch grid/polar aiming without moving the cursor; saves the choice |
+| Arrows | `CursorNorth` / `CursorSouth` / `CursorWest` / `CursorEast` | Move in compass directions, continuous by default |
+| Shift+arrows | `CursorNorthFine` / `CursorSouthFine` / `CursorWestFine` / `CursorEastFine` | Move in compass directions, stepped by default |
+| Ctrl+Left/Right | `CursorRotateLeft` / `CursorRotateRight` | Rotate by 30 degrees |
+| Ctrl+Shift+Left/Right | `CursorRotateLeftFine` / `CursorRotateRightFine` | Rotate by 5 degrees |
+| P / Shift+P | `CursorToggle` / `CursorToggleFine` | Switch primary or secondary cursor movement between continuous and stepped movement |
 | Home | `ScannerMoveToTarget`, Binding 1 | Place cursor on the scanner object or zone boundary without moving the character |
 | / | `ScannerMoveToTarget`, Binding 2 | Alternate scanner jump; while aiming, Home or / attaches aim to a selected unit |
 | Backspace | `CursorMove` | Follow a route to the cursor/object without interacting, in or out of combat |
-| Enter | `WorldConfirm` | Interact near the character anywhere; while aiming, confirm the cast |
-| Escape | `WorldCancel` | Cancel aiming; otherwise bubble to the Game View panel to open Pause |
+| Enter | `WorldConfirm` | Interact near the character anywhere; while aiming, move into range on confirmation or cast when in reach |
+| Shift+Enter | `CastFromHere` | Try casting without moving |
+| Escape | `WorldCancel` | Cancel aiming and any assisted movement; otherwise bubble to the Game View panel to open Pause |
 | C | `CursorReset` | Return cursor to the character and resume following |
 | K | `CursorReadPosition` | Read cursor position/direction and hovered object name, marker and current HP/shield |
 | Z | `CursorReadZones` | Combat: nearest reachable clear ground from the cursor, then hazards covering it. Otherwise: zone at cursor |
@@ -191,26 +194,24 @@ entity interaction or binding-target behavior. Shift+R/Alt+R report no anchor ou
 active combat. Alt+R submits `WorldCommandRecenterCombatPosition` through the native
 world client and does not edit position or refund committed movement itself.
 
-The camera starts by following the character. Ctrl+M > Settings > Navigation > Follow cursor while aiming is off
-by default (`Navigation.FollowCursorWhileAiming`). When enabled and aiming, the camera automatically follows
-the cursor; completing or canceling the aim restores the previous follow choice. Shift+C overrides
-follow for the current aim without changing that previous choice. Turning the setting off leaves
-camera follow entirely under manual control. Mod positional audio follows the same effective mode.
-Shift+C switches its normal gameplay follow target to the cursor
-or back to the character, preserving the game's camera height, offset, and smoothing. The game's listener
+Ctrl+M > Settings > Navigation > Camera follows cursor (`Navigation.FollowCursor`) is off by default.
+When checked, the camera and positional audio follow the cursor. Otherwise they follow the character.
+Shift+C toggles the same checkbox. Aiming never changes the follow target.
+The camera switches targets while preserving the game's camera height, offset, and smoothing. The game's listener
 remains attached to its camera. Mod positional audio instead uses the selected character or cursor world
 coordinates, without the camera's offset or damping. Dialogue and cinematic cameras retain the game's normal transitions.
-Returning the cursor with C does not change the selected follow mode. Cursor-follow applies during
-exploration as well as combat. The cursor and camera follow mode reset on area/player changes.
+Returning the cursor with C does not change the selected follow mode. The setting persists across maps,
+mod reloads and game restarts. The cursor starts at the character on each new map.
 The `ListenerToggle` action ID is retained for existing key overrides. These controls are remappable in the same InputBindings.json file as
 the scanner and only apply through Game View; accessible menus take precedence.
 
-Automatic travel uses validated native routes or a bounded search across connected mesh surfaces,
-and submits ordinary movement input. It respects
+Automatic travel tries a clear straight line, then a route across the floor mesh. It checks
+each step and looks ahead for obstructions. Travel sends ground destinations to the game's
+point-and-click movement system. WASD still uses directional input. Travel respects
 collisions and movement locks. In combat, the entire route must fit within the current movement radius and
 arena boundary; a destination inside the radius can still be rejected if its route detours outside it. Travel
 stops if the movement context or combat anchor changes, the turn ends, the target moves away/disappears, or
-progress remains blocked after two replans. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
+progress remains blocked after a brief retry window. WASD, cursor movement, Escape, focus loss, and opening an accessible menu cancel travel.
 An object that moves requires a fresh Home/Backspace/Enter request. Ground obstacles are routed around when
 their full character-width route is clear; this does not provide hazard avoidance.
 
@@ -222,12 +223,8 @@ travels inside that zone. Adjusting the cursor with arrows returns Backspace to 
 Unreachable destinations report failure instead of Arrived. Ground destinations allow only a small
 navmesh adjustment. See the implementation notes below for tolerances and search limits.
 
-When a requested cursor destination is outside marked danger, automatic travel checks the
-character's full targeting footprint before reporting Arrived. It does not accept a navmesh snap
-back into danger or stop just short while still overlapping a zone. It finishes the last centimeters
-when possible, or reports that it cannot finish outside marked danger and asks for a point farther
-from the boundary. A destination that becomes dangerous cancels this clear-destination travel.
-The route can still cross hazards; these checks concern arrival, not safe-route planning.
+Hazard speech and audio are advisory. Automatic travel can cross or end in an enemy attack
+or hostile aura, even when the cursor was on clear ground or the danger changes during travel.
 
 Enter is the only mod interaction key; F and the former `InteractHere` action are unbound. Enter never
 moves the character to reach an object. Target preference is:
@@ -246,8 +243,10 @@ reads “Interaction unavailable.” Movement, targeting, cinematic, modal and
 native controller locks remain in force. Pickup costs and other requirements remain native.
 Backspace travel and scanner Home never queue an interaction. Use Enter after arriving.
 
-During ability targeting, arrows and scanner Home place the aim, Enter confirms a valid cast, and Escape
-cancels. Backspace travel is disabled until aiming is cancelled; WASD remains subject to the game's movement
+During ability targeting, arrows and scanner Home place the aim. Beyond reach, Enter offers movement.
+Enter again moves into range and keeps the binding aimed. Press Enter once in range to cast.
+Shift+Enter attempts a cast from here. Escape cancels the offer or approach and aiming together.
+See [assisted casting](targeting.md) for controls and warnings. Backspace travels toward the cursor without cancelling or confirming the aim. Like WASD, it respects movement
 locks. Ability selection and confirmation check turn state, resources, cooldown, and action locks. The game
 retains its own targeting shape, range, team filters, and cast validation. Cursor placement is separate from
 the character's movement allowance, so the cursor can inspect or aim beyond where the character may walk.
@@ -296,35 +295,69 @@ was met. It also allowed a 0.75m destination snap and 0.12m arrival tolerance. C
 range differed from Enter's native proximity range. These rules explained early stops and
 identified likely passage failures; no particular reported passage was reproduced live.
 
-Travel now validates native surface coverage across enabled meshes, including overlapping bounds
-where the first mesh has no actual surface. Full character-radius sweeps use native collision
-shapes and filters, shared with hazard navigation; they permit moving away from shallow existing
-contact but reject crossing an obstacle. Native paths are retained when all segments are valid.
-Otherwise an incremental eight-neighbor search connects clear points across meshes and around
-colliders, using a 0.25m lattice, at most 64 expansions or approximately 4ms per update and 20,000
-expansions overall. Its priority weights remaining distance by 1.1 to favor progress over nearly
-equal alternatives; routes are not guaranteed shortest. Every 16 expansions it also tests a
-direct connection to the nearest goal, avoiding grid exploration along a clear remaining corridor.
-Connections whose endpoints share a mesh first try one native raycast over the entire segment.
-Blocked rays and cross-mesh connections retain the seam sampling fallback; all travel connections
-still require the full character-radius collision sweep. Very narrow or long detours can still
-exceed the grid resolution or search budget; search failure is not proof that no walking route exists.
+A clear direct route needs no search. For detours, TravelMesh copies the enabled native
+polygons on demand. It compares vertices, polygon sizes and directed portals before reusing a Loadstar context
+because a tile can change without changing the mesh ID. Map teardown and module shutdown
+release the cached context. World X and Y map to Loadstar X and Z, with native mesh elevation
+in Y. Projection allows 0.02m horizontally and 0.5m vertically. Within a tile the importer
+uses native neighbour indices. Across tiles in the same surface it matches opposite side
+markers with overlapping edges, compares elevations at both ends of the overlap and
+checks each direction with a native raycast. This includes sloping tile boundaries.
+
+At an unlocked bridge the room and passage can have separate floor exports. Gaps of
+up to 1m between samples require a matching room and bridge in the native generation
+graph. The character sweep covers the whole crossing. A command landing in the seam
+also checks the game's projected endpoint within 0.5m. If a straight route fails, the
+planner tries the bridge axis with room anchors 1m beyond the bridge bounds and plans
+the room legs independently. This handles one connecting bridge per detour. Offset
+entrances or longer chains of disconnected surfaces can still require separate trips.
+
+Loadstar finds a polygon corridor to the set of approach polygons. Funnel smoothing uses
+the actual approach point. The mod checks each leg against native floor coverage and live
+character-width sweeps, including the combat boundary checks on every waypoint. A rejected
+leg triggers a second attempt through portal midpoints, skipping ahead up to eight crossings
+when the whole segment passes the same checks. A failed approach leaves other points on
+the same polygon available. Native raycasts cover single
+meshes, with sampling across seams. Ground requests already within the floor tolerance
+also consider the native floor point within 0.02m when a ray to the original endpoint fails.
+
+Automatic travel has no grid search. If a live body blocks a route inside a polygon,
+the adapter can try one or two adjacent corners of its bounds expanded by the player
+radius plus 0.08m. Every leg must pass native floor and body checks. These local detours
+do not guarantee a solution around clusters of bodies. When both the smoothed route
+and the portal midpoint route fail, the planner also tries these bypasses on individual
+floor-clear legs of the corridor. It publishes the route only after reaching the goal.
+
+The Ranked run entrance regression starts at (64.19751, -25.534668) and uses the
+installed Atheneum floor with a 1.25m radius obstacle at (29.946289, -25.072021).
+The live planner reached an in-range approach at (-0.224609, -18.799805) in six
+validated legs. This check planned the trip without moving the player.
 
 Object requests try 24 approaches around the actual collision shape, allowing the character's
 radius plus 0.08m of clearance. Noncolliding targets use their actual position. Interactable/loot
-approaches must fit native proximity range; pickups use their own native activation distance,
-including per-pickup overrides. Will orbs and cultivated plants are nonblocking triggers, so
-travel reaches their actual positions; Enter activates them under the normal native rules.
-Travel requires reaching the approach, rather than merely entering interaction range. Home or /
+approaches must fit native proximity range. The scanner treats all combat pickups as circular
+zones using each pickup's native interaction distance, including overrides. It reports the
+nearest edge or “here” inside. Home or / places the cursor at the nearest edge. Backspace
+walks to the cursor position. Entering pickup range does not end the route, and moving
+within a zone works even when Enter can already activate the pickup. Enter uses native eligibility. Home or /
 on a room or passage also retains its zone identity: Backspace chooses an interior point in that
 native zone instead of stopping at the scanner's bounding-rectangle boundary. Arrows, C, native
 teleports and area/player resets discard this zone intent. No controls were added or rebound.
 
-Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. Clear-destination danger
-checks remain in force. The follower looks ahead up to 2m only along validated clear corridors,
-checks actual distance progress toward its waypoint, and permits two replans for blocked or
-stalled movement. Progress uses a 0.005m threshold so braking near a waypoint does not need a
-further 0.04m of movement to reset the stall timer. Final object/zone approaches only finish
+Ground projection is limited to 0.1m; ordinary arrival tolerance is 0.035m. The follower validates the next fixed simulation step before issuing
+each command. It looks up to 2m along the path and replans on obstruction or after 0.4s
+without 0.005m of progress. Replans run synchronously at least 0.15s apart. A failed
+replacement leaves the current path intact while its next step is safe. An unsafe step
+withholds movement immediately. Persistent blockage or stalled progress ends travel after
+a further 0.75s. Within one simulation step of a corner, the follower turns toward
+the next waypoint if the whole outgoing leg is clear. Otherwise it aims to reach the
+corner in one command. The mod supplies the waypoint as a world pointer position with
+no directional input or entity selection. Native EvalMovement advances toward the goal
+and takes the exact remaining step when it fits within one stride. The safety sweep
+predicts that same step. Releasing the pointer leaves a native goal active, so cancellation
+retargets an outstanding mod waypoint to the player's current position. A new player
+click takes precedence. Backspace never issues a pickup activation.
+Final object/zone approaches only finish
 within the ordinary arrival tolerance when the current position also meets native interaction
 range or zone ownership. Otherwise travel continues through the last centimeters rather than
 immediately reporting a blocked route. Native input, collision resolution, movement circles,
@@ -349,3 +382,49 @@ The latter used 380 connection queries, below its 2,000-query regression limit, 
 result segment checked against the wall. Existing native mesh/seam, collision, cursor and
 unreachable-goal checks also passed. No game session was launched or driven; the reported
 specific short route and live long-route timing remain unverified.
+
+
+Verification on 2026-12-26 used the Atheneum near (-22.52, -42.47). The triangle importer
+needed the grid for two trips. One segment failed a body sweep and one failed a native
+floor check. With 364 native polygons and 918 directed portals, all eight sampled detours
+passed mesh validation. Two additional floor-edge requests used direct projected goals.
+Both former grid trips and their returns announced arrival in a muted live session.
+The installed tests use the Atheneum tiles, a simulated direct collision veto and real
+floor checks. Live combat and other players' network conditions remain unverified.
+
+Collision checks on 2026-12-26 used installed game physics in an isolated world. A 1m
+diameter body failed the 0.98m doorway and cleared the 1.02m doorway in both directions.
+Sweeps distinguished near misses from overlaps around all four box corners and rejected
+4cm walls at three angles. With a second 1m body moved into a previously clear leg,
+40 repeated 0.1m native movement predictions passed through it, reaching a minimum
+center separation of 0.256m. The production step check stopped at 1.099m.
+This diagnostic holds the obstacle in place after entry and omits the live game loop.
+
+After removing grid recovery, a muted Atheneum return trip exposed an early turn
+near (-26.714, -35.377). Validating the turn and preferring wider interior crossings
+fixed the reproduced stop. Five subsequent trips arrived, including a deliberately
+shortened route that forced one live replan. The longest observed interval between
+progress updates was 0.117s. The forced trip's longest planning call took 5.1ms.
+These timings describe the sampled routes only.
+
+The final offline prologue audit used isolated copies of test saves. Combat rejected a
+destination beyond the movement area. The installed prologue regression routes around
+the floor hole between (13.31, -11.71) and (21, -10) in both directions. On the final
+module, 17 live trips arrived, including diagonal bridge crossings and room detours.
+Two off-bridge goals and a goal inside the hole were rejected without movement.
+All 660 sampled position changes passed the follower's segment and endpoint checks.
+The longest observed progress gap was 0.107s. These checks use predicted coordinates
+and native collision shapes, so they cannot rule out visual clipping of character art.
+
+The later corner-speed audit reproduced a 0.71s stop leaving the bridge diagonally
+from (36.697, -2.890) toward (11, -5). A sample within 1mm of the mesh passed the
+location check but failed a raycast to the raw coordinate. Intermediate seam samples
+now use their projected floor coordinates. The original endpoints and body sweep remain
+unchanged. Repeat this crossing from (48, -2.2) in both directions after steering changes.
+
+After the fix, seven ground trips and one approach to Nib & Bin arrived without replans.
+All 578 sampled simulation movements passed clearance checks. Across 6,212 sampled
+frames after movement began and outside the last metre of the requested coordinate,
+the player container never moved less than 1mm per frame. The longest frame was 24.1ms.
+This measures the Unity transform in a hidden offline game. It does not measure individual
+animation poses, display timing or network latency.

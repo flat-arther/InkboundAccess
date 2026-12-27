@@ -1,7 +1,8 @@
 # World scanner
 
 During combat, the scanner and navigation cursor only report objects whose world positions are
-inside or on the current combat fence. Exploration objects become available again when combat ends.
+inside or on the current combat fence. Travel destinations, including exits and passages inside
+the fence, are excluded from scanner results and sonar tracking until combat ends.
 
 Scanner distances, compass directions, nearest-first ordering and "here" checks use the navigation cursor
 as their origin by default, independently of camera follow. Ctrl+M > Settings > Navigation > Use cursor for scanner
@@ -10,6 +11,21 @@ origin too. K reads the cursor's distance/direction from the character, or from 
 casting point while aiming when Ctrl+M > Settings > Navigation > Use casting point for cursor distance is enabled
 (the default). For example, a binding cast from the Shardglobe measures the cursor from the globe.
 Ctrl+K still reads the character's area coordinates.
+
+While aiming a binding in combat, press V or Shift+V to cycle forward or backward through
+groups the binding can target together. A target that the binding can only hit alone
+appears as a group of one. The scanner reads the target
+count, names, aim point relative to the caster and list position. Larger groups come first.
+If one placement reaches everyone in a group plus another target, only the larger group
+is listed. N and Shift+N still review individual targets, including members of larger groups.
+
+Group review leaves the cursor in place even with cursor follow enabled. Home or Slash
+checks that the same group is still available and places the cursor at its aim point.
+This is a fixed position. Press Space to check the current preview and Enter to cast.
+The search uses the binding's casting origin, including a totem when required. It tests
+unit positions, directions for lines and cones, and overlapping areas for placed circles
+against native targeting and cast validity. Aura-only highlights are excluded. A target
+can still resist damage or effects.
 
 End or apostrophe (`'`) reads the selected scanner item's distance and direction from the
 configured origin. Shift+End or Shift+apostrophe reads it from the other origin: your character
@@ -114,10 +130,12 @@ are never used as room names.
 
 An unlocked connecting bridge is a passage zone. Its label reads `To {room name or number}`,
 pointing forward from the source room and back from the destination. On the bridge the label
-switches at its native midpoint. Descriptions retain the two connected room numbers. Only
-connections adjacent to the player's native current navigation room/bridge are included;
-locked, pruned and nonadjacent connections are excluded. Usable pending entrance choices and
-stage exits remain objects scoped to their owning room.
+switches at its native midpoint. Descriptions retain the two connected room numbers.
+The scanner includes connections adjacent to the player's room or passage. When the camera
+follows the cursor, it also includes connections adjacent to the cursor's room or passage.
+Usable entrance choices and stage exits appear when their room contains the player or the
+camera-followed cursor. Changing the distance origin does not change visibility. Locked,
+pruned and expired choices stay hidden. Enter still checks interaction range from the player.
 
 Rooms and passages use nearest navigation-boundary points for scanner distance/direction and
 Home. [Passage audio](sonar.md) uses the centered entrance in a room and loops at both ends
@@ -187,9 +205,9 @@ baseline; regular movement and polling announce changes only. K repeats position
 | Shift+Page Down / Shift+Page Up | `ScannerNextSubcategory` / `ScannerPreviousSubcategory` | Browse subcategories |
 | Comma / Shift+Comma | `ScannerReviewNextPlayers` / `ScannerReviewPreviousPlayers` | Review allies: you, other players and allied totems |
 | Period / Shift+Period | `ScannerReviewNextEnemies` / `ScannerReviewPreviousEnemies` | Review enemies |
-| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review valid targets while aiming, NPC characters otherwise |
+| N / Shift+N | `ScannerReviewNextCharacters` / `ScannerReviewPreviousCharacters` | Review Single targets in combat or characters outside combat |
 | M / Shift+M | `ScannerReviewNextItems` / `ScannerReviewPreviousItems` | Review items and services |
-| V / Shift+V | `ScannerReviewNextTravel` / `ScannerReviewPreviousTravel` | Review portals and route choices |
+| V / Shift+V | `ScannerReviewNextTravel` / `ScannerReviewPreviousTravel` | Review Groups in combat or travel destinations outside combat |
 | B / Shift+B | `ScannerReviewNextCombat` / `ScannerReviewPreviousCombat` | Review combat areas, hazards, blight, auras and telegraph zones |
 | R | `ReadMovement` | Read remaining/max movement |
 | Shift+R | `ReadMovementAnchor` | Read movement anchor distance and direction |
@@ -204,11 +222,13 @@ Rebind either slot immediately in Ctrl+M > Settings > Controls, or edit `BepInEx
 and restart. Existing `ScannerJumpToTarget` overrides migrate to Binding 2, preserving old Slash remaps.
 For example: `{"GameActions":{"ScannerNextItem":{"Key":"F6"}}}`.
 Bindings apply through Game View; menus with their own focus take precedence. Empty ordinary categories are skipped.
-While aiming, **Valid targets** appears after Quest interactions, including when empty. It lists visible units
+In combat, **Targets** appears after Quest interactions. Shift+Page Up/Down cycles through All,
+Single targets and Groups. All lists single targets first, then groups. With no binding selected,
+Single targets lists visible enemies and Groups remains available but empty. While aiming, Single targets lists visible units
 the selected binding can affect when aimed at each unit's position, using native target selection and
 cast-position validation. It includes self when eligible, and respects range, team/status requirements,
 mutations, secondary areas and totem auras. Page Up/Down browse; Home or `/` aims at the selection.
-It refreshes on scanner actions and disappears when targeting ends. By default, scanner browsing does not
+Targets refreshes on scanner actions and disappears when combat ends. By default, scanner browsing does not
 change aim. Period and Shift+period review all visible enemies. Enabling Navigation cursor follows
 scanner also aims at these selections.
 Each category includes its All entry. Lists sort nearest first and preserve the selected entity when distances
@@ -223,9 +243,10 @@ Environment remains available through category browsing. Camera follow now uses 
 
 Distances are horizontal straight-line distances in meters, measured to the nearest edge of each object or
 zone, not walking route lengths. Units use their native targeting radius, the body size the game's hit and
-range checks use. Other objects use their solid collider outline; objects with no solid collider (for example
-Power Orbs, whose only collider is their pickup trigger) are measured to their position. Nearest-first ordering
-uses the same edge distance. The cursor, Home and walking still target an object's centre or interaction range.
+range checks use. Combat pickups use their individual interaction zones. Home places the cursor on
+the nearest edge, and the scanner says “here” when its origin is inside or on that edge. Backspace
+walks to the cursor, including positions inside the zone. Other objects use their solid collider outline or their position
+when they have no solid collider. Nearest-first ordering uses the same edge distance.
 "Around you" enemy abilities (native DirectUnit range mode) are the exception in-game: they reach unit centres. Directions use eight compass points: forward (+Z) is north,
 right (+X) east, back south, and left west. Camera rotation does not change these directions. Sub-meter
 distances are retained to one decimal place; positive distances below 0.1 m are spoken as less than 0.1 m.
@@ -245,9 +266,9 @@ multiple ticks. The scanner reads actual world positions and does not convert me
 Units contains Characters, Allies, and Enemies. Category navigation skips Units when you are the
 only unit present. You can still review yourself directly with Comma or Shift+Comma.
 Allies lists you by your display name, other players and
-allied totems; you appear only there and under Valid targets, not in All or Units. Reviewing yourself plays no sonar sound. Characters are identified by their NPC dialogue definitions;
+allied totems. You appear there and under Targets when eligible. Reviewing yourself plays no sonar sound. Characters are identified by their NPC dialogue definitions;
 the broad NPC-interactable flag is also set on battle route markers and is not used for character classification.
-The six main categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
+The six exploration categories, in browsing order, are Units, Travel, Items and services, Combat and hazards,
 Environment, and Quest interactions. The latter includes current native quest and dialogue destinations;
 generic interaction prompts remain in their ordinary categories. Subcategories retain characters/allies/enemies; portals/route choices; rewards, healing,
 pickups and services; combat areas/hazards/blight/auras; and destructibles/rooms/other objects. Classification

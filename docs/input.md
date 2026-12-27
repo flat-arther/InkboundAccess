@@ -194,8 +194,9 @@ In Game View, WASD keeps compass movement while aiming. Arrows explore with the 
 and outside combat. Home or `/` (primary / secondary binding of `ScannerMoveToTarget`) places it on the
 scanner selection; while aiming at a unit, it attaches aim until arrows release it for ground aiming.
 Backspace travels toward the cursor without interaction; C returns it to the character and resumes following.
-The scanner's Valid targets category is available through Ctrl+Page Up/Down while aiming, with
-Page Up/Down browsing and the same Home or `/` placement. Period and Shift+period remain enemy review.
+In combat, Ctrl+Page Up/Down reaches Targets. N reviews Single targets and V reviews Groups.
+Shift reverses either shortcut. Without a binding selected, N reviews enemies and Groups is empty.
+Page Up/Down continues browsing and Home or `/` places the cursor. Period and Shift+period remain enemy review.
 Enter is the only mod interaction key; F's former `InteractHere` action is removed. Outside aiming,
 Enter prefers an eligible in-range object under the cursor, then the scanner review selection, then the
 native nearest eligible object. Automatic speech names that interaction target when it changes.
@@ -208,7 +209,8 @@ character, navigation cursor and scanner selection. Ctrl+Enter (`PingEquipment`)
 binding, consumable or vestige from any screen exposing its shared item context and a valid
 native instance. The action is absent from data-only previews, new-binding drafts and augment
 drafts, and remains on valid consumable/vestige drafts. Trinket Ctrl+Enter Favorite is unchanged.
-Shift+P (`CursorModeToggle`) switches grid/polar aiming.
+P toggles continuous movement for primary cursor controls and Shift+P for secondary controls.
+Ctrl+Left/Right rotates the cursor by 30 degrees, or 5 degrees with Ctrl+Shift+Left/Right.
 These controls are remappable; see [Multiplayer pings](pings.md) for chat history and review buffers.
 
 Ctrl+Space uses the native End turn / Resume turn flow, including the remaining-Will warning.

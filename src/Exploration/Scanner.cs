@@ -20,6 +20,8 @@ namespace InkboundAccess.Exploration
     internal static class Scanner
     {
         private static readonly ScanSelection Selection = new ScanSelection();
+        private static BindingAim _groupAim;
+        private static int[] _members;
         private static readonly List<int> Ids = new List<int>();
         private static List<ScanItem> _items = new List<ScanItem>();
         private static readonly List<ScanItem> Current = new List<ScanItem>();
@@ -32,7 +34,7 @@ namespace InkboundAccess.Exploration
         private static Vector3 _origin;
         private static readonly HashSet<int> ValidTargets = new HashSet<int>();
         private static readonly HashSet<int> AuraTargets = new HashSet<int>();
-        private static int ValidTargetsCategory => ScanTaxonomy.ValidTargetsCategory;
+        private static bool IncludesGroups => NodeKey == "targets" || NodeKey == "targets.groups";
         internal static int? SelectedId => WorldModel.Available && _player == NavigationCursor.Player.Handle
             && _stage == NavigationCursor.World.GetWorldGenerationDBRo().GetStageGuid() ? Selection.Selected : null;
 
@@ -85,12 +87,12 @@ namespace InkboundAccess.Exploration
             Register(id, key, () =>
             {
                 var profile = SonarSystem.CurrentProfile;
-                bool enabled = category == "items" ? SonarSystem.ToggleItemLoops(profile)
-                    : SonarSettings.ToggleLoop(category, profile);
+                var mode = category == "items" ? SonarSystem.CycleItemLoops(profile)
+                    : SonarSettings.CycleLoop(category, profile);
                 Announce(Loc.T("scanner.loop_changed", new {
                     profile = Loc.T("sonar.profile." + profile),
                     category = Loc.T(category == "items" ? "scanner.category.items" : "modsettings.key." + category),
-                    state = Loc.T(enabled ? "sonar.switch.On" : "sonar.switch.Off")
+                    state = Loc.T("audio_loop." + mode)
                 }));
             }, ctrl: true, shift: true, repeat: false);
         }
@@ -103,12 +105,70 @@ namespace InkboundAccess.Exploration
 
         private static void Review(string node, int direction)
         {
+            ScanTaxonomy.ReviewCategory(node, NavigationCursor.InCombat, out int category, out int child);
+            if (node == "travel" && NavigationCursor.InCombat)
+            {
+                _category = category;
+                _subcategory = child;
+                BrowseTargets(direction);
+                return;
+            }
+            ClearGroup();
             Rebuild(includeZoneDetails: true);
-            ScanTaxonomy.ReviewCategory(node, NavigationCursor.Aiming, out _category, out _subcategory);
+            _category = category;
+            _subcategory = child;
             Filter();
             int index = Selection.Review(Ids, direction);
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
             if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
+        }
+
+        private static void ClearGroup()
+        {
+            _groupAim = null;
+            _members = null;
+        }
+
+        private static bool SameAim => NavigationCursor.Aiming && NavigationCursor.InCombat
+            && _groupAim?.Matches(WorldModel.Application.Targeting, NavigationCursor.World, checkPointer: false) == true;
+
+        // The parent list contains individual units followed by groups. Groups keep
+        // their member identities separately so they never masquerade as entity IDs.
+        private static void BrowseTargets(int direction)
+        {
+            int singles = NodeKey == "targets" ? Current.Count : 0;
+            var groups = NavigationCursor.Aiming ? BindingGroup.Find() : new List<BindingGroup>();
+            int total = singles + groups.Count;
+            int previous = singles > 0 && Selection.Selected.HasValue ? Ids.IndexOf(Selection.Selected.Value) : -1;
+            if (SameAim)
+            {
+                int match = groups.FindIndex(g => g.Members.SequenceEqual(_members));
+                if (match >= 0) previous = singles + match;
+            }
+            Selection.Reset();
+            ClearGroup();
+            string header = direction == 0 ? Loc.T("scanner.list", new { category = Label, count = total }) : null;
+            if (total == 0) { Announce(header ?? Loc.T("scanner.empty", new { category = Label })); return; }
+            int index = previous < 0 ? (direction < 0 ? total - 1 : 0) : previous + direction;
+            if (index < 0 || index >= total) UIManager.PlayNavigationWrap();
+            index = (index + total) % total;
+            if (index < singles)
+            {
+                Selection.SelectAt(Ids, index);
+                Announce(Message.Join("\n", Message.MaybeRaw(header), Message.MaybeRaw(ItemLine(Current[index], index, total))).Resolve());
+                return;
+            }
+            var group = groups[index - singles];
+            _members = group.Members;
+            _groupAim = new BindingAim(WorldModel.Application.Targeting, NavigationCursor.World);
+            var count = _members.Length == 1 ? Loc.T("scanner.group_single") : Loc.T("scanner.group", new { count = _members.Length });
+            var parts = new List<Message> { Message.MaybeRaw(header), Message.Raw(count) };
+            foreach (int id in _members)
+                parts.Add(Message.Raw(UnitNames.Get(new EntityHandle(id), NavigationCursor.World, WorldModel.Application.AssetLibrary)));
+            parts.Add(Message.Raw(PositionReadout.Describe(group.Pointer - NavigationCursor.CastingOrigin)));
+            parts.Add(Message.Raw(Loc.T("scanner.item_index", new { index = index + 1, count = total })));
+            Announce(Message.Join("\n", parts.ToArray()).Resolve());
         }
 
         private static void Register(string id, Key key, Action action, bool ctrl = false, bool shift = false, Key alternate = Key.None, bool repeat = true)
@@ -144,12 +204,14 @@ namespace InkboundAccess.Exploration
 
         private static void NormalizeCategory()
         {
-            int category = ScanTaxonomy.NormalizeCategory(_category, NavigationCursor.Aiming);
-            if (_category != category) { _category = category; _subcategory = 0; }
+            if (_members != null && !NavigationCursor.Aiming) ClearGroup();
+            int category = ScanTaxonomy.NormalizeCategory(_category, NavigationCursor.InCombat);
+            if (_category != category) { Selection.Reset(); ClearGroup(); _category = category; _subcategory = 0; }
         }
 
         private static void Reset()
         {
+            ClearGroup();
             ScannerMovement.Clear();
             Selection.Reset();
             _category = _subcategory = 0;
@@ -185,7 +247,9 @@ namespace InkboundAccess.Exploration
                     ValidTargets.Add(item.Id);
                     if (reach == BindingTargets.Reach.AuraOnly) AuraTargets.Add(item.Id);
                 }
-            // You are listed under Allies by your display name, and under Valid targets when a binding can affect you.
+            else
+                foreach (var item in _items)
+                    if (item.In("units.enemies")) ValidTargets.Add(item.Id);
             _items.Sort((a, b) =>
             {
                 int distance = a.DistanceTo(_origin).CompareTo(b.DistanceTo(_origin));
@@ -197,11 +261,11 @@ namespace InkboundAccess.Exploration
             : ScanTaxonomy.Categories[_category - 1].Children[_subcategory - 1].Key;
         internal static string CurrentNode => NodeKey;
         private static string Label => NodeKey == null ? Loc.T("scanner.everything") : Loc.T("scanner.category." + NodeKey);
-        private static bool Matches(ScanItem item, string key) => key == "validTargets"
+        private static bool Matches(ScanItem item, string key) => key == "targets" || key == "targets.single"
             ? ValidTargets.Contains(item.Id)
             : ScanTaxonomy.Includes(item.Nodes, key, item.Id == _player);
 
-        private static bool HasItems(string key) => key == "validTargets" ? NavigationCursor.Aiming : _items.Exists(item => Matches(item, key));
+        private static bool HasItems(string key) => ScanTaxonomy.Parent(key) == "targets" || _items.Exists(item => Matches(item, key));
 
         private static void Filter()
         {
@@ -215,17 +279,22 @@ namespace InkboundAccess.Exploration
 
         private static void Browse(int direction)
         {
+            if (NodeKey == "targets.groups") { BrowseTargets(direction); return; }
             Rebuild(includeZoneDetails: true);
             Filter();
+            if (IncludesGroups) { BrowseTargets(direction); return; }
+            ClearGroup();
             int index = Selection.Browse(Ids, direction);
+            if (ModLog.Debugging) Plugin.Log.LogDebug($"[scanner] Selected {Selection.Selected}, index={index}");
             if (Selection.Wrapped) UIManager.PlayNavigationWrap();
             Announce(index < 0 ? Loc.T("scanner.empty", new { category = Label }) : ItemLine(Current[index], index));
         }
 
         private static void Category(int direction)
         {
+            ClearGroup();
             Rebuild(includeZoneDetails: true);
-            int count = ScanTaxonomy.CategoryCount(NavigationCursor.Aiming);
+            int count = ScanTaxonomy.CategoryCount(NavigationCursor.InCombat);
             bool wrapped = false;
             do { _category = Step(_category, direction, count, ref wrapped); }
             while (_category != 0 && !HasItems(ScanTaxonomy.CategoryKey(_category)));
@@ -237,8 +306,9 @@ namespace InkboundAccess.Exploration
 
         private static void Subcategory(int direction)
         {
+            ClearGroup();
             Rebuild(includeZoneDetails: true);
-            if (_category == 0 || _category == ValidTargetsCategory || ScanTaxonomy.Categories[_category - 1].Children.Count == 0)
+            if (_category == 0 || ScanTaxonomy.Categories[_category - 1].Children.Count == 0)
             { Announce(Loc.T("scanner.no_subcategories")); return; }
             var children = ScanTaxonomy.Categories[_category - 1].Children;
             int count = children.Count + 1;
@@ -260,17 +330,18 @@ namespace InkboundAccess.Exploration
         private static void AnnounceList()
         {
             Filter();
+            if (IncludesGroups) { BrowseTargets(0); return; }
             int index = Selection.Browse(Ids, 0);
             string text = Loc.T("scanner.list", new { category = Label, count = Current.Count });
             if (index >= 0) text = Message.Join("\n", Message.Raw(text), Message.Raw(ItemLine(Current[index], index))).Resolve();
             Announce(text);
         }
 
-        private static string ItemLine(ScanItem item, int index)
+        private static string ItemLine(ScanItem item, int index, int? total = null)
         {
-            string position = Loc.T("scanner.item_index", new { index = index + 1, count = Current.Count });
+            string position = Loc.T("scanner.item_index", new { index = index + 1, count = total ?? Current.Count });
             // Units only reached by a moved totem's aura are tagged: the cast does nothing to them.
-            string aura = NodeKey == "validTargets" && AuraTargets.Contains(item.Id) ? Loc.T("scanner.in_aura") : null;
+            string aura = ScanTaxonomy.CategoryKey(_category) == "targets" && AuraTargets.Contains(item.Id) ? Loc.T("scanner.in_aura") : null;
             string text = Message.Join("\n", Message.Raw(item.SpokenName), Message.MaybeRaw(aura), Message.Raw(TargetPosition(item)),
                 Message.Raw(Describe(item)), Message.Raw(position)).Resolve();
             SonarSystem.Review(item);
@@ -322,12 +393,21 @@ namespace InkboundAccess.Exploration
             int? selected = Selection.Selected;
             Rebuild(alternateOrigin: alternateOrigin);
             if (!selected.HasValue || Selection.Selected != selected) return null;
-            if (NodeKey == "validTargets" && !ValidTargets.Contains(selected.Value)) return null;
+            if (ScanTaxonomy.CategoryKey(_category) == "targets" && !ValidTargets.Contains(selected.Value)) return null;
             return _items.Find(item => item.Id == selected.Value);
         }
 
         private static void MoveToTarget()
         {
+            if (_members != null)
+            {
+                var group = SameAim ? BindingGroup.Find().Find(g => g.Members.SequenceEqual(_members)) : null;
+                if (group == null) { ClearGroup(); Announce(Loc.T("scanner.group_gone")); return; }
+                NavigationCursor.Place(group.Pointer);
+                NavigationCursor.FocusForReview();
+                BindingPreview.RequestRead();
+                return;
+            }
             var target = FocusedTarget();
             if (target == null) { Announce(Loc.T("scanner.no_target")); return; }
             NavigationCursor.ScannerTarget(target);

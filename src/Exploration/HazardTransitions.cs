@@ -35,10 +35,15 @@ namespace InkboundAccess.Exploration
             }
             // Two semitones per level, capped at two octaves to avoid piercing highs.
             // Level zero is reserved for the final departure onto clear ground.
-            pitch = (float)Math.Pow(2, Math.Min(_heard.Count, 12) / 6.0);
+            pitch = StackPitch(_heard.Count);
             _next = now + .1f;
             return true;
         }
+
+        // The cursor cue only plays on danger, so its first layer uses the original pitch.
+        internal static float CursorPitch(int layers) => StackPitch(Math.Max(0, layers - 1));
+
+        private static float StackPitch(int layers) => (float)Math.Pow(2, Math.Min(layers, 12) / 6.0);
 
         internal void Clear()
         {
