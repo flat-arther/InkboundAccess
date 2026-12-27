@@ -16,6 +16,13 @@ namespace InkboundAccess.Tutorials
             "appearance", "progression", "victoryboard"
         };
 
+        // Spoken inline with selection, never queued as dialogs.
+        internal static readonly string[] Shapes =
+        {
+            "aimfixed", "aimvariable", "aimshard", "aimpast", "aimcone", "aimshot",
+            "aimchain", "aimcharge", "aimcircle", "aimself", "aimring", "aimshardaura", "aimgap"
+        };
+
         /// <summary>Every tutorial in Help, by group.</summary>
         internal static readonly KeyValuePair<string, string[]>[] HelpGroups =
         {

@@ -8,9 +8,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added binding shape hints that explain how aiming works each time you select a binding. Review them in Help or turn them off under Settings > Navigation > Binding shape hints.
 - Added Camera follows cursor under Settings > Navigation. Shift+C toggles the same checkbox, and your choice persists across maps and restarts.
 - Added assisted positioning for bindings. Beyond reach, Enter announces a proposed move and warns about damage on cast or a lack of escape routes. Press Enter again to move while keeping your aim, then Enter to cast. Shift+Enter attempts the cast from where you stand.
-
 - Added Targets to the combat scanner. N reviews single targets. While aiming a binding, V cycles through groups it can hit together, including isolated targets. Shift reverses either shortcut. Home or Slash aims at the selected unit or group.
 - Added continuous cursor movement. P switches primary movement between gliding and stepping. Shift+P does the same for secondary movement. Settings > Navigation lets you adjust exploration speed, combat speed, step size and repeat rate for each.
 - Added configurable logging under Settings > Logging level, with separate error, warning, info, debug and trace detail levels.
@@ -18,6 +18,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Changed
 
+- Changed binding descriptions to say where the effect starts, whether the cursor sets its direction, endpoint or center, and how far any starting gap extends.
 - Changed Tracking quests to open when you first focus Quests and Milestones, and Vestiges to open when you first enter a Vestige Draft.
 - Updated the Victory Board tutorial to explain the Rewards list followed by the Objectives tree.
 - Changed Backspace to use the game's point-and-click movement along the route, including while aiming. You can finish a move in marked danger. Destinations beyond your movement range now say “Cannot reach.”

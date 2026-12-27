@@ -242,7 +242,8 @@ namespace InkboundAccess.Combat
                 Readout.Reset(); ResetPosition();
                 Pending.SpokenRevision = NavigationCursor.CursorRevision;
                 Pending.OutcomeRevision = aiming ? NavigationCursor.CursorRevision : -1;
-                if (aiming) NavigationCursor.Announce(Describe());
+                if (aiming) NavigationCursor.Announce(Message.Join("\n", Message.Raw(Describe()),
+                    Message.MaybeRaw(ModTutorialScreen.ShapeTip(targeting.GetTargetInfo()))).Resolve());
             }
             if (!aiming) Invalidate();
             var aimPosition = aiming ? NavigationCursor.Position - NavigationCursor.DistanceOrigin : default;
@@ -468,7 +469,7 @@ namespace InkboundAccess.Combat
         {
             var zone = ZoneShapeText.Targeting(info, dynamicIndex, world: world, owner: owner, target: target, own: own, followUp: followUp);
             if (zone != null) return zone;
-            string origin = own && !followUp ? ZoneShapeText.Origin(info) : null;
+            string origin = ZoneShapeText.AimOrigin(info, own, followUp);
             var culture = System.Globalization.CultureInfo.CurrentCulture;
             double min = info.GetRangeRo().GetMinRange().ToFloat();
             string range = info.GetRangeRo().GetMaxRange().ToFloat().ToString("0.#", culture);
@@ -497,7 +498,7 @@ namespace InkboundAccess.Combat
                     // The first projectile is fixed length; a minimum range leaves a gap before it.
                     string kindKey = info.GetRangeMode() == RangeMode.Bounce_PlayerOnly ? "bounce" : "spread";
                     parts.Add(Text("binding.shape." + kindKey + (origin != null ? "_from" : ""), args));
-                    ZoneShapeText.AddGap(parts, min);
+                    ZoneShapeText.AddGap(parts, min, origin);
                     parts.Add(Text("binding.shape." + kindKey + "s", args));
                     span = false; break;
                 }

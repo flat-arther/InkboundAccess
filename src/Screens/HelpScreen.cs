@@ -96,6 +96,10 @@ namespace InkboundAccess.Screens
                 foreach (string id in category.Topics)
                     AddTopic(branch, "guide:" + id, Loc.T("help.guide.title." + id), () => HelpGuide.Rows(id));
             }
+            var hints = topics.Add(new TreeItem("help:shapes") { Label = Loc.T("modsettings.key.BindingShapeHints") });
+            foreach (string id in TutorialCatalog.Shapes)
+                AddTopic(hints, "hint:" + id, TutorialText.Title(id), () => TutorialText.Rows(id));
+
             var tutorials = topics.Add(new TreeItem("help:tutorials") { Label = Loc.T("help.tutorials") });
             AddTopic(tutorials, "tutorial:" + TutorialCatalog.Welcome, TutorialText.Title(TutorialCatalog.Welcome), () => TutorialText.Rows(TutorialCatalog.Welcome));
             foreach (var entry in TutorialCatalog.HelpGroups)

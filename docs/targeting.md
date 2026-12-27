@@ -49,8 +49,8 @@ for example **Bonk, critical**.
 Equipment's binding rows and their live item buffers expose the same native
 per-binding state. Selecting or inspecting a charged binding does not consume it.
 
-Select a binding with 1–5. Once the game accepts the selection, speech gives its name, a one-line
-shape sentence (naming the casting totem when the binding starts there), any extra behavior, a
+Select a binding with 1–5. Once the game accepts the selection, speech gives its name, a
+shape description (naming the Shardglobe when the binding starts there), any extra behavior, a
 required status effect, and any secondary shape. The broad team filter is not read: it does not mean friendly fire (Scavenger's Dash collects
 allies but only affects enemies), and the cast preview names every affected unit. Single-unit
 selection names allies or enemies directly instead.
@@ -60,28 +60,31 @@ selection names allies or enemies directly instead.
 
 | Native mode | Example | Readout |
 |---|---|---|
-| Fixed line (always full range; cursor sets direction) | Throw | `Line 5 meters, 1.5 wide` |
-| Variable line (ends at the cursor, clamped to range) | Scavenger's Dash | `Line, up to 6 meters, 1.5 wide` / `Line, from 2 to 6 meters, 1.5 wide` |
-| Line cast from a totem | Telekinesis | `Line from Shardglobe, up to 8 meters, 1.3 wide` |
-| Charge (stops at first unit or arena edge) | Charger Ram | `Line, up to 9 meters, 5 wide` / `Stops at first unit` |
-| Projectile (first unit along the line) | | `Projectile 8 meters, 1 wide` / `Hits first unit` |
-| Follow-on line/projectile as the first shape (continues past the cursor) | | `Line past cursor, 7 meters, 1 wide`; projectiles add `Hits first unit past cursor` |
-| Placed circle | Leaping Strike | `Circle radius 2 meters` / `Within 6.5 meters of you` |
-| Cone | | `Cone 90 degrees, 4 meters` |
+| Fixed line (always full range; cursor sets direction) | Throw | `Line from you toward cursor, 5 meters long, 1.5 wide` |
+| Variable line (ends at the cursor, clamped to range) | Scavenger's Dash | `Line from you to cursor, up to 6 meters, 1.5 wide` |
+| Line cast from a totem | Telekinesis | `Line from Shardglobe to cursor, up to 8 meters, 1.3 wide` |
+| Charge (stops at first unit or arena edge) | Charger Ram | `Line from you toward cursor, up to 9 meters, 5 wide` / `Stops at first unit` |
+| Projectile (first unit along the line) | | `Projectile from you toward cursor, 8 meters, 1 wide` / `Hits first unit` |
+| Follow-on line/projectile as the first shape (continues past the cursor) | | `Line from cursor away from you, 7 meters long, 1 wide`; projectiles add `Hits first unit past cursor` |
+| Placed circle | Leaping Strike | `Circle around cursor, radius 2 meters` / `Within 6.5 meters of you` |
+| Cone | | `Cone from you toward cursor, 90 degrees, 4 meters` |
 | Full-circle cone | | `Aura around you, 5 meters` |
 | Caster-centered banded circle | Whirlwind | `Banded circle around you, 5 meters` |
 | Totem aura | Psychic Pulse | `Aura around Shardglobe, 3 meters` |
 | Ring (full circle with an inner gap) | | `Ring around you, 2 to 5 meters out` |
 | Unit selection | | `Select enemy, within 5 meters of you`, `Select ally, any distance` |
 | Units around the caster / every unit | | `Around you, 5 meters`, `Every enemy` |
-| Bouncing projectile (chains to the nearest unit) | Zap | `Bouncing projectile 5 meters` / `Up to 2 bounces within 3 meters` |
-| Spreading projectile (each step hits every unit in range) | | `Spreading projectile 5 meters` / `Spreads 2 times within 3 meters` |
+| Bouncing projectile (chains to the nearest unit) | Zap | `Bouncing projectile from you toward cursor, 5 meters` / `Up to 2 bounces within 3 meters` |
+| Spreading projectile (each step hits every unit in range) | | `Spreading projectile from you toward cursor, 5 meters` / `Spreads 2 times within 3 meters` |
 
-Fixed sizes read without a comma after the shape word; lengths that follow the cursor read `up to` or
-`from … to` after a comma. A fixed line, projectile or cone with a minimum range starts past a gap:
-it reads its own length, then `Starts 2 meters out`. Placement ranges name what they are measured
-from (`of you`). Lines, projectiles, totem auras and bouncing/spreading projectiles cast from a
-totem name it in the shape line (`TotemHelper.TryGetCasterOrTotemEntityHandle`). Distance damage
+Each time you start aiming, a short [hint](tutorials.md) explains the shape. Turn it off under Ctrl+M > Settings > Navigation > Binding shape hints.
+`Toward cursor` sets direction, `to cursor` sets the endpoint within range and
+`from cursor` starts the path at the cursor, away from you. A minimum range can leave
+a gap even on a variable line. For example, `Line to cursor, up to 6 meters from you, 1.5 wide`
+followed by `Starts 2 meters from you` covers at most 4 meters. Placement ranges describe
+where you can put a circle's center. The exported game data has 63 nonempty
+`castFromTotemType` references across two copies of the same Shardglobe definition
+(`TjY8goFd`). The mod uses its localized name for the casting origin. Distance damage
 bands read `Damage bands at 2 and 4 meters`, then `Stronger up close` or `Stronger farther away`,
 following `DamageHelper.GetAppliedScaledDistanceSegments` (measured from the caster in fractions of
 the targeting width). Enemy attacks and hazards use caster-neutral wording (`Aura 3 meters`,
@@ -96,7 +99,7 @@ geometry, rather than reading a percentage as meters. Without the required world
 dimensions explicitly read unavailable. Secondary shapes are positioned by the first shape
 (`TargetingSystem.FindAndAddTargets`): at the first unit a projectile or selection hits, otherwise at
 the first shape's end point. They begin with that position: "At impact" (projectiles), "Around
-target" (unit selection), "At line end", "At cursor" (placed circles), "Around you" or "At totem";
+target" (unit selection), "At line end", "At cursor" (placed circles), "Around you" or "At Shardglobe";
 follow-on lines and projectiles that continue in the same direction say "Past impact", "Past
 target", "Past line end" or "Past cursor". Other modes say "Another area".
 A secondary shape has no origin or placement range of its own, e.g. Infused Fist reads
@@ -130,7 +133,7 @@ Leaving the binding's area plays OutOfBinding and returning plays InBinding, mea
 actual casting point (`Combat/BindingEdge.cs`). The next position readout states the change once:
 lines, projectiles, cones, charges and units around the caster say "Past reach", "Too close to hit"
 (inside a starting gap) or "Within reach"; caster-centered auras say "Outside aura"/"Inside aura"; totem auras say
-"Outside totem aura"/"Inside totem aura". These describe the cursor, not cast failure: directional
+"Outside Shardglobe aura"/"Inside Shardglobe aura". These describe the cursor, not cast failure: directional
 bindings still cast toward the cursor. K repeats an outside state. Placed circles do fail outside
 their range, so leaving it plays OutOfBindingRange instead (InBinding on return), measured from you
 or the casting totem; the native validity readout says "Out of range" or "Too close". Unit

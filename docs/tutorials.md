@@ -108,7 +108,13 @@ the Guardian fight always move past unfinished lessons, so none of them can trap
 
 ## Tutorials shown when relevant
 
-Each appears once. The focused item and screen tutorials appear when the player focuses something
+Help > Binding shape hints lists the aiming hints separately from tutorials. Each time you start aiming,
+one line explains the relevant shape after the binding description. Moving the cursor
+does not repeat it. These lines open no dialogs and have no saved progress.
+Ctrl+M > Settings > Navigation > Binding shape hints turns the explanations on or off
+without affecting Help or other tutorials. The default is on.
+
+Each popup appears once. The focused item and screen tutorials appear when the player focuses something
 they apply to, never while editing text or with a dropdown open. The others wait until the game
 view has focus and the character can act. During combat, they also wait for the player's turn. During
 prologue exploration and the first fight, the gameplay queue offers only review buffers and aiming

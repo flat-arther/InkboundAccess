@@ -118,6 +118,9 @@ namespace InkboundAccess.Combat
             => info != null && !info.IsTotemAura && info.GetRangeMode().IsTotemTypeSupported()
                 && info.TryGetCastFromTotemType(out var totem) ? WorldObjectNames.Totem(totem) : null;
 
+        internal static string AimOrigin(Data.TargetInfo.IReadonly info, bool own, bool followUp)
+            => own && !followUp ? Origin(info) ?? Loc.T("zone.you") : null;
+
         // Binding/scanner descriptions have an intended maximum reach but no fixed world facing.
         // Resolved zones use TelegraphBoundary.TryShape and Describe with the actual native geometry.
         // Own shapes are described relative to the player ("around you", "of you", "past cursor") and
@@ -141,12 +144,12 @@ namespace InkboundAccess.Combat
             }
             var parts = new List<Message>();
             string w = Number(width);
-            string origin = own && !followUp ? Origin(info) : null;
+            string origin = AimOrigin(info, own, followUp);
             bool place = includePlacement && !followUp;
             switch (mode)
             {
                 case RangeMode.RadialDistance:
-                    parts.Add(Text("zone.circle", new { radius = Number(width / 2) }));
+                    parts.Add(Text(origin != null ? "zone.circle_cursor" : "zone.circle", new { radius = Number(width / 2) }));
                     if (place) parts.Add(Within(min, max, own));
                     break;
                 case RangeMode.TotemRadialDistance:
@@ -160,7 +163,7 @@ namespace InkboundAccess.Combat
                     parts.Add(Text("zone.circle", new { radius = Number(width) })); break;
                 case RangeMode.ScaledRadialDistance:
                     // Without a casting distance the circle is centered on its caster.
-                    parts.Add(Text(max <= 0 && own ? "zone.banded_circle_you" : "zone.banded_circle",
+                    parts.Add(Text(origin == null ? "zone.banded_circle" : max <= 0 ? "zone.banded_circle_you" : "zone.banded_circle_cursor",
                         new { radius = Number(width) }));
                     if (place && max > 0) parts.Add(Within(min, max, own));
                     break;
@@ -175,15 +178,16 @@ namespace InkboundAccess.Combat
                 case RangeMode.Cone:
                     if (width < 360)
                     {
-                        parts.Add(Cone(width, 0, max));
-                        AddGap(parts, min);
+                        parts.Add(origin == null ? Cone(width, 0, max)
+                            : Text("zone.cone_cursor", new { angle = w, reach = Number(max) }));
+                        AddGap(parts, min, origin);
                     }
                     else if (min > 0) parts.Add(Text(own ? "zone.ring_you" : "zone.ring", new { inner = Number(min), outer = Number(max) }));
                     else parts.Add(Text(own ? "zone.aura_you" : "zone.aura", new { radius = Number(max) }));
                     break;
                 case RangeMode.StraightLine:
                     parts.Add(Fixed("zone.line", origin, max - min, w));
-                    AddGap(parts, min);
+                    AddGap(parts, min, origin);
                     break;
                 case RangeMode.StraightLineVariableRange:
                     // The line ends at the cursor, clamped between the minimum and maximum range.
@@ -192,13 +196,13 @@ namespace InkboundAccess.Combat
                         : Text(origin != null ? "zone.line_up_to_from" : "zone.line_up_to", new { origin, max = Number(max), width = w }));
                     break;
                 case RangeMode.RuhnstoneStraightLineTargetLimit:
-                    parts.Add(Text("zone.line_up_to", new { max = Number(max - min), width = w }));
-                    AddGap(parts, min);
+                    parts.Add(Text(origin == null ? "zone.line_up_to" : "zone.charge", new { max = Number(max - min), width = w }));
+                    AddGap(parts, min, origin);
                     parts.Add(Text("zone.stops_first_unit"));
                     break;
                 case RangeMode.SkillShot:
                     parts.Add(Fixed("zone.projectile", origin, max - min, w));
-                    AddGap(parts, min);
+                    AddGap(parts, min, origin);
                     parts.Add(Text("zone.first_unit"));
                     break;
                 case RangeMode.SecondaryStraightLine:
@@ -210,7 +214,8 @@ namespace InkboundAccess.Combat
                     string anchor = own ? "cursor" : "target";
                     string key = (projectile ? "zone.projectile" : "zone.line") + (followUp ? "" : "_past_" + anchor);
                     parts.Add(Text(key, new { length = Number(max - min), width = w }));
-                    AddGap(parts, min);
+                    if (min > 0 && origin != null) parts.Add(Text("zone.starts_past_cursor", new { min = Number(min) }));
+                    else AddGap(parts, min);
                     if (projectile) parts.Add(Text(followUp ? "zone.first_unit" : "zone.first_unit_past_" + anchor));
                     break;
                 }
@@ -224,9 +229,9 @@ namespace InkboundAccess.Combat
             => Text(origin != null ? key + "_from" : key, new { origin, length = Number(length), width });
 
         /// <summary>A fixed shape whose area begins past a minimum range.</summary>
-        internal static void AddGap(List<Message> parts, double min)
+        internal static void AddGap(List<Message> parts, double min, string origin = null)
         {
-            if (min > 0) parts.Add(Text("zone.starts_out", new { min = Number(min) }));
+            if (min > 0) parts.Add(Text(origin == null ? "zone.starts_out" : "zone.starts_from", new { origin, min = Number(min) }));
         }
 
         private static Message Size(HazardShape shape, Data.TargetInfo.IReadonly info)

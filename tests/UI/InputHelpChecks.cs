@@ -515,8 +515,9 @@ public static class InputHelpChecks
         var sounds = manager.Get("help:previews");
         Check(manager.FocusedWidget == topics.Children[0] && topics.Children.Cast<TreeItem>().All(branch => !branch.Expanded),
             "Help enters the first category through normal focus and starts with every category collapsed");
-        Check(topics.Children.Count == 7 && topics.Children.Contains(manager.Get("help:tutorials")) && body.IsHidden(),
-            "Reference categories and Tutorials share the top level, with no text stop before selecting a topic");
+        Check(topics.Children.Count == 8 && topics.Children.Contains(manager.Get("help:shapes"))
+            && topics.Children.Contains(manager.Get("help:tutorials")) && body.IsHidden(),
+            "Reference categories, binding shape hints and Tutorials share the top level, with no text stop before selecting a topic");
         Type(manager, "typeahead");
         Check(manager.FocusedWidget == manager.Get("help:guide:typeahead") && Query(manager) == "typeahead",
             "Typing finds an article in a collapsed category and loading it preserves the query (focus: "
@@ -598,7 +599,16 @@ public static class InputHelpChecks
         Check(sounds.Children.Count == expectedSonar.Length && expectedSonar.All(cue =>
             manager.Get("help:guide:sonar:sound:" + cue) is Button preview && preview.GetDescription().Length > 0),
             "The sonar article has a labelled preview for every default sound and the tracking cue");
-        foreach (var article in topics.Children.Where(branch => branch.Id != "help:tutorials").SelectMany(branch => branch.Children))
+        var hints = manager.Get("help:shapes");
+        Check(hints.Children.Count == 13, "Help includes every binding shape hint");
+        foreach (var hint in hints.Children)
+        {
+            Focus(manager, hint);
+            Check(!string.IsNullOrWhiteSpace(body.Text) && !body.Text.Contains("\n")
+                && !body.Text.Contains("tutorial.text.") && !body.Text.Contains("{"),
+                "Hint has one resolved line: " + hint.Id);
+        }
+        foreach (var article in topics.Children.Where(branch => branch.Id != "help:tutorials" && branch != hints).SelectMany(branch => branch.Children))
         {
             Focus(manager, article);
             Check(body.Text.Contains("\n\n") && !body.Text.Contains("help.guide.text.") && !body.Text.Contains("{"),

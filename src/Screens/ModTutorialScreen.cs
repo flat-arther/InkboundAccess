@@ -24,6 +24,7 @@ namespace InkboundAccess.Screens
     {
         private const string OpeningNpc = "wyfkaLuJ";
         private static ConfigFile _config;
+        private static ConfigEntry<bool> _shapeHints;
         private static ConfigEntry<string> _saved;
         private static LessonProgress _lesson;
         private static string _profile, _lastObjective, _objectiveStep, _lastCombatState;
@@ -42,6 +43,8 @@ namespace InkboundAccess.Screens
         internal static void Initialize(ConfigFile config)
         {
             _config = config;
+            _shapeHints = config.Bind("Navigation", "BindingShapeHints", true,
+                "Explain the binding shape each time aiming starts.");
             ModInput.GameActionPerformed += ActionPerformed;
         }
 
@@ -49,6 +52,13 @@ namespace InkboundAccess.Screens
         {
             ModInput.GameActionPerformed -= ActionPerformed;
             Close();
+        }
+
+        internal static string ShapeTip(Data.TargetInfo.IReadonly info)
+        {
+            if (_shapeHints?.Value != true) return null;
+            string id = CombatTutorials.Shape(info);
+            return id == null ? null : Loc.T("tutorial.text." + id);
         }
 
         private static void ActionPerformed(string id) => Guard(() =>
