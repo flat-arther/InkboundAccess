@@ -132,7 +132,7 @@ namespace HarmonyLib
 namespace InkboundAccess
 {
     static class Plugin { internal static readonly Logger Log = new Logger(); }
-    sealed class Logger { public void LogInfo(string text) {} public void LogError(string text) { throw new Exception(text); } }
+    sealed class Logger { public void LogDebug(string text) {} public void LogInfo(string text) {} public void LogError(string text) { throw new Exception(text); } }
 }
 namespace ShinyShoe
 {

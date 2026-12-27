@@ -175,28 +175,30 @@ internal static class TelegraphChecks
             Func<Data.TargetInfo, bool, bool, string> read = (target, own, followUp) => (string)targeting.Invoke(null,
                 new object[] { target, 0, true, null, default(EntityHandle), default(FixVec2), own, followUp });
             Action<string, string, string> expect = (actual, expected, label) => Check(actual == expected, label + ": " + actual);
-            expect(read(info(RangeMode.StraightLine, 0, 3, 1.5), true, false), "Line 3 meters, 1.5 wide", "Fixed line");
-            expect(read(info(RangeMode.StraightLine, 2, 6, 1.5), true, false), "Line 4 meters, 1.5 wide\nStarts 2 meters out", "Fixed line gap");
-            expect(read(info(RangeMode.StraightLineVariableRange, 0, 8, 1.5), true, false), "Line, up to 8 meters, 1.5 wide", "Variable line");
-            expect(read(info(RangeMode.StraightLineVariableRange, 2, 8, 1.5), true, false), "Line, from 2 to 8 meters, 1.5 wide", "Variable line minimum");
-            expect(read(info(RangeMode.SkillShot, 0, 3.2, 1.5), true, false), "Projectile 3.2 meters, 1.5 wide\nHits first unit", "Projectile");
+            expect(read(info(RangeMode.StraightLine, 0, 3, 1.5), true, false), "Line from you toward cursor, 3 meters long, 1.5 wide", "Fixed line");
+            expect(read(info(RangeMode.StraightLine, 2, 6, 1.5), true, false), "Line from you toward cursor, 4 meters long, 1.5 wide\nStarts 2 meters from you", "Fixed line gap");
+            expect(read(info(RangeMode.StraightLineVariableRange, 0, 8, 1.5), true, false), "Line from you to cursor, up to 8 meters, 1.5 wide", "Variable line");
+            expect(read(info(RangeMode.StraightLineVariableRange, 2, 8, 1.5), true, false), "Line to cursor, up to 8 meters from you, 1.5 wide\nStarts 2 meters from you", "Variable line minimum");
+            expect(read(info(RangeMode.SkillShot, 0, 3.2, 1.5), true, false), "Projectile from you toward cursor, 3.2 meters, 1.5 wide\nHits first unit", "Projectile");
             expect(read(info(RangeMode.SecondarySkillshot, 0, 6.2, 1.5), true, true), "Projectile 6.2 meters, 1.5 wide\nHits first unit", "Follow-up projectile");
-            expect(read(info(RangeMode.SecondaryStraightLine, 0, 7, 2), true, false), "Line past cursor, 7 meters, 2 wide", "Own follow-on line");
+            expect(read(info(RangeMode.SecondaryStraightLine, 0, 7, 2), true, false), "Line from cursor away from you, 7 meters long, 2 wide", "Own follow-on line");
             expect(read(info(RangeMode.SecondaryStraightLine, 0, 7, 2), false, false), "Line past target, 7 meters, 2 wide", "Enemy follow-on line");
-            expect(read(info(RangeMode.RadialDistance, 0, 6.5, 4), true, false), "Circle radius 2 meters\nWithin 6.5 meters of you", "Placed circle");
+            expect(read(info(RangeMode.RadialDistance, 0, 6.5, 4), true, false), "Circle around cursor, radius 2 meters\nWithin 6.5 meters of you", "Placed circle");
             expect(read(info(RangeMode.RadialDistance, 0, 6.5, 4), false, false), "Circle radius 2 meters\nWithin 6.5 meters of caster", "Enemy placed circle");
             expect(read(info(RangeMode.RadialDistance, 0, 99, 8), true, true), "Circle radius 4 meters", "Follow-up circle omits placement");
-            expect(read(info(RangeMode.Cone, 2, 6, 90), true, false), "Cone 90 degrees, 6 meters\nStarts 2 meters out", "Cone gap");
-            expect(read(info(RangeMode.ScaledRadialDistance, 0, 0, 5), true, true), "Banded circle around you, 5 meters\nDamage bands at 2.5 meters\nStronger up close",
+            expect(read(info(RangeMode.Cone, 2, 6, 90), true, false), "Cone from you toward cursor, 90 degrees, 6 meters\nStarts 2 meters from you", "Cone gap");
+            expect(read(info(RangeMode.ScaledRadialDistance, 0, 0, 5), true, false), "Banded circle around you, 5 meters\nDamage bands at 2.5 meters\nStronger up close",
                 "Caster-centered banded circle");
+            expect(read(info(RangeMode.ScaledRadialDistance, 0, 0, 5), true, true), "Banded circle radius 5 meters\nDamage bands at 2.5 meters\nStronger up close",
+                "Follow-up banded circle omits placement");
             var bounce = info(RangeMode.Bounce_PlayerOnly, 0, 5, 0.8);
             Set(bounce, "numBounces", 3);
             string bounced = (string)shapeFor.Invoke(null, new object[] { bounce, 0, null, default(EntityHandle), default(FixVec2), true, false });
-            Check(bounced.StartsWith("Bouncing projectile 5 meters\nUp to 3 bounces within "), "Bounce: " + bounced);
+            Check(bounced.StartsWith("Bouncing projectile from you toward cursor, 5 meters\nUp to 3 bounces within "), "Bounce: " + bounced);
             var spread = info(RangeMode.Spread_PlayerOnly, 0, 5, 0.8);
             Set(spread, "numBounces", 2);
             string spreading = (string)shapeFor.Invoke(null, new object[] { spread, 0, null, default(EntityHandle), default(FixVec2), true, false });
-            Check(spreading.StartsWith("Spreading projectile 5 meters\nSpreads 2 times within "), "Spread: " + spreading);
+            Check(spreading.StartsWith("Spreading projectile from you toward cursor, 5 meters\nSpreads 2 times within "), "Spread: " + spreading);
             string select = (string)shapeFor.Invoke(null, new object[] { info(RangeMode.SelectUnit, 0, 12, 1), 0, null, default(EntityHandle), default(FixVec2), true, false });
             expect(select, "Select enemy, within 12 meters of you", "Unit selection range anchor");
         }
