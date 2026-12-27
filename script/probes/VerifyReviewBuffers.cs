@@ -8,8 +8,8 @@ using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
 using FixedPointy;
 using ShinyShoe.Ares;
@@ -43,7 +43,7 @@ public static class InkboundProbe
             Patch(harmony, assembly.GetType("InkboundAccess.Events.GameEventLog").GetMethod("Buffers", Static), "NoEventBuffers");
             Patch(harmony, assembly.GetType("InkboundAccess.Screens.ChatScreen").GetMethod("Buffers", Static), "NoEventBuffers");
             manager.Start();
-            var buffers = manager.ReviewBuffers;
+            var buffers = (manager.Attachment as InkboundAccess.Buffers.ReviewBuffers);
             var dialog = new Panel("buffer-fixture");
             var control = dialog.AddChild(new Widget("buffer-fixture:control")
             { Label = "Volume", Value = "50", Description = "Master volume", TrapInput = true });
@@ -85,8 +85,8 @@ public static class InkboundProbe
             worldChild.Focus(announce: false);
             Tap(manager, Key.RightArrow); Check(Last() == "No buffers", "Gameplay View has no Interface source");
             manager.Clear();
-            manager.Stop(); Check(manager.ReviewBuffers == null, "Stop disposes buffers");
-            manager.Start(); Check(manager.ReviewBuffers != buffers, "Restart gets fresh service");
+            manager.Stop(); Check((manager.Attachment as InkboundAccess.Buffers.ReviewBuffers) == null, "Stop disposes buffers");
+            manager.Start(); Check((manager.Attachment as InkboundAccess.Buffers.ReviewBuffers) != buffers, "Restart gets fresh service");
 
             var geometry = assembly.GetType("InkboundAccess.Buffers.HazardBuffers").GetMethod("Geometry", Static);
             var shapeType = assembly.GetType("InkboundAccess.Exploration.HazardShape");

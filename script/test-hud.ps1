@@ -41,9 +41,9 @@ try {
         }
     }
     $hud = $mod.MainModule.GetType('InkboundAccess.Screens.HudMenu')
-    if (($hud.Fields | Where-Object Name -EQ '_list').FieldType.FullName -cne 'InkboundAccess.UI.Widgets.ListWidget') { throw 'HUD menu must be a list.' }
+    if (($hud.Fields | Where-Object Name -EQ '_list').FieldType.FullName -cne 'NodeUI.Widgets.ListWidget') { throw 'HUD menu must be a list.' }
     $emotes = $mod.MainModule.GetType('InkboundAccess.Screens.EmoteScreen')
-    if (($emotes.Fields | Where-Object Name -EQ '_root').FieldType.FullName -cne 'InkboundAccess.UI.Widgets.ListWidget') { throw 'Emotes must mount a list root.' }
+    if (($emotes.Fields | Where-Object Name -EQ '_root').FieldType.FullName -cne 'NodeUI.Widgets.ListWidget') { throw 'Emotes must mount a list root.' }
     $strings = @(($hud.Methods | Where-Object Name -EQ 'Initialize').Body.Instructions | Where-Object { $_.OpCode.Name -eq 'ldstr' } | ForEach-Object Operand)
     $expected = @('stats','logbook','cosmetics','store','emotes','pause','hudmenu:chat','hudmenu:events','hudmenu:endturn')
     $order = @($strings | Where-Object { $expected -ccontains $_ }) -join '|'
@@ -69,7 +69,7 @@ try {
     }
     $checks += 4
     $store = $mod.MainModule.GetType('InkboundAccess.Screens.StoreScreen')
-    if (($store.Fields | Where-Object Name -EQ '_tree').FieldType.FullName -cne 'InkboundAccess.UI.Widgets.Tree') { throw 'Store catalogue must be a tree.' }
+    if (($store.Fields | Where-Object Name -EQ '_tree').FieldType.FullName -cne 'NodeUI.Widgets.Tree') { throw 'Store catalogue must be a tree.' }
     if (@($store.Fields | Where-Object Name -EQ '_detail').Count) { throw 'Focus must not mount a store-details root.' }
     $checks += 2
     $close = $store.Methods | Where-Object Name -CEQ 'Close'

@@ -5,9 +5,9 @@ using System.Reflection;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
+using NodeUI;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Run on the bridge's game thread. Intercept output so this check does not disturb the screen reader.
 public static class InkboundProbe

@@ -1,11 +1,10 @@
 using System;
 using HarmonyLib;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -60,7 +59,7 @@ namespace InkboundAccess.Screens
             _name.SetFocusSound(() => Guard(() => { if (Usable) visual.inputFieldContainer.Button.PlayHoverAudio(); }));
             _name.OnInput.Subscribe(e => Guard(() =>
             {
-                if (Usable && e.Phase == Input.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
+                if (Usable && e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !_name.IsEditing) || (e.Key == Key.Escape && _name.IsEditing)))
                     visual.inputFieldContainer.Button.PlaySelectAudio();
             }));
             _name.OnValueChange.Subscribe(e => Guard(() =>

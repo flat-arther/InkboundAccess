@@ -25,8 +25,8 @@ Write-Output "Initial game state: visibility=$($initial.windowVisibility), Unity
 $null = Key M modmenu -Control
 $null = Key Enter modsettings
 $parentLabel = & $dev -GameDir $GameDir -Command eval -Code @'
-var m=InkboundAccess.UI.UIManager.Instance;
-var tree=(InkboundAccess.UI.Widgets.Tree)m.Get("modsettings:tree");
+var m=NodeUI.UIManager.Instance;
+var tree=(NodeUI.Widgets.Tree)m.Get("modsettings:tree");
 tree.SimplifyNavigation=true;
 m.SetFocus("modsettings:tree:controls",exact:true);
 return m.FocusedWidget.Label.Get();
@@ -38,7 +38,7 @@ $speech = SpeechSince $before
 if (@($speech | Where-Object { $_.Contains($parentLabel) }).Count -ne 1) { throw 'Simplified Left must announce the parent exactly once.' }
 $popups = @(
     @{name='confirmation';code='t.GetMethod("Confirm",f).Invoke(null,new object[]{"reset_controls_title","reset_controls_confirm",new Action(()=>{})});'},
-    @{name='binding capture';code='var actions=(IEnumerable<InkboundAccess.Input.InputBinding>)typeof(InkboundAccess.Input.ModInput).GetMethod("GetActionDefinitions",f).Invoke(null,null); t.GetMethod("CaptureBinding",f).Invoke(null,new object[]{actions.First(),0});'}
+    @{name='binding capture';code='var actions=(IEnumerable<NodeUI.InputBinding>)typeof(InkboundAccess.Input.ModInput).GetMethod("GetActionDefinitions",f).Invoke(null,null); t.GetMethod("CaptureBinding",f).Invoke(null,new object[]{actions.First(),0});'}
 )
 foreach ($popup in $popups) {
     $code = 'var t=typeof(InkboundAccess.Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen"); var f=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic; ' + $popup.code + ' return true;'

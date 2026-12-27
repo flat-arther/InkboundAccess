@@ -3,8 +3,8 @@ using System.Collections;
 using System.Reflection;
 using InkboundAccess;
 using InkboundAccess.Audio;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 
 // Gameplay integration check. Temporarily opens a modal root and simulates app focus loss;

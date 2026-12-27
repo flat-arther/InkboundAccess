@@ -1,12 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>
     /// Modal panel: traps input, Escape cancels, Enter triggers the default action. Content rows come first,

@@ -10,7 +10,7 @@ using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Exploration
 {

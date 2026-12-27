@@ -6,8 +6,7 @@ using System.Text;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -15,7 +14,7 @@ using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -76,8 +75,8 @@ namespace InkboundAccess.Screens
             if (page.Children.Count == 0 && _screen.openParams?.QuestData != null)
             {
                 string guid = _screen.openParams.QuestData.Guid;
-                var target = tree.Walk().OfType<TreeItem>().FirstOrDefault(n => n.Id.EndsWith(":" + guid));
-                for (var ancestor = target?.Parent; ancestor is TreeItem item; ancestor = ancestor.Parent) item.Expand(silent: true, skipAnnouncement: true);
+                var target = tree.Walk().OfType<Item>().FirstOrDefault(n => n.Id.EndsWith(":" + guid));
+                for (var ancestor = target?.Parent; ancestor is Item item; ancestor = ancestor.Parent) item.Expand(silent: true, skipAnnouncement: true);
             }
             // The rebuild keeps an unchanged focus silent and announces focus that moved (an untracked
             // list entry). The tracking result is reported first.
@@ -156,7 +155,7 @@ namespace InkboundAccess.Screens
 
         private static void JumpToQuest(Tree tree, PlayerQuestSetWrapper set, string guid)
         {
-            TreeItem Find(string id) => tree.Walk().OfType<TreeItem>().FirstOrDefault(n => n.Id.EndsWith(":" + id));
+            Item Find(string id) => tree.Walk().OfType<Item>().FirstOrDefault(n => n.Id.EndsWith(":" + id));
             if (set != null)
             {
                 // Quest sets build their quests on expansion; a merged category stands in for its only set.
@@ -166,8 +165,8 @@ namespace InkboundAccess.Screens
             }
             var target = Find(guid);
             if (target == null) return;
-            var ancestors = new List<TreeItem>();
-            for (var ancestor = target.Parent; ancestor is TreeItem item; ancestor = ancestor.Parent) ancestors.Insert(0, item);
+            var ancestors = new List<Item>();
+            for (var ancestor = target.Parent; ancestor is Item item; ancestor = ancestor.Parent) ancestors.Insert(0, item);
             foreach (var ancestor in ancestors) ancestor.Expand(silent: true, skipAnnouncement: true);
             target.Focus();
         }
@@ -175,7 +174,7 @@ namespace InkboundAccess.Screens
         private static string QuestFocusKey(TabPage page)
         {
             string guid = _screen.openParams?.QuestData?.Guid;
-            return guid == null ? null : page.Walk().OfType<TreeItem>()
+            return guid == null ? null : page.Walk().OfType<Item>()
                 .FirstOrDefault(item => item.Id.EndsWith(":" + guid))?.EffectiveFocusKey;
         }
 
@@ -189,7 +188,7 @@ namespace InkboundAccess.Screens
                 ? GameText.Of(native.statusLocEvent) : "";
         }
 
-        private static void ConfigureQuestSet(TreeItem branch, PlayerQuestSetWrapper set, bool firstBuild)
+        private static void ConfigureQuestSet(Item branch, PlayerQuestSetWrapper set, bool firstBuild)
         {
             Focus(branch, () => SelectQuestSet(set.questSetData));
             DeferChildren(branch, staging => BuildQuestSetDetails(staging, set));
@@ -198,7 +197,7 @@ namespace InkboundAccess.Screens
                 branch.Expand(silent: true, skipAnnouncement: true);
         }
 
-        private static void BuildQuestSetDetails(TreeItem branch, PlayerQuestSetWrapper set)
+        private static void BuildQuestSetDetails(Item branch, PlayerQuestSetWrapper set)
         {
             var wrapper = _screen.playerQuestsWrapper;
             var selected = QuestSets().FirstOrDefault(s => s.isSelected)?.questSetData;
@@ -409,7 +408,7 @@ namespace InkboundAccess.Screens
 
         // Each tree level names what it is (category, quest set, section, objective) right after its
         // name, ahead of any state such as Locked or Complete.
-        private static TreeItem Typed(TreeItem item, string level, Func<string> count = null)
+        private static Item Typed(Item item, string level, Func<string> count = null)
         {
             var original = item.Label;
             string type = T("level." + level);

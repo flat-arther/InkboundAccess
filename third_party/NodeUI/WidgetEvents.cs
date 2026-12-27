@@ -1,8 +1,7 @@
+#nullable disable warnings
 using System.Collections.Generic;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     public enum EventWhen
     {

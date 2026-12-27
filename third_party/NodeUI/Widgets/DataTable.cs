@@ -1,13 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>Column of a <see cref="DataTable"/>. Rows are the provider's objects.</summary>
     public sealed class DataTableColumn
@@ -143,14 +139,14 @@ namespace InkboundAccess.UI.Widgets
             if (RowIndex > 0) return Column.GetCell(Row) ?? "";
             var label = Column.Header.Get() ?? "";
             if (Table.SortColumnKey == Column.Key)
-                return Join(label, Loc.T(Table.SortAscending ? Column.SortAscendingDescription : Column.SortDescendingDescription));
-            if (Table.SortFeedbackColumnKey == Column.Key) return Join(label, Loc.T("table.sort_natural"));
+                return Join(label, Host.T(Table.SortAscending ? Column.SortAscendingDescription : Column.SortDescendingDescription));
+            if (Table.SortFeedbackColumnKey == Column.Key) return Join(label, Host.T("table.sort_natural"));
             return label;
         }
 
         public override string GetDescription()
         {
-            if (RowIndex == 0) return Column.SortKey != null ? Loc.T("table.sort_help") : "";
+            if (RowIndex == 0) return Column.SortKey != null ? Host.T("table.sort_help") : "";
             return Column.GetDescription?.Invoke(Row) ?? "";
         }
 
@@ -174,7 +170,7 @@ namespace InkboundAccess.UI.Widgets
             var info = base.GetInfo();
             if (RowIndex == 0)
             {
-                info.Position = Loc.T("table.header_position", new { column = ColumnIndex + 1, columns = Table.Columns.Count });
+                info.Position = Host.T("table.header_position", ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
                 return info;
             }
             bool force = !IsFocused || Table.LastSpokenRowKey == null || Table.LastSpokenColumnKey == null;
@@ -183,10 +179,7 @@ namespace InkboundAccess.UI.Widgets
             if (force || Table.LastSpokenColumnKey != Column.Key) AddUnique(parts, Column.Header.Get());
             AddUnique(parts, GetLabel());
             info.Label = string.Join(", ", parts);
-            info.Position = Loc.T("grid_position", new
-            {
-                row = RowIndex, rows = Table.RowCount, column = ColumnIndex + 1, columns = Table.Columns.Count,
-            });
+            info.Position = Host.T("grid_position", ("row", SearchPosition?.Index ?? RowIndex), ("rows", SearchPosition?.Total ?? Table.RowCount), ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
             return info;
         }
 
@@ -310,7 +303,7 @@ namespace InkboundAccess.UI.Widgets
                 if (string.IsNullOrEmpty(column.Key) || !keys.Add(column.Key)) throw new ArgumentException("Table columns need unique keys");
                 if (column.GetCell == null) throw new ArgumentException("Table cell getter required");
                 if (!column.Header.IsSet) throw new ArgumentException("Table header required");
-                if (column.SortKey != null && (!Loc.Has(column.SortAscendingDescription) || !Loc.Has(column.SortDescendingDescription)))
+                if (column.SortKey != null && (!Host.Has(column.SortAscendingDescription) || !Host.Has(column.SortDescendingDescription)))
                     throw new ArgumentException("Localized sort descriptions required");
             }
             Columns = list;

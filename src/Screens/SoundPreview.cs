@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Audio;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
 using UnityEngine;
 
 namespace InkboundAccess.Screens

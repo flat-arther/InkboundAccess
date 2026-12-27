@@ -4,13 +4,12 @@ using HarmonyLib;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
 using NativeScreen = ShinyShoe.FeedbackScreen;
 
 namespace InkboundAccess.Screens

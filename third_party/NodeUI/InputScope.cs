@@ -1,11 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>A focused chord-capture control receives keys before global gestures.</summary>
     public interface IKeyCapture
@@ -62,7 +60,15 @@ namespace InkboundAccess.UI
         protected T Emit<T>(EventSource<T> source, T payload) where T : WidgetEvent
         {
             payload.Widget = this as Widget;
-            if (source != null && this is Widget widget) widget.Manager?.TypeToFind.WidgetEvent(source.Name, payload);
+            if (source != null && this is Widget widget)
+            {
+                bool? before = payload is ActionEvent a ? a.When == EventWhen.Before :
+                    payload is ValueChangeEvent v ? v.When == EventWhen.Before : (bool?)null;
+                if (before.HasValue && !widget.Route(source.Name, before.Value, payload,
+                    payload is ActionEvent input && input.Input != null ? ActionOrigin.Input : ActionOrigin.Programmatic)
+                    && before.Value) { payload.Prevent(); return payload; }
+                if (before == null || source.Name == "TextChange") widget.Manager?.TypeToFind.WidgetEvent(source.Name, payload);
+            }
             if (source == null || (Destroyed && !AllowAfterDestroy(source))) return payload;
             return source.Throw(payload);
         }
@@ -125,7 +131,7 @@ namespace InkboundAccess.UI
             {
                 if (source.Available != null && !source.Available()) continue;
                 int slot = 0;
-                foreach (var binding in ModInput.GetGameBindings().Where(b => b.Id == source.Id))
+                foreach (var binding in Host.GetGameBindings().Where(b => b.Id == source.Id))
                 {
                     var copy = binding.WithChord(binding.Key, binding.Shift, binding.Ctrl, binding.Alt, binding.Gui);
                     copy.Id = source.Id + ":chord:" + slot++;
@@ -183,7 +189,7 @@ namespace InkboundAccess.UI
                 if (!active) return;
                 active = false;
                 try { cleanup(); }
-                catch (Exception e) { Plugin.Log.LogError(Loc.T("input.handler_error", new { handler = DebugName, error = e.ToString() })); }
+                catch (Exception e) { Host.LogError(Host.T("input.handler_error", ("handler", DebugName), ("error", e.ToString()))); }
             }
             list.Add(Release);
             return Release;

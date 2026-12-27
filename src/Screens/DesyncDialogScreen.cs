@@ -2,13 +2,11 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using TMPro;
 using UnityEngine.Localization.Components;
-using Button = InkboundAccess.UI.Widgets.Button;
-using Key = UnityEngine.InputSystem.Key;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {

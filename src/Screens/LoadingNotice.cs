@@ -1,8 +1,7 @@
 using System;
 using HarmonyLib;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 
 namespace InkboundAccess.Screens

@@ -32,7 +32,16 @@ lets the manager descend the next root's remembered focus path and announce once
 not capture an underlying control on opening or silently restore it on closing, including
 Mod Settings popups and tutorial dialogs. Capture/restore is reserved for replacing controls
 during an in-place update. Setting an already focused control is a no-op; intentional rereads
-use `Refocus`.
+use `Refocus` or `FocusOptions.Search` for an exact result. A reread leaves focus handlers alone.
+
+## NodeUI branches
+
+An item inherits inline or submenu expansion. Inline branches join the surrounding visible rows.
+Right expands, then enters. Left returns to the parent or collapses. In a submenu Right enters
+immediately, Up and Down stay within it, and Left or Escape returns to its owner. An item with no
+primary action also opens with Enter. Space toggles a checkbox independently of expansion.
+Dropdown options remain private. Checked and expanded states are read separately from the value,
+including in the Interface review buffer. The tree retains level navigation and simplified mode.
 
 Tree collapse changes child visibility in one batch. If focus was inside the collapsed branch,
 the manager repairs its path to the visible parent and announces that one transition. A collapse
@@ -101,7 +110,7 @@ repeated refreshes must not move that deadline forward and prevent speech from r
 
 This follows the template's `CaptureFocusKey`/`RestoreFocus` in
 `D:\games\Accessibility-mod-template\Accessibility-Mod-Template\src\UI\uiManager\CAIUIScreenManager.lua`.
-Inkbound's corresponding implementation is `src/UI/UIManager.cs`. Keep this policy in `AGENTS.md`
+Inkbound's corresponding implementation is `third_party/NodeUI/UIManager.cs`. Keep this policy in `AGENTS.md`
 for future screen work.
 
 ## Widget identity validation

@@ -2,10 +2,10 @@ using System;
 using System.Reflection;
 using InkboundAccess.Input;
 using InkboundAccess.Events;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Runs against the installed widget implementation without Unity, desktop input or speech.
 public static class RefreshChecks
@@ -58,12 +58,12 @@ public static class RefreshChecks
         Check(manager.FocusedWidget == cancel, "Sibling refresh stole focus");
 
         var tree = new Tree("tree");
-        var parent = tree.Add(new TreeItem("parent"));
-        var leaf = parent.Add(new TreeItem("leaf") { FocusKey = "stable:leaf" });
+        var parent = tree.Add(new Item("parent"));
+        var leaf = parent.Add(new Item("leaf") { FocusKey = "stable:leaf" });
         root.Add(tree);
         manager.SetFocus(leaf, announce: false, exact: true);
-        var nextParent = new TreeItem("parent");
-        var nextLeaf = nextParent.Add(new TreeItem("leaf-new") { FocusKey = "stable:leaf" });
+        var nextParent = new Item("parent");
+        var nextLeaf = nextParent.Add(new Item("leaf-new") { FocusKey = "stable:leaf" });
         tree.ReplaceChildren(new[] { nextParent });
         Check(manager.FocusedWidget == nextLeaf && nextParent.Expanded, "Nested key restoration did not reopen ancestors");
 
@@ -383,10 +383,10 @@ public static class RefreshChecks
         // Only the row is locked; its container stays enabled and navigable.
         var root = new Panel("availability");
         var tree = root.Add(new Tree("availability:tree"));
-        var item = tree.Add(new TreeItem("availability:item") { Enabled = false });
+        var item = tree.Add(new Item("availability:item") { Enabled = false });
         item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) activations++; });
-        var set = item.Add(new TreeItem("availability:set"));
-        var next = tree.Add(new TreeItem("availability:next"));
+        var set = item.Add(new Item("availability:set"));
+        var next = tree.Add(new Item("availability:next"));
         var action = root.Add(new Button("availability:action"));
         manager.Add(root, announce: false, focusTarget: item);
         Check(tree.IsEnabled() && action.IsEnabled() && next.IsEnabled(), "A disabled row must not lock its siblings");
@@ -470,10 +470,10 @@ public static class RefreshChecks
         manager.SetFocus(view, announce: false);
         bool Listed(Key key)
         {
-            var collect = typeof(UIManager).Assembly.GetType("InkboundAccess.UI.InputHelp")
-                .GetMethod("Collect", BindingFlags.Static | BindingFlags.NonPublic);
+            var collect = typeof(UIManager).Assembly.GetType("NodeUI.InputHelp")
+                .GetMethod("Collect", BindingFlags.Static | BindingFlags.Public);
             foreach (var entry in (System.Collections.IEnumerable)collect.Invoke(null, new object[] { manager }))
-                if ((string)entry.GetType().GetField("ActionId", BindingFlags.Instance | BindingFlags.NonPublic)
+                if ((string)entry.GetType().GetField("ActionId", BindingFlags.Instance | BindingFlags.Public)
                     .GetValue(entry) == "QuickNav." + key) return true;
             return false;
         }
@@ -530,8 +530,8 @@ public static class RefreshChecks
         var manager = new UIManager();
         var root = new Panel("defaults");
         var tree = root.Add(new Tree("tree"));
-        var origin = tree.Add(new TreeItem("origin"));
-        var other = tree.Add(new TreeItem("other"));
+        var origin = tree.Add(new Item("origin"));
+        var other = tree.Add(new Item("other"));
         var dropdown = root.Add(new Dropdown("filter", new[] {
             new DropdownOption { Id = "one", Label = "First" },
             new DropdownOption { Id = "two", Label = "Second" }
@@ -567,7 +567,7 @@ public static class RefreshChecks
         Check(dropdown.SelectedId == "one" && manager.FocusedWidget == other && !dropdown.IsOpen,
             "Choosing a new option lost the originating tree row");
         Send(manager, Key.F, alt: true);
-        var replacement = new TreeItem("replacement") { FocusKey = other.EffectiveFocusKey };
+        var replacement = new Item("replacement") { FocusKey = other.EffectiveFocusKey };
         tree.ReplaceChildren(new[] { replacement });
         Send(manager, Key.Escape);
         Flush();
@@ -705,7 +705,7 @@ public static class RefreshChecks
         Send(manager, Key.Tab, ctrl: true);
         Check(tabs.ActiveIndex == 0, "Ctrl+Tab must cycle pages");
 
-        var menu = root.Add(new SubMenu("nav:menu"));
+        var menu = root.Add(new Item("nav:menu") { ExpansionMode = ExpansionMode.Submenu });
         var menuFirst = menu.Add(new Button("nav:menu:first"));
         var menuLast = menu.Add(new Button("nav:menu:last"));
         manager.SetFocus(menu, announce: false);
@@ -725,8 +725,8 @@ public static class RefreshChecks
             "Silent submenu collapse must let the manager repair focus without speech");
 
         var tree = root.Add(new Tree("nav:tree"));
-        var branch = tree.Add(new TreeItem("nav:branch"));
-        var leaf = branch.Add(new TreeItem("nav:leaf"));
+        var branch = tree.Add(new Item("nav:branch"));
+        var leaf = branch.Add(new Item("nav:leaf"));
         manager.SetFocus(branch, announce: false);
         Send(manager, Key.RightArrow);
         Check(branch.Expanded && manager.FocusedWidget == branch, "Tree Right must expand before descending");
@@ -947,8 +947,8 @@ public static class RefreshChecks
         var manager = new UIManager();
         var root = new Panel("return-owner");
         var tree = root.Add(new Tree("return-tree") { SimplifyNavigation = true });
-        var parent = tree.Add(new TreeItem("return-parent"));
-        var child = parent.Add(new TreeItem("return-child"));
+        var parent = tree.Add(new Item("return-parent"));
+        var child = parent.Add(new Item("return-child"));
         var announcement = typeof(UIManager).GetField("_focusAnnouncement", BindingFlags.Instance | BindingFlags.NonPublic);
         manager.Add(root, announce: false, focusTarget: child);
         int transitions = 0;
@@ -1373,6 +1373,7 @@ public static class RefreshChecks
         manager.Speech.Role = manager.Speech.State = manager.Speech.Value =
             manager.Speech.Description = manager.Speech.Position = false;
         var speech = new System.Collections.Generic.List<string>();
+        manager.Output = speech.Add;
         var log = new BepInEx.Logging.ManualLogSource("RefreshChecks");
         var logField = typeof(InkboundAccess.Plugin).GetField("Log", BindingFlags.Static | BindingFlags.NonPublic);
         var previousLog = logField.GetValue(null);
@@ -1536,7 +1537,7 @@ public static class RefreshChecks
             var panel = new Panel("party:invite") { Layer = 200 };
             var close = panel.Add(new Button("party:invite:close"));
             manager.Add(tree, focus: false, announce: false);
-            TreeItem RefreshRow() => (TreeItem)rowFactory.Invoke(null,
+            Item RefreshRow() => (Item)rowFactory.Invoke(null,
                 new object[] { tree, key, (Func<string>)(() => "Invite"), null });
             if (panelFirst) manager.Add(panel, announce: false, focusTarget: close);
             var row = RefreshRow();

@@ -6,8 +6,8 @@ using System.Runtime.Serialization;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine.InputSystem;
@@ -78,8 +78,8 @@ public static class HudChecks
             // whose Unity internal calls cannot execute in a standalone managed process.
             var cosmetics = new Panel("cosmetics");
             var tree = cosmetics.Add(new Tree("cosmetics:slots"));
-            var appearance = tree.Add(new TreeItem("cosmetics:appearance"));
-            var emoteCategory = tree.Add(new TreeItem("cosmetics:emotes"));
+            var appearance = tree.Add(new Item("cosmetics:appearance"));
+            var emoteCategory = tree.Add(new Item("cosmetics:emotes"));
             cosmetics.Add(new Button("cosmetics:confirm")); cosmetics.Add(new Button("cosmetics:close"));
             int assignments = 0;
             var dropdown = emoteCategory.Add(new Dropdown("hud-test-slot", new[] {

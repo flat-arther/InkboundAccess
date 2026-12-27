@@ -8,7 +8,6 @@ using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -16,7 +15,7 @@ using ShinyShoe.Ares.Navigation;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Exploration
 {
@@ -304,7 +303,7 @@ namespace InkboundAccess.Exploration
             bool focused = _widget.IsFocused;
             _widget.Focus(announce: false);
             // A focus change already selects the subject through the manager's focus event.
-            if (focused) UIManager.Instance.ReviewBuffers?.SelectNavigation();
+            if (focused) (UIManager.Instance.Attachment as InkboundAccess.Buffers.ReviewBuffers)?.SelectNavigation();
         }
 
         private static void ClearMotion()

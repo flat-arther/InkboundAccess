@@ -9,17 +9,16 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 using EquipmentData = ShinyShoe.Ares.SharedSOs.EquipmentData;
-using Tree = InkboundAccess.UI.Widgets.Tree;
+using Tree = NodeUI.Widgets.Tree;
 
 namespace InkboundAccess.Screens
 {
@@ -28,7 +27,7 @@ namespace InkboundAccess.Screens
     public static class EquipmentHud
     {
         private static Tree _tree;
-        private static TreeItem _bindings, _vestiges, _consumables;
+        private static Item _bindings, _vestiges, _consumables;
         private static AbilityHandScreenVisual _bindingHand;
         private static InventoryHandScreenVisual _inventoryHand;
 
@@ -55,10 +54,10 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !Available),
             });
             _tree.QuickNav(Key.E);
-            _bindings = _tree.Add(new TreeItem("equipment:bindings") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsAbilityHeader")) });
-            _consumables = _tree.Add(new TreeItem("equipment:consumables") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsConsumableHeader")) });
-            _vestiges = _tree.Add(new TreeItem("equipment:vestiges") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsEquipmentHeader")) });
-            ItemBufferSources.Trinket(_tree.Add(new TreeItem("equipment:trinket")
+            _bindings = _tree.Add(new Item("equipment:bindings") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsAbilityHeader")) });
+            _consumables = _tree.Add(new Item("equipment:consumables") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsConsumableHeader")) });
+            _vestiges = _tree.Add(new Item("equipment:vestiges") { Label = new Dynamic<string>(() => GameText.UI("UI_Logbook_CollectionsEquipmentHeader")) });
+            ItemBufferSources.Trinket(_tree.Add(new Item("equipment:trinket")
             {
                 Label = new Dynamic<string>(() => LivePartyBuild.TrinketLabel(Player)),
                 Description = new Dynamic<string>(() => LivePartyBuild.TrinketDescription(Player)),
@@ -314,13 +313,13 @@ namespace InkboundAccess.Screens
             _moveDeadline = Time.unscaledTime + 3f;
         }
 
-        private static TreeItem Row(TreeItem parent, string id, string identity, Action activate, Action<TreeItem> configure = null)
+        private static Item Row(Item parent, string id, string identity, Action activate, Action<Item> configure = null)
         {
-            var row = parent.Children.FirstOrDefault(w => w.Id == id) as TreeItem;
+            var row = parent.Children.FirstOrDefault(w => w.Id == id) as Item;
             if (row != null && Identities.TryGetValue(id, out var previous) && previous == identity) return row;
             int index = row == null ? parent.Children.Count : parent.GetChildIndex(row);
             if (row != null) parent.Remove(row, destroy: true);
-            row = new TreeItem(id);
+            row = new Item(id);
             if (activate != null)
             {
                 row.Enabled = new Dynamic<bool>(() => CanAct);
@@ -368,7 +367,7 @@ namespace InkboundAccess.Screens
         // is needed only when a slot or one of its detail controls is replaced.
         private static bool StructureChanged()
         {
-            bool Changed(TreeItem parent, string id, string identity, IEnumerable<string> children)
+            bool Changed(Item parent, string id, string identity, IEnumerable<string> children)
             {
                 var row = parent.Children.FirstOrDefault(w => w.Id == id);
                 return row == null || !Identities.TryGetValue(id, out var old) || old != identity
@@ -440,7 +439,7 @@ namespace InkboundAccess.Screens
                 var effect = augment.StatusEffect;
                 string id = row.Id + ":augment:" + index++;
                 keep.Add(id);
-                var child = row.Children.FirstOrDefault(w => w.Id == id) as TreeItem ?? row.Add(new TreeItem(id));
+                var child = row.Children.FirstOrDefault(w => w.Id == id) as Item ?? row.Add(new Item(id));
                 string augmentGuid = upgrade.GetAbilityUpgradeGuid();
                 ItemBufferSources.Effect(child, () => app.AssetLibrary.TryGetData<ShinyShoe.Ares.SharedSOs.AbilityUpgradeData>(augmentGuid, out var current)
                     ? current.StatusEffect : null, () => Player,

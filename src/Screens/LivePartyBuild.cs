@@ -4,8 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -75,12 +74,12 @@ namespace InkboundAccess.Screens
             return Message.Join("\n", parts.ToArray()).Resolve();
         });
 
-        internal static TreeItem Row(Widget parent, string key, Func<string> label, Func<string> description = null)
+        internal static Item Row(Widget parent, string key, Func<string> label, Func<string> description = null)
         {
             string id = parent.Id + ":" + key;
-            var row = parent.Children.FirstOrDefault(w => w.Id == id) as TreeItem;
+            var row = parent.Children.FirstOrDefault(w => w.Id == id) as Item;
             if (row != null) return row;
-            row = parent.AddChild(new TreeItem(id)
+            row = parent.AddChild(new Item(id)
             {
                 Label = new Dynamic<string>(() => Read(label)),
                 Description = new Dynamic<string>(() => description == null ? "" : Read(description)),
@@ -165,7 +164,7 @@ namespace InkboundAccess.Screens
             return entry == null ? null : new VestigeSetState(data, entry);
         }
 
-        internal static void Refresh(TreeItem member, Func<EntityHandle> resolve)
+        internal static void Refresh(Item member, Func<EntityHandle> resolve)
         {
             // Structural reconciliation only. Every spoken value below resolves the owner and native data anew.
             Row(member, "aspect", () => Aspect(resolve()) is Data.CharacterClassData data ? Loc.T("party.aspect", new { name = GameText.Key(data.NameKey) }) : "",
@@ -235,7 +234,7 @@ namespace InkboundAccess.Screens
             RefreshSets(member, resolve);
         }
 
-        internal static void RefreshSets(TreeItem member, Func<EntityHandle> resolve)
+        internal static void RefreshSets(Item member, Func<EntityHandle> resolve)
         {
             var sets = Row(member, "sets", () => GameText.UI("UI_HudInspectScreen_VestigeSets"));
             var setIds = new HashSet<string>();

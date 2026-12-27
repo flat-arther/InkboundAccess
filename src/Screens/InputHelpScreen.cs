@@ -4,10 +4,9 @@ using System.Linq;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -64,10 +63,10 @@ namespace InkboundAccess.Screens
             HelpOverlay.Configure(manager, _root, "inputhelp.title");
             for (int i = 0; i < sections.Count; i++)
             {
-                var section = _root.Add(new TreeItem("inputhelp:" + i) { Label = sections[i].Title });
+                var section = _root.Add(new Item("inputhelp:" + i) { Label = sections[i].Title });
                 foreach (var entry in sections[i].Entries)
                 {
-                    var row = section.Add(new TreeItem(section.Id + ":" + section.Children.Count) { Label = Describe(entry) });
+                    var row = section.Add(new Item(section.Id + ":" + section.Children.Count) { Label = Describe(entry) });
                     row.DescribeActivation("inputhelp.run");
                     row.OnActivation.Subscribe(e =>
                     {
@@ -75,10 +74,10 @@ namespace InkboundAccess.Screens
                     });
                 }
             }
-            if (sections.Count == 0) _root.Add(new TreeItem("inputhelp:none") { Label = Loc.T("no_bindings") });
+            if (sections.Count == 0) _root.Add(new Item("inputhelp:none") { Label = Loc.T("no_bindings") });
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "inputhelp.close", Action = e => { e.Prevent(); Close(); } });
-            var first = (TreeItem)_root.Children[0];
+            var first = (Item)_root.Children[0];
             first.Expand(silent: true);
             manager.Add(_root, focusTarget: first);
         }

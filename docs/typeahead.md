@@ -1,7 +1,9 @@
 # Typeahead search
 
 Type to find controls in lists, trees, grids and data tables, including already-built children
-of collapsed tree branches. Search moves focus without activating controls. It has no settings
+of collapsed tree branches. Search moves focus without activating controls. Positions count ranked matches while a query
+is active. Narrowing to the current item reads it again, even when it is the only match. Clearing
+the query restores ordinary positions. It has no settings
 or timeout: the query stays active until cleared or until an interaction ends its search scope.
 
 ## Controls
@@ -48,8 +50,8 @@ in the current column.
 
 ## Implementation and reference
 
-`UI/TypeaheadSearch.cs` ports the widget matching, ranking, folding and candidate pipeline from
-`CAIWidgetHelpers_Search.lua` in the Accessibility Mod Template. `UI/TypeToFind.cs` owns the query,
+`third_party/NodeUI/TypeaheadSearch.cs` ports the widget matching, ranking, folding and candidate pipeline from
+`CAIWidgetHelpers_Search.lua` in the Accessibility Mod Template. `third_party/NodeUI/TypeToFind.cs` owns the query,
 anchor and scope lifecycle; `UIManager` and widget events connect focus and interaction changes.
 This covers widget typeahead. Civ's separate Ctrl+F native indexed-search panel/history is not
 part of widget typeahead.

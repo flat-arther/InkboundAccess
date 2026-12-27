@@ -9,13 +9,11 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Tutorials;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {

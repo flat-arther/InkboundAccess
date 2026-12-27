@@ -10,7 +10,6 @@ using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
@@ -51,6 +50,7 @@ namespace InkboundAccess
             Diagnostics.TutorialTestProfile.VerifyPatches();
 
             ModInput.Start(Path.Combine(Paths.ConfigPath, "InkboundAccess", "InputBindings.json"));
+            UI.NodeAdapter.Initialize();
             _ui = new UIManager();
             _ui.Start();
             GameViewScreen.Initialize(_ui);
@@ -61,7 +61,7 @@ namespace InkboundAccess
             Exploration.SonarSystem.Initialize(config);
             Events.GameEventLog.Initialize(config);
             ScreenReader.InitializeSettings(config);
-            UIPreferences.Initialize(config);
+            UI.UIPreferences.Initialize(config);
             ModSettingsScreen.Initialize(config);
             ModTutorialScreen.Initialize(config);
             WelcomeScreen.Initialize(config);

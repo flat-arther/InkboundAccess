@@ -8,8 +8,8 @@ using System.Runtime.Serialization;
 using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
@@ -28,7 +28,7 @@ public static class StoreChecks
     {
         var input = new InputEvent();
         typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { InkboundAccess.Input.InputPhase.Press });
+        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { NodeUI.InputPhase.Press });
         manager.Dispatch(input);
     }
     private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
@@ -115,8 +115,8 @@ public static class StoreChecks
             targetType.GetField("Entry", Instance).SetValue(target, entries[3]);
             var targets = (IDictionary)Screen.GetField("Targets", Static).GetValue(null);
             targets.Add("fixture:bundle", target);
-            var row = (TreeItem)Screen.GetMethod("ItemRow", Static).Invoke(null, new[] { target });
-            row.Add(new TreeItem("fixture:content") { Label = "Read-only contents" });
+            var row = (Item)Screen.GetMethod("ItemRow", Static).Invoke(null, new[] { target });
+            row.Add(new Item("fixture:content") { Label = "Read-only contents" });
             var root = new Panel("fixture:store"); var tree = root.Add(new Tree("fixture:tree")); tree.Add(row);
             manager.Add(root, announce: false, focusTarget: row);
             Check(!row.IsEnabled() && !row.Activate(), "Unavailable bundle cannot activate purchase");

@@ -6,7 +6,7 @@ using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Exploration
 {

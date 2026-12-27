@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using NativeScreen = ShinyShoe.CosmeticsScreen;
 
 namespace InkboundAccess.Screens
@@ -19,7 +18,7 @@ namespace InkboundAccess.Screens
         private static CosmeticsScreenVisual _visual;
         private static Panel _root;
         private static Tree _tree;
-        private static TreeItem _appearance, _emotes;
+        private static Item _appearance, _emotes;
         private static readonly Dictionary<CosmeticSlotType, Dropdown> Slots = new Dictionary<CosmeticSlotType, Dropdown>();
         private static bool _mounted, _pending, _requestOpen, _linkEmotes;
 
@@ -78,8 +77,8 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !BlocksWorldInput),
             };
             _tree = _root.Add(new Tree("cosmetics:slots") { Label = new Dynamic<string>(() => Loc.T("cosmetics.slots")) });
-            _appearance = _tree.Add(new TreeItem("cosmetics:appearance") { Label = new Dynamic<string>(() => Loc.T("cosmetics.appearance")) });
-            _emotes = _tree.Add(new TreeItem("cosmetics:emotes") { Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_EmoteTitle")) });
+            _appearance = _tree.Add(new Item("cosmetics:appearance") { Label = new Dynamic<string>(() => Loc.T("cosmetics.appearance")) });
+            _emotes = _tree.Add(new Item("cosmetics:emotes") { Label = new Dynamic<string>(() => GameText.UI("UI_MenuBar_EmoteTitle")) });
             _root.Add(new Button("cosmetics:confirm", () => Guard(() =>
             {
                 if (CanAct && GameButtons.Click(_visual.confirmButton)) _pending = true;

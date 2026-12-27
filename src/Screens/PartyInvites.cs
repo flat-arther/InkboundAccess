@@ -4,12 +4,11 @@ using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -79,7 +78,7 @@ namespace InkboundAccess.Screens
             InviteButton(friends, "refresh", visual.friendsInnerAreaUI.refreshButton);
             _inviteRoot.Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = InkboundAccess.Input.InputPhase.Press,
+                Id = "Cancel", Key = Key.Escape, Phase = NodeUI.InputPhase.Press,
                 AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Guard(() => { if (Ready(visual, _inviteRoot)) GameButtons.Click(visual.xButton); }); },
             });

@@ -5,11 +5,9 @@ using BepInEx.Configuration;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
 using InkboundAccess.Tutorials;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -141,7 +139,7 @@ namespace InkboundAccess.Screens
         {
             var binding = focus.GetBinding(id);
             return binding != null && focus.IsEnabled()
-                && (binding.When == null || binding.When(new Input.InputEvent { Target = focus, CurrentTarget = focus }))
+                && (binding.When == null || binding.When(new NodeUI.InputEvent { Target = focus, CurrentTarget = focus }))
                 && (binding.Available == null || binding.Available());
         }
 

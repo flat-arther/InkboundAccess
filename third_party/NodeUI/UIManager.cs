@@ -1,14 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using InkboundAccess.Speech;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>
     /// Owns the accessible UI: a queue of root widgets ordered by layer, the focus path from the top root to the
@@ -88,6 +83,15 @@ namespace InkboundAccess.UI
 
         public static UIManager Instance { get; private set; }
 
+        public Action<string> Output { get; set; } = Host.Say;
+        public event Action<string> Announced;
+        public void Announce(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Output(text);
+            Announced?.Invoke(text);
+        }
+
         public UIManager()
         {
             Instance = this;
@@ -106,7 +110,7 @@ namespace InkboundAccess.UI
         public bool Running { get; private set; }
         public SpeechSettings Speech { get; } = new SpeechSettings();
         internal TypeToFind TypeToFind { get; }
-        public Buffers.ReviewBuffers ReviewBuffers { get; private set; }
+        public IDisposable Attachment { get; private set; }
 
         /// <summary>While set, focus captures prefer this key; used so a control that rebuilds its own screen keeps focus.</summary>
         public string FocusRestoreKeyOverride { get; set; }
@@ -325,7 +329,7 @@ namespace InkboundAccess.UI
                         var top = GetTop();
                         if (_topRoot != top || ActiveRoot != top)
                         {
-                            if (ModLog.Tracing) ModLog.Trace($"[ui] Active root {_topRoot?.Id ?? "(none)"} -> {top?.Id ?? "(none)"}");
+                            if (Host.Tracing) Host.Trace($"[ui] Active root {_topRoot?.Id ?? "(none)"} -> {top?.Id ?? "(none)"}");
                             _topRoot = top;
                             SetFocus(top, announce);
                         }
@@ -345,7 +349,7 @@ namespace InkboundAccess.UI
                     }
                     passes++;
                 } while (_changes.Count > 0 && passes < MaxPasses);
-                if (_changes.Count > 0) Plugin.Log.LogError("[UI] Recursive change handlers exceeded 32 passes");
+                if (_changes.Count > 0) Host.LogError("[UI] Recursive change handlers exceeded 32 passes");
             }
             finally
             {
@@ -375,7 +379,7 @@ namespace InkboundAccess.UI
                 _queue.Add(root);
                 SortQueue();
                 Attach(root);
-                if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Mounted {root.Id}, depth={_queue.Count}");
+                if (Host.Debugging) Host.LogDebug($"[ui] Mounted {root.Id}, depth={_queue.Count}");
                 Changed(ChangeKind.Add, root);
                 var top = GetTop();
                 _topRoot = top;
@@ -402,7 +406,7 @@ namespace InkboundAccess.UI
             Batch(() =>
             {
                 _queue.Remove(root);
-                if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Removed {root.Id}, depth={_queue.Count}");
+                if (Host.Debugging) Host.LogDebug($"[ui] Removed {root.Id}, depth={_queue.Count}");
                 Detach(root);
                 root.QueueOrder = 0;
                 Changed(ChangeKind.Remove, root);
@@ -434,17 +438,17 @@ namespace InkboundAccess.UI
             CheckAlive();
             if (Running) return;
             Running = true;
-            ReviewBuffers = new Buffers.ReviewBuffers(this);
-            _inputSubscription = ModInput.Input.Subscribe(Dispatch);
-            _resetSubscription = ModInput.Reset.Subscribe(_ => CancelEnterKeyOwnership());
-            _charSubscription = ModInput.CharInput.Subscribe(DispatchChar);
+            Attachment = Host.Attach(this);
+            _inputSubscription = Host.SubscribeInput(Dispatch);
+            _resetSubscription = Host.SubscribeReset(CancelEnterKeyOwnership);
+            _charSubscription = Host.SubscribeText(DispatchChar);
             UpdateImeTarget();
             Emit(_started, new WidgetEvent());
         }
 
         internal void UpdateImeTarget()
         {
-            ModInput.SetImeTarget(Running ? ImeTargetForFocus() : null);
+            Host.SetImeTarget(Running ? ImeTargetForFocus() : null);
         }
 
         internal Func<string, bool> ImeTargetForFocus()
@@ -464,13 +468,13 @@ namespace InkboundAccess.UI
 
         public void Stop()
         {
-            ReviewBuffers?.Dispose();
-            ReviewBuffers = null;
+            Attachment?.Dispose();
+            Attachment = null;
             _inputSubscription?.Dispose();
             _resetSubscription?.Dispose();
             _charSubscription?.Dispose();
             _inputSubscription = _resetSubscription = _charSubscription = null;
-            ModInput.SetImeTarget(null);
+            Host.SetImeTarget(null);
             Clear();
             ClearBindings();
             _gestures.Clear();
@@ -516,8 +520,8 @@ namespace InkboundAccess.UI
         {
             var oldPath = _currentPath;
             int divergence = Divergence(oldPath, path);
-            if (ModLog.Debugging)
-                Plugin.Log.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
+            if (Host.Debugging)
+                Host.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
             _currentPath = path;
             TypeToFind.FocusChanged(path);
             CancelEnterKeyOwnershipOutsidePath(path);
@@ -583,8 +587,8 @@ namespace InkboundAccess.UI
 
         internal static void PlayNavigationWrap()
         {
-            try { Plugin.Audio?.Play("NavigationWrap"); }
-            catch (Exception e) { Plugin.Log.LogError($"[UIManager] wrap sound: {e}"); }
+            try { Host.Play("NavigationWrap"); }
+            catch (Exception e) { Host.LogError($"[UIManager] wrap sound: {e}"); }
         }
 
         /// <summary>One focus sound per focus change: the deepest newly entered widget that has one wins.</summary>
@@ -595,7 +599,7 @@ namespace InkboundAccess.UI
                 var sound = path[i].FocusSound;
                 if (sound == null) continue;
                 try { sound(); }
-                catch (Exception e) { Plugin.Log.LogError($"[UIManager] focus sound of {path[i].Id}: {e}"); }
+                catch (Exception e) { Host.LogError($"[UIManager] focus sound of {path[i].Id}: {e}"); }
                 return;
             }
         }
@@ -610,12 +614,27 @@ namespace InkboundAccess.UI
         /// Moves focus to <paramref name="widget"/>'s focus target (or exactly to it), or clears focus for null.
         /// <paramref name="direction"/> is 1 or -1 when focus arrives by navigation, so containers enter at an edge.
         /// </summary>
+        public bool Focus(Widget widget, FocusOptions options = default)
+        {
+            if (widget == null || widget.Manager != this || widget.Root != GetTop()) return false;
+            if (FocusedWidget == widget && options.Exact)
+                return options.Announcement != AnnouncementMode.Always || Refocus();
+            var previous = FocusedWidget;
+            if (previous != widget && !widget.Route("Focus", true, previous, options.Origin)) return false;
+            if (FocusedWidget != previous) return FocusedWidget == widget;
+            if (!SetFocus(widget, options.Announcement != AnnouncementMode.Never, exact: options.Exact)) return false;
+            if (previous == FocusedWidget)
+                return options.Announcement != AnnouncementMode.Always || Refocus();
+            FocusedWidget?.Route("Focus", false, previous, options.Origin);
+            return true;
+        }
+
         public bool SetFocus(Widget widget, bool announce = true, int direction = 0, bool exact = false)
         {
             var path = widget == null ? new List<Widget>() : BuildFocusPath(widget, direction, exact);
             if (path == null)
             {
-                if (ModLog.Tracing) ModLog.Trace($"[focus] No valid path to {widget?.Id}, exact={exact}");
+                if (Host.Tracing) Host.Trace($"[focus] No valid path to {widget?.Id}, exact={exact}");
                 return false;
             }
             if (_currentPath.SequenceEqual(path)) return true;
@@ -645,7 +664,7 @@ namespace InkboundAccess.UI
         private void RepairFocus(bool announce)
         {
             if (_currentPath.Count == 0 || PathValid(_currentPath)) return;
-            ModLog.Trace("[focus] Repairing invalid focus path");
+            Host.Trace("[focus] Repairing invalid focus path");
             var top = GetTop();
             for (int i = _currentPath.Count - 1; i >= 0; i--)
             {
@@ -688,7 +707,7 @@ namespace InkboundAccess.UI
             if (root == null || capture == null || capture.Root != root || root.Manager != this) return false;
             if (root.Root != GetTop())
             {
-                ModLog.Trace("[focus] Remembered selection for inactive root");
+                Host.Trace("[focus] Remembered selection for inactive root");
                 PrepareFocus(root, capture.Key);
                 return false;
             }
@@ -699,7 +718,7 @@ namespace InkboundAccess.UI
                 target = root;
                 foreach (var (_, index) in capture.Chain)
                 {
-                    if (target != root && target is IExpandable expandable && !expandable.Expanded) break;
+                    if (target != root && target is IExpandable expandable && !expandable.IsLeaf() && !expandable.Expanded) break;
                     var children = target.Children;
                     if (children.Count == 0) break;
                     var child = children[Math.Min(index, children.Count - 1)];
@@ -716,7 +735,7 @@ namespace InkboundAccess.UI
             bool preserve = announcement != null && announcement.Root == root.Root && matched
                 && announcement.Key == target.EffectiveFocusKey;
             bool restored = SetFocus(target, announce ?? !matched);
-            if (ModLog.Tracing) ModLog.Trace($"[focus] Restore {root.Id}, matched={matched}, target={target.Id}, restored={restored}");
+            if (Host.Tracing) Host.Trace($"[focus] Restore {root.Id}, matched={matched}, target={target.Id}, restored={restored}");
             if (restored && preserve && FocusedWidget == target)
             {
                 announcement.Revision = _focusRevision;
@@ -807,7 +826,7 @@ namespace InkboundAccess.UI
         private static void Run(Action callback, string owner)
         {
             try { callback(); }
-            catch (Exception e) { Plugin.Log.LogError(Loc.T("input.handler_error", new { handler = owner ?? "UIManager", error = e.ToString() })); }
+            catch (Exception e) { Host.LogError(Host.T("input.handler_error", ("handler", owner ?? "UIManager"), ("error", e.ToString()))); }
         }
 
         // Speech.
@@ -843,7 +862,7 @@ namespace InkboundAccess.UI
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogError(Loc.T("input.handler_error", new { handler = widget.Id, error = e.ToString() }));
+                    Host.LogError(Host.T("input.handler_error", ("handler", widget.Id), ("error", e.ToString())));
                 }
             }
             return parts;
@@ -854,7 +873,7 @@ namespace InkboundAccess.UI
             var parts = BuildAnnouncement(path, divergence);
             foreach (var part in parts)
             {
-                ScreenReader.Say(part);
+                Announce(part);
             }
             return parts.Count > 0;
         }
@@ -879,19 +898,16 @@ namespace InkboundAccess.UI
 
         internal static string ChordText(InputBinding binding)
         {
-            if (binding == null) return Loc.T("modsettings.unbound");
-            return Loc.T("modsettings.chord", new { ctrl = binding.Ctrl ? Loc.T("modsettings.ctrl") : "",
-                alt = binding.Alt ? Loc.T("modsettings.alt") : "", shift = binding.Shift ? Loc.T("modsettings.shift") : "",
-                gui = binding.Gui ? Loc.T("modsettings.gui") : "", key = UIManager.KeyName(binding.Key) });
+            if (binding == null) return Host.T("modsettings.unbound");
+            return Host.T("modsettings.chord", ("ctrl", binding.Ctrl ? Host.T("modsettings.ctrl") : ""), ("alt", binding.Alt ? Host.T("modsettings.alt") : ""), ("shift", binding.Shift ? Host.T("modsettings.shift") : ""), ("gui", binding.Gui ? Host.T("modsettings.gui") : ""), ("key", UIManager.KeyName(binding.Key)));
         }
 
         public static string KeyName(Key key)
         {
             var locKey = "key." + key;
-            if (Loc.Has(locKey)) return Loc.T(locKey);
+            if (Host.Has(locKey)) return Host.T(locKey);
             // Keys without a localized name follow the user's keyboard layout.
-            var control = Keyboard.current?[key];
-            return string.IsNullOrEmpty(control?.displayName) ? key.ToString() : control.displayName;
+            return Host.KeyName(key) ?? key.ToString();
         }
 
         // Input dispatch: Enter guard, gestures, focus path from leaf to root, then manager bindings.
@@ -966,6 +982,23 @@ namespace InkboundAccess.UI
             }
             return false;
         }
+
+        public bool ProcessKey(Key key, InputPhase phase = InputPhase.Press, bool shift = false,
+            bool ctrl = false, bool alt = false, bool gui = false, bool repeat = false)
+        {
+            var input = new InputEvent { Key = key, Phase = phase, Shift = shift, Ctrl = ctrl, Alt = alt, Gui = gui, IsRepeat = repeat };
+            Dispatch(input);
+            return input.Prevented;
+        }
+
+        public bool ProcessText(string text)
+        {
+            var input = new CharInputEvent { Text = text };
+            DispatchChar(input);
+            return input.Prevented;
+        }
+
+        public bool Compose(string text) => ImeTargetForFocus()?.Invoke(text) == true;
 
         public void Dispatch(InputEvent e)
         {

@@ -1,13 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Localization;
-using InkboundAccess.Speech;
-using InkboundAccess.Input;
-using Key = UnityEngine.InputSystem.Key;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>Widgets that open or expand so a descendant can take focus (submenus, tree items).</summary>
     public interface IExpandable
@@ -35,7 +31,7 @@ namespace InkboundAccess.UI
     /// Widgets are built detached, then mounted by adding a root to the <see cref="UIManager"/> or a child to
     /// a mounted widget.
     /// </summary>
-    public class Widget : InputScope
+    public partial class Widget : InputScope
     {
         private static readonly SpeechElement[] DefaultSpeechOrder =
         {
@@ -275,7 +271,7 @@ namespace InkboundAccess.UI
             {
                 Id = "QuickNav." + key, Key = key, Alt = true, AllowRepeat = false,
                 When = e => Visible(), Available = Available,
-                HelpText = () => Loc.T(QuickNavHelp, new { label = label?.Invoke() ?? GetLabel() }),
+                HelpText = () => Host.T(QuickNavHelp, ("label", label?.Invoke() ?? GetLabel())),
                 Action = e =>
                 {
                     e.Prevent();
@@ -298,7 +294,7 @@ namespace InkboundAccess.UI
             if (scope.GetBinding(binding.Id) == binding) return;
             if (scope.GetBinding(binding.Id) != null)
             {
-                Plugin.Log?.LogWarning($"Duplicate {binding.Id} on {scope.Id} for {Id}");
+                Host.LogWarning($"Duplicate {binding.Id} on {scope.Id} for {Id}");
                 ClearQuickNav();
                 return;
             }
@@ -372,6 +368,7 @@ namespace InkboundAccess.UI
         public T AddChild<T>(T child, int index = -1) where T : Widget
         {
             var incoming = CheckChild(child);
+            BindBranch();
             if (index < 0) index = _children.Count;
             if (index > _children.Count) throw new ArgumentOutOfRangeException(nameof(index));
             var manager = Manager;
@@ -491,6 +488,8 @@ namespace InkboundAccess.UI
         /// <summary>Emits the event at the end of the next frame, if this widget is still mounted the same way.</summary>
         protected internal void Complete<T>(EventSource<T> source, T payload, Action callback = null) where T : WidgetEvent
         {
+            if (source != null && (payload is ActionEvent || payload is ValueChangeEvent))
+                Manager?.TypeToFind.WidgetEvent(source.Name, payload);
             (Manager ?? UIManager.Instance).Defer(this, () =>
             {
                 Emit(source, payload);
@@ -539,7 +538,7 @@ namespace InkboundAccess.UI
             return Parent != null && (Parent.IsHidden() || !Parent.IsChildVisible(this));
         }
 
-        public virtual bool IsChildVisible(Widget child) => true;
+        public virtual bool IsChildVisible(Widget child) => EffectiveExpansion == ExpansionMode.None || Expanded;
         public virtual Widget GetDefaultChild() => null;
 
         /// <summary>Child to descend into when focus enters moving in <paramref name="direction"/> (1, -1, or 0).</summary>
@@ -570,15 +569,33 @@ namespace InkboundAccess.UI
         public virtual string GetValue() => _value.Get() ?? "";
         public virtual string GetDescription() => _descriptionOverride?.Invoke() ?? _description.Get() ?? "";
 
+        protected void Deliver(string text)
+        {
+            if (Manager != null) Manager.Announce(text);
+            else Host.Say(text);
+        }
+
         public virtual string GetState()
         {
             var state = _state.Get() ?? "";
-            if (!IsEnabled()) state = Join(Loc.T("state.disabled"), state);
+            if (CheckedState is CheckState check)
+                state = Join(state, Host.T(check == CheckState.Mixed ? "value.mixed" :
+                    check == CheckState.Checked ? "value.checked" : "value.unchecked"));
+            if (ExpandedState is bool open) state = Join(state, ExpansionText(open));
+            if (Selected.Get()) state = Join(state, Host.T("state.selected"));
+            if (Busy.Get()) state = Join(state, Host.T("state.busy"));
+            if (Required.Get()) state = Join(state, Host.T("state.required"));
+            if (ValidationError.IsSet) state = Join(state, ValidationError.Get());
+            if (!IsEnabled()) state = Join(Host.T("state.disabled"), state);
             return state;
         }
 
+        public (int Index, int Total)? SearchPosition => Manager?.TypeToFind.Position(this);
+
         public virtual string GetPositionString()
         {
+            if (SearchPosition is var result && result.HasValue)
+                return Host.T("position", ("index", result.Value.Index), ("total", result.Value.Total));
             for (var ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
             {
                 if (!(ancestor is ICellPositionProvider provider)) continue;
@@ -588,7 +605,7 @@ namespace InkboundAccess.UI
             if (Parent != null && Parent.PositionChildren)
             {
                 var (index, total) = GetVisiblePosition();
-                if (index > 0) return Loc.T("position", new { index, total });
+                if (index > 0) return Host.T("position", ("index", index), ("total", total));
             }
             return "";
         }
@@ -603,7 +620,7 @@ namespace InkboundAccess.UI
             return new SpeechInfo
             {
                 Label = label,
-                Role = roleKey != null && Loc.Has(roleKey) ? Loc.T(roleKey) : "",
+                Role = roleKey != null && Host.Has(roleKey) ? Host.T(roleKey) : "",
                 Shortcut = _quickNav != null && _quickNavScope.GetBinding(_quickNav.Id) == _quickNav
                     ? UIManager.ChordText(_quickNav) : "",
                 Value = value,
@@ -622,7 +639,7 @@ namespace InkboundAccess.UI
             var order = elements != null && elements.Count > 0 ? elements : GetSpeechOrder();
             foreach (var element in order)
             {
-                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !UIPreferences.Allows(element, Role)) continue;
+                if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !Host.Allows(element, Role)) continue;
                 var text = info.Get(element);
                 if (!string.IsNullOrEmpty(text)) parts.Add(text);
             }
@@ -635,7 +652,7 @@ namespace InkboundAccess.UI
         {
             var speech = BuildSpeech(elements);
             if (speech == "") return false;
-            ScreenReader.Say(speech);
+            Deliver(speech);
             return true;
         }
 

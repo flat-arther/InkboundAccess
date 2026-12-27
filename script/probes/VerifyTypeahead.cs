@@ -4,12 +4,12 @@ using System.Linq;
 using System.Reflection;
 using InkboundAccess;
 using InkboundAccess.Input;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
-using Tree = InkboundAccess.UI.Widgets.Tree;
-using Grid = InkboundAccess.UI.Widgets.Grid;
+using InputBinding = NodeUI.InputBinding;
+using Tree = NodeUI.Widgets.Tree;
+using Grid = NodeUI.Widgets.Grid;
 
 // Game-thread UI only: no world handlers or desktop input; preserves preferences and prior focus.
 public static class InkboundQuery

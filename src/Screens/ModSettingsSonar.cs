@@ -8,10 +8,9 @@ using InkboundAccess.Events;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -62,7 +61,7 @@ namespace InkboundAccess.Screens
                     }) : null);
             foreach (var category in profile.Categories)
             {
-                var group = new TreeItem("modsettings:sonar:" + profile.Id + ":" + category.Name)
+                var group = new Item("modsettings:sonar:" + profile.Id + ":" + category.Name)
                 {
                     Label = new Dynamic<string>(() => CategoryLabel(category.Type)),
                     Description = category.Name == "QuestObjectives" ? SL("help.QuestObjectives") : default

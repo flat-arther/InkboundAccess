@@ -1,8 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>Character and line boundaries as offsets into the original buffer.</summary>
     internal sealed class EditTextLayout
@@ -157,7 +158,7 @@ namespace InkboundAccess.UI.Widgets
             int first = _lines.Count;
             if (Width > 0 && end - start > Width)
             {
-                foreach (var (from, to) in TextUtil.ReviewSectionRanges(Text.Substring(start, end - start), Width))
+                foreach (var (from, to) in TextLayout.ReviewSectionRanges(Text.Substring(start, end - start), Width))
                     _lines.Add((start + from, start + to));
             }
             if (_lines.Count == first)

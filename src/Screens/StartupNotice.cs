@@ -1,7 +1,6 @@
 using System;
 using HarmonyLib;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using TMPro;
 

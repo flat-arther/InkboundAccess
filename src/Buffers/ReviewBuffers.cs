@@ -4,12 +4,11 @@ using System.Linq;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using InkboundAccess.Exploration;
 using InkboundAccess.Screens;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Buffers
 {
@@ -77,7 +76,7 @@ namespace InkboundAccess.Buffers
                     var info = _manager.FocusedWidget?.GetInfo();
                     if (info == null) return;
                     ChatScreen.SendPartyText(Message.Join("\n", Message.Raw(info.Label),
-                        Message.Raw(info.Value), Message.Raw(info.Description)).Resolve());
+                        Message.Raw(info.State), Message.Raw(info.Value), Message.Raw(info.Description)).Resolve());
                 },
             });
             manager.BindGesture(new InputBinding {
@@ -140,7 +139,7 @@ namespace InkboundAccess.Buffers
                 if (_manager.FocusedWidget != widget || widget.Manager != _manager || widget.IsHidden())
                     return Array.Empty<string>();
                 var info = widget.GetInfo();
-                return new[] { info.Label, info.Value, info.Description }
+                return new[] { info.Label, info.State, info.Value, info.Description }
                     .Concat(widget.ReviewDetails?.Invoke() ?? Array.Empty<string>())
                     .SelectMany(text => TextUtil.ReviewSections(text, UIPreferences.ReviewLength)).ToArray();
             });

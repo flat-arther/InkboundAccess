@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;

@@ -1,7 +1,7 @@
+global using NodeUI;
 using System;
 using InkboundAccess.Exploration;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
 
 static class Program
 {
@@ -48,7 +48,7 @@ static class Program
         Console.WriteLine($"PASS: {checks} production draft submission checks; no game, input or speech.");
     }
 }
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     public class Widget { public UIManager Manager; public bool Destroyed; }
     public class UIManager { public Widget ActiveRoot; }

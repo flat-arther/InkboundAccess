@@ -25,7 +25,7 @@ public static class InkboundQuery
         if(begin==null)throw new Exception("Install the scoped-read build first.");
         var position=nav.GetProperty("Position",Static);
         var originalPosition=position.GetValue(null);
-        var originalFocus=InkboundAccess.UI.UIManager.Instance.FocusedWidget;
+        var originalFocus=NodeUI.UIManager.Instance.FocusedWidget;
         var ht=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="0Harmony").GetType("HarmonyLib.Harmony");
         var harmony=Activator.CreateInstance(ht,"InkboundAccess.Diagnostics.VerifyScopedBufferReads");
         var hm=ht.Assembly.GetType("HarmonyLib.HarmonyMethod");
@@ -60,7 +60,7 @@ public static class InkboundQuery
             prefix(sources.GetMethod("ResolveNavigationSubject",Static),"Empty");
             EmptyResolves=0;
             using(scope()){Check(subject()==null&&subject()==null,"Absent navigation subject remains absent");Check(EmptyResolves==1,"Absent subjects are also shared within the operation");}
-            Check(InkboundAccess.UI.UIManager.Instance.FocusedWidget==originalFocus,"Reads preserve accessible focus");
+            Check(NodeUI.UIManager.Instance.FocusedWidget==originalFocus,"Reads preserve accessible focus");
             return Object("passed",Checks,"worldCommands",0,"speech",0);
         }
         finally

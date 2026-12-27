@@ -1,7 +1,7 @@
 using System;
 using System.Reflection;
 using InkboundAccess;
-using InkboundAccess.UI;
+using NodeUI;
 using ShinyShoe;
 
 // Exercise the game's actual patched focus callback without requiring foreground input.

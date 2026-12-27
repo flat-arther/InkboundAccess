@@ -4,14 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
-using Button = InkboundAccess.UI.Widgets.Button;
-using Key = UnityEngine.InputSystem.Key;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -390,12 +388,12 @@ namespace InkboundAccess.Screens
             var capture = manager?.CaptureFocus(objectives);
             void UpdateObjectives()
             {
-                foreach (var group in objectives.Children.Cast<TreeItem>())
+                foreach (var group in objectives.Children.Cast<Item>())
                 {
                     bool completed = group.Id.EndsWith(":complete");
                     var entries = quests.Where(info => info.IsComplete == completed).ToArray();
                     if (group.Children.Select(child => child.Id).SequenceEqual(entries.Select(info => group.Id + ":" + info.QuestData.Guid))) continue;
-                    var staging = new TreeItem(group.Id);
+                    var staging = new Item(group.Id);
                     foreach (var info in entries)
                     {
                         var data = info.QuestData;
@@ -416,7 +414,7 @@ namespace InkboundAccess.Screens
                 if (capture != null)
                 {
                     var target = manager.FindByFocusKey(objectives, capture.Key);
-                    for (var ancestor = target?.Parent; ancestor is TreeItem branch; ancestor = ancestor.Parent)
+                    for (var ancestor = target?.Parent; ancestor is Item branch; ancestor = ancestor.Parent)
                         branch.Expand(silent: true, skipAnnouncement: true);
                     manager.RestoreFocus(objectives, capture, announce: false);
                 }

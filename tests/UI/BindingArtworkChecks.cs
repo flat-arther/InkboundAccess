@@ -7,11 +7,11 @@ using InkboundAccess;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Installed implementation, real widget dispatch, no Unity launch or speech backend initialization.
 public static class BindingArtworkChecks
@@ -61,7 +61,7 @@ public static class BindingArtworkChecks
 
         var manager = new UIManager();
         var root = new Panel("artwork");
-        var row = root.Add(new TreeItem("binding"));
+        var row = root.Add(new Item("binding"));
         var details = row.Add(new StaticText("details"));
         var unrelated = root.Add(new Button("unrelated"));
         int stats = 0;

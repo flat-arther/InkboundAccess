@@ -1,12 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     public sealed class DropdownOption
     {
@@ -86,6 +83,8 @@ namespace InkboundAccess.UI.Widgets
         public override bool IsChildVisible(Widget child) => IsOpen;
         public override Widget GetDefaultChild() => IsOpen ? List : null;
         public override Widget GetEntryChild(int direction) => GetDefaultChild();
+
+        public override bool? ExpandedState => IsOpen;
 
         public override string GetValue()
         {
@@ -169,6 +168,7 @@ namespace InkboundAccess.UI.Widgets
             var e = Emit(OnOpened, new ActionEvent { When = EventWhen.Before });
             if (e.Prevented || Destroyed) return false;
             IsOpen = true;
+            Manager?.TypeToFind.ClearForAction();
             int revision = ++_openRevision;
             (Manager ?? UIManager.Instance).Defer(this, () =>
             {
@@ -189,6 +189,7 @@ namespace InkboundAccess.UI.Widgets
                 if (e.Prevented || Destroyed) return false;
             }
             IsOpen = false;
+            if (!silent) Manager?.TypeToFind.ClearForAction();
             var origin = _quickNavReturn;
             _quickNavReturn = null;
             int revision = ++_openRevision;

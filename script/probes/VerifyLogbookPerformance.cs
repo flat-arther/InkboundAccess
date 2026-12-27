@@ -5,8 +5,8 @@ using System.Linq;
 using System.Reflection;
 using InkboundAccess.Diagnostics;
 using InkboundAccess.Input;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -39,7 +39,7 @@ public static class InkboundQuery
             manager.SetFocus(manager.Get("logbook:tabs:tab:logbook:Collection"));
             foreach (int mode in new[] { 1, 0, 2, 3 })
             {
-                foreach (var row in manager.Get("logbook:collection:tree").Children.OfType<TreeItem>()) row.Collapse(silent: true);
+                foreach (var row in manager.Get("logbook:collection:tree").Children.OfType<Item>()) row.Collapse(silent: true);
                 dropdown.SetCurrentOption(mode);
                 area.CheckFilterChanged(true);
                 MarkCollectionDirty();
@@ -49,7 +49,7 @@ public static class InkboundQuery
                 var tree = (Tree)manager.Get("logbook:collection:tree");
                 Check(tree.Parent.Id == "logbook:Collection", "Collection tree is wrapped in an extra panel.");
                 Check(manager.Get("logbook:collection:search") == null, "Collection search box remains.");
-                var rows = tree.Children.OfType<TreeItem>().ToArray();
+                var rows = tree.Children.OfType<Item>().ToArray();
                 Check(rows.Length > 0, "Collection mode has no rows: " + mode);
                 Check(rows.All(row => row.Children.Count == 0), "Collapsed children were built eagerly.");
                 var native = (PlayerCollectionsWrapper)typeof(CollectionInnerAreaUI).GetField("currentPlayerCollectionsWrapper", Fields).GetValue(area);
@@ -77,13 +77,13 @@ public static class InkboundQuery
                 double detailMs = timer.Elapsed.TotalMilliseconds;
                 // A filter/data refresh must restore expansion and focus through replacement.
                 var selected = rows.SelectMany(row => row.Children).FirstOrDefault() ?? rows[0];
-                bool nested = selected.Parent is TreeItem;
+                bool nested = selected.Parent is Item;
                 manager.SetFocus(selected);
                 string focusId = manager.FocusedWidget.Id;
                 MarkCollectionDirty();
                 TickAdapter();
                 Check(manager.FocusedWidget.Id == focusId, "Rebuilding lost detail focus.");
-                if (nested) Check(manager.Get(focusId)?.Parent is TreeItem parent && parent.Expanded, "Rebuilding lost expansion.");
+                if (nested) Check(manager.Get(focusId)?.Parent is Item parent && parent.Expanded, "Rebuilding lost expansion.");
                 Check(!string.IsNullOrWhiteSpace(manager.Get(focusId)?.GetDescription()), "Rebuilding lost tooltip.");
                 results.Add(DevContext.Object("mode", ((CollectionInnerAreaUI.Mode)mode).ToString(),
                     "rows", rows.Length, "buildMs", Math.Round(buildMs, 2), "allTopLevelDetailsMs", Math.Round(detailMs, 2)));
@@ -115,11 +115,11 @@ public static class InkboundQuery
     private static void CheckLazyTree()
     {
         int calls = 0;
-        var item = new TreeItem("logbook-test:lazy") { ChildrenProvider = () =>
+        var item = new Item("logbook-test:lazy") { ChildrenProvider = () =>
         {
             calls++;
             if (calls == 1) throw new InvalidOperationException("Expected factory failure");
-            return new[] { new TreeItem("logbook-test:child") { Label = "fixture" } };
+            return new[] { new Item("logbook-test:child") { Label = "fixture" } };
         } };
         Check(!item.IsLeaf() && item.Children.Count == 0, "Deferred branch appears as a leaf.");
         try { item.Expand(silent: true); } catch (InvalidOperationException) { }
@@ -162,7 +162,7 @@ public static class InkboundQuery
         TickAdapter();
         var tree = (Tree)manager.Get("logbook:quests:tree");
         // Identical group/set headings can share a single branch (e.g. Daily Quests).
-        var sets = tree.Walk().OfType<TreeItem>().Where(item => item.ChildrenProvider != null).ToArray();
+        var sets = tree.Walk().OfType<Item>().Where(item => item.ChildrenProvider != null).ToArray();
         Check(sets.Length > 0, "Deferred quest set branches missing.");
         foreach (var set in sets)
         {

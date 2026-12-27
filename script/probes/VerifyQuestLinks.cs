@@ -2,8 +2,8 @@ using System;
 using System.Linq;
 using System.Reflection;
 using InkboundAccess.Diagnostics;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 
 // Check every available quest link, then a live tree refresh. No quest/reward activation.
@@ -34,9 +34,9 @@ public static class InkboundQuery
                 {
                     property.GetSetMethod(true).Invoke(parameters, new object[] { target });
                     adapter.GetMethod("BuildQuests", staticFlags).Invoke(null, new object[] { page });
-                    var item = page.Walk().OfType<TreeItem>().Single(n => n.Id.EndsWith(":" + target.Guid));
-                    for (var ancestor = item.Parent; ancestor is TreeItem; ancestor = ancestor.Parent)
-                        if (!((TreeItem)ancestor).Expanded) throw new Exception("Collapsed link ancestor: " + target.Guid);
+                    var item = page.Walk().OfType<Item>().Single(n => n.Id.EndsWith(":" + target.Guid));
+                    for (var ancestor = item.Parent; ancestor is Item; ancestor = ancestor.Parent)
+                        if (!((Item)ancestor).Expanded) throw new Exception("Collapsed link ancestor: " + target.Guid);
                     if (string.IsNullOrWhiteSpace(item.GetLabel())) throw new Exception("Unlabeled linked quest");
                     var tabs = fixtureRoot.Add(new TabControl("quest-link-tabs") { FocusTabStripOnFirstEntry = true });
                     tabs.AddPage(new TabPage("quest-link-other"));
@@ -59,20 +59,20 @@ public static class InkboundQuery
         Action<Widget> expand = null;
         expand = w =>
         {
-            if (w is TreeItem item && !item.IsLeaf()) item.Expand(silent: true, skipAnnouncement: true);
+            if (w is Item item && !item.IsLeaf()) item.Expand(silent: true, skipAnnouncement: true);
             foreach (var child in w.GetChildren()) expand(child);
         };
         expand(root);
         var selected = root.Walk().First(w => w.Id.EndsWith(":" + targets[0].Guid));
         manager.SetFocus(selected, exact: true);
         string id = manager.FocusedWidget.Id;
-        var expandedIds = root.Walk().OfType<TreeItem>().Where(w => w.Expanded).Select(w => w.Id).ToArray();
+        var expandedIds = root.Walk().OfType<Item>().Where(w => w.Expanded).Select(w => w.Id).ToArray();
         var dirty = adapter.GetField("Dirty", staticFlags).GetValue(null);
         dirty.GetType().GetMethod("Add").Invoke(dirty, new object[] { Enum.Parse(typeof(LogbookScreenVisual).GetNestedType("Tab"), "Quests") });
         adapter.GetMethod("Tick", staticFlags).Invoke(null, null);
         if (manager.FocusedWidget.Id != id) throw new Exception("Quest refresh lost focus");
         foreach (string expanded in expandedIds)
-            if (!(manager.Get(expanded) is TreeItem item) || !item.Expanded) throw new Exception("Quest refresh lost expansion: " + expanded);
+            if (!(manager.Get(expanded) is Item item) || !item.Expanded) throw new Exception("Quest refresh lost expansion: " + expanded);
         return DevContext.Object("questLinks", links, "expandedBranchesRestored", expandedIds.Length, "focusPreserved", true);
     }
 }

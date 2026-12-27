@@ -5,8 +5,7 @@ using HarmonyLib;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -14,8 +13,8 @@ using UnityEngine.InputSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
 using GameScreen = ShinyShoe.LogbookScreen;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
-using InputBinding = InkboundAccess.Input.InputBinding;
-using Button = InkboundAccess.UI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -245,9 +244,9 @@ namespace InkboundAccess.Screens
 
         private static void Replace(Container parent, IEnumerable<Widget> children)
         {
-            var expanded = new HashSet<string>(parent.Walk().OfType<TreeItem>().Where(i => i.Expanded).Select(i => i.Id));
+            var expanded = new HashSet<string>(parent.Walk().OfType<Item>().Where(i => i.Expanded).Select(i => i.Id));
             var items = children.ToList();
-            foreach (var item in items.SelectMany(i => i.Walk()).OfType<TreeItem>())
+            foreach (var item in items.SelectMany(i => i.Walk()).OfType<Item>())
                 if (expanded.Contains(item.Id)) item.Expand(silent: true, skipAnnouncement: true);
             parent.ReplaceChildren(items);
         }
@@ -257,11 +256,11 @@ namespace InkboundAccess.Screens
         {
             var old = parent.Children.Skip(index).Take(count).ToArray();
             var oldNodes = old.SelectMany(child => child.Walk()).ToArray();
-            var expanded = new HashSet<string>(oldNodes.OfType<TreeItem>().Where(item => item.Expanded).Select(item => item.Id));
+            var expanded = new HashSet<string>(oldNodes.OfType<Item>().Where(item => item.Expanded).Select(item => item.Id));
             var remembered = oldNodes.Where(item => item.LastFocusedKey != null)
                 .ToDictionary(item => item.EffectiveFocusKey, item => item.LastFocusedKey);
             var items = children.ToArray();
-            foreach (var item in items.SelectMany(child => child.Walk()).OfType<TreeItem>())
+            foreach (var item in items.SelectMany(child => child.Walk()).OfType<Item>())
                 if (expanded.Contains(item.Id)) item.Expand(silent: true, skipAnnouncement: true);
             var manager = parent.Manager;
             var capture = manager?.CaptureFocus(parent);
@@ -276,14 +275,14 @@ namespace InkboundAccess.Screens
             if (manager != null) manager.Batch(Update); else Update();
         }
 
-        private static TreeItem Node(Container parent, string id, string label, string description = "") =>
-            parent.Add(new TreeItem(parent.Id + ":" + id) { Label = label, Description = description });
+        private static Item Node(Container parent, string id, string label, string description = "") =>
+            parent.Add(new Item(parent.Id + ":" + id) { Label = label, Description = description });
 
-        private static void DeferChildren(TreeItem item, Action<TreeItem> build)
+        private static void DeferChildren(Item item, Action<Item> build)
         {
             item.ChildrenProvider = () =>
             {
-                var staging = new TreeItem(item.Id);
+                var staging = new Item(item.Id);
                 build(staging);
                 var children = staging.GetChildren();
                 foreach (var child in children) staging.RemoveChild(child);
@@ -298,7 +297,7 @@ namespace InkboundAccess.Screens
 
         private static void Focus(Widget widget, NativeTab contentTab) => Focus(widget, () => { }, contentTab);
 
-        private static void Activate(TreeItem item, Action action, Func<bool> available)
+        private static void Activate(Item item, Action action, Func<bool> available)
         {
             item.GetBinding("Activate").When = e => item.IsFocused && available();
             item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After && Ready && available())

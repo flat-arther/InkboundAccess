@@ -1,0 +1,153 @@
+#nullable disable warnings
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NodeUI.Widgets;
+namespace NodeUI;
+
+public enum ExpansionMode { Inherit, None, Inline, Submenu }
+
+public partial class Widget : IExpandable
+{
+        private EventSource<WidgetEvent> _expanded, _collapsed;
+        public ExpansionMode ExpansionMode { get; set; }
+        public ExpansionMode ChildExpansion { get; set; } = ExpansionMode.Inherit;
+        public ExpansionMode EffectiveExpansion
+        {
+            get
+            {
+                if (this is Dropdown) return ExpansionMode.None;
+                if (ExpansionMode != ExpansionMode.Inherit) return ExpansionMode;
+                for (var p = Parent; p != null; p = p.Parent)
+                    if (p.ChildExpansion != ExpansionMode.Inherit) return p.ChildExpansion;
+                return ExpansionMode.Inline;
+            }
+        }
+
+        private bool _branchBindings;
+        private void BindBranch()
+        {
+            if (_branchBindings || ExpansionMode == ExpansionMode.None) return;
+            _branchBindings = true;
+            void KeyAction(Key key, string description, Func<bool> when, Func<bool> run)
+            {
+                Bind(new InputBinding { Id = "Branch." + key, Key = key, Description = description,
+                    Group = InputBindingGroups.Navigation, AllowDisabled = true, Available = when,
+                    When = _ => when(), Action = e => { if (run()) e.Prevent(); } });
+            }
+            bool Local() => Expanded && EffectiveExpansion == ExpansionMode.Submenu;
+            bool InTree() => Ancestors().OfType<Tree>().Any();
+            bool CanEnter() => IsFocused && !IsLeaf() && (EffectiveExpansion == ExpansionMode.Submenu || !InTree());
+            bool EnterBranch()
+            {
+                bool submenu = EffectiveExpansion == ExpansionMode.Submenu;
+                if (!Expanded)
+                {
+                    if (!Expand(skipAnnouncement: submenu)) return false;
+                    if (!submenu) return true;
+                }
+                var child = GetVisibleChildren().FirstOrDefault();
+                return child != null && Manager.SetFocus(child);
+            }
+            KeyAction(Key.RightArrow, "action.expand", CanEnter, EnterBranch);
+            KeyAction(Key.Enter, "action.open", () => CanEnter() && !HasActivationSubscribers, EnterBranch);
+            KeyAction(Key.LeftArrow, "action.collapse", () => Local() || (Expanded && !InTree()), () => Collapse());
+            KeyAction(Key.Escape, "action.collapse", Local, () => Collapse());
+            bool Step(int delta)
+            {
+                var rows = GetVisibleChildren();
+                if (rows.Count == 0) return false;
+                int i = rows.ToList().IndexOf(GetFocusedChild());
+                return Manager.SetFocus(rows[(i + delta + rows.Count) % rows.Count]);
+            }
+            KeyAction(Key.UpArrow, "action.previous_item", Local, () => Step(-1));
+            KeyAction(Key.DownArrow, "action.next_item", Local, () => Step(1));
+        }
+
+        private IEnumerable<Widget> Ancestors()
+        {
+            for (var p = Parent; p != null; p = p.Parent) yield return p;
+        }
+
+        public bool Expanded { get; private set; }
+
+        /// <summary>Optional one-time child factory, evaluated on expansion, including silent restoration.</summary>
+        private Func<IEnumerable<Widget>> _provider;
+        public Func<IEnumerable<Widget>> ChildrenProvider
+        {
+            get => _provider;
+            set { _provider = value; if (value != null) BindBranch(); }
+        }
+
+        /// <summary>Speak the visible child count after "expanded".</summary>
+        public bool SpeakItemCount { get; set; } = true;
+
+        public EventSource<WidgetEvent> OnExpanded => Source(ref _expanded, "Expanded");
+        public EventSource<WidgetEvent> OnCollapsed => Source(ref _collapsed, "Collapsed");
+
+        public bool IsLeaf() => EffectiveExpansion == ExpansionMode.None || (ChildrenProvider == null && Children.All(c => c.IsLocallyHidden()));
+
+        protected virtual string ExpansionText(bool open)
+        {
+            if (IsLeaf()) return "";
+            var value = Host.T(Expanded ? "value.expanded" : "value.collapsed");
+            if (Expanded && SpeakItemCount && (Host.TreeCounts() ?? true))
+            {
+                int count = GetVisibleChildren().Count;
+                value = Join(value, Host.T(count == 1 ? "tree.item_count_one" : "tree.item_count", ("count", count)));
+            }
+            return value;
+        }
+
+        public void ClearDescent()
+        {
+            LastFocusedChild = null;
+            LastFocusedKey = null;
+        }
+
+        /// <summary>Expansion is inspection, not activation, so it is available on disabled rows.</summary>
+        public bool SetExpanded(bool value, bool silent = false, bool announce = true)
+        {
+            if (Expanded == value || (value && IsLeaf())) return false;
+            string action = value ? "Expand" : "Collapse";
+            if (!silent && !Route(action, true)) return false;
+            if (value && ChildrenProvider != null)
+            {
+                // Materialize detached children first. A failed factory remains retryable.
+                var children = ChildrenProvider().ToArray();
+                ReplaceChildren(children);
+                ChildrenProvider = null;
+            }
+            if (Expanded == value || (value && IsLeaf())) return false;
+            bool movesFocus = !value && HasFocus && !IsFocused;
+            void Update()
+            {
+                Expanded = value;
+                if (!value)
+                {
+                    ClearDescent();
+                    foreach (var node in Walk().Skip(1))
+                        if (node is Widgets.Dropdown dropdown) dropdown.Close(false, true);
+                        else if (node is IExpandable expandable && expandable.Expanded)
+                        {
+                            expandable.SetExpanded(false, silent: true, announce: false);
+                            expandable.ClearDescent();
+                        }
+                }
+                if (!silent)
+                {
+                    Route(action, false);
+                    Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
+                    if (announce && !movesFocus) Announce(SpeechElement.State);
+                }
+                Manager?.Changed(ChangeKind.State, this);
+            }
+            if (Manager != null) Manager.Batch(Update, announce: !silent && announce);
+            else Update();
+            return true;
+        }
+
+        public bool Expand(bool silent = false, bool skipAnnouncement = false) => SetExpanded(true, silent, !skipAnnouncement);
+        public bool Collapse(bool silent = false, bool skipAnnouncement = false) => SetExpanded(false, silent, !skipAnnouncement);
+    }
+

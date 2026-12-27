@@ -6,8 +6,7 @@ using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -15,10 +14,10 @@ using UnityEngine.InputSystem;
 using TMPro;
 using UnityEngine.Localization.Components;
 using AbilityData = ShinyShoe.Ares.SharedSOs.AbilityData;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using CharacterClassData = ShinyShoe.Ares.SharedSOs.CharacterClassData;
 using HelperData = ShinyShoe.Ares.SharedSOs.HelperData;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -71,7 +70,7 @@ namespace InkboundAccess.Screens
                 var button = visual.classButtons[i];
                 var data = entry.characterClassData;
                 string guid = data.Guid;
-                var item = new TreeItem("classselect:class:" + guid)
+                var item = new Item("classselect:class:" + guid)
                 {
                     Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(entry.characterClassData.NameKey)),
                         Message.Raw(!entry.IsUnlocked ? Loc.T("class_select.locked") : guid == _activeGuid ? Loc.T("class_select.selected") : ""),
@@ -94,7 +93,7 @@ namespace InkboundAccess.Screens
                 {
                     if (e.When == EventWhen.After && e.Direction == FocusDirection.Enter) Run(() => Select(guid));
                 });
-                item.Add(new TreeItem("classselect:passive:" + guid)
+                item.Add(new Item("classselect:passive:" + guid)
                 {
                     Label = new Dynamic<string>(() => DetailsFor(entry)?.PassiveName ?? ""),
                     Description = new Dynamic<string>(() => DetailsFor(entry)?.Passive ?? ""),
@@ -105,7 +104,7 @@ namespace InkboundAccess.Screens
                     var ability = data.StarterAbilities[j];
                     if (ability == null) continue;
                     int index = j;
-                    BindingArtwork.Bind(item.Add(new TreeItem("classselect:ability:" + guid + ":" + j)
+                    BindingArtwork.Bind(item.Add(new Item("classselect:ability:" + guid + ":" + j)
                     {
                         Label = new Dynamic<string>(() => GameText.Key(ability.NameKey)),
                         Description = new Dynamic<string>(() => DetailsFor(entry)?.Abilities.ElementAtOrDefault(index) ?? ""),

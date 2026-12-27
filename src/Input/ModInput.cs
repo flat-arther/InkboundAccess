@@ -1,3 +1,5 @@
+using InputBinding = NodeUI.InputBinding;
+using InputEvent = NodeUI.InputEvent;
 using System;
 using System.Collections.Generic;
 using System.IO;

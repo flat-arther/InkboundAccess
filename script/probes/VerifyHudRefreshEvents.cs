@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using InkboundAccess.Diagnostics;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
+using NodeUI;
 
 // Two calls in a loaded world: force native hand invalidation, then verify its
 // content event repaired a deliberately stale label without replacing controls

@@ -7,13 +7,12 @@ using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
 using NativeScreen = ShinyShoe.TrinketsScreen;
 
 namespace InkboundAccess.Screens
@@ -160,7 +159,7 @@ namespace InkboundAccess.Screens
         private static Widget Row(TrinketVisualEntry entry, bool favorite)
         {
             string guid = entry.trinketData.Guid;
-            Widget row = favorite ? (Widget)new MenuItem(Id(guid, true)) : new TreeItem(Id(guid, false));
+            Widget row = favorite ? (Widget)new MenuItem(Id(guid, true)) : new Item(Id(guid, false));
             row.Label = new Dynamic<string>(() => Label(guid, favorite));
             row.Description = new Dynamic<string>(() => Tooltip(guid));
             // The unlock cost precedes the description in both the tooltip and the review buffer.
@@ -193,9 +192,9 @@ namespace InkboundAccess.Screens
             return row;
         }
 
-        private static TreeItem Category(string key, IEnumerable<TrinketVisualEntry> entries, HashSet<string> expanded)
+        private static Item Category(string key, IEnumerable<TrinketVisualEntry> entries, HashSet<string> expanded)
         {
-            var category = new TreeItem("trinkets:" + key) { Label = Loc.T("trinkets." + key) };
+            var category = new Item("trinkets:" + key) { Label = Loc.T("trinkets." + key) };
             foreach (var entry in entries) category.Add(Row(entry, false));
             category.SetExpanded(expanded.Contains(category.Id), silent: true);
             category.SetFocusSound(() => NavigationButton()?.PlayHoverAudio());
@@ -229,7 +228,7 @@ namespace InkboundAccess.Screens
             if (hasFocus && moved != null && focused.Id.StartsWith("trinkets:item:") && moved.Contains(ResolveGuid(focused.Id)))
             { stayParent = focused.Parent?.Id; stayIndex = focused.IndexInParent; }
             var expanded = new HashSet<string>(first ? Enumerable.Empty<string>()
-                : _root.Walk().OfType<TreeItem>().Where(i => i.Expanded).Select(i => i.Id));
+                : _root.Walk().OfType<Item>().Where(i => i.Expanded).Select(i => i.Id));
             var entries = _visual.originalTrinketVisualEntries.ToArray();
             var tree = new Tree("trinkets:all") { Label = new Dynamic<string>(TreeLabel) };
             tree.SetFocusSound(() => NavigationButton()?.PlayHoverAudio());
@@ -238,7 +237,7 @@ namespace InkboundAccess.Screens
             if (unequipped.Children.Count > 0) tree.Add(unequipped);
             var locked = Category("locked", entries.Where(e => !e.isUnlocked), expanded);
             if (locked.Children.Count > 0) tree.Add(locked);
-            if (tree.Children.Count == 0) tree.Add(new TreeItem("trinkets:empty") { Label = Loc.T("trinkets.empty") });
+            if (tree.Children.Count == 0) tree.Add(new Item("trinkets:empty") { Label = Loc.T("trinkets.empty") });
             var favorites = new ListWidget("trinkets:favorites") { Label = GameText.UI("UI_TrinketsScreen_FilterType_Favorites") };
             favorites.SetFocusSound(() => NavigationButton()?.PlayHoverAudio());
             foreach (var entry in entries.Where(e => e.isFavorite)) favorites.Add(Row(entry, true));

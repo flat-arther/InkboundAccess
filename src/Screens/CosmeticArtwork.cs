@@ -1,6 +1,5 @@
 using System;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
 using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Screens

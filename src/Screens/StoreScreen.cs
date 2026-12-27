@@ -4,16 +4,15 @@ using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.SharedDataLoader;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using Tree = InkboundAccess.UI.Widgets.Tree;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using Tree = NodeUI.Widgets.Tree;
+using InputBinding = NodeUI.InputBinding;
 using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Screens
@@ -125,10 +124,10 @@ namespace InkboundAccess.Screens
             // otherwise run after the scene has unloaded and touch destroyed StoreFocusUI objects.
             _shell.OnXButtonClicked?.Invoke(_shell.xButton.GetButtonSelectedAudioEvent());
         }
-        private static TreeItem ItemRow(Target target)
+        private static Item ItemRow(Target target)
         {
             string id = target.Id;
-            var row = new TreeItem(id) { Label = new Dynamic<string>(() => Label(id)),
+            var row = new Item(id) { Label = new Dynamic<string>(() => Label(id)),
                 Description = new Dynamic<string>(() => { var item = Resolve(id)?.Entry; return GameText.Key(item?.cosmeticData?.DescriptionKey ?? item?.cosmeticBundleData?.DescriptionKey); }),
                 Enabled = new Dynamic<bool>(() => target.Content || CanPurchase(Resolve(id))) };
             CosmeticArtwork.Bind(row, () => Resolve(id)?.Entry?.cosmeticData, () => "store",
@@ -185,8 +184,8 @@ namespace InkboundAccess.Screens
             {
                 string id = "store:set:" + set.Set.Guid;
                 keepSets.Add(id);
-                var branch = _tree.Children.FirstOrDefault(w => w.Id == id) as TreeItem;
-                if (branch == null) branch = _tree.Add(new TreeItem(id) { Label = new Dynamic<string>(() => GameText.Key(set.Set.NameKey)) });
+                var branch = _tree.Children.FirstOrDefault(w => w.Id == id) as Item;
+                if (branch == null) branch = _tree.Add(new Item(id) { Label = new Dynamic<string>(() => GameText.Key(set.Set.NameKey)) });
                 if (branch.IndexInParent != setIndex) _tree.ReorderChild(branch, setIndex);
                 setIndex++;
                 var keepItems = new HashSet<string>();
@@ -194,7 +193,7 @@ namespace InkboundAccess.Screens
                 foreach (var target in set.Items)
                 {
                     keepItems.Add(target.Id);
-                    var row = branch.Children.FirstOrDefault(w => w.Id == target.Id) as TreeItem;
+                    var row = branch.Children.FirstOrDefault(w => w.Id == target.Id) as Item;
                     if (row == null) row = branch.Add(ItemRow(target));
                     if (row.IndexInParent != itemIndex) branch.ReorderChild(row, itemIndex);
                     itemIndex++;
@@ -218,7 +217,7 @@ namespace InkboundAccess.Screens
             }
             if (keepSets.Count == 0) keepSets.Add("store:empty");
             foreach (var branch in _tree.GetChildren()) if (!keepSets.Contains(branch.Id)) _tree.Remove(branch, destroy: true);
-            if (_tree.Children.Count == 0) _tree.Add(new TreeItem("store:empty") { Label = new Dynamic<string>(() => Loc.T("logbook.no_results")) });
+            if (_tree.Children.Count == 0) _tree.Add(new Item("store:empty") { Label = new Dynamic<string>(() => Loc.T("logbook.no_results")) });
             if (focus != null) _root.Manager.RestoreFocus(_tree, focus, announce: false);
             if (_previewId != null && Resolve(_previewId) == null) _previewId = null;
             _dirty = false;

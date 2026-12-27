@@ -1,7 +1,6 @@
 using InkboundAccess.Buffers;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;

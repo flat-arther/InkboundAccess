@@ -1,7 +1,7 @@
 using System;
 using System.Reflection;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 
 // Exercise production loading transitions without Unity, network requests or speech.
 public static class RunConfigChecks
@@ -23,8 +23,8 @@ public static class RunConfigChecks
         var root = new Panel("config-test");
         var choice = root.Add(new Button("choice"));
         var details = root.Add(new Tree("details"));
-        var oldRow = details.Add(new TreeItem("details:modifiers") { Label = "old details" });
-        var oldChild = oldRow.Add(new TreeItem("details:modifiers:effect"));
+        var oldRow = details.Add(new Item("details:modifiers") { Label = "old details" });
+        var oldChild = oldRow.Add(new Item("details:modifiers:effect"));
         oldRow.Expand(silent: true);
         Field("_details").SetValue(null, details);
         Field("_root").SetValue(null, root);
@@ -33,7 +33,7 @@ public static class RunConfigChecks
         Call("BeginLoading", 0, "casual");
         Check(manager.FocusedWidget == choice, "Loading stole dropdown focus");
         Check(!root.Destroyed && root.Manager == manager, "Loading unmounted the panel");
-        Check(details.GetVisibleChildren().Count == 1 && details.Children[0] is TreeItem
+        Check(details.GetVisibleChildren().Count == 1 && details.Children[0] is Item
             && details.Children[0].Id == details.Id + ":loading", "Missing single loading text row");
         Check(!oldRow.Destroyed && oldRow.IsLocallyHidden() && oldRow.Expanded && oldRow.Children[0] == oldChild,
             "Loading must hide stale details while retaining the modifier branch and expansion path");

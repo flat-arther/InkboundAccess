@@ -1,11 +1,8 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>
     /// A widget holding a value. Read it through <see cref="ValueGetter"/> to mirror game state, and write game
@@ -46,7 +43,7 @@ namespace InkboundAccess.UI.Widgets
             if (Destroyed) return true;
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = value }, () =>
             {
-                if (announce && HasFocus) Announce(SpeechElement.Value);
+                if (announce && HasFocus) Announce(CheckedState.HasValue ? SpeechElement.State : SpeechElement.Value);
             });
             return true;
         }
@@ -65,12 +62,13 @@ namespace InkboundAccess.UI.Widgets
                 });
         }
 
+        public override CheckState? CheckedState => IsChecked ? CheckState.Checked : CheckState.Unchecked;
         public bool IsChecked => GetRawValue();
 
         public override string GetValue()
         {
             if (FormatValue != null || Value.IsSet) return base.GetValue();
-            return Loc.T(IsChecked ? "value.checked" : "value.unchecked");
+            return "";
         }
 
         public bool SetChecked(bool value, bool silent = false, bool announce = true) => SetValue(value, silent, announce);

@@ -8,13 +8,13 @@ using InkboundAccess.Buffers;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares.Networking;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Exercises the installed adapter's real classifier, bounded history and widget reconciliation.
 // No Unity session, networking, screen-reader initialization or desktop input is used.

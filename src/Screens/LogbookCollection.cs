@@ -4,14 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using Data = ShinyShoe.Ares.SharedSOs;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -120,7 +118,7 @@ namespace InkboundAccess.Screens
                 page.Children[2].Label = T("mastered_only"); page.Children[2].Description = T("mastered_scope");
                 CollectionBranches.Clear();
             }
-            BuildGlossaryKeywords((TreeItem)tree.Children[3]);
+            BuildGlossaryKeywords((Item)tree.Children[3]);
             // Use the complete native catalogue. Its current wrapper represents just one visual mode.
             var wrapper = area.originalPlayerCollectionsWrapper;
             if (wrapper == null) return;
@@ -129,11 +127,11 @@ namespace InkboundAccess.Screens
                 .OrderBy(entry => GameText.Key(entry.abilityData.NameKey), StringComparer.CurrentCultureIgnoreCase).ToArray();
             var vestiges = wrapper.vestigeWrappers.Where(entry => area.DoesVestigePassFilter(entry, "", RarityType.None, aspectType, _glossaryMastered))
                 .OrderBy(entry => GameText.Key(entry.equipmentData.NameKey), StringComparer.CurrentCultureIgnoreCase).ToArray();
-            RefreshCollectionBranch((TreeItem)tree.Children[0], string.Join("|", bindings.Select(BindingSignature)), branch =>
+            RefreshCollectionBranch((Item)tree.Children[0], string.Join("|", bindings.Select(BindingSignature)), branch =>
             {
                 foreach (var entry in bindings) AddBinding(branch, entry, entry, includeUpgrades: true);
             });
-            RefreshCollectionBranch((TreeItem)tree.Children[1], string.Join("|", vestiges.Select(entry =>
+            RefreshCollectionBranch((Item)tree.Children[1], string.Join("|", vestiges.Select(entry =>
                 entry.equipmentData.Guid + ":" + entry.isLocked + ":" + entry.isMastered)), branch =>
             {
                 foreach (var rarity in vestiges.GroupBy(entry => entry.equipmentData.Rarity).OrderBy(group => group.Key))
@@ -143,7 +141,7 @@ namespace InkboundAccess.Screens
                 }
             });
             var consumables = wrapper.consumableWrappers.OrderBy(entry => GameText.Key(entry.consumableData.NameKey), StringComparer.CurrentCultureIgnoreCase).ToArray();
-            RefreshCollectionBranch((TreeItem)tree.Children[2], string.Join("|", consumables.Select(entry => entry.consumableData.Guid + ":" + entry.isLocked)), branch =>
+            RefreshCollectionBranch((Item)tree.Children[2], string.Join("|", consumables.Select(entry => entry.consumableData.Guid + ":" + entry.isLocked)), branch =>
             {
                 foreach (var rarity in consumables.GroupBy(entry => entry.consumableData.Rarity).OrderBy(group => group.Key))
                 {
@@ -161,7 +159,7 @@ namespace InkboundAccess.Screens
         private static string RarityName(RarityType rarity) =>
             TextUtil.StripRichText(_visual.collectionInnerAreaUI.rarityVisualData.GetNameKey(rarity)?.GetLocalizedString());
 
-        private static void BuildGlossaryKeywords(TreeItem parent)
+        private static void BuildGlossaryKeywords(Item parent)
         {
             var catalogue = KeywordCatalog.Get(_context.Assets);
             if (_collectionKeywordRevision == KeywordCatalog.Revision && parent.Children.Count > 0) return;
@@ -197,14 +195,14 @@ namespace InkboundAccess.Screens
                     Message.Raw(ItemKeywords.UnitNote(entry.Stat, GameText.Key(entry.NameKey)))).Resolve();
         }
 
-        private static void RefreshCollectionBranch(TreeItem branch, string signature, Action<TreeItem> build)
+        private static void RefreshCollectionBranch(Item branch, string signature, Action<Item> build)
         {
             if (CollectionBranches.TryGetValue(branch.Id, out var previous) && previous == signature) return;
-            var expanded = new HashSet<string>(branch.Walk().OfType<TreeItem>().Where(item => item.Expanded).Select(item => item.Id));
-            var staging = new TreeItem(branch.Id);
+            var expanded = new HashSet<string>(branch.Walk().OfType<Item>().Where(item => item.Expanded).Select(item => item.Id));
+            var staging = new Item(branch.Id);
             build(staging);
             if (staging.Children.Count == 0) Node(staging, "empty", T("no_results"));
-            foreach (var item in staging.Walk().OfType<TreeItem>())
+            foreach (var item in staging.Walk().OfType<Item>())
                 if (expanded.Contains(item.Id)) item.Expand(silent: true, skipAnnouncement: true);
             var children = staging.GetChildren();
             foreach (var child in children) staging.RemoveChild(child);
@@ -299,7 +297,7 @@ namespace InkboundAccess.Screens
             }
         }
 
-        private static void BuildEquipmentChildren(TreeItem item, Data.EquipmentData data, bool mastered, Action preview)
+        private static void BuildEquipmentChildren(Item item, Data.EquipmentData data, bool mastered, Action preview)
         {
             foreach (var setData in data.GetVestigeSetDatas())
             {
@@ -376,7 +374,7 @@ namespace InkboundAccess.Screens
             }
         }
 
-        private static void BuildBindingChildren(TreeItem item, PlayerCollectionsWrapper.AbilityWrapper entry,
+        private static void BuildBindingChildren(Item item, PlayerCollectionsWrapper.AbilityWrapper entry,
             PlayerCollectionsWrapper.AbilityWrapper top)
         {
             if (entry.ascenionAbilityWrappers.Count > 0)

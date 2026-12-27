@@ -1,7 +1,8 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 
-namespace InkboundAccess.Events
+namespace NodeUI
 {
     /// <summary>Base payload. Prevent also stops propagation; StopPropagation alone keeps the default action.</summary>
     public class EventPayload

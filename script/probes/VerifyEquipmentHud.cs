@@ -6,15 +6,15 @@ using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Screens;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Object = UnityEngine.Object;
-using Tree = InkboundAccess.UI.Widgets.Tree;
+using Tree = NodeUI.Widgets.Tree;
 
 // Isolated game-thread model and native visual fixtures. All submits, sound, and commands are intercepted.
 public static class InkboundProbe
@@ -90,26 +90,26 @@ public static class InkboundProbe
             Refresh();
             var tree = (Tree)Field(Hud, "_tree").GetValue(null);
             Check(tree.Parent == GameViewScreen.Root && tree.Children.Count == 4, "Equipment tree is not a Game View sibling");
-            Check(tree.Children.All(c => !((TreeItem)c).Expanded), "HUD categories did not start collapsed");
+            Check(tree.Children.All(c => !((Item)c).Expanded), "HUD categories did not start collapsed");
             Check(tree.Children[0].Children.Count == 5 && tree.Children[1].Children.Count == 2 && tree.Children[2].Children.Count == 7, "HUD slot structure incomplete");
             manager.SetFocus(GameViewScreen.View, announce: false); Key(manager, UnityEngine.InputSystem.Key.Tab);
             Check(tree.HasFocus, "Tab failed to enter HUD");
-            var bindings = (TreeItem)tree.Children[0]; bindings.SetExpanded(true, silent: true, announce: false);
-            var row = (TreeItem)bindings.Children[0]; manager.SetFocus(row, exact: true);
+            var bindings = (Item)tree.Children[0]; bindings.SetExpanded(true, silent: true, announce: false);
+            var row = (Item)bindings.Children[0]; manager.SetFocus(row, exact: true);
             int before = SelectSounds; int speech = Says;
             Key(manager, UnityEngine.InputSystem.Key.Enter); Settle(manager);
             Check(Submits == 1 && Selected == 1 && SelectSounds == before + 1, "Binding row bypassed native selection/sound or submitted twice");
             Check(manager.FocusedWidget == GameViewScreen.View && Says == speech, "Binding activation did not silently focus gameplay");
             Key(manager, UnityEngine.InputSystem.Key.Digit1); Settle(manager);
             Check(Submits == 2 && Selected == 2 && SelectSounds == before + 2, "Number key did not share native binding selection");
-            var augment = row.Add(new TreeItem("hud-probe:augment")); row.SetExpanded(true, silent: true, announce: false);
+            var augment = row.Add(new Item("hud-probe:augment")); row.SetExpanded(true, silent: true, announce: false);
             manager.SetFocus(augment, exact: true); Key(manager, UnityEngine.InputSystem.Key.Space); Settle(manager);
             Check(Submits == 3 && Selected == 3 && SelectSounds == before + 3 && manager.FocusedWidget == GameViewScreen.View,
                 "Augment child did not bubble activation to its binding");
             Check(GameViewScreen.View.GetBindings().Count(b => b.Id == "AimAbility1") == 1, "Binding shortcut registered twice");
             Key(manager, UnityEngine.InputSystem.Key.Digit6); Key(manager, UnityEngine.InputSystem.Key.Digit7); Settle(manager);
             Check(Used == 2 && SelectSounds == before + 5, "6/7 did not use native consumable slots and sounds");
-            var consumables = (TreeItem)tree.Children[1]; consumables.SetExpanded(true, silent: true, announce: false);
+            var consumables = (Item)tree.Children[1]; consumables.SetExpanded(true, silent: true, announce: false);
             manager.SetFocus(consumables.Children[0], exact: true);
             Key(manager, UnityEngine.InputSystem.Key.Space); Settle(manager);
             Check(Used == 3 && manager.FocusedWidget == GameViewScreen.View, "Consumable Space did not use native handler and return focus");
@@ -127,7 +127,7 @@ public static class InkboundProbe
             Refresh(); Check(manager.FocusedWidget.Id == "equipment:consumable:1", "Move did not follow the item's new slot");
             Check(bindings.Expanded && consumables.Expanded && ReferenceEquals(bindings.Children[0], row), "Refresh discarded stable rows/expansion");
             Key(manager, UnityEngine.InputSystem.Key.UpArrow, shift: true); Check(Moved == 2, "Shift+Up did not swap back");
-            var stale = (TreeItem)consumables.Children[1]; stale.Activate();
+            var stale = (Item)consumables.Children[1]; stale.Activate();
             Set(slots[1], "<ItemEntityHandle>k__BackingField", new EntityHandle(99999)); Settle(manager);
             Check(Used == 3, "Deferred stale consumable activation was accepted");
             State(GameState.WorldTransitionOut); State(GameState.WorldTransitionIn);

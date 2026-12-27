@@ -4,8 +4,8 @@ using System.Linq;
 using System.Reflection;
 using BepInEx.Configuration;
 using System.Collections.Generic;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using InkboundAccess.Localization;
 
 public static class IsolationChecks

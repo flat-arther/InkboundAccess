@@ -5,14 +5,13 @@ using System.Reflection;
 using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using GameScreen = ShinyShoe.NpcDialogueScreen;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {

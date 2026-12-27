@@ -6,8 +6,8 @@ using InkboundAccess.Diagnostics;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine.InputSystem;
@@ -110,7 +110,7 @@ public static class InkboundQuery
             entries[0].isEquipped = false; entries[1].isEquipped = true; Tick();
             Check(manager.FocusedWidget.Id == Id(1) && manager.FocusedWidget.Parent.Id == "trinkets:all", "Equip lost focus");
             entries[1].isEquipped = false; Tick();
-            Check(manager.FocusedWidget.Id == Id(1) && ((TreeItem)manager.Get("trinkets:unequipped")).Expanded, "Unequip lost/reconcealed focus");
+            Check(manager.FocusedWidget.Id == Id(1) && ((Item)manager.Get("trinkets:unequipped")).Expanded, "Unequip lost/reconcealed focus");
             Focus(2); entries[2].isUnlocked = true; Tick();
             Check(manager.FocusedWidget.Id == Id(2) && manager.FocusedWidget.Parent.Id == "trinkets:unequipped", "Unlock lost focus");
             // Repeat refreshes retain category expansion and exact focus, including behind a modal.
@@ -141,7 +141,7 @@ public static class InkboundQuery
             actionGuid = null;
             Enter(false);
             Check(!actionButton.CanBeActivated() && actionGuid == null, "Unaffordable Unlock dispatched");
-            var lockedCategory = (TreeItem)manager.Get("trinkets:locked");
+            var lockedCategory = (Item)manager.Get("trinkets:locked");
             manager.SetFocus(lockedCategory);
             previousSounds = sounds;
             lockedCategory.Collapse(); lockedCategory.Expand();

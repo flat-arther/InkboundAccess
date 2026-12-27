@@ -5,11 +5,10 @@ using HarmonyLib;
 using InkboundAccess.Exploration;
 using InkboundAccess.Buffers;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -102,10 +101,10 @@ namespace InkboundAccess.Screens
                 Hidden = new Dynamic<bool>(() => !_visual.leaderboardButton.gameObject.activeInHierarchy),
                 Enabled = new Dynamic<bool>(() => Ready && !_pending && _visual.leaderboardButton.CanBeActivated()),
             });
-            _root.Bind(new InkboundAccess.Input.InputBinding
+            _root.Bind(new NodeUI.InputBinding
             {
                 Id = "Cancel", Key = UnityEngine.InputSystem.Key.Escape,
-                Phase = InkboundAccess.Input.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Phase = NodeUI.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Close(); },
             });
             SyncDetails();
@@ -118,7 +117,7 @@ namespace InkboundAccess.Screens
             var manager = UIManager.Instance;
             var focus = manager.CaptureFocus(_details);
             var loading = _details.Children.FirstOrDefault(row => row.Id == _details.Id + ":loading");
-            if (loading == null) loading = _details.Add(new TreeItem(_details.Id + ":loading")
+            if (loading == null) loading = _details.Add(new Item(_details.Id + ":loading")
             {
                 Label = new Dynamic<string>(() => Loc.T("logbook.loading")),
                 Hidden = new Dynamic<bool>(() => !_pending),
@@ -137,8 +136,8 @@ namespace InkboundAccess.Screens
                 var detail = data[i];
                 string id = parent.Id + ":" + detail.Id;
                 wanted.Add(id);
-                var row = parent.Children.FirstOrDefault(widget => widget.Id == id) as TreeItem;
-                if (row == null) row = parent.Add(new TreeItem(id));
+                var row = parent.Children.FirstOrDefault(widget => widget.Id == id) as Item;
+                if (row == null) row = parent.Add(new Item(id));
                 row.Label = detail.Text;
                 row.Description = detail.Description;
                 row.Hidden = new Dynamic<bool>(() => _pending);

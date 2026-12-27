@@ -5,8 +5,8 @@ using System.Reflection;
 using InkboundAccess.Diagnostics;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -65,7 +65,7 @@ public static class InkboundQuery
                     string text = row.GetDescription();
                     examples.Add(type, DevContext.Object("name", row.GetLabel(), "tooltip", text.Length > 1200 ? text.Substring(0, 1200) : text));
                 }
-                void Binding(TreeItem row, PlayerCollectionsWrapper.AbilityWrapper entry, bool descend)
+                void Binding(Item row, PlayerCollectionsWrapper.AbilityWrapper entry, bool descend)
                 {
                     string text = row.GetDescription();
                     var data = entry.abilityData;
@@ -91,7 +91,7 @@ public static class InkboundQuery
                     if (!descend) return;
                     row.Expand(silent: true, skipAnnouncement: true);
                     foreach (var ascension in entry.ascenionAbilityWrappers)
-                        Binding((TreeItem)row.Children.Single(c => c.Id.EndsWith(":" + ascension.abilityData.Guid)), ascension, true);
+                        Binding((Item)row.Children.Single(c => c.Id.EndsWith(":" + ascension.abilityData.Guid)), ascension, true);
                 }
                 foreach (int mode in new[] { 1, 2, 0, 3 })
                 {
@@ -100,7 +100,7 @@ public static class InkboundQuery
                     var native = (PlayerCollectionsWrapper)typeof(CollectionInnerAreaUI).GetField("currentPlayerCollectionsWrapper", flags).GetValue(area);
                     for (int i = 0; i < tree.Children.Count; i++)
                     {
-                        var row = (TreeItem)tree.Children[i];
+                        var row = (Item)tree.Children[i];
                         if (mode == 1 || mode == 2)
                         {
                             var data = mode == 1 ? native.vestigeWrappers[i].equipmentData : native.consumableWrappers[i].consumableData;

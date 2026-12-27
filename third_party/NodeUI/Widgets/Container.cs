@@ -1,12 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>A widget whose children are navigated one at a time (Up/Down by default).</summary>
     public class Container : Widget, ICharInputHandler
@@ -16,6 +13,7 @@ namespace InkboundAccess.UI.Widgets
 
         public Container(string id = null, bool navigation = false) : base(id)
         {
+            ExpansionMode = ExpansionMode.None;
             if (navigation) BindNavigation(Key.UpArrow, Key.DownArrow);
             Bind(new InputBinding { Id = "SearchBackspace", Key = Key.Backspace, Description = "modsettings.search_backspace", Group = InputBindingGroups.Standard,
                 When = e => Manager?.TypeToFind.Active(this) == true,
@@ -28,6 +26,9 @@ namespace InkboundAccess.UI.Widgets
         public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
         internal bool UpdateSearchComposition(string text) => Manager?.TypeToFind.UpdateComposition(this, text) == true;
 
+        public Func<Container, string, Widget, IReadOnlyList<SearchResult>> SearchProvider { get; set; }
+        public bool SearchDescriptions { get; set; } = true;
+        public bool SearchCollapsed { get; set; } = true;
         public bool TypeToFindEnabled { get; set; }
         /// <summary>Inclusive descent depth; list default 2, tree default 3, other containers 5.</summary>
         public int SearchDepth { get; set; } = 5;
@@ -93,45 +94,77 @@ namespace InkboundAccess.UI.Widgets
             return GetDefaultChild();
         }
 
+        public Func<Container, IEnumerable<Widget>> NavigationView { get; set; }
+
+        protected List<Widget> NavigationRows()
+        {
+            if (NavigationView != null) return NavigationView(this).Where(w => !w.IsHidden()).ToList();
+            var rows = new List<Widget>();
+            void Visit(Widget parent)
+            {
+                foreach (var row in parent.GetVisibleChildren())
+                {
+                    if (Manager != null && Manager.FocusTarget(row, 0) == null) continue;
+                    rows.Add(row);
+                    if (row.Expanded && row.EffectiveExpansion == ExpansionMode.Inline) Visit(row);
+                }
+            }
+            Visit(this);
+            return rows;
+        }
+
+        private int CurrentRow(List<Widget> rows)
+        {
+            for (var w = Manager?.FocusedWidget; w != null && w != this; w = w.Parent)
+                if (rows.IndexOf(w) is int index && index >= 0) return index;
+            return -1;
+        }
+
+        private bool MoveTo(Widget row, int direction)
+        {
+            if (row.Expanded) row.ClearDescent();
+            return Manager.SetFocus(row, direction: direction);
+        }
+
         public virtual bool Navigate(int direction)
         {
             if (direction != 1 && direction != -1) throw new ArgumentOutOfRangeException(nameof(direction));
             if (Manager == null) return false;
-            var candidates = Candidates();
-            int current = candidates.IndexOf(GetFocusedChild());
+            var candidates = NavigationRows();
+            int current = CurrentRow(candidates);
             int index = current >= 0 ? current + direction : direction == 1 ? 0 : candidates.Count - 1;
             bool wrapped = index < 0 || index >= candidates.Count;
             if (candidates.Count == 0 || (wrapped && !WrapAround)) return false;
             index = ((index % candidates.Count) + candidates.Count) % candidates.Count;
-            bool result = Manager.SetFocus(candidates[index], direction: direction);
+            bool result = MoveTo(candidates[index], direction: direction);
             if (wrapped && result) EmitNavigationWrap(direction);
             return result;
         }
 
         public virtual bool NavigateToFirst()
         {
-            var first = Candidates().FirstOrDefault();
-            return Manager != null && first != null && Manager.SetFocus(first, direction: 1);
+            var first = NavigationRows().FirstOrDefault();
+            return Manager != null && first != null && MoveTo(first, direction: 1);
         }
 
         public virtual bool NavigateToLast()
         {
-            var last = Candidates().LastOrDefault();
-            return Manager != null && last != null && Manager.SetFocus(last, direction: -1);
+            var last = NavigationRows().LastOrDefault();
+            return Manager != null && last != null && MoveTo(last, direction: -1);
         }
 
         public virtual bool NavigatePage(int direction)
         {
             if (direction != 1 && direction != -1) throw new ArgumentOutOfRangeException(nameof(direction));
             if (Manager == null) return false;
-            var candidates = Candidates();
+            var candidates = NavigationRows();
             if (candidates.Count == 0) return false;
-            int current = candidates.IndexOf(GetFocusedChild());
+            int current = CurrentRow(candidates);
             int index = current >= 0
                 ? Math.Max(0, Math.Min(candidates.Count - 1, current + direction * PageSize))
                 : direction == 1 ? 0 : candidates.Count - 1;
             if (index == current) return false;
-            return Manager.SetFocus(candidates[index], direction: direction);
+            return MoveTo(candidates[index], direction: direction);
         }
 
         public void BindNavigation(Key previousKey, Key nextKey)
@@ -186,6 +219,15 @@ namespace InkboundAccess.UI.Widgets
             Role = "list";
             PositionChildren = true;
             if (navigation) BindListNavigation();
+        }
+    }
+
+    public class Menu : ListWidget
+    {
+        public Menu(string id = null) : base(id)
+        {
+            Role = "menu";
+            ChildExpansion = ExpansionMode.Submenu;
         }
     }
 

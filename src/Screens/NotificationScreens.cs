@@ -6,12 +6,10 @@ using HarmonyLib;
 using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using Data = ShinyShoe.Ares.SharedSOs;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {

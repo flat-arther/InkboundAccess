@@ -6,12 +6,12 @@ using InkboundAccess;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using TMPro;
 using UnityEngine;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using Object = UnityEngine.Object;
 
 // Synthetic game-thread fixtures only: no save, world command, game input, desktop input, or speech output.
@@ -224,14 +224,14 @@ public static class InkboundProbe
         Check(waiting is StaticText && waiting.GetLabel() == "Rerolling" && waiting.HasFocus,
             "Waiting text did not replace/focus the choices");
         foreach (var action in actions) Check(!action.IsEnabled() && !((Button)action).Activate(), "Waiting action remained enabled");
-        foreach (var phase in new[] { InkboundAccess.Input.InputPhase.Press, InkboundAccess.Input.InputPhase.Release })
+        foreach (var phase in new[] { NodeUI.InputPhase.Press, NodeUI.InputPhase.Release })
         {
-            var input = new InkboundAccess.Input.InputEvent();
-            typeof(InkboundAccess.Input.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { UnityEngine.InputSystem.Key.Escape });
-            typeof(InkboundAccess.Input.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new NodeUI.InputEvent();
+            typeof(NodeUI.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { UnityEngine.InputSystem.Key.Escape });
+            typeof(NodeUI.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             manager.Dispatch(input);
             // Single actions dispatch on initial key-down; the waiting scope still owns Escape.
-            if (phase == InkboundAccess.Input.InputPhase.Press)
+            if (phase == NodeUI.InputPhase.Press)
                 Check(input.Prevented, "Waiting Escape press was not blocked");
             Check(root.IsEnabled(), "Waiting panel blocked reading/navigation");
         }
@@ -279,7 +279,7 @@ public static class InkboundProbe
         Tick();
         var tree = Root().Children[0] as Tree;
         Check(tree != null && tree.Children.Count == 3, "Vestige choices were not a tree");
-        var choice = tree.Children[0] as TreeItem;
+        var choice = tree.Children[0] as Item;
         Check(choice != null && choice.Children.Count == 2 && !choice.Expanded, "Vestige sets were not collapsed child rows");
         Check(choice.GetDescription().EndsWith("Fixture Set A\nFixture Set B"), "Choice description omitted set names");
         Check(choice.Children[0].GetDescription() == "" && choice.Children[1].GetDescription() == "",
@@ -322,11 +322,11 @@ public static class InkboundProbe
 
     private static void DispatchKey(UIManager manager, UnityEngine.InputSystem.Key key)
     {
-        foreach (var phase in new[] { InkboundAccess.Input.InputPhase.Press, InkboundAccess.Input.InputPhase.Release })
+        foreach (var phase in new[] { NodeUI.InputPhase.Press, NodeUI.InputPhase.Release })
         {
-            var input = new InkboundAccess.Input.InputEvent();
-            typeof(InkboundAccess.Input.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-            typeof(InkboundAccess.Input.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new NodeUI.InputEvent();
+            typeof(NodeUI.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+            typeof(NodeUI.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             manager.Dispatch(input);
         }
     }
@@ -586,7 +586,7 @@ public static class InkboundProbe
                 Check(Submits == before, "Incoming item submitted replacement");
                 if (vestige)
                 {
-                    var tree = (Tree)choices; var row = (TreeItem)incoming;
+                    var tree = (Tree)choices; var row = (Item)incoming;
                     Check(row.Children.Count == 1 && row.Expanded, "Incoming vestige did not expand");
                     Check(choice.Children.Count == 1 && choice.Children[0].GetDescription() == "", "Equipped set rows must keep long descriptions in buffers");
                     tree.ExpandCurrent(); DispatchKey(manager, UnityEngine.InputSystem.Key.Enter);

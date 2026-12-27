@@ -2,15 +2,14 @@ using System;
 using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
 using GameScreen = ShinyShoe.SwapScreen;
 
 namespace InkboundAccess.Screens

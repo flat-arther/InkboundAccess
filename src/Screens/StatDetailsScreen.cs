@@ -6,14 +6,13 @@ using InkboundAccess.Events;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 using NativeScreen = ShinyShoe.StatDetailsScreen;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -92,7 +91,7 @@ namespace InkboundAccess.Screens
             {
                 var categoryData = nativeCategory.StatCategoryEntryData;
                 if (categoryData == null || categoryData.OnlyShowInHud) continue;
-                var category = _root.Add(new TreeItem("stats:category:" + categoryData.CategoryName)
+                var category = _root.Add(new Item("stats:category:" + categoryData.CategoryName)
                 {
                     Label = new Dynamic<string>(() => TextUtil.StripRichText(categoryData.CategoryDisplayNameLocString.GetLocalizedString())),
                     Hidden = new Dynamic<bool>(() => nativeCategory == null || !nativeCategory.gameObject.activeSelf),
@@ -100,7 +99,7 @@ namespace InkboundAccess.Screens
                 foreach (var stat in categoryData.GetStatDatas())
                 {
                     string guid = stat.Guid;
-                    var row = category.Add(new TreeItem("stats:stat:" + guid)
+                    var row = category.Add(new Item("stats:stat:" + guid)
                     {
                         Label = new Dynamic<string>(() => Message.Join("\n", Message.Raw(GameText.Key(stat.NameKey)),
                             Message.Raw(GameText.Of(Resolve(guid)?.statValueLabelLocEvent))).Resolve()),

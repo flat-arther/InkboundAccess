@@ -1,14 +1,8 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using InkboundAccess.Speech;
-using UnityEngine;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>Characters an <see cref="EditBox"/> accepts.</summary>
     public enum EditMode
@@ -180,7 +174,7 @@ namespace InkboundAccess.UI.Widgets
         {
             var description = base.GetDescription();
             if (_readOnly) return description;
-            var hint = _alwaysEdit ? Loc.T("edit.hint_type") : !_active ? Loc.T("edit.hint_press_enter") : "";
+            var hint = _alwaysEdit ? Host.T("edit.hint_type") : !_active ? Host.T("edit.hint_press_enter") : "";
             if (hint == "") return description;
             if (description == "") return hint;
             return hint + " " + description;
@@ -189,12 +183,12 @@ namespace InkboundAccess.UI.Widgets
         internal string Mask(string text) =>
             PasswordMask && !string.IsNullOrEmpty(text) ? new string('*', text.Length) : text ?? "";
 
-        private static void Say(string text) => ScreenReader.Say(text);
+        private void Say(string text) => Deliver(text);
 
-        private static void SayLines(string first, string second)
+        private void SayLines(string first, string second)
         {
-            ScreenReader.Say(first);
-            ScreenReader.Say(second);
+            Deliver(first);
+            Deliver(second);
         }
 
         // Edit lifecycle.
@@ -228,15 +222,15 @@ namespace InkboundAccess.UI.Widgets
             {
                 if (_buffer.Length > SpeakLimit)
                 {
-                    Say(Loc.T("edit.activate_selected_count", new { label, count = _buffer.Length }));
+                    Say(Host.T("edit.activate_selected_count", ("label", label), ("count", _buffer.Length)));
                     return;
                 }
                 var spoken = Mask(_buffer);
-                Say(Loc.T("edit.activate_selected", new { label, text = spoken == "" ? Loc.T("edit.blank") : spoken }));
+                Say(Host.T("edit.activate_selected", ("label", label), ("text", spoken == "" ? Host.T("edit.blank") : spoken)));
             }
             else
             {
-                Say(Loc.T("edit.activate", new { label, text = LineText(CurrentLine) }));
+                Say(Host.T("edit.activate", ("label", label), ("text", LineText(CurrentLine))));
             }
         }
 
@@ -261,7 +255,7 @@ namespace InkboundAccess.UI.Widgets
             _value = text;
             Complete(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = text });
             // AlwaysEdit boxes commit on every Enter as part of normal use; listeners confirm if they need to.
-            if (!_alwaysEdit) ScreenReader.Say(Loc.T("edit.committed", new { text = Mask(text) }));
+            if (!_alwaysEdit) Deliver(Host.T("edit.committed", ("text", Mask(text))));
             return true;
         }
 
@@ -275,7 +269,7 @@ namespace InkboundAccess.UI.Widgets
             ResetMovement();
             ClearHistory();
             if (HasFocus) Manager?.UpdateImeTarget();
-            ScreenReader.Say(Loc.T("edit.cancelled"));
+            Deliver(Host.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
 
@@ -343,9 +337,9 @@ namespace InkboundAccess.UI.Widgets
 
         internal static string SpeakableChar(string ch)
         {
-            if (ch == "" || ch == "\n") return Loc.T("edit.blank");
-            if (ch == " ") return Loc.T("key.Space");
-            if (ch == "\t") return Loc.T("key.Tab");
+            if (ch == "" || ch == "\n") return Host.T("edit.blank");
+            if (ch == " ") return Host.T("key.Space");
+            if (ch == "\t") return Host.T("key.Tab");
             return ch;
         }
 
@@ -468,7 +462,7 @@ namespace InkboundAccess.UI.Widgets
             source.RemoveAt(source.Count - 1);
             EndGrouping();
             ResetMovement();
-            Say(Loc.T(redo ? "edit.redone" : "edit.undone"));
+            Say(Host.T(redo ? "edit.redone" : "edit.undone"));
             FireTextChanged();
         }
 
@@ -487,7 +481,7 @@ namespace InkboundAccess.UI.Widgets
             ResetMovement();
             if (_buffer.Length == 0)
             {
-                Say(Loc.T("edit.blank"));
+                Say(Host.T("edit.blank"));
                 return;
             }
             _selStart = 0;
@@ -499,8 +493,8 @@ namespace InkboundAccess.UI.Widgets
 
         private string FormatSpan(string key, string text) => text.Length > SpeakLimit
             || (text.Length > 1 && string.IsNullOrWhiteSpace(text))
-            ? Loc.T(key + "_count", new { count = text.Length })
-            : Loc.T(key, new { text = Mask(SpeakableChar(text)) });
+            ? Host.T(key + "_count", ("count", text.Length))
+            : Host.T(key, ("text", Mask(SpeakableChar(text))));
 
         private string FormatSelected(string text) => FormatSpan("edit.selected", text);
         private string FormatUnselected(string text) => FormatSpan("edit.unselected", text);
@@ -509,7 +503,7 @@ namespace InkboundAccess.UI.Widgets
 
         private EditTextLayout LayoutFor(string text)
         {
-            int width = _readOnly ? UIPreferences.ReviewLength : 0;
+            int width = _readOnly ? Host.ReviewLength() : 0;
             if (_layout?.Text != text || _layout.Width != width)
             {
                 _layout = new EditTextLayout(text, width);
@@ -526,7 +520,7 @@ namespace InkboundAccess.UI.Widgets
         {
             var (start, end) = Layout.Line(line);
             var text = _buffer.Substring(start, end - start);
-            return string.IsNullOrWhiteSpace(text) ? Loc.T("edit.blank") : Mask(text);
+            return string.IsNullOrWhiteSpace(text) ? Host.T("edit.blank") : Mask(text);
         }
 
         private string CharText(int pos) => Mask(SpeakableChar(Layout.CharacterAt(pos)));
@@ -630,14 +624,14 @@ namespace InkboundAccess.UI.Widgets
             EndGrouping();
             if (PasswordMask || !(SelectionRange() is (int start, int end))) return;
             var text = _buffer.Substring(start, end - start);
-            GUIUtility.systemCopyBuffer = text.Replace("\n", "\r\n");
+            Host.WriteClipboard(text.Replace("\n", "\r\n"));
             if (cut)
                 ApplyEdit(_buffer.Remove(start, end - start), start, ChangeKind.Separate, text,
                     affected => Say(FormatSpan("edit.cut", affected)));
             else Say(FormatSpan("edit.copied", text));
         }
 
-        private void Paste() => ReplaceSelection(GUIUtility.systemCopyBuffer, ChangeKind.Separate,
+        private void Paste() => ReplaceSelection(Host.ReadClipboard(), ChangeKind.Separate,
             accepted => Say(FormatSpan("edit.pasted", accepted)));
 
         // Bindings. Most apply only while editing and otherwise bubble.

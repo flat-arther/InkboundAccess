@@ -3,8 +3,7 @@ using System.Linq;
 using InkboundAccess.Audio;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 
 namespace InkboundAccess.Screens
 {
@@ -14,8 +13,8 @@ namespace InkboundAccess.Screens
         {
             var tree = panel.Add(new Tree("modsettings:glossary:tree") { ConsumeNavigationAtBoundary = true });
             var catalog = AudioSounds.All.ToDictionary(sound => sound.Id);
-            TreeItem Group(Container parent, string key, string topic) =>
-                parent.Add(new TreeItem("modsettings:glossary:" + key) {
+            Item Group(Container parent, string key, string topic) =>
+                parent.Add(new Item("modsettings:glossary:" + key) {
                     Label = L(key), Description = L("glossary.help." + topic)
                 });
 

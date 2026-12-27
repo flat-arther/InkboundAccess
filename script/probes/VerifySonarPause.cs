@@ -3,8 +3,8 @@ using System.Collections;
 using System.Reflection;
 using InkboundAccess;
 using InkboundAccess.Audio;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 
 // Temporarily covers Game View and tests focus loss; restores UI and app state without moving the player.

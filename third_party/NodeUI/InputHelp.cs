@@ -1,38 +1,35 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using InkboundAccess.UI.Widgets;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using NodeUI.Widgets;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>One action that works now, with every key that runs it.</summary>
-    internal sealed class InputHelpEntry
+    public sealed class InputHelpEntry
     {
         /// <summary>The scope that handles the keys. Null for gestures, which work everywhere.</summary>
-        internal InputScope Owner;
-        internal string ActionId;
-        internal readonly List<InputBinding> Bindings = new List<InputBinding>();
+        public InputScope Owner;
+        public string ActionId;
+        public readonly List<InputBinding> Bindings = new List<InputBinding>();
 
-        internal string Group => Bindings[0].Group;
-        internal bool IsGesture => Owner == null;
-        internal bool IsGlobal => Owner == null || Owner is UIManager;
+        public string Group => Bindings[0].Group;
+        public bool IsGesture => Owner == null;
+        public bool IsGlobal => Owner == null || Owner is UIManager;
 
-        internal string Text
+        public string Text
         {
             get
             {
                 var binding = Bindings[0];
                 string text = binding.HelpText?.Invoke() ?? binding.Description;
-                return Loc.Has(text) ? Loc.T(text) : text;
+                return Host.Has(text) ? Host.T(text) : text;
             }
         }
 
         /// <summary>Escape doing what players expect, so focus help leaves it out for parents.</summary>
-        internal bool IsPlainEscape => !Bindings.Any(b => b.Unusual) && Bindings.Any(b =>
+        public bool IsPlainEscape => !Bindings.Any(b => b.Unusual) && Bindings.Any(b =>
             b.Key == Key.Escape && !b.Shift && !b.Ctrl && !b.Alt && !b.Gui);
     }
 
@@ -40,9 +37,9 @@ namespace InkboundAccess.UI
     /// Finds the input bindings that would work if pressed now, in the order <see cref="UIManager.Dispatch"/> offers
     /// keys. Nothing is run, and no game state is changed.
     /// </summary>
-    internal static class InputHelp
+    public static class InputHelp
     {
-        internal static List<InputHelpEntry> Collect(UIManager manager)
+        public static List<InputHelpEntry> Collect(UIManager manager)
         {
             var found = new List<InputHelpEntry>();
             var focus = manager.FocusedWidget;
@@ -57,7 +54,7 @@ namespace InkboundAccess.UI
                 {
                     if (binding.Description == null && binding.HelpText == null) continue;
                     try { Check(owner, binding); }
-                    catch (Exception e) { Plugin.Log.LogError($"[inputhelp:{binding.Id}] {e}"); }
+                    catch (Exception e) { Host.LogError($"[inputhelp:{binding.Id}] {e}"); }
                 }
             }
 
@@ -103,7 +100,7 @@ namespace InkboundAccess.UI
         }
 
         /// <summary>Runs a listed input binding once if it still works, without silencing speech a second time.</summary>
-        internal static bool Run(UIManager manager, InputScope owner, string actionId)
+        public static bool Run(UIManager manager, InputScope owner, string actionId)
         {
             var binding = Collect(manager).Find(s => s.Owner == owner && s.ActionId == actionId)?.Bindings[0];
             if (binding == null) return false;

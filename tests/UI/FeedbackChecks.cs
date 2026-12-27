@@ -1,8 +1,8 @@
 using System;
 using System.Reflection;
 using InkboundAccess.Input;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
 
 public static class FeedbackChecks

@@ -1,11 +1,8 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>Widgets a dialog's default action (Enter) can trigger.</summary>
     public interface IActivatable
@@ -58,7 +55,7 @@ namespace InkboundAccess.UI.Widgets
         {
             var label = GetLabel().Split('\n')[0];
             if (!Activate(input)) return false;
-            InkboundAccess.Speech.ScreenReader.Say(Loc.T("input.button_pressed", new { label }));
+            Deliver(Host.T("input.button_pressed", ("label", label)));
             return true;
         }
 
@@ -69,16 +66,16 @@ namespace InkboundAccess.UI.Widgets
         {
             if (widget.IsHidden() || !widget.IsEnabled())
             {
-                if (ModLog.Tracing) ModLog.Trace($"[ui] Activation blocked for hidden or disabled {widget.Id}");
+                if (Host.Tracing) Host.Trace($"[ui] Activation blocked for hidden or disabled {widget.Id}");
                 return false;
             }
             var e = widget.EmitEvent(widget.OnActivation, new ActionEvent { When = EventWhen.Before, Input = input });
             if (e.Prevented || widget.Destroyed)
             {
-                if (ModLog.Tracing) ModLog.Trace($"[ui] Activation cancelled for {widget.Id}, destroyed={widget.Destroyed}");
+                if (Host.Tracing) Host.Trace($"[ui] Activation cancelled for {widget.Id}, destroyed={widget.Destroyed}");
                 return false;
             }
-            if (ModLog.Debugging) Plugin.Log.LogDebug($"[ui] Activate {widget.Id}");
+            if (Host.Debugging) Host.LogDebug($"[ui] Activate {widget.Id}");
             widget.Complete(widget.OnActivation, new ActionEvent { When = EventWhen.After, Input = input });
             return true;
         }
@@ -103,19 +100,20 @@ namespace InkboundAccess.UI.Widgets
         }
     }
 
-    /// <summary>The in-game view. Game action bindings (<see cref="ModInput.RegisterGameAction"/>) apply only here.</summary>
+    /// <summary>The in-game view. Game action bindings (<see cref="Host.RegisterGameAction"/>) apply only here.</summary>
     public class GameView : Widget
     {
         public GameView(string id = null) : base(id)
         {
             Role = "silent";
-            Label = new Dynamic<string>(() => Loc.T("game_view"));
+            ExpansionMode = ExpansionMode.None;
+            Label = new Dynamic<string>(() => Host.T("game_view"));
         }
 
         public override IReadOnlyList<InputBinding> GetBindings()
         {
             var bindings = new List<InputBinding>(base.GetBindings());
-            bindings.AddRange(ModInput.GetGameBindings());
+            bindings.AddRange(Host.GetGameBindings());
             return bindings;
         }
     }

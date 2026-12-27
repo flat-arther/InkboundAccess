@@ -8,10 +8,10 @@ using BepInEx.Logging;
 using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Runs against the installed input binding help and widgets without Unity, desktop input or speech.
 public static class InputHelpChecks
@@ -20,7 +20,7 @@ public static class InputHelpChecks
     static readonly Assembly Mod = typeof(Plugin).Assembly;
     static readonly Type List = Mod.GetType("InkboundAccess.Screens.InputHelpScreen");
     static readonly Type Overlay = Mod.GetType("InkboundAccess.Screens.HelpOverlay");
-    static readonly Type Help = Mod.GetType("InkboundAccess.UI.InputHelp");
+    static readonly Type Help = Mod.GetType("NodeUI.InputHelp");
     static readonly Type Lifecycle = Mod.GetType("InkboundAccess.Screens.ScreenLifecycle");
     static int checks;
 
@@ -76,6 +76,8 @@ public static class InputHelpChecks
             .SelectMany(path => (Dictionary<string, object>)Json.Parse(File.ReadAllText(path)))
             .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
+        typeof(Plugin).Assembly.GetType("InkboundAccess.UI.NodeAdapter").GetMethod("Initialize",
+            BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         Check(Loc.T("assist.move", new { position = "1.1, -0.8" }) == "Move 1.1, -0.8",
             "Movement offer reads coordinates without movement totals");
         var assist = Mod.GetType("InkboundAccess.Combat.AssistedCast", true);
@@ -237,12 +239,12 @@ public static class InputHelpChecks
         ModInput.UnregisterGameAction("ShortcutCheck");
         Check(Find(manager, button, "ShortcutCheck") == null, "Removed game actions are not listed");
 
-        var item = new TreeItem("plain") { Label = "Plain" };
+        var item = new Item("plain") { Label = "Plain" };
         var tree = root.Add(new Tree("tree"));
         tree.Add(item);
         Focus(manager, item);
         Check(Find(manager, item, "Activate") == null && Find(manager, tree, "ToggleExpand") == null, "A plain row has no Enter action");
-        item.Add(new TreeItem("child") { Label = "Child" });
+        item.Add(new Item("child") { Label = "Child" });
         Check(Find(manager, tree, "ToggleExpand") != null, "A row with children can expand");
         var tabs = root.Add(new TabControl("tabs"));
         var page = tabs.AddPage("One");
@@ -277,12 +279,12 @@ public static class InputHelpChecks
         root.Unbind("Close");
         var plain = root.Add(new Panel("plain:panel") { Label = "Plain" });
         var tree = plain.Add(new Tree("plain:tree"));
-        var row = new TreeItem("plain:row") { Label = "Row" };
+        var row = new Item("plain:row") { Label = "Row" };
         tree.Add(row);
         Focus(manager, row);
         Check(Read().Contains(Loc.T("action.expand")) && !Read().Contains(Loc.T("action.next_stop")),
             "A plain row reads the keys of its tree: " + Read());
-        row.Add(new TreeItem("plain:child") { Label = "Child" });
+        row.Add(new Item("plain:child") { Label = "Child" });
         Check(Read() == "Enter: " + Loc.T("action.toggle_expand"), "A row that expands says so: " + Read());
 
         var view = new GameView("special:view");
@@ -304,7 +306,7 @@ public static class InputHelpChecks
     static Widget Row(UIManager manager, string text)
     {
         var row = ListRoot(manager).Walk().First(w => w.GetLabel().EndsWith(text, StringComparison.Ordinal));
-        ((TreeItem)row.Parent).Expand(silent: true);
+        ((Item)row.Parent).Expand(silent: true);
         Focus(manager, row);
         return row;
     }
@@ -326,7 +328,7 @@ public static class InputHelpChecks
         Check(manager.ActiveRoot == ListRoot(manager) && manager.ActiveRoot is Tree
             && manager.ActiveRoot.GetLabel() == Loc.T("inputhelp.title") && manager.ActiveRoot.TrapInput,
             "Ctrl+H opens the named tree as an overlay");
-        Check(manager.FocusedWidget is TreeItem first && first.Expanded && first.GetLabel() == "Button", "The focused control comes first, expanded");
+        Check(manager.FocusedWidget is Item first && first.Expanded && first.GetLabel() == "Button", "The focused control comes first, expanded");
         var titles = manager.FocusedWidget.Parent.Children.Select(c => c.GetLabel()).ToArray();
         Check(titles.Last() == Loc.T("inputhelp.navigation") && Array.IndexOf(titles, Loc.T("inputhelp.everywhere")) == titles.Length - 2,
             "Global shortcuts then navigation come last: " + string.Join(", ", titles));
@@ -513,7 +515,7 @@ public static class InputHelpChecks
         var topics = (Tree)manager.Get("help:tree");
         var body = (EditBox)manager.Get("help:body");
         var sounds = manager.Get("help:previews");
-        Check(manager.FocusedWidget == topics.Children[0] && topics.Children.Cast<TreeItem>().All(branch => !branch.Expanded),
+        Check(manager.FocusedWidget == topics.Children[0] && topics.Children.Cast<Item>().All(branch => !branch.Expanded),
             "Help enters the first category through normal focus and starts with every category collapsed");
         Check(topics.Children.Count == 7 && topics.Children.Contains(manager.Get("help:tutorials")) && body.IsHidden(),
             "Reference categories and Tutorials share the top level, with no text stop before selecting a topic");
@@ -609,14 +611,14 @@ public static class InputHelpChecks
         Press(manager, Key.Escape);
         Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Escape closes Help from the reader and restores focus");
         Press(manager, Key.Enter);
-        Check(manager.FocusedWidget.Id == lastArticleId && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
+        Check(manager.FocusedWidget.Id == lastArticleId && ((Item)manager.FocusedWidget.Parent).Expanded,
             "Reopening Help goes directly to the last article after closing it from the reader");
         Focus(manager, manager.Get("help:tutorial:Walk"));
         Focus(manager, manager.Get("help:tutorials"));
         Press(manager, Key.Escape);
         Press(manager, Key.Enter);
-        Check(manager.FocusedWidget.Id == "help:tutorial:Walk" && ((TreeItem)manager.Get("help:tutorials")).Expanded
-            && ((TreeItem)manager.FocusedWidget.Parent).Expanded,
+        Check(manager.FocusedWidget.Id == "help:tutorial:Walk" && ((Item)manager.Get("help:tutorials")).Expanded
+            && ((Item)manager.FocusedWidget.Parent).Expanded,
             "The last topic survives visiting a category and reopening expands both tutorial ancestors");
         Press(manager, Key.Escape);
         Check(manager.Get("help") == null && manager.FocusedWidget == helpButton, "Help returns to its button");
@@ -627,7 +629,7 @@ public static class InputHelpChecks
         var recentSounds = (ListWidget)panel.Children[1];
         Check(panel.GetLabel() == Loc.T("modsettings.glossary") && panel.TrapInput
             && manager.FocusedWidget == glossary.Children[0] && glossary.Children.Count == 4
-            && glossary.Children.Cast<TreeItem>().All(group => !group.Expanded), "Glossary opens on four collapsed categories");
+            && glossary.Children.Cast<Item>().All(group => !group.Expanded), "Glossary opens on four collapsed categories");
         Press(manager, Key.Tab);
         Check(recentSounds.GetLabel() == "History" && manager.FocusedWidget == recentSounds.Children.Single()
             && manager.FocusedWidget.GetLabel() == "No sounds yet.", "Empty history remains readable");
@@ -639,7 +641,7 @@ public static class InputHelpChecks
             && manager.Get("modsettings:glossary:CursorBlight").GetLabel() == "Blight at cursor"
             && manager.Get("modsettings:glossary:CursorHazard").GetLabel() == "Danger at cursor",
             "Navigation glossary includes all three cursor sounds");
-        var branches = glossary.Walk().OfType<TreeItem>().ToArray();
+        var branches = glossary.Walk().OfType<Item>().ToArray();
         Check(branches.Length == 9 && branches.All(row => row.GetDescription().Length > 0),
             "Each glossary category and subcategory has shared guidance");
         Check(manager.Get("modsettings:glossary:UnitsEnemy").GetDescription() == ""
@@ -726,9 +728,9 @@ public static class InputHelpChecks
             && (string)Call(List, "GameplayGroup", "Unknown") == "other", "Gameplay actions have sensible groups");
         foreach (string group in (string[])List.GetField("GameplayGroups", Any).GetValue(null))
             Check(Loc.Has("inputhelp.group." + group), "Gameplay group has a name: " + group);
-        foreach (string file in new[] { "Container", "TabControl", "Tree", "SubMenu", "Dialog", "Grid", "DataTable", "Dropdown", "EditBox", "Values", "Basic" })
+        foreach (string file in new[] { "Container", "TabControl", "Tree", "../Expansion", "Dialog", "Grid", "DataTable", "Dropdown", "EditBox", "Values", "Basic" })
         {
-            string path = Path.Combine(repository, "src/UI/Widgets/" + file + ".cs");
+            string path = Path.Combine(repository, "third_party/NodeUI/Widgets/" + file + ".cs");
             Check(File.Exists(path), "Widget source exists: " + file);
             foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(path), "\"(action\\.[a-z_]+)\""))
                 Check(Loc.Has(match.Groups[1].Value), "Action has a name: " + match.Groups[1].Value);

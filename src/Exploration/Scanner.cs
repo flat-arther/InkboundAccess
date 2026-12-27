@@ -8,11 +8,10 @@ using ShinyShoe.Ares;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Exploration
 {
@@ -183,7 +182,7 @@ namespace InkboundAccess.Exploration
                     try
                     {
                         action();
-                        UIManager.Instance.ReviewBuffers?.SelectScanner();
+                        (UIManager.Instance.Attachment as InkboundAccess.Buffers.ReviewBuffers)?.SelectScanner();
                     }
                     catch (Exception error)
                     {

@@ -1,7 +1,6 @@
 using System.Linq;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 
 namespace InkboundAccess.Screens
 {

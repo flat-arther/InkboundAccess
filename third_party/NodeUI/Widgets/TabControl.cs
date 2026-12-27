@@ -1,11 +1,7 @@
+#nullable disable warnings
 using System.Collections.Generic;
-using InkboundAccess.Events;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     public class TabPage : Panel
     {
@@ -39,7 +35,7 @@ namespace InkboundAccess.UI.Widgets
             Transparent = true;
             TabStrip = AddChild(new HorizontalList(Id + ":tabs")
             {
-                Label = new Dynamic<string>(() => Loc.T("tab_strip")),
+                Label = new Dynamic<string>(() => Host.T("tab_strip")),
                 WrapAround = true,
                 PositionChildren = true,
             });
@@ -79,7 +75,7 @@ namespace InkboundAccess.UI.Widgets
                     Id = "SelectPage." + index, Key = digits[index], Ctrl = true, AllowRepeat = false,
                     Group = InputBindingGroups.Navigation, When = e => Present(),
                     Available = () => Present() && GetTab(index).IsEnabled(),
-                    HelpText = () => Loc.T("input.select_tab", new { label = GetTab(index).GetLabel() }),
+                    HelpText = () => Host.T("input.select_tab", ("label", GetTab(index).GetLabel())),
                     Action = e => { e.Prevent(); if (index != ActiveIndex) SetActivePage(index); },
                 });
             }
@@ -96,7 +92,7 @@ namespace InkboundAccess.UI.Widgets
 
         /// <summary>Land on the tab strip, rather than the active page, when focus first enters.</summary>
         private bool? _focusTabStripOnFirstEntry;
-        public bool FocusTabStripOnFirstEntry { get => _focusTabStripOnFirstEntry ?? UIPreferences.FocusTabs?.Value ?? false; set => _focusTabStripOnFirstEntry = value; }
+        public bool FocusTabStripOnFirstEntry { get => _focusTabStripOnFirstEntry ?? Host.FocusTabs() ?? false; set => _focusTabStripOnFirstEntry = value; }
 
         public EventSource<SelectionChangedEvent> OnSelectionChanged => Source(ref _selectionChanged, "SelectionChanged");
 

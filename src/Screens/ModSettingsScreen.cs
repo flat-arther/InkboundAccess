@@ -9,12 +9,11 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
-using Tree = InkboundAccess.UI.Widgets.Tree;
+using InputBinding = NodeUI.InputBinding;
+using Tree = NodeUI.Widgets.Tree;
 
 namespace InkboundAccess.Screens
 {
@@ -26,7 +25,7 @@ namespace InkboundAccess.Screens
         private static Panel _root, _transient;
         private static Panel _glossary;
         private static Tree _tree;
-        private static TreeItem _speech;
+        private static Item _speech;
         private static Dropdown _output;
         private static Dropdown _voiceChoice;
         private static string _parameterBackend;
@@ -143,9 +142,9 @@ namespace InkboundAccess.Screens
             }) { Label = L("reset_defaults") });
         }
 
-        private static TreeItem Group(Container parent, string key)
+        private static Item Group(Container parent, string key)
         {
-            var group = parent.Add(new TreeItem(parent.Id + ":" + key) { Label = L(key), Description = L("category." + key) });
+            var group = parent.Add(new Item(parent.Id + ":" + key) { Label = L(key), Description = L("category." + key) });
             return group;
         }
 
@@ -507,7 +506,7 @@ namespace InkboundAccess.Screens
                 // Assemble the small binding subtree before adding it to the full settings tree.
                 // Each Add validates occupied IDs; adding its leaves after attachment repeatedly
                 // scanned every unrelated setting and previously built binding.
-                var group = new TreeItem("modsettings:binding:" + action.Id)
+                var group = new Item("modsettings:binding:" + action.Id)
                 {
                     Label = new Dynamic<string>(() => Loc.T("modsettings.action_bindings", new
                     {
@@ -519,7 +518,7 @@ namespace InkboundAccess.Screens
                 for (int i = 0; i < 2; i++)
                 {
                     int slot = i;
-                    var binding = group.Add(new TreeItem(group.Id + ":slot:" + slot) {
+                    var binding = group.Add(new Item(group.Id + ":slot:" + slot) {
                         Label = new Dynamic<string>(() => Loc.T(slot == 0 ? "modsettings.primary_binding" : "modsettings.secondary_binding")),
                         State = new Dynamic<string>(() => UIManager.ChordText(ModInput.GetActionBinding(action.Id, slot))) });
                     binding.Add(new Button(binding.Id + ":change", () => CaptureBinding(action, slot)) { Label = L("rebind") });

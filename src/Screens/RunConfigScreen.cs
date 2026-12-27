@@ -4,13 +4,12 @@ using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using Data = ShinyShoe.Ares.SharedSOs;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {
@@ -136,7 +135,7 @@ namespace InkboundAccess.Screens
             {
                 foreach (var row in _details.Children) row.Hidden = new Dynamic<bool>(() => _pending);
                 var loading = _details.Children.FirstOrDefault(row => row.Id == _details.Id + ":loading")
-                    ?? _details.Add(new TreeItem(_details.Id + ":loading")
+                    ?? _details.Add(new Item(_details.Id + ":loading")
                     { Label = new Dynamic<string>(() => Loc.T("logbook.loading")) });
                 loading.Hidden = new Dynamic<bool>(() => !_pending);
                 if (loading.IndexInParent != 0) _details.ReorderChild(loading, 0);
@@ -203,10 +202,10 @@ namespace InkboundAccess.Screens
                     },
                 });
             }
-            _root.Bind(new InkboundAccess.Input.InputBinding
+            _root.Bind(new NodeUI.InputBinding
             {
                 Id = "Cancel", Key = UnityEngine.InputSystem.Key.Escape,
-                Phase = InkboundAccess.Input.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Phase = NodeUI.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Close(); },
             });
             SyncData();
@@ -264,7 +263,7 @@ namespace InkboundAccess.Screens
                 if (effects.Length > 0)
                     rows.Add(("modifiers", new Dynamic<string>(() => Loc.T("run_config.modifiers_heading"))));
                 SyncTreeRows(_details, rows);
-                var modifiers = _details.Children.OfType<TreeItem>().FirstOrDefault(row => row.Id == _details.Id + ":modifiers");
+                var modifiers = _details.Children.OfType<Item>().FirstOrDefault(row => row.Id == _details.Id + ":modifiers");
                 if (modifiers != null)
                 {
                     modifiers.Description = new Dynamic<string>(() => Message.Join("\n",
@@ -286,7 +285,7 @@ namespace InkboundAccess.Screens
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = parent.Children.FirstOrDefault(widget => widget.Id == wanted[i]);
-                if (row == null) row = parent.Add(new TreeItem(wanted[i]));
+                if (row == null) row = parent.Add(new Item(wanted[i]));
                 row.Label = rows[i].Text;
                 row.Hidden = new Dynamic<bool>(() => _pending);
                 if (row.IndexInParent != i) parent.ReorderChild(row, i);

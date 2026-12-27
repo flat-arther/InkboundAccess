@@ -9,10 +9,10 @@ using BepInEx.Logging;
 using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 internal static class SettingsBootstrap
 {
@@ -61,6 +61,8 @@ public static class SettingsChecks
             .SelectMany(file => (Dictionary<string, object>)Json.Parse(File.ReadAllText(file)))
             .ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
+        typeof(Plugin).Assembly.GetType("InkboundAccess.UI.NodeAdapter").GetMethod("Initialize",
+            BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         string prefix = Path.Combine(repository, "tests/UI/bin/settings-" + Guid.NewGuid().ToString("N"));
         var config = new ConfigFile(prefix + ".cfg", false);
         var preferences = typeof(Plugin).Assembly.GetType("InkboundAccess.UI.UIPreferences");
@@ -104,19 +106,19 @@ public static class SettingsChecks
             Check(list.Children[1].BuildSpeech(new[] { SpeechElement.Position }) == "", "Global position gate");
 
             var tree = root.Add(new Tree("tree"));
-            var category = tree.Add(new TreeItem("category") { Label = "Group" });
+            var category = tree.Add(new Item("category") { Label = "Group" });
             var first = category.Add(new Button("first") { Label = "Alpha" });
             var second = category.Add(new Button("second") { Label = "Beta", Description = "Distinctive tooltip" });
-            var other = tree.Add(new TreeItem("other") { Label = "Alpine" });
+            var other = tree.Add(new Item("other") { Label = "Alpine" });
             manager.SetFocus(category, announce: false, exact: true);
             Set("UI navigation", "SimplifyTreeNavigation", true);
             tree.ExpandCurrent(); Check(manager.FocusedWidget == first && category.Expanded, "Simplified expand enters");
             tree.CollapseCurrent(); Check(manager.FocusedWidget == category && !category.Expanded, "Simplified left collapses parent");
             Set("UI navigation", "SimplifyTreeNavigation", false);
             tree.ExpandCurrent(); Check(manager.FocusedWidget == category && category.Expanded, "Standard expand stays on category");
-            Check(category.GetValue().Contains("2"), "Child count enabled");
+            Check(category.GetState().Contains("2"), "Child count enabled");
             Set("UI navigation", "SpeakTreeItemCount", false);
-            Check(!category.GetValue().Contains("2"), "Child count disabled");
+            Check(!category.GetState().Contains("2"), "Child count disabled");
             manager.SetFocus(first, announce: false);
             tree.NavigateToLast(); Check(manager.FocusedWidget == second, "Level End");
             Set("UI navigation", "TreeHomeEndCurrentDepth", false);
@@ -170,7 +172,7 @@ public static class SettingsChecks
             Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash, "Default scanner chords");
             var settings = typeof(Plugin).Assembly.GetType("InkboundAccess.Screens.ModSettingsScreen");
             Set("Speech", "Output", "Unavailable reader");
-            var speechGroup = new TreeItem("fixture:speech");
+            var speechGroup = new Item("fixture:speech");
             settings.GetField("_speech", Static).SetValue(null, speechGroup);
             Call(settings, "BuildSpeech");
             var output = (Dropdown)speechGroup.Children.First();
@@ -366,7 +368,7 @@ public static class SettingsChecks
             "Independent secondary speeds survive reload");
         Call(screen, "Open");
         var tree = manager.Get("modsettings:tree");
-        foreach (var group in tree.Walk().OfType<TreeItem>())
+        foreach (var group in tree.Walk().OfType<Item>())
             Check(group.Children.Last() is Button button && button.GetLabel() == "Reset to defaults", "Missing reset in " + group.Id);
 
         void Reset(Widget group, bool cancel = false)
@@ -380,7 +382,7 @@ public static class SettingsChecks
             manager.BeginTick(); manager.EndTick();
             Check(manager.FocusedWidget == reset, "Focus returns to " + reset.Id);
         }
-        var navigation = (TreeItem)manager.Get("modsettings:tree:navigation");
+        var navigation = (Item)manager.Get("modsettings:tree:navigation");
         navigation.SetExpanded(true, silent: true);
         var continuous = (Checkbox)manager.Get("modsettings:value:Navigation:CursorFineContinuous");
         var outside = manager.Get("modsettings:value:Navigation:CursorFineExplorationSpeed");
@@ -393,8 +395,8 @@ public static class SettingsChecks
             "Navigation restores primary exploration and combat speeds");
         Check(config[explore].BoxedValue.Equals(1f) && config[combat].BoxedValue.Equals(1f),
             "Navigation resets both secondary speeds to one meter per second");
-        var announcements = (TreeItem)manager.Get("modsettings:tree:announcements");
-        var events = (TreeItem)manager.Get(announcements.Id + ":events");
+        var announcements = (Item)manager.Get("modsettings:tree:announcements");
+        var events = (Item)manager.Get(announcements.Id + ":events");
         announcements.SetExpanded(true, silent: true);
         events.SetExpanded(true, silent: true);
         var details = config[new ConfigDefinition("Events log", "PanelDetails")];
@@ -412,13 +414,13 @@ public static class SettingsChecks
         Check((bool)details.BoxedValue && chat.BoxedValue.Equals(chat.DefaultValue) && audio.BoxedValue.Equals(.3f),
             "Announcements reset includes both branches and keeps audio");
 
-        var cues = (TreeItem)manager.Get("modsettings:tree:audio");
-        var sonar = (TreeItem)manager.Get(cues.Id + ":sonar");
+        var cues = (Item)manager.Get("modsettings:tree:audio");
+        var sonar = (Item)manager.Get(cues.Id + ":sonar");
         cues.SetExpanded(true, silent: true);
         sonar.SetExpanded(true, silent: true);
         var selector = (Dropdown)sonar.Children[0];
         selector.SetSelected("Combat");
-        var enemies = (TreeItem)manager.Get("modsettings:sonar:Combat:Enemies");
+        var enemies = (Item)manager.Get("modsettings:sonar:Combat:Enemies");
         enemies.SetExpanded(true, silent: true);
         ConfigEntryBase Volume(string section) => config[new ConfigDefinition("Object sonar profile " + section, "Volume")];
         Volume("Combat Enemies").BoxedValue = .7f;
@@ -437,9 +439,9 @@ public static class SettingsChecks
         File.WriteAllText(ModInput.GameBindingsFile, "{}");
         Save("ScannerMoveToTarget", Key.F10, 0);
         Save("ScannerMoveToTarget", Key.None, 1);
-        var controls = (TreeItem)manager.Get("modsettings:tree:controls");
+        var controls = (Item)manager.Get("modsettings:tree:controls");
         controls.SetExpanded(true, silent: true);
-        var action = (TreeItem)manager.Get("modsettings:binding:ScannerMoveToTarget");
+        var action = (Item)manager.Get("modsettings:binding:ScannerMoveToTarget");
         action.SetExpanded(true, silent: true);
         Reset(action);
         Check(Binding("ScannerMoveToTarget", 0).Key == Key.Home && Binding("ScannerMoveToTarget", 1).Key == Key.Slash,
@@ -883,7 +885,7 @@ public static class SettingsChecks
         Check(supply.Children.OfType<Dropdown>().Any(c => c.Id.EndsWith(":Loop") && c.Options.Count == 4), "Profile loop dropdown includes inheritance");
         Check(supply.GetLabel() == "Loot" && supply.Children.Count == 6
             && supply.Children.All(c => !c.Id.EndsWith(":Sound")), "Loot omits the sound dropdown");
-        var questGroup = (Container)sonarTree.Children.OfType<TreeItem>().Last();
+        var questGroup = (Container)sonarTree.Children.OfType<Item>().Last();
         Check(sonarTree.Children.Count(c => c.GetLabel() == "Services") == 1, "Settings expose one Services group");
         Check(questGroup.Children.Count == 6 && !questGroup.Children.Any(c => c.Id.EndsWith(":Sound")), "Quest objective UI omits a sound dropdown");
         Check(!sonarTree.Walk().Any(c => c.Id.StartsWith("modsettings:sonar:tracking-range:")), "Internal detection range is absent from settings");
@@ -909,7 +911,7 @@ public static class SettingsChecks
         manager.SetFocus(response, announce: false); SendKey(manager, Key.Delete);
         Check(Math.Abs(response.GetRawValue() - 30) < .001 && response.GetValue().StartsWith("Default"), "Delete restores inherited tracking response distance");
         Check(!config.Any(p => p.Key.Key == "TrackingNearDistance" || p.Key.Key == "TrackingFarDistance"), "Tracking thresholds are retired in favor of continuous distance");
-        var enemyGroup = (TreeItem)sonarTree.Children.Single(c => c.Id.EndsWith(":Enemies"));
+        var enemyGroup = (Item)sonarTree.Children.Single(c => c.Id.EndsWith(":Enemies"));
         Check(enemyGroup.Children.Count == 6 && enemyGroup.Children.Take(3).All(c => c is Dropdown), "Category exposes three independent behaviors, volume and range");
         var volume = (Slider)enemyGroup.Children[3];
         enemyGroup.SetExpanded(true, silent: true);

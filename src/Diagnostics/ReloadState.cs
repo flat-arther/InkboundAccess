@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using InkboundAccess.Exploration;
-using InkboundAccess.UI;
 using ShinyShoe;
 using UIAdapter = InkboundAccess.Screens;
 

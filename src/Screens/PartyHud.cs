@@ -7,14 +7,13 @@ using InkboundAccess.Events;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.Networking;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -192,7 +191,7 @@ namespace InkboundAccess.Screens
             catch (Exception error) { Plugin.Log.LogError($"[PartyHud] {error}"); }
         }
 
-        private static TreeItem RefreshRunDetails()
+        private static Item RefreshRunDetails()
         {
             var branch = LivePartyBuild.Row(_tree, "run-details", () => GameText.UI("UI_MainMenuScreen_ResumeRunUI_RunDetails"));
             var keep = new HashSet<string>();

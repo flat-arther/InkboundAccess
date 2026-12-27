@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using InkboundAccess.Input;
-using InkboundAccess.UI;
+using NodeUI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;

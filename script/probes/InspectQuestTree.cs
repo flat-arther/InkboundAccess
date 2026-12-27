@@ -4,8 +4,8 @@ using System.Linq;
 using System.Reflection;
 using InkboundAccess.Diagnostics;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 
 // Expand and inspect the entire live Quests tree; no quest tracking/reward actions.
@@ -20,7 +20,7 @@ public static class InkboundQuery
         Action<Widget> expand = null;
         expand = widget =>
         {
-            if (widget is TreeItem item && !item.IsLeaf()) item.Expand(silent: true, skipAnnouncement: true);
+            if (widget is Item item && !item.IsLeaf()) item.Expand(silent: true, skipAnnouncement: true);
             foreach (var child in widget.GetChildren()) expand(child);
         };
         expand(tree);

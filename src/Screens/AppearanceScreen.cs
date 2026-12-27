@@ -3,18 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.Networking;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using Slider = InkboundAccess.UI.Widgets.Slider;
-using Tree = InkboundAccess.UI.Widgets.Tree;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using Slider = NodeUI.Widgets.Slider;
+using Tree = NodeUI.Widgets.Tree;
+using InputBinding = NodeUI.InputBinding;
 using EquipmentData = ShinyShoe.Ares.SharedSOs.EquipmentData;
 using DecalData = ShinyShoe.Ares.SharedSOs.CharacterFaceDecalData;
 using PanelType = ShinyShoe.CharacterCustomizationScreenVisual.PanelType;
@@ -213,7 +212,7 @@ namespace InkboundAccess.Screens
             _root.Add(new StaticText("appearance:summary") { Label = Label("summary"), Value = new Dynamic<string>(Summary) });
             _root.Bind(new InputBinding
             {
-                Id = "Cancel", Key = Key.Escape, Phase = Input.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
+                Id = "Cancel", Key = Key.Escape, Phase = NodeUI.InputPhase.Press, AllowRepeat = false, Description = "action.cancel",
                 Action = e => { e.Prevent(); Run(() => GameButtons.Click(v.xButton)); },
             });
             SyncControls.Add(() =>
@@ -235,9 +234,9 @@ namespace InkboundAccess.Screens
             Sync();
         }
 
-        private static TreeItem ColorMenu(Tree parent, string id, string label, ColorPreviewArea area)
+        private static Item ColorMenu(Tree parent, string id, string label, ColorPreviewArea area)
         {
-            var menu = new TreeItem("appearance:" + id)
+            var menu = new Item("appearance:" + id)
             {
                 Label = Label(label),
                 Description = new Dynamic<string>(() => Loc.T("appearance.color_tooltip", new { color = AppearanceColors.Describe(ReadColor(area)) })),
@@ -278,7 +277,7 @@ namespace InkboundAccess.Screens
             FocusSound(hex, () => area.HexInputField.Button);
             hex.OnInput.Subscribe(e =>
             {
-                if (e.Phase == Input.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
+                if (e.Phase == NodeUI.InputPhase.Press && !e.IsRepeat && ((e.Key == Key.Enter && !hex.IsEditing) || (e.Key == Key.Escape && hex.IsEditing)))
                     SelectSound(() => area.HexInputField.Button);
             });
             hex.OnValueChange.Subscribe(e =>

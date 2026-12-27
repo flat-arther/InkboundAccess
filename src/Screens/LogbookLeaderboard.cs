@@ -4,14 +4,12 @@ using System.Linq;
 using HarmonyLib;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares.Networking;
 using GameScreen = ShinyShoe.LogbookScreen;
 using NativeTab = ShinyShoe.LogbookScreenVisual.Tab;
-using Button = InkboundAccess.UI.Widgets.Button;
-using Key = UnityEngine.InputSystem.Key;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {

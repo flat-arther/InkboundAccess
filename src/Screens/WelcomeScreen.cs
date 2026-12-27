@@ -2,10 +2,8 @@ using BepInEx.Configuration;
 using InkboundAccess.Events;
 using InkboundAccess.Localization;
 using InkboundAccess.Tutorials;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {

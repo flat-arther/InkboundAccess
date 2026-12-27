@@ -1,10 +1,11 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     public enum SearchMatchTier { StartWholeWord, StartPrefix, WholeWord, Prefix, Substring, WordPrefixAbbreviation }
 
@@ -167,7 +168,7 @@ namespace InkboundAccess.UI
         private static SearchResult ScoreText(SearchCandidate candidate, string query, bool tooltip, Dictionary<Widget, int> depths)
         {
             string text = tooltip ? candidate.FoldedTooltip : candidate.FoldedLabel;
-            foreach (SearchMatchTier tier in Enum.GetValues(typeof(SearchMatchTier)))
+            for (var tier = SearchMatchTier.StartWholeWord; tier <= SearchMatchTier.WordPrefixAbbreviation; tier++)
             {
                 var result = ScoreCandidate(candidate, query, tier, text,
                     Encoding.UTF8.GetByteCount(tooltip ? candidate.Tooltip : candidate.Label), tooltip ? 1 : 0);
@@ -212,6 +213,7 @@ namespace InkboundAccess.UI
                     // These native-style widgets hide children through parent visibility rather than
                     // local predicates; respect that while still searching closed tree branches.
                     if (widget is Dropdown dropdown && !dropdown.IsOpen) continue;
+                    if (!root.SearchCollapsed && widget.ExpandedState == false) continue;
                     if (widget is TabControl tabs) next.AddRange(widget.Children.Where(w => tabs.IsChildVisible(w)));
                     else next.AddRange(widget.Children);
                 }

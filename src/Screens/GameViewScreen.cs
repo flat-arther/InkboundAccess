@@ -1,5 +1,4 @@
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using System;
 using HarmonyLib;
 using ShinyShoe;
@@ -7,7 +6,7 @@ using ShinyShoe.EcsEventSystem;
 using InkboundAccess.Input;
 using InkboundAccess.Exploration;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {

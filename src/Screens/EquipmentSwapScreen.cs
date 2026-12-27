@@ -6,14 +6,13 @@ using InkboundAccess.Buffers;
 using InkboundAccess.Events;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using Button = InkboundAccess.UI.Widgets.Button;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using Button = NodeUI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
 using GameScreen = ShinyShoe.SwapScreen;
 using EquipmentData = ShinyShoe.Ares.SharedSOs.EquipmentData;
 
@@ -78,7 +77,7 @@ namespace InkboundAccess.Screens
             var rows = new List<Widget>();
             if (!_modification)
             {
-                Widget incoming = vestige ? (Widget)new TreeItem("equipmentswap:incoming") : new StaticText("equipmentswap:incoming");
+                Widget incoming = vestige ? (Widget)new Item("equipmentswap:incoming") : new StaticText("equipmentswap:incoming");
                 incoming.Label = Message.Join("\n", Message.Raw(Loc.T(vestige ? "swap.incoming_vestige" : "swap.incoming_consumable")),
                     Message.Raw(GameText.Of(card.titleLabel)), Message.Raw(Rarity(card.rarityVisualData, card.ItemData.Rarity))).Resolve();
                 using (EquipmentDataLocalizationContext.GetFromPool(card.OwnerEntHandle, (EquipmentData)card.ItemData,
@@ -86,7 +85,7 @@ namespace InkboundAccess.Screens
                     incoming.Description = GameText.Prepared(card.descriptionLabel.text, localization);
                 incoming.Description = GameText.EquipmentKeywords(incoming.Description.Get(), (EquipmentData)card.ItemData,
                     card.OwnerEntHandle, _context.worldStateRo, _context.assetLibrary);
-                if (incoming is TreeItem treeItem)
+                if (incoming is Item treeItem)
                     incoming.Description = Message.Join("\n", Message.Raw(incoming.GetDescription()),
                         Message.Raw(ItemPresentation.ReadVestigeSets(treeItem, card))).Resolve();
                 rows.Add(incoming);
@@ -121,7 +120,7 @@ namespace InkboundAccess.Screens
                 Widget choice;
                 if (vestige)
                 {
-                    var item = new TreeItem("equipmentswap:slot:" + slot);
+                    var item = new Item("equipmentswap:slot:" + slot);
                     item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) activate(); });
                     item.Bind(new InputBinding
                     {
@@ -150,7 +149,7 @@ namespace InkboundAccess.Screens
                 using (EquipmentDataLocalizationContext.GetFromPool(player, equipment, entity, DamagePreviewType.EquipmentData,
                     _context.worldStateRo, _context.assetLibrary, out var localization))
                     parts.Add(Message.Raw(GameText.Format(equipment.DescriptionKey, localization)));
-                if (choice is TreeItem itemChoice)
+                if (choice is Item itemChoice)
                     parts.Add(Message.Raw(ItemPresentation.ReadVestigeSets(itemChoice, Sets(equipment, player), player)));
                 choice.Description = Message.Join("\n", parts.ToArray()).Resolve();
                 choice.Description = GameText.EquipmentKeywords(choice.Description.Get(), equipment, player, _context.worldStateRo, _context.assetLibrary);

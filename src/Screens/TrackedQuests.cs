@@ -6,12 +6,12 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 using NativeLogbook = ShinyShoe.LogbookScreen;
 
 namespace InkboundAccess.Screens
@@ -138,7 +138,7 @@ namespace InkboundAccess.Screens
             catch (Exception error) { Plugin.Log.LogError($"[TrackedQuests] Open: {error}"); }
         }
 
-        internal static void Refresh(TreeItem self)
+        internal static void Refresh(Item self)
         {
             var branch = LivePartyBuild.Row(self, "tracked-quests", BranchLabel);
             var entries = Collect();

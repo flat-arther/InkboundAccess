@@ -5,11 +5,10 @@ using HarmonyLib;
 using InkboundAccess.Events;
 using InkboundAccess.Exploration;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 
 namespace InkboundAccess.Screens
 {

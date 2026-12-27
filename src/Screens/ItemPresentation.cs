@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InkboundAccess.Buffers;
 using InkboundAccess.Localization;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
@@ -77,11 +77,11 @@ namespace InkboundAccess.Screens
             return (label, details);
         }
 
-        internal static string ReadVestigeSets(TreeItem item, CardUI card)
+        internal static string ReadVestigeSets(Item item, CardUI card)
             => ReadVestigeSets(item, card.VestigeIcons.Where(icon => icon != null && icon.gameObject.activeSelf
                 && icon.VestigeSetState != null).Select(icon => icon.VestigeSetState), card.OwnerEntHandle);
 
-        internal static string ReadVestigeSets(TreeItem item, IEnumerable<VestigeSetState> states,
+        internal static string ReadVestigeSets(Item item, IEnumerable<VestigeSetState> states,
             EntityHandle owner)
         {
             var names = new List<Message>();
@@ -89,14 +89,14 @@ namespace InkboundAccess.Screens
             foreach (var state in states)
             {
                 string id = item.Id + ":set:" + state.vestigeSetData.Guid;
-                TreeItem set;
+                Item set;
                 if (index < item.Children.Count && item.Children[index].Id == id)
-                    set = (TreeItem)item.Children[index];
+                    set = (Item)item.Children[index];
                 else
                 {
                     // Membership is stable for a card; discard only a changed suffix on a native refresh.
                     while (item.Children.Count > index) item.Remove(item.Children[index], destroy: true);
-                    set = item.Add(new TreeItem(id));
+                    set = item.Add(new Item(id));
                 }
                 string name = GameText.Key(state.vestigeSetData.HelperData.NameKey);
                 names.Add(Message.Raw(name));

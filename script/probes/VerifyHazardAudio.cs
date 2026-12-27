@@ -35,7 +35,7 @@ public static class InkboundProbe
         foreach (object action in (IEnumerable)typeof(ModInput).GetField("_gameActions", Static).GetValue(null))
         {
             if ((string)action.GetType().GetField("Id").GetValue(action) != "HazardAudioToggle") continue;
-            var binding = (InkboundAccess.Input.InputBinding)action.GetType().GetField("Default").GetValue(action);
+            var binding = (NodeUI.InputBinding)action.GetType().GetField("Default").GetValue(action);
             if (binding.Key != Key.F2 || !binding.Ctrl) throw new Exception("Wrong default hazard chord");
             found = true;
         }

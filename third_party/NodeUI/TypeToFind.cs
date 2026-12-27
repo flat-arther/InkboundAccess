@@ -1,11 +1,10 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Localization;
-using InkboundAccess.Speech;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>Civ's persistent typeahead session, with fixed manual clearing/result navigation.</summary>
     internal sealed class TypeToFind
@@ -41,7 +40,7 @@ namespace InkboundAccess.UI
             if (!accepts) text = "";
             if (_composition == text) return accepts;
             _composition = text;
-            if (text.Length > 0) ScreenReader.Say(text);
+            if (text.Length > 0) _manager.Announce(text);
             return accepts;
         }
 
@@ -73,7 +72,7 @@ namespace InkboundAccess.UI
             int length = _query.Length;
             int remove = length >= 2 && char.IsLowSurrogate(_query[length - 1]) && char.IsHighSurrogate(_query[length - 2]) ? 2 : 1;
             _query = _query.Substring(0, length - remove);
-            if (_query.Length == 0) { Reset(); ScreenReader.Say(Loc.T("modsettings.search_cleared")); return true; }
+            if (_query.Length == 0) { Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true; }
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
             return Choose(matches[0].Candidate.Widget);
@@ -100,7 +99,7 @@ namespace InkboundAccess.UI
         internal bool Clear(Container scope)
         {
             if (!Active(scope)) return false;
-            Reset(); ScreenReader.Say(Loc.T("modsettings.search_cleared")); return true;
+            Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true;
         }
 
         internal void FocusChanged(IReadOnlyList<Widget> path)
@@ -129,8 +128,8 @@ namespace InkboundAccess.UI
             if (_query.Length == 0) return;
             // Selecting a search result can refresh a read-only viewer beside the search tree.
             if (name == "TextChange" && payload.Widget is EditBox editor && editor.ReadOnly) return;
-            if (payload is ActionEvent action && action.When == EventWhen.After) return;
-            if (payload is ValueChangeEvent value && value.When == EventWhen.After && name != "TextChange") return;
+            
+            
             switch (name)
             {
                 case "Activation": case "RowActivation": case "SortChanged": case "ValueChange": case "TextChange": case "Expanded": case "Collapsed": case "Opened": case "Closed":
@@ -141,21 +140,29 @@ namespace InkboundAccess.UI
         private List<SearchResult> Results(Container scope)
         {
             var anchor = _manager.FindByFocusKey(scope, _anchorKey) ?? _manager.FocusedWidget;
-            return TypeaheadSearch.FindResults(scope, _query, anchor).ToList();
+            return (scope.SearchProvider?.Invoke(scope, _query, anchor) ?? TypeaheadSearch.FindResults(scope, _query, anchor, scope.SearchDescriptions)).ToList();
+        }
+
+        internal (int Index, int Total)? Position(Widget target)
+        {
+            if (!HasQuery || target != _manager.FocusedWidget) return null;
+            var results = Results(_scope);
+            int index = results.FindIndex(r => r.Candidate.Widget == target);
+            return index < 0 ? null : (index + 1, results.Count);
         }
 
         private bool Choose(Widget target)
         {
             if (target.Manager != _manager || target.Root != _owner || target.IsLocallyHidden()) return false;
-            (target as TreeItem)?.ClearDescent();
-            return _manager.SetFocus(target, exact: true);
+            if (target.Expanded) target.ClearDescent();
+            return _manager.Focus(target, FocusOptions.Search);
         }
 
         private static void ClearTreeDescent(Container scope)
         {
-            if (scope is Tree) foreach (var node in scope.Walk().OfType<TreeItem>()) node.ClearDescent();
+            if (scope is Tree) foreach (var node in scope.Walk().Where(w => w.Expanded)) node.ClearDescent();
         }
 
-        private static void NoMatch() => ScreenReader.Say(Loc.T("modsettings.search_no_match"));
+        private void NoMatch() => _manager.Announce(Host.T("modsettings.search_no_match"));
     }
 }

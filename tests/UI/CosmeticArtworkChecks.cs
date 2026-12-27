@@ -6,8 +6,8 @@ using System.Runtime.Serialization;
 using BepInEx.Logging;
 using InkboundAccess;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe.SharedDataLoader.UnityEngine;
 using Data = ShinyShoe.Ares.SharedSOs;
 

@@ -8,7 +8,6 @@ using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.Networking;
@@ -16,7 +15,7 @@ using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Screens

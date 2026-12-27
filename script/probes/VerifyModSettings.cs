@@ -7,10 +7,10 @@ using BepInEx.Configuration;
 using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Speech;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 // Runs on Unity's thread in a hidden, muted dev session. Restores changed preferences and bindings.
 public static class InkboundQuery
@@ -68,8 +68,8 @@ public static class InkboundQuery
             Click("modmenu:glossary");
             Check(M.ActiveRoot == Widget<Panel>("modsettings:glossary") && M.ActiveRoot.Children[0] is Tree && M.ActiveRoot.Children[1] is ListWidget, "Glossary opens separately");
             Check(M.ActiveRoot.Walk().OfType<Button>().All(w => w.GetLabel().Length > 0)
-                && M.ActiveRoot.Walk().OfType<TreeItem>().All(w => w.GetDescription().Length > 0), "Glossary labels and group explanations");
-            for (int step = 0; step < 4 && M.FocusedWidget is TreeItem; step++) Tap(Key.RightArrow);
+                && M.ActiveRoot.Walk().OfType<Item>().All(w => w.GetDescription().Length > 0), "Glossary labels and group explanations");
+            for (int step = 0; step < 4 && M.FocusedWidget is Item; step++) Tap(Key.RightArrow);
             Check(M.FocusedWidget.Id == "modsettings:glossary:WallNorth", "First wall tone");
             Tap(Key.Enter); Tap(Key.Escape);
             Check(M.Get("modsettings:glossary:tree") == null && M.FocusedWidget.Id == "modmenu:glossary", "Glossary closes and returns focus");
@@ -85,10 +85,10 @@ public static class InkboundQuery
             Check(root.Children.Count == 2 && root.Children[0] is Tree && string.IsNullOrEmpty(root.Children[0].GetLabel()), "Unlabelled tree and Reset");
             Check(M.Get("modsettings:tree:sonar") == null && M.Get("modsettings:tree:audio:sonar")?.Parent == M.Get("modsettings:tree:audio"), "Object sonar is inside Audio cues");
             Check(M.Get("modsettings:tree").Children.All(w => w.GetDescription().Length > 0), "Every top-level category has a description");
-            Check(M.Get("modsettings:tree:audio").Children.OfType<TreeItem>().All(w => w.GetDescription().Length > 0), "Audio subcategories have descriptions");
+            Check(M.Get("modsettings:tree:audio").Children.OfType<Item>().All(w => w.GetDescription().Length > 0), "Audio subcategories have descriptions");
             Check(M.Get("modsettings:speech:active") == null && M.Get("modsettings:speech:output").GetDescription().Contains(ScreenReader.ActiveReader), "Current output is in dropdown tooltip");
             Check(Widget<Checkbox>("modsettings:value:Speech:SpeakWhileUnfocused").IsChecked, "Background speech enabled by default");
-            var roles = Widget<TreeItem>("modsettings:tree:ui:roles");
+            var roles = Widget<Item>("modsettings:tree:ui:roles");
             Check(roles.Children[0] is Checkbox && roles.Children.Count == 23, "Role announcements have Enabled followed by each role");
             Check(M.Get("modsettings:value:UI Description:Enabled") is Checkbox && M.Get("modsettings:value:UI Position:Enabled") is Checkbox,
                 "Tooltips and positions are global checkboxes");
@@ -134,7 +134,7 @@ public static class InkboundQuery
             Tap(Key.Escape);
             Check(M.FocusedWidget.Id == "modsettings:reset" && Math.Abs(master.GetRawValue() - originalMaster) > .5, "Cancel preserves settings and focus");
             master.SetValue(originalMaster);
-            var speechGroup = Widget<TreeItem>("modsettings:tree:speech");
+            var speechGroup = Widget<Item>("modsettings:tree:speech");
             speechGroup.Expand(silent: true);
             Focus("modsettings:speech:output");
             Check(Widget<Dropdown>("modsettings:speech:output").Options.Any(o => o.Id == "SAPI"), "SAPI available");
@@ -179,12 +179,12 @@ public static class InkboundQuery
             Check(Equals(backend, Speech.GetField("_backend", Static).GetValue(null)), "Availability refresh retains unchanged backend");
             Check(M.FocusedWidget.Id == "modsettings:speech:output", "Output refresh preserves focus");
 
-            var controlGroup = Widget<TreeItem>("modsettings:tree:controls");
+            var controlGroup = Widget<Item>("modsettings:tree:controls");
             controlGroup.Expand(silent: true);
             var definition = ModInput.GetGameBindings().First();
-            var actionGroup = Widget<TreeItem>("modsettings:binding:" + definition.Id);
+            var actionGroup = Widget<Item>("modsettings:binding:" + definition.Id);
             actionGroup.Expand(silent: true);
-            var bindingGroup = Widget<TreeItem>(actionGroup.Id + ":slot:0");
+            var bindingGroup = Widget<Item>(actionGroup.Id + ":slot:0");
             bindingGroup.Expand(silent: true);
             Click(bindingGroup.Id + ":change");
             Check(M.ActiveRoot.Id == "modsettings:capture", "Binding capture");
@@ -203,7 +203,7 @@ public static class InkboundQuery
             Check(!ModInput.GetGameBindings().Any(b => b.Id == definition.Id), "Unbind applies");
             Click(bindingGroup.Id + ":reset");
             Check(ModInput.GetGameBindings().Any(b => b.Id == definition.Id), "Restore default binding");
-            var secondSlot = Widget<TreeItem>(actionGroup.Id + ":slot:1");
+            var secondSlot = Widget<Item>(actionGroup.Id + ":slot:1");
             secondSlot.Expand(silent: true);
             Click(secondSlot.Id + ":change"); Tap(unused);
             Check(ModInput.GetGameBindings().Count(b => b.Id == definition.Id) == 2, "Secondary UI binding applies");

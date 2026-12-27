@@ -1,12 +1,9 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using InkboundAccess.Input;
-using InkboundAccess.Localization;
-using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
 
-namespace InkboundAccess.UI.Widgets
+namespace NodeUI.Widgets
 {
     /// <summary>
     /// Two-dimensional layout of cells in columns. A column can hold several side-by-side tiers. Arrows move
@@ -249,10 +246,7 @@ namespace InkboundAccess.UI.Widgets
             int rows = tiers.Select(t => t.Children.Count).DefaultIfEmpty(0).Max();
             for (int column = 0; column < tiers.Count; column++)
                 if (widget.Parent == tiers[column])
-                    return Loc.T("grid_position", new
-                    {
-                        row = tiers[column].GetChildIndex(widget) + 1, rows, column = column + 1, columns = tiers.Count,
-                    });
+                    return Host.T("grid_position", ("row", tiers[column].GetChildIndex(widget) + 1), ("rows", rows), ("column", column + 1), ("columns", tiers.Count));
             return "";
         }
     }

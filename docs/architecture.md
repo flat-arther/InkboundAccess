@@ -53,7 +53,14 @@
   - `Input/`: `ModInput` intercepts keyboard events from the Input System, swallows keys the mod claims, emits
     `InputEvent`s and handles repeats. Game actions (`RegisterGameAction`) are remappable through
     `BepInEx/config/InkboundAccess/InputBindings.json`.
-  - `UI/`: port of the Dos2Access UI manager. `UIManager` keeps a layered queue of root widgets, the focus path,
+  - `UI/NodeAdapter.cs` connects NodeUI to the game thread, localization, Prism, audio,
+    preferences, review buffers, clipboard, key names and input. The independent NodeUI repository
+    targets .NET Standard 2.0 and .NET 10. Inkbound embeds the pinned sources in
+    `third_party/NodeUI/` in each reloadable module. Unity supplies the key enum in this build.
+    To update from a committed checkout run `script/update-nodeui.ps1 -Repository ../NodeUI`.
+    The pinned revision is recorded in `third_party/NodeUI/REVISION`. Edit the upstream repository
+    first. Build and run its tests and Native AOT consumer before updating the pin.
+    `UIManager` keeps a layered queue of root widgets, the focus path,
     input dispatch along it and focus announcements; mounted widgets validate IDs against its live registry,
     while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists, panels, dialogs, menus,
     dropdowns, trees, tabs, grids, tables, sliders).
@@ -71,7 +78,7 @@
     resolves both player binding slots dynamically so mounted scopes follow rebinding immediately.
     `Screens/ScreenSceneCleanup` holds named menu-scene unloads until native screen destruction
     finishes, then reissues the unload through the ticker; see the same document for teardown order.
-  - `Events/EventSource.cs`: widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
+  - `third_party/NodeUI/EventSource.cs` supports existing widget-level events with Before/After phases, `Prevent` and `StopPropagation`.
     `GameEventLog` separately captures the native ordered queue before presentation scheduling; `EventJournal` aggregates
     copied facts into bounded session history. `Screens/EventLogScreen` supplies the Ctrl+L panel and
     filters. The Events buffer and panel independently include or omit descriptions. See [Events log](events-log.md).

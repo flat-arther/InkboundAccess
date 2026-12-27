@@ -6,10 +6,9 @@ using InkboundAccess.Input;
 using InkboundAccess.Localization;
 using InkboundAccess.Speech;
 using InkboundAccess.Tutorials;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 namespace InkboundAccess.Screens
 {
@@ -46,7 +45,7 @@ namespace InkboundAccess.Screens
             _root.Bind(new InputBinding { Id = "Close", Key = Key.Escape, Phase = InputPhase.Press, AllowRepeat = false,
                 Description = "help.close", Action = e => { e.Prevent(); Close(); } });
             var lastTopic = _lastTopicId == null ? null : _root.Find(widget => widget.Id == _lastTopicId);
-            for (var ancestor = lastTopic?.Parent; ancestor is TreeItem branch; ancestor = branch.Parent)
+            for (var ancestor = lastTopic?.Parent; ancestor is Item branch; ancestor = branch.Parent)
                 branch.Expand(silent: true);
             manager.Add(_root, focusTarget: lastTopic);
         }
@@ -61,12 +60,12 @@ namespace InkboundAccess.Screens
             });
             previews.Hidden = new Dynamic<bool>(() => previews.Children.Count == 0);
             body.Description = new Dynamic<string>(() => previews.IsLocallyHidden() ? "" : Loc.T("help.preview_hint"));
-            TreeItem selected = null;
+            Item selected = null;
             body.Hidden = new Dynamic<bool>(() => selected == null);
 
-            void AddTopic(TreeItem parent, string key, string title, Func<IEnumerable<TutorialRow>> content)
+            void AddTopic(Item parent, string key, string title, Func<IEnumerable<TutorialRow>> content)
             {
-                var topic = parent.Add(new TreeItem("help:" + key) { Label = title });
+                var topic = parent.Add(new Item("help:" + key) { Label = title });
                 topic.OnFocus.Subscribe(e =>
                 {
                     if (e.When != EventWhen.Before || e.Direction != FocusDirection.Enter || selected == topic) return;
@@ -92,15 +91,15 @@ namespace InkboundAccess.Screens
 
             foreach (var category in HelpGuide.Categories)
             {
-                var branch = topics.Add(new TreeItem("help:category:" + category.Id) { Label = Loc.T("help.category." + category.Id) });
+                var branch = topics.Add(new Item("help:category:" + category.Id) { Label = Loc.T("help.category." + category.Id) });
                 foreach (string id in category.Topics)
                     AddTopic(branch, "guide:" + id, Loc.T("help.guide.title." + id), () => HelpGuide.Rows(id));
             }
-            var tutorials = topics.Add(new TreeItem("help:tutorials") { Label = Loc.T("help.tutorials") });
+            var tutorials = topics.Add(new Item("help:tutorials") { Label = Loc.T("help.tutorials") });
             AddTopic(tutorials, "tutorial:" + TutorialCatalog.Welcome, TutorialText.Title(TutorialCatalog.Welcome), () => TutorialText.Rows(TutorialCatalog.Welcome));
             foreach (var entry in TutorialCatalog.HelpGroups)
             {
-                var group = tutorials.Add(new TreeItem("help:" + entry.Key) { Label = Loc.T("help.group." + entry.Key) });
+                var group = tutorials.Add(new Item("help:" + entry.Key) { Label = Loc.T("help.group." + entry.Key) });
                 foreach (string id in entry.Value)
                     AddTopic(group, "tutorial:" + id, TutorialText.Title(id), () => TutorialText.Rows(id));
             }

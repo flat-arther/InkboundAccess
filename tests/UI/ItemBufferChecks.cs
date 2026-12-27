@@ -10,8 +10,8 @@ using InkboundAccess;
 using InkboundAccess.Buffers;
 using InkboundAccess.Localization;
 using InkboundAccess.Screens;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.Networking;
@@ -363,7 +363,7 @@ public static class ItemBufferChecks
         Check(embeddedSet.Single() == "Bastion\n" + string.Join("\n", setEntries), "Embedded set bonuses share one entry");
         var draftSets = assembly.GetType("InkboundAccess.Screens.ItemPresentation").GetMethods(Static)
             .Single(method => method.Name == "ReadVestigeSets" && method.GetParameters().Length == 3);
-        var vestige = new TreeItem("vestige");
+        var vestige = new Item("vestige");
         var state = new VestigeSetState(set, null);
         var owner = EntityHandle.InvalidEntity;
         Check((string)draftSets.Invoke(null, new object[] { vestige, new[] { state }, owner }) == "Sets:\nBastion",
@@ -386,12 +386,12 @@ public static class ItemBufferChecks
             Check(collection.Run(BufferCommand.Next).Label == "Runic Strike", "Related binding cycle order");
         }
         var bindingSubject = Activator.CreateInstance(subjectType, true); Set(bindingSubject, "Binding", binding);
-        var manager = new UIManager(); var root = new Panel("items"); var row = root.Add(new TreeItem("binding"));
+        var manager = new UIManager(); var root = new Panel("items"); var row = root.Add(new Item("binding"));
         var child = row.Add(new StaticText("details")); row.Expand(silent: true, skipAnnouncement: true);
         var attach = source.GetMethod("Attach", Static);
         var resolver = typeof(ItemBufferChecks).GetMethod("ResolveSubject", Static).MakeGenericMethod(subjectType);
         Current = bindingSubject;
-        InkboundAccess.Input.ModInput.RegisterGameAction(new InkboundAccess.Input.InputBinding {
+        InkboundAccess.Input.ModInput.RegisterGameAction(new NodeUI.InputBinding {
             Id = "PingEquipment", Key = UnityEngine.InputSystem.Key.Enter, AlternateKey = UnityEngine.InputSystem.Key.P,
             Ctrl = true, AllowRepeat = false, Action = e => e.Prevent(),
         });
@@ -418,7 +418,7 @@ public static class ItemBufferChecks
         source.GetMethod("Detach", Static).Invoke(null, new object[] { child });
         Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "A binding preview without a live native handle exposes no ping action");
         bool pingAvailable = false;
-        var availableRow = root.Add(new TreeItem("live-availability"));
+        var availableRow = root.Add(new Item("live-availability"));
         availableRow.BindGameAction("PingEquipment", available: () => pingAvailable);
         Check(!availableRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Unavailable contextual actions are absent from the binding list");
         pingAvailable = true;
@@ -435,13 +435,13 @@ public static class ItemBufferChecks
         Check(row.DescriptionOverride == null && row.GetDescription() == "Refreshed original description",
             "Detaching item context must restore the ordinary widget description");
         Check(!row.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:")), "Detaching item context removes its ping action");
-        var snapshotRow = root.Add(new TreeItem("snapshot"));
+        var snapshotRow = root.Add(new Item("snapshot"));
         source.GetMethod("AttachSnapshot", Static).Invoke(null, new object[] { snapshotRow,
             new[] { new ReviewBuffer("snapshot-item", "Saved item", () => new[] { "Copied description" }) } });
         Check(!snapshotRow.GetBindings().Any(b => b.Id.StartsWith("PingEquipment:"))
             && source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { snapshotRow }) == null,
             "Copied snapshots cannot fabricate a native item ping");
-        var trinketRow = root.Add(new TreeItem("trinket"));
+        var trinketRow = root.Add(new Item("trinket"));
         source.GetMethod("Trinket", Static).Invoke(null,
             new object[] { trinketRow, new Func<Data.TrinketData>(() => trinket), null, null });
         Check(source.GetMethod("ResolveForPing", Static).Invoke(null, new object[] { trinketRow }) == null

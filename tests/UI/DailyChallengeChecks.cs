@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 
 public static class DailyChallengeChecks
 {
@@ -38,14 +38,14 @@ public static class DailyChallengeChecks
         rows.Add(Detail("modifiers", "Modifiers", "First modifier\nSecond modifier"));
         rows.Add(Detail("books", "Books", "Book 1\nVillain"));
         Call("SyncDetails");
-        var branch = (TreeItem)details.Children.First(w => w.Id == "details:loadouts");
+        var branch = (Item)details.Children.First(w => w.Id == "details:loadouts");
         Check(branch.Children.Count == 2 && branch.Children[0].Id != branch.Children[1].Id,
             "Repeated aspects lost their separate loadout rows");
         Check(details.Children.First(w => w.Id == "details:modifiers").GetDescription() == "First modifier\nSecond modifier",
             "Modifier overview lost its tooltip");
-        Check(((TreeItem)details.Children.First(w => w.Id == "details:books")).IsLeaf(), "Books must be one leaf");
+        Check(((Item)details.Children.First(w => w.Id == "details:books")).IsLeaf(), "Books must be one leaf");
         branch.Expand(silent: true);
-        var retained = (TreeItem)branch.Children[0];
+        var retained = (Item)branch.Children[0];
         retained.Expand(silent: true);
         var passive = retained.Children[0];
         manager.SetFocus(passive, announce: false);

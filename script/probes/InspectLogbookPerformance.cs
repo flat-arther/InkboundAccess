@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using InkboundAccess.Diagnostics;
-using InkboundAccess.UI;
+using NodeUI;
 using ShinyShoe;
 
 // Run before opening the logbook, then again to read accumulated game-thread timings.

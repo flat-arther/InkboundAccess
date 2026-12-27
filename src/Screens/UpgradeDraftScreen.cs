@@ -7,15 +7,14 @@ using InkboundAccess.Exploration;
 using HarmonyLib;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.EcsEventSystem;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
-using Button = InkboundAccess.UI.Widgets.Button;
+using InputBinding = NodeUI.InputBinding;
+using Button = NodeUI.Widgets.Button;
 using GameScreen = ShinyShoe.UpgradeDraftScreen;
 
 namespace InkboundAccess.Screens
@@ -130,7 +129,7 @@ namespace InkboundAccess.Screens
                     });
                     if (vestiges)
                     {
-                        var item = new TreeItem("upgradedraft:choice:" + id);
+                        var item = new Item("upgradedraft:choice:" + id);
                         item.OnActivation.Subscribe(e => { if (e.When == EventWhen.After) activate(); });
                         item.Bind(new InputBinding
                         {
@@ -161,8 +160,8 @@ namespace InkboundAccess.Screens
         /// <summary>Replaces the choices; <paramref name="announce"/> follows <see cref="Widget.ReplaceChildren"/>.</summary>
         private static void FillList(Container list, List<Choice> choices, bool? announce)
         {
-            var expanded = new HashSet<string>(list.Walk().OfType<TreeItem>().Where(w => w.Expanded).Select(w => w.Id));
-            foreach (var row in choices.SelectMany(choice => choice.Widget.Walk()).OfType<TreeItem>())
+            var expanded = new HashSet<string>(list.Walk().OfType<Item>().Where(w => w.Expanded).Select(w => w.Id));
+            foreach (var row in choices.SelectMany(choice => choice.Widget.Walk()).OfType<Item>())
                 if (expanded.Contains(row.Id)) row.Expand(silent: true, skipAnnouncement: true);
             list.DefaultIndex = 0;
             if (choices.Count == 0)
@@ -361,7 +360,7 @@ namespace InkboundAccess.Screens
             var text = ItemPresentation.Card(card, _comps, comparison, rarity);
             choice.Label = text.label;
             choice.Description = text.description;
-            if (choice.Widget is TreeItem item)
+            if (choice.Widget is Item item)
                 choice.Description = Message.Join("\n", Message.Raw(choice.Description),
                     Message.Raw(ItemPresentation.ReadVestigeSets(item, card))).Resolve();
         }

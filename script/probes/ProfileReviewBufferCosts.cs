@@ -4,13 +4,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using InkboundAccess.UI;
+using NodeUI;
 using InkboundAccess.Buffers;
 using InkboundAccess.Diagnostics;
 public static class InkboundQuery {
  public static object Run() {
   const BindingFlags F=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
-  var collection=UIManager.Instance.ReviewBuffers.Collection;
+  var collection=(UIManager.Instance.Attachment as InkboundAccess.Buffers.ReviewBuffers).Collection;
   var sources=(IEnumerable)typeof(BufferCollection).GetField("_sources",F).GetValue(collection);
   var filter=(Func<string,string>)typeof(BufferCollection).GetField("_filterLine",F).GetValue(collection);
   var result=new List<object>();

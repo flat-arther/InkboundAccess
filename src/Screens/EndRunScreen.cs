@@ -7,16 +7,14 @@ using InkboundAccess.Events;
 using InkboundAccess.Exploration;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI.Widgets;
 using ShinyShoe;
 using ShinyShoe.Ares;
 using ShinyShoe.Ares.WorldHandle;
 using ShinyShoe.SharedDataLoader;
-using Button = InkboundAccess.UI.Widgets.Button;
+using Button = NodeUI.Widgets.Button;
 using GameScreen = ShinyShoe.EndRunScreen;
 using Data = ShinyShoe.Ares.SharedSOs;
-using Key = UnityEngine.InputSystem.Key;
 
 namespace InkboundAccess.Screens
 {
@@ -55,7 +53,7 @@ namespace InkboundAccess.Screens
             {
                 state.Focus = state.Focus ?? UIManager.Instance?.CaptureFocus(state.Root);
                 if (state.Expanded == null)
-                    state.Expanded = new HashSet<string>(state.Tree.Walk().OfType<TreeItem>().Where(w => w.Expanded).Select(w => w.Id));
+                    state.Expanded = new HashSet<string>(state.Tree.Walk().OfType<Item>().Where(w => w.Expanded).Select(w => w.Id));
                 state.Tree.ClearChildren();
                 state.Pending = false;
                 state.Root.Label = title;
@@ -73,8 +71,8 @@ namespace InkboundAccess.Screens
             return state;
         }
 
-        private static TreeItem Row(Container parent, string id, string label, string description = "") =>
-            parent.Add(new TreeItem(parent.Id + ":" + id) { Label = label, Description = description });
+        private static Item Row(Container parent, string id, string label, string description = "") =>
+            parent.Add(new Item(parent.Id + ":" + id) { Label = label, Description = description });
 
         private static void DailyScores(Tree tree, string explanation, List<Message> lines)
         {
@@ -117,7 +115,7 @@ namespace InkboundAccess.Screens
                 if (state.Root == null) continue;
                 if (state.Expanded != null)
                 {
-                    foreach (var row in state.Tree.Walk().OfType<TreeItem>())
+                    foreach (var row in state.Tree.Walk().OfType<Item>())
                         if (state.Expanded.Contains(row.Id)) row.Expand(silent: true, skipAnnouncement: true);
                     if (state.Focus != null) UIManager.Instance?.RestoreFocus(state.Root, state.Focus, announce: false);
                     state.Focus = null; state.Expanded = null;
@@ -252,11 +250,11 @@ namespace InkboundAccess.Screens
         private static void Player(EndRunScreenVisual __instance, EntityHandle playerHandle, string playerName, int locationIndex) => Guard(() =>
         {
             if (!Open.TryGetValue(__instance, out var state) || state.Tree == null || state.Party == null) return;
-            var party = state.Tree.Children.FirstOrDefault(w => w.Id == state.Tree.Id + ":party") as TreeItem;
+            var party = state.Tree.Children.FirstOrDefault(w => w.Id == state.Tree.Id + ":party") as Item;
             if (party == null) return;
             if (!state.Party.Contains(playerHandle)) state.Party.Add(playerHandle);
             string id = $"{locationIndex}";
-            var row = party.Children.FirstOrDefault(w => w.Id == party.Id + ":" + id) as TreeItem;
+            var row = party.Children.FirstOrDefault(w => w.Id == party.Id + ":" + id) as Item;
             string name = TextUtil.StripRichText(playerName.Trim());
             string label = locationIndex == 0 ? Loc.T("endrun.you", new { name }) : name;
             if (row == null) row = Row(party, id, label);

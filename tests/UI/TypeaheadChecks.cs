@@ -8,10 +8,10 @@ using BepInEx.Logging;
 using InkboundAccess;
 using InkboundAccess.Input;
 using InkboundAccess.Localization;
-using InkboundAccess.UI;
-using InkboundAccess.UI.Widgets;
+using NodeUI;
+using NodeUI.Widgets;
 using UnityEngine.InputSystem;
-using InputBinding = InkboundAccess.Input.InputBinding;
+using InputBinding = NodeUI.InputBinding;
 
 public static class TypeaheadChecks
 {
@@ -46,6 +46,8 @@ public static class TypeaheadChecks
         var tables = (Dictionary<string, Dictionary<string, string>>)typeof(LocalizationManager).GetField("_fallbackTables", Static).GetValue(null);
         tables["ui"] = ((Dictionary<string, object>)Json.Parse(File.ReadAllText(Path.Combine(repository, "assets/locale/en-US/ui.json")))).ToDictionary(p => p.Key, p => (string)p.Value);
         Message.LocalizationResolver = LocalizationManager.Get;
+        typeof(Plugin).Assembly.GetType("InkboundAccess.UI.NodeAdapter").GetMethod("Initialize",
+            BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         Matching(); Ranking(); Session(); GridAndTable(); ImeSearch();
         return "PASS: " + Checks + " complete typeahead matcher, ranking, provider, Unicode and lifecycle checks; no Unity or speech.";
     }
@@ -129,7 +131,7 @@ public static class TypeaheadChecks
         Item(root, "word-prefix", "Max health"); Item(root, "first-prefix", "Health");
         Check(Labels(root, "hea").SequenceEqual(new[] { "Health", "Max health", "Wheat" }), "Tiers order every matching label");
         Check(Labels(root, "h e a").Single() == "High energy amplifier", "Word-prefix abbreviation pipeline");
-        var near = root.Add(new TreeItem("near") { Label = "Nearby group" });
+        var near = root.Add(new Item("near") { Label = "Nearby group" });
         var tooltip = Item(near, "tooltip", "Tooltip item", "health");
         var ranked = TypeaheadSearch.FindResults(root, "health", tooltip);
         Check(ranked.Last().Candidate.Widget == tooltip && ranked.Last().SourceRank == 1, "All label hits precede closer tooltip hits");
@@ -138,8 +140,8 @@ public static class TypeaheadChecks
             new SearchCandidate(tooltip, "Same", 9), new SearchCandidate(near, "Same", 2) };
         Check(TypeaheadSearch.FindResults(root, "same", root).First().Candidate.Widget == near, "Breadth-first index is final tie-break");
         Check(TypeaheadSearch.CollectCandidates(new ListWidget(), 2).Count() == 0, "Empty candidates");
-        var depth = new ListWidget("depth"); var one = depth.Add(new TreeItem("one"));
-        var two = one.Add(new TreeItem("two")); var three = two.Add(new TreeItem("three"));
+        var depth = new ListWidget("depth"); var one = depth.Add(new Item("one"));
+        var two = one.Add(new Item("two")); var three = two.Add(new Item("three"));
         var four = Item(three, "four", "Depth target");
         Check(!TypeaheadSearch.FindResults(depth, "target").Any(), "List default depth two");
         depth.SearchDepth = 3;
@@ -157,10 +159,10 @@ public static class TypeaheadChecks
     static void Session()
     {
         var manager = new UIManager(); var root = new Panel("session"); var tree = root.Add(new Tree("search-tree"));
-        var near = tree.Add(new TreeItem("near") { Label = "Near" });
+        var near = tree.Add(new Item("near") { Label = "Near" });
         var origin = Item(near, "origin", "Origin"); origin.FocusKey = "origin-key";
         var nearMatch = Item(near, "near-match", "Healing long");
-        var far = tree.Add(new TreeItem("far") { Label = "Far" }); var farMatch = Item(far, "far-match", "Heal");
+        var far = tree.Add(new Item("far") { Label = "Far" }); var farMatch = Item(far, "far-match", "Heal");
         var outside = root.Add(new Button("outside") { Label = "Outside" }); manager.Add(root, announce: false);
         Focus(manager, outside);
         foreach (var key in new[] { Key.Backspace, Key.Escape })
@@ -188,7 +190,7 @@ public static class TypeaheadChecks
         var check = near.Add(new Checkbox("checkbox") { Label = "Healing checkbox" });
         Focus(manager, check); Type(manager, "h"); check.SetChecked(true);
         Check(Query(manager) == "", "Value change clears query");
-        var menu = near.Add(new SubMenu("submenu") { Label = "Healing menu" }); Item(menu, "menu-item", "Entry");
+        var menu = near.Add(new Item("submenu") { ExpansionMode = ExpansionMode.Submenu, Label = "Healing menu" }); Item(menu, "menu-item", "Entry");
         Focus(manager, menu); Type(manager, "h"); menu.Expand(); Check(Query(manager) == "", "Submenu expansion clears query");
         Type(manager, "h"); menu.Collapse(); Check(Query(manager) == "", "Submenu collapse clears query");
         var choice = near.Add(new Dropdown("choice", new[] { new DropdownOption { Id = "a", Label = "Alpha" } }) { Label = "Healing choice" });

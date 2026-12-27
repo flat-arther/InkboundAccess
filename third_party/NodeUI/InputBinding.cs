@@ -1,9 +1,7 @@
+#nullable disable warnings
 using System;
-using InkboundAccess.Events;
-using InkboundAccess.UI;
-using UnityEngine.InputSystem;
 
-namespace InkboundAccess.Input
+namespace NodeUI
 {
     public enum InputPhase
     {
@@ -19,28 +17,28 @@ namespace InkboundAccess.Input
         private bool _speechSilenced;
 
         // A press can pass through several scopes; stop only once, before its first bound action.
-        internal void SilenceBeforeAction()
+        public void SilenceBeforeAction()
         {
             if (_speechSilenced || Phase != InputPhase.Press || IsRepeat) return;
             _speechSilenced = true;
-            Speech.ScreenReader.Silence();
+            Host.Silence();
         }
 
-        public Key Key { get; internal set; }
-        public InputPhase Phase { get; internal set; }
-        public bool IsRepeat { get; internal set; }
+        public Key Key { get; set; }
+        public InputPhase Phase { get; set; }
+        public bool IsRepeat { get; set; }
         /// <summary>Run from the input binding list as a quick tap, so the key itself is not held.</summary>
-        public bool IsTap { get; internal set; }
-        public bool Shift { get; internal set; }
-        public bool Ctrl { get; internal set; }
-        public bool Alt { get; internal set; }
-        public bool Gui { get; internal set; }
+        public bool IsTap { get; set; }
+        public bool Shift { get; set; }
+        public bool Ctrl { get; set; }
+        public bool Alt { get; set; }
+        public bool Gui { get; set; }
 
         /// <summary>Focused widget when dispatch started.</summary>
-        public Widget Target { get; internal set; }
+        public Widget Target { get; set; }
 
         /// <summary>Widget whose bindings are being matched.</summary>
-        public Widget CurrentTarget { get; internal set; }
+        public Widget CurrentTarget { get; set; }
 
     }
 
@@ -50,7 +48,7 @@ namespace InkboundAccess.Input
     /// </summary>
     public sealed class CharInputEvent : EventPayload
     {
-        public string Text { get; internal set; }
+        public string Text { get; set; }
     }
 
     /// <summary>Standard keys, which focus help leaves out for parents.</summary>
@@ -101,7 +99,7 @@ namespace InkboundAccess.Input
         public InputBinding Validate()
         {
             if (string.IsNullOrEmpty(Id) || Key == Key.None || Action == null)
-                throw new ArgumentException(InkboundAccess.Localization.Loc.T("input.invalid_binding"));
+                throw new ArgumentException(Host.T("input.invalid_binding"));
             return this;
         }
 

@@ -1,7 +1,8 @@
+#nullable disable warnings
 using System;
 using System.Collections.Generic;
 
-namespace InkboundAccess.UI
+namespace NodeUI
 {
     /// <summary>A widget property that is either a fixed value or a getter resolved each time it is read.</summary>
     public readonly struct Dynamic<T> : IEquatable<Dynamic<T>>
