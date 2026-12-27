@@ -10,11 +10,28 @@ namespace NodeUI.Widgets;
 
 public enum SuggestionMatch { Prefix, Substring, Fuzzy }
 
+public enum CompletionMode { Suggest, Append, SuggestAppend }
+public enum SuggestionAnnouncement { Count, First, Both, None }
+public sealed class TextSuggestion(string text, string label = null, string description = null, object value = null)
+{
+    public string Text { get; } = text;
+    public string Label { get; } = label ?? text;
+    public string Description { get; } = description;
+    public object Value { get; } = value;
+}
+
 public sealed class TextSuggestions
 {
     public IEnumerable<string> Items { get; set; } = Array.Empty<string>();
     public Func<string,IEnumerable<string>> Provider { get; set; }
     public Func<string,CancellationToken,Task<IEnumerable<string>>> AsyncProvider { get; set; }
+    public Func<string,IEnumerable<TextSuggestion>> Choices { get; set; }
+    public CompletionMode Mode { get; set; }
+    public SuggestionAnnouncement Announcement { get; set; }
+    public bool CompleteWord { get; set; }
+    public bool FirstWordOnly { get; set; }
+    public bool IncludeHistory { get; set; } = true;
+    public int ResultLimit { get; set; }
     public int MinimumLength { get; set; } = 1;
     public int DelayMilliseconds { get; set; }
     public int HistoryLimit { get; set; }
@@ -33,91 +50,210 @@ public sealed class TextSuggestions
 
 public partial class EditBox
 {
-    public TextSuggestions? Suggestions { get; set; }
+    private TextSuggestions options;
+    public TextSuggestions? Suggestions
+    {
+        get => options;
+        set { DismissSuggestions(); ResetRecall(); options = value; }
+    }
     private CancellationTokenSource lookup;
-    private string[] matches = Array.Empty<string>();
-    private int choice;
-    public IReadOnlyList<string> SuggestionItems => matches;
-    public bool SuggestionsOpen => matches.Length > 0;
+    private TextSuggestion[] matches = Array.Empty<TextSuggestion>();
+    private int choice, start, end, historyIndex = -1;
+    private string draft;
+    private bool replacing;
+    public IReadOnlyList<string> SuggestionItems => matches.Select(m => m.Text).ToArray();
+    public TextSuggestion? CurrentSuggestion => SuggestionsOpen ? matches[choice] : null;
+    public bool SuggestionsOpen { get; private set; }
+    public event EventHandler<OperationEvent> SuggestionsOpening, SuggestionsOpened, SuggestionChanging,
+        SuggestionChanged, SuggestionAccepting, SuggestionAccepted, SuggestionsDismissed;
+
     public void DismissSuggestions()
     {
         var old = lookup;
         lookup = null;
         old?.Cancel();
         old?.Dispose();
-        matches = Array.Empty<string>();
+        bool open = SuggestionsOpen;
+        SuggestionsOpen = false;
+        matches = Array.Empty<TextSuggestion>();
         choice = 0;
+        if (open) NotifyEdit("DismissSuggestions", false, SuggestionsDismissed);
     }
+
+    private void ResetRecall() { historyIndex = -1; draft = null; }
 
     private void RememberInput(string text)
     {
+        ResetRecall();
         DismissSuggestions();
-        var options = Suggestions;
-        if (Sensitive || options == null || options.HistoryLimit <= 0 || text.Length == 0) return;
-        options.History.Remove(text);
-        options.History.Insert(0,text);
-        if (options.History.Count > options.HistoryLimit) options.History.RemoveAt(options.History.Count-1);
+        if (Sensitive || options == null || options.HistoryLimit <= 0 || string.IsNullOrWhiteSpace(text)) return;
+        var history = options.History;
+        history.Remove(text);
+        history.Insert(0,text);
+        if (history.Count > options.HistoryLimit) history.RemoveRange(options.HistoryLimit, history.Count-options.HistoryLimit);
     }
 
-    public void RefreshSuggestions()
+    private bool CanRecall() => CanCompose && !Sensitive && options?.HistoryLimit > 0 && options.History.Count > 0;
+    public bool RecallInput(bool older)
     {
+        if (!CanRecall()) return false;
+        int next = historyIndex + (older ? 1 : -1);
+        if (next < -1 || next >= options.History.Count) { Feedback.BoundaryCue?.Invoke(); return false; }
+        if (historyIndex == -1) draft = Buffer;
+        string text = next == -1 ? draft : options.History[next];
         DismissSuggestions();
-        var options = Suggestions;
-        if (options == null || Sensitive || !CanCompose || CharacterCount < options.MinimumLength) return;
-        if (options.AsyncProvider == null && options.DelayMilliseconds <= 0)
-            ShowSuggestions(options, Buffer, Array.Empty<string>());
+        if (!ReplaceCompletion(0, Buffer.Length, text)) return false;
+        historyIndex = next;
+        Say(Buffer.Length == 0 ? Host.T("edit.empty_draft") : Buffer);
+        return true;
+    }
+
+    private bool ReplaceCompletion(int from, int to, string value)
+    {
+        replacing = true;
+        try { return ReplaceRange(from, to, value); }
+        finally { replacing = false; }
+    }
+
+    public void RefreshSuggestions() => Lookup(false);
+    public void OpenSuggestions() => Lookup(true);
+    private void Lookup(bool open)
+    {
+        if (replacing) return;
+        if (!open) ResetRecall();
+        var previous = matches;
+        DismissSuggestions();
+        if (options == null || Sensitive || !CanCompose) return;
+        var text = Buffer;
+        int caret = Cursor;
+        int queryEnd = open && Selection.Length > 0 && options.Mode != CompletionMode.Suggest
+            ? Math.Min(Selection.Anchor, caret) : text.Length;
+        start = 0;
+        end = text.Length;
+        if (options.CompleteWord || options.FirstWordOnly)
+        {
+            start = end = caret;
+            while (start > 0 && !char.IsWhiteSpace(text[start-1])) start--;
+            while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
+            if (options.FirstWordOnly && start != 0)
+            {
+                if (open) Say(Host.T("edit.no_suggestions"));
+                return;
+            }
+        }
+        string query = text.Substring(start, Math.Max(0, Math.Min(end, queryEnd)-start));
+        if (!open && (options.CompleteWord || options.FirstWordOnly ? new System.Globalization.StringInfo(query).LengthInTextElements : CharacterCount) < options.MinimumLength)
+            return;
+        if (options.AsyncProvider == null && (open || options.DelayMilliseconds <= 0))
+            ShowSuggestions(query, Array.Empty<string>(), previous, open);
         else
         {
             lookup = new CancellationTokenSource();
-            _ = Fetch(Manager, options, Buffer, lookup.Token);
+            _ = Fetch(Manager, options, text, caret, query, lookup.Token, previous, open);
         }
     }
 
-    private async Task Fetch(UIManager manager, TextSuggestions options, string query, CancellationToken token)
+    private async Task Fetch(UIManager manager, TextSuggestions source, string text, int caret, string query,
+        CancellationToken token, TextSuggestion[] previous, bool open)
     {
         IEnumerable<string> items = Array.Empty<string>();
         try
         {
-            if (options.DelayMilliseconds > 0) await Task.Delay(options.DelayMilliseconds, token).ConfigureAwait(false);
-            if (options.AsyncProvider != null) items = await options.AsyncProvider(query, token).ConfigureAwait(false);
+            if (!open && source.DelayMilliseconds > 0) await Task.Delay(source.DelayMilliseconds, token).ConfigureAwait(false);
+            if (source.AsyncProvider != null) items = await source.AsyncProvider(query, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch { items = Array.Empty<string>(); }
         if (!token.IsCancellationRequested) manager.PostEdit(() =>
         {
-            if (!token.IsCancellationRequested && Manager == manager && options == Suggestions && Buffer == query && CanCompose && !Sensitive)
-                ShowSuggestions(options, query, items);
+            if (!token.IsCancellationRequested && Manager == manager && source == options && Buffer == text &&
+                Cursor == caret && CanCompose && !Sensitive) ShowSuggestions(query, items, previous, open);
         });
     }
 
-    private void ShowSuggestions(TextSuggestions options, string query, IEnumerable<string> remote)
+    private void ShowSuggestions(string query, IEnumerable<string> remote, TextSuggestion[] previous, bool open)
     {
-        matches = options.History.Concat(options.Items).Concat(options.Provider?.Invoke(query) ?? Array.Empty<string>())
-            .Concat(remote ?? Array.Empty<string>()).Where(t => !string.IsNullOrEmpty(t) && t != query && options.Matches(t, query))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (SuggestionsOpen) ReadSuggestion();
+        var strings = (options.IncludeHistory ? options.History.AsEnumerable() : Enumerable.Empty<string>())
+            .Concat(options.Items).Concat(options.Provider?.Invoke(query) ?? Array.Empty<string>())
+            .Concat(remote ?? Array.Empty<string>());
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var results = strings.Select(t => new TextSuggestion(t)).Concat(options.Choices?.Invoke(query) ?? Array.Empty<TextSuggestion>())
+            .Where(t => !string.IsNullOrEmpty(t?.Text) && t.Text != query && options.Matches(t.Text, query) && seen.Add(t.Text))
+            .OrderBy(t => t.Text.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 :
+                t.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 2);
+        matches = results.Take(options.ResultLimit > 0 ? options.ResultLimit : int.MaxValue).ToArray();
+        if (open)
+        {
+            if (matches.Length == 0) { Say(Host.T("edit.no_suggestions")); return; }
+            var first = matches[0];
+            if (!NotifyEdit("OpenSuggestions", true, SuggestionsOpening, first) || matches.FirstOrDefault() != first) return;
+            SuggestionsOpen = true;
+            ReadSuggestion();
+            NotifyEdit("OpenSuggestions", false, SuggestionsOpened, first);
+            return;
+        }
+        if (!open && options.Mode != CompletionMode.Suggest && matches.Length > 0 && query.Length > 0 &&
+            Cursor == end && Selection.Length == 0 && matches[0].Text.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+        {
+            int anchor = Cursor;
+            if (ReplaceCompletion(anchor, anchor, matches[0].Text.Substring(query.Length)))
+            {
+                end = Cursor;
+                replacing = true;
+                try { SetSelection(anchor, end); }
+                finally { replacing = false; }
+            }
+        }
+        if (options == null || Sensitive || options.Mode == CompletionMode.Append || previous.Select(t => t.Text).SequenceEqual(matches.Select(t => t.Text))) return;
+        if (options.Announcement is SuggestionAnnouncement.Count or SuggestionAnnouncement.Both)
+            Say(Host.T(matches.Length == 1 ? "edit.one_suggestion" : "edit.suggestion_count", ("count", matches.Length)));
+        if (matches.Length > 0 && options.Announcement is SuggestionAnnouncement.First or SuggestionAnnouncement.Both)
+            ReadSuggestion();
     }
-    private void ReadSuggestion() => Say(Host.T("edit.suggestion", ("text", matches[choice]), ("index", choice+1), ("total", matches.Length)));
+
+    private void ReadSuggestion()
+    {
+        var item = matches[choice];
+        Say(Host.T("edit.suggestion", ("text", item.Label), ("index", choice+1), ("total", matches.Length)));
+        if (!string.IsNullOrEmpty(item.Description)) Say(item.Description);
+    }
+
     public bool AcceptSuggestion()
     {
-        if (!SuggestionsOpen || !CanCompose || Sensitive) return false;
-        string value = matches[choice];
-        if (!ReplaceRange(0,Buffer.Length,value)) return false;
+        var item = CurrentSuggestion;
+        if (item == null || !CanCompose || Sensitive ||
+            !NotifyEdit("AcceptSuggestion", true, SuggestionAccepting, item) || CurrentSuggestion != item ||
+            !ReplaceCompletion(start, end, item.Text)) return false;
+        ResetRecall();
         DismissSuggestions();
+        Say(item.Text);
+        NotifyEdit("AcceptSuggestion", false, SuggestionAccepted, item);
         return true;
     }
 
     private void BindSuggestions()
     {
-        void BindChoice(string id, string action, Action run) => RegisterAction(new UIAction {
-            Id = id, Group = ActionGroups.Editing, Description = action,
-            Available = () => SuggestionsOpen, When = _ => SuggestionsOpen,
-            Action = e => { e.Prevent(); run(); }
-        });
-        void Move(int delta) { choice = (choice + delta + matches.Length) % matches.Length; ReadSuggestion(); }
-        BindChoice("NextSuggestion", "action.next_suggestion", () => Move(1));
-        BindChoice("PreviousSuggestion", "action.previous_suggestion", () => Move(-1));
-        BindChoice("AcceptSuggestion", "action.accept_suggestion", () => AcceptSuggestion());
-        BindChoice("DismissSuggestions", "action.dismiss_suggestions", DismissSuggestions);
+        void BindChoice(string id, string action, Action run, Func<bool> available, bool repeat = false) =>
+            RegisterAction(new UIAction {
+                Id = id, Group = ActionGroups.Editing, Description = action, AllowRepeat = repeat,
+                Available = available, When = _ => available(), Action = e => { e.Prevent(); run(); }
+            });
+        void Move(int delta)
+        {
+            int next = (choice + delta + matches.Length) % matches.Length;
+            var item = matches[next];
+            if (!NotifyEdit("ChangeSuggestion", true, SuggestionChanging, item) || !SuggestionsOpen) return;
+            choice = next;
+            ReadSuggestion();
+            NotifyEdit("ChangeSuggestion", false, SuggestionChanged, item);
+        }
+        bool Open() => SuggestionsOpen;
+        BindChoice("OpenSuggestions", "action.open_suggestions", OpenSuggestions, () => Suggestions != null && CanCompose && !Sensitive);
+        BindChoice("NextSuggestion", "action.next_suggestion", () => Move(1), Open, true);
+        BindChoice("PreviousSuggestion", "action.previous_suggestion", () => Move(-1), Open, true);
+        BindChoice("AcceptSuggestion", "action.accept_suggestion", () => AcceptSuggestion(), Open);
+        BindChoice("DismissSuggestions", "action.dismiss_suggestions", DismissSuggestions, Open);
+        BindChoice("PreviousInput", "action.previous_input", () => RecallInput(true), CanRecall, true);
+        BindChoice("NextInput", "action.next_input", () => RecallInput(false), CanRecall, true);
     }
 }

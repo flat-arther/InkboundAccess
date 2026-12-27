@@ -395,6 +395,51 @@ public static class ChatChecks
             Check(pingBuffers.Length == 1 && pingBuffers[0].GetLines().SequenceEqual(detailLines), "Ping details missing from custom review buffer");
             manager.Batch(() => Call("RefreshHistory"), announce: false);
             Check(ReferenceEquals(pingRow, history.Children[3]), "Ping refresh replaced unchanged row");
+            Check(input.Suggestions.FirstWordOnly && !input.Suggestions.IncludeHistory &&
+                input.Suggestions.HistoryLimit > 0, "Chat command and recall policies");
+            var commands = input.Suggestions.Provider;
+            input.Suggestions.Provider = query => new[] { "/help", "/hello" };
+            int attempts = 0;
+            input.Committing += (_, e) => attempts++;
+            void Press(Key key, bool ctrl = false)
+            {
+                manager.ProcessKey(key, ctrl: ctrl);
+                manager.ProcessKey(key, InputPhase.Release, ctrl: ctrl);
+            }
+            var spoken = new System.Collections.Generic.List<string>();
+            manager.Announced += spoken.Add;
+            input.InsertText("/");
+            Check(spoken.Contains(Host.T("edit.suggestion_count", ("count", 2))), "Slash announces count");
+            spoken.Clear();
+            input.InsertText("h");
+            Check(!spoken.Contains(Host.T("edit.suggestion_count", ("count", 2))), "Unchanged matches stay quiet");
+            input.InsertText("ell");
+            Check(spoken.Contains(Host.T("edit.one_suggestion")), "Changed matches reannounce");
+            input.SetText("");
+            input.InsertText("/");
+            Check(!input.SuggestionsOpen && input.SuggestionItems.Count == 2, "Slash only announces matches");
+            Press(Key.Space, true);
+            Check(input.SuggestionsOpen, "Ctrl+Space opens chat suggestions");
+            Press(Key.DownArrow);
+            Press(Key.Enter);
+            Check(input.Buffer == "/hello" && !input.SuggestionsOpen && attempts == 0, "Enter replaces without sending");
+            input.SetText("/");
+            Press(Key.Space, true);
+            Press(Key.Escape);
+            Check(input.Buffer == "/" && !input.SuggestionsOpen && manager.ActiveRoot == root, "Escape keeps chat open");
+            input.Suggestions.Provider = commands;
+            var recall = root.Add(new EditBox("fixture:recall") { AlwaysEdit = true, Suggestions = input.Suggestions });
+            manager.SetFocus(recall, announce: false);
+            recall.InsertText("previous message");
+            recall.Commit();
+            manager.SetFocus(input, announce: false);
+            root.RemoveChild(recall, destroy: true);
+            input.SetText("unfinished");
+            Press(Key.PageUp);
+            Check(input.Buffer == "previous message", "Page Up recalls prior input");
+            Press(Key.PageDown);
+            Check(input.Buffer == "unfinished" && attempts == 0, "Page Down restores draft without sending");
+            manager.Announced -= spoken.Add;
             input.SetText("Unsent draft");
             int commits = 0;
             input.OnValueChange.Subscribe(e => commits++);

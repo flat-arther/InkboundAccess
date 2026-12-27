@@ -39,6 +39,7 @@ public partial class EditBox
         {
             if (sensitive == value) return;
             DismissSuggestions();
+            ResetRecall();
             sensitive = value;
             Revealed = false;
             if (value) { previousLimit = HistoryLimit; HistoryLimit = 0; search = ""; Suggestions?.History.Clear(); }

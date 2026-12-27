@@ -154,6 +154,7 @@ namespace NodeUI.Widgets
         public void SetText(string text, bool announce = false)
         {
             CheckAlive();
+            ResetRecall();
             DismissSuggestions();
             text = Normalize(text);
             _buffer = text;
@@ -603,6 +604,7 @@ namespace NodeUI.Widgets
             bool select = (Selection.Length > 0 || next.Length > 0) && (move || next.Anchor != Selection.Anchor);
             if (move && !NotifyEdit("Caret", true, CaretMoving, next) ||
                 select && !NotifyEdit("Selection", true, SelectionChanging, next)) return false;
+            if (!replacing && (move || select)) DismissSuggestions();
             EndGrouping();
             _cursor = next.Caret;
             _selStart = next.Length == 0 ? null : next.Anchor;

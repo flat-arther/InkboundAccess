@@ -4,6 +4,9 @@ In the Chat panel, Alt+M jumps to the message field, Alt+H to History and Alt+F 
 Alt+C opens Channel directly on the current choice. Enter selects a channel and Escape
 cancels. Both return to the previous control and preserve unsent message text.
 
+Message recall keeps the last 50 distinct committed inputs in memory across chat openings
+and channels until the module unloads. Previous messages never appear in command suggestions.
+
 Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
 Party uses a page turn and two warm descending drops. Your own messages also play the cue,
 including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. Ctrl+M > Settings > Audio cues >
@@ -23,7 +26,13 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | Shift+Backslash | Open chat set to Party before the first focus announcement (`OpenPartyChat`) |
 | Shift+F3 anywhere | Send the focused control's label, value and description to Party |
 | Shift+F4 anywhere | Send the current review buffer entry to Party |
-| Enter in Message | Commit/send through the native handler; clear the field and keep editing |
+| / at the start of Message | Hear the number of matching localized commands and channel shortcuts. The count repeats when the matches change |
+| Ctrl+Space in Message | Open suggestions for the first word, or all commands in an empty field |
+| Up / Down in suggestions | Browse matches without editing the draft |
+| Enter in suggestions | Replace the command, preserving arguments. Press Enter again to send |
+| Escape in suggestions | Dismiss the list and keep editing |
+| Page Up / Page Down in Message | Recall older or newer inputs. Moving past the newest restores the draft |
+| Enter in Message with suggestions closed | Send through the native handler and clear the field |
 | Tab / Shift+Tab | Move between Message, Channel, History and Filters |
 | Enter / Space on Channel | Open the Local/Party dropdown; arrows browse, Enter selects, Escape cancels |
 | Up / Down in History or Filters | Browse messages or category checkboxes |

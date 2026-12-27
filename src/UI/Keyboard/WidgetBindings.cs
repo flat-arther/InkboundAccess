@@ -136,9 +136,12 @@ public abstract partial class InputScope
             case "ExtendDown": Map(Key.DownArrow, shift: true); break;
             case "NextPage": Map(Key.Tab, ctrl: true); break;
             case "PreviousPage": Map(Key.Tab, ctrl: true, shift: true); break;
+            case "OpenSuggestions": Map(Key.Space, ctrl: true); break;
+            case "PreviousInput": Map(Key.PageUp); break;
+            case "NextInput": Map(Key.PageDown); break;
             case "NextSuggestion": Map(Key.DownArrow); break;
             case "PreviousSuggestion": Map(Key.UpArrow); break;
-            case "AcceptSuggestion": Map(Key.Tab); break;
+            case "AcceptSuggestion": Map(Key.Enter); break;
             case "DismissSuggestions": Map(Key.Escape); break;
             case "Expand": Map(Key.RightArrow); break;
             case "Collapse": Map(Key.LeftArrow); break;

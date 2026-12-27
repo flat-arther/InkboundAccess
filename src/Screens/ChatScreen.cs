@@ -9,6 +9,7 @@ using InkboundAccess.Localization;
 using InkboundAccess.Speech;
 using NodeUI.Widgets;
 using ShinyShoe;
+using ShinyShoe.EcsEventSystem;
 using ShinyShoe.Ares.Networking;
 using UnityEngine.InputSystem;
 using Button = NodeUI.Widgets.Button;
@@ -117,6 +118,29 @@ namespace InkboundAccess.Screens
             manager.Add(_root, focusTarget: _input);
         }
 
+        private static readonly TextSuggestions CommandSuggestions = new()
+        {
+            Provider = CommandNames, FirstWordOnly = true, IncludeHistory = false, HistoryLimit = 50
+        };
+
+        private static IEnumerable<string> CommandNames(string query)
+        {
+            if (query.Length > 0 && !query.StartsWith("/", StringComparison.Ordinal)) yield break;
+            var localization = GameText.Localization;
+            if (localization != null)
+                foreach (EventSlashCommand.SlashCommand command in Enum.GetValues(typeof(EventSlashCommand.SlashCommand)))
+                    if (command != EventSlashCommand.SlashCommand.Invalid &&
+                        localization.TryLocalize(command.GetNameKey(), null, null, false, null, out var name) &&
+                        !string.IsNullOrWhiteSpace(name))
+                        yield return "/" + name;
+            if (_visual == null) yield break;
+            foreach (var channel in _visual.chatModeSlashCommands)
+            {
+                if (!string.IsNullOrWhiteSpace(channel.slashCommandLocalized)) yield return "/" + channel.slashCommandLocalized;
+                if (!string.IsNullOrWhiteSpace(channel.slashCommandShortcutLocalized)) yield return "/" + channel.slashCommandShortcutLocalized;
+            }
+        }
+
         private static void CreatePanel()
         {
             _root = new Panel("chat") { Label = new Dynamic<string>(() => GameText.UI("UI_Chat_TabNameDefault_Chat")), Layer = 55, TrapInput = true,
@@ -126,6 +150,7 @@ namespace InkboundAccess.Screens
                 Label = new Dynamic<string>(() => Loc.T("chat.message", new { channel = ChannelName(CurrentMode) })),
                 Description = new Dynamic<string>(() => CanSend ? "" : Loc.T("chat.unavailable")),
                 AlwaysEdit = true, EnterToCommit = true, CommitOnFocusLeave = false, Multiline = false,
+                Suggestions = CommandSuggestions,
                 MaxCharacters = _visual?.inputFieldContainer.inputField.InputField.characterLimit > 0
                     ? (int?)_visual.inputFieldContainer.inputField.InputField.characterLimit : null,
             });
