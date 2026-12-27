@@ -6,6 +6,12 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Changed
+
+- Changed Help to explain aiming hints in the existing Binding preview and shapes article and removed the separate Binding shape hints category.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
