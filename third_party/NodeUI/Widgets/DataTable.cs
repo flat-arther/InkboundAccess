@@ -216,7 +216,7 @@ namespace NodeUI.Widgets
     /// Home/End to the first or last data row, Shift+Home/End along the row, Ctrl+Home/End to the corners,
     /// Ctrl+Left/Right along the header.
     /// </summary>
-    public class DataTable : Container
+    public class DataTable : CollectionContainer
     {
         private EventSource<TableEvent> _rowFocus, _cellFocus, _rebuilt, _sortChanged, _rowActivation;
 
@@ -278,6 +278,11 @@ namespace NodeUI.Widgets
 
         internal bool HasRowActivationSubscribers => _rowActivation != null && _rowActivation.HasSubscribers;
         internal void EmitTableEvent(EventSource<TableEvent> source, TableEvent e) => Emit(source, e);
+
+        public override int TotalItems => RowCount;
+        protected internal override int RowOf(Widget target) =>
+            target is DataTableCell cell && cell.Table == this ? cell.RowIndex - 1 : -1;
+        protected override Widget PageTarget(int row) => CellAt(row + 1, FocusedCell()?.ColumnIndex ?? 0);
 
         public int RowCount => Math.Max(0, Children.Count - 1);
         public override IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips)
@@ -444,15 +449,17 @@ namespace NodeUI.Widgets
 
         private bool FocusCell(DataTableCell target, int direction)
         {
-            Manager.SetFocus(target, direction: direction);
-            return true;
+            return Manager.SetFocus(target, direction: direction);
         }
 
         private bool NavigateVertical(int direction)
         {
             var cell = FocusedCell();
             if (cell == null) return false;
-            for (int row = cell.RowIndex + direction; row >= 0 && row < Children.Count; row += direction)
+            int first = 1 + FirstNavigationIndex;
+            int next = cell.RowIndex == 0 && direction > 0 ? first : cell.RowIndex + direction;
+            if (direction < 0 && cell.RowIndex == first) next = 0;
+            for (int row = next; row >= 0 && row < Children.Count; row += direction)
             {
                 var target = CellAt(row, cell.ColumnIndex);
                 if (target != null) return FocusCell(target, direction);
@@ -505,7 +512,7 @@ namespace NodeUI.Widgets
         {
             var cell = FocusedCell();
             if (cell == null || RowCount == 0) return false;
-            var target = CellAt(direction < 0 ? 1 : Children.Count - 1, cell.ColumnIndex);
+            var target = CellAt(1 + (direction < 0 ? FirstNavigationIndex : LastNavigationIndex), cell.ColumnIndex);
             return target != null && target != cell && FocusCell(target, direction);
         }
 
@@ -513,7 +520,7 @@ namespace NodeUI.Widgets
         {
             var cell = FocusedCell();
             if (cell == null) return false;
-            var target = direction < 0 ? CellAt(0, 0) : CellAt(Children.Count - 1, Columns.Count - 1);
+            var target = direction < 0 ? CellAt(0, 0) : CellAt(1 + LastNavigationIndex, Columns.Count - 1);
             return target != null && target != cell && FocusCell(target, direction);
         }
 

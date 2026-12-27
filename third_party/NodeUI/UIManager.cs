@@ -661,7 +661,21 @@ namespace NodeUI
             do
             {
                 _pendingFocus = null;
+                List<Widgets.PageChange> pages = null;
+                int revision = _focusRevision;
+                foreach (var node in path)
+                {
+                    if (!(node is Widgets.CollectionContainer collection) || !collection.PagingEnabled) continue;
+                    var change = collection.PreparePage(path[path.Count - 1], direction, origin, PathValid(_currentPath));
+                    if (change == null) continue;
+                    if (change.Cancelled || revision != _focusRevision || !PathValid(path)) return false;
+                    (pages ??= new List<Widgets.PageChange>()).Add(change);
+                }
+                if (pages != null)
+                    foreach (var change in pages) change.Owner.RememberPage(change.Page);
                 CommitFocus(path, announce, origin);
+                if (pages != null)
+                    foreach (var change in pages) change.Owner.Route("Page", false, change, origin);
                 var pending = _pendingFocus;
                 if (pending != null)
                 {
@@ -879,12 +893,18 @@ namespace NodeUI
                     Host.LogError(Host.T("input.handler_error", ("handler", widget.Id), ("error", e.ToString())));
                 }
             }
+            for (int i = 0; i < path.Count; ++i)
+                if (path[i] is Widgets.CollectionContainer collection && collection.ShouldSpeakPage(path.LastOrDefault(), i >= divergence))
+                    parts.Add(Host.T("pagination.page", ("page", collection.CurrentPage), ("pages", collection.PageCount)));
             return parts;
         }
 
         private bool SpeakPath(IReadOnlyList<Widget> path, int divergence)
         {
             var parts = BuildAnnouncement(path, divergence);
+            foreach (var node in path)
+                if (node is Widgets.CollectionContainer collection && collection.PagingEnabled)
+                    collection.LastSpokenPage = collection.CurrentPage;
             foreach (var part in parts)
             {
                 Announce(part);

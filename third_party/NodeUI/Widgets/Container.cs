@@ -98,10 +98,21 @@ namespace NodeUI.Widgets
 
         protected List<Widget> NavigationRows()
         {
+            var rows = AllNavigationRows();
+            return this is RowCollection collection ? collection.NavigationWindow(rows) : rows;
+        }
+
+        protected List<Widget> AllNavigationRows()
+        {
             if (NavigationView != null) return NavigationView(this).Where(w => !w.IsHidden()).ToList();
             var rows = new List<Widget>();
             void Visit(Widget parent)
             {
+                if (parent != this && parent is RowCollection branch && branch.Pagination.Mode == PaginationMode.Manual)
+                {
+                    rows.AddRange(branch.NavigationRows());
+                    return;
+                }
                 foreach (var row in parent.GetVisibleChildren())
                 {
                     if (Manager != null && Manager.FocusTarget(row, 0) == null) continue;
@@ -214,7 +225,7 @@ namespace NodeUI.Widgets
     }
 
     /// <summary>Vertical list: Up/Down, Home/End, Page Up/Down; children speak "n of m".</summary>
-    public class ListWidget : Container
+    public class ListWidget : RowCollection
     {
         public ListWidget(string id = null, bool navigation = true) : base(id, navigation)
         {

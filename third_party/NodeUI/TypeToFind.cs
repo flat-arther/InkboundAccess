@@ -28,7 +28,7 @@ namespace NodeUI
             return _query.Length > 0 && _scope == scope;
         }
 
-        private void Reset() { _scope = null; _owner = null; _anchorKey = null; _query = ""; }
+        private void Reset() { CancelSearchLoad(); _scope = null; _owner = null; _anchorKey = null; _query = ""; }
         internal void ClearForAction() => Reset();
 
         internal bool CanSearch(Container scope) => scope.TypeToFindEnabled
@@ -60,10 +60,11 @@ namespace NodeUI
             bool repeat = _query.Length == 1 && _query[0] < 128 && text.Length == 1 && text[0] < 128 && _query == folded;
             if (!repeat) _query += folded;
             scope.Route("Search", false, _query, ActionOrigin.Search);
+            CancelSearchLoad();
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
-            int index = repeat ? matches.FindIndex(r => r.Candidate.Widget == _manager.FocusedWidget) : -1;
-            return Choose(matches[(index + 1) % matches.Count].Candidate.Widget);
+            int index = repeat ? matches.FindIndex(r => r.Matches(_manager.FocusedWidget)) : -1;
+            return Choose(matches[(index + 1) % matches.Count]);
         }
 
         internal bool Backspace(Container scope)
@@ -78,9 +79,10 @@ namespace NodeUI
             _query = proposed;
             scope.Route("Search", false, _query, ActionOrigin.Search);
             if (_query.Length == 0) { Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true; }
+            CancelSearchLoad();
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
-            return Choose(matches[0].Candidate.Widget);
+            return Choose(matches[0]);
         }
 
         internal bool Navigate(Container scope, int direction)
@@ -91,13 +93,13 @@ namespace NodeUI
             int index = -1;
             for (var node = _manager.FocusedWidget; node != null && node != scope; node = node.Parent)
             {
-                index = matches.FindIndex(result => result.Candidate.Widget == node);
+                index = matches.FindIndex(result => result.Matches(node));
                 if (index >= 0) break;
             }
             int next = index < 0 ? (direction > 0 ? 0 : matches.Count - 1) : index + direction;
             bool wrapped = next < 0 || next >= matches.Count;
             next = (next + matches.Count) % matches.Count;
-            if (Choose(matches[next].Candidate.Widget) && wrapped) scope.NotifySearchWrap(direction);
+            if (Choose(matches[next]) && wrapped) scope.NotifySearchWrap(direction);
             return true;
         }
 
@@ -132,21 +134,38 @@ namespace NodeUI
             if (widget == _suspended?.Scope || widget == _suspended?.Owner) _suspended = null;
         }
 
-        private List<SearchResult> Results(Container scope)
+        private void CancelSearchLoad()
         {
+            if (_scope is RowCollection rows) rows.CancelPendingSearch();
+        }
+
+        private readonly struct Match(Widget widget, RowCollection source, int index)
+        {
+            internal bool Matches(Widget target) => source == null ? widget == target : source.RowOf(target) == index;
+            internal bool Choose(TypeToFind session) => source == null ? session.ChooseWidget(widget) : source.FocusSearchIndex(index);
+        }
+
+        private bool Choose(Match match) => match.Choose(this);
+
+        private List<Match> Results(Container scope)
+        {
+            if (scope is RowCollection rows && rows.HasPageSource && rows.SearchIndices != null)
+                return rows.SearchIndices(_query).Where(i => i >= 0 && i < rows.TotalItems).Distinct()
+                    .Select(i => new Match(null, rows, i)).ToList();
             var anchor = _manager.FindByFocusKey(scope, _anchorKey) ?? _manager.FocusedWidget;
-            return (scope.SearchProvider?.Invoke(scope, _query, anchor) ?? TypeaheadSearch.FindResults(scope, _query, anchor, scope.SearchDescriptions)).ToList();
+            return (scope.SearchProvider?.Invoke(scope, _query, anchor) ?? TypeaheadSearch.FindResults(scope, _query, anchor, scope.SearchDescriptions))
+                .Select(result => new Match(result.Candidate.Widget, null, -1)).ToList();
         }
 
         internal (int Index, int Total)? Position(Widget target)
         {
             if (!HasQuery || target != _manager.FocusedWidget) return null;
             var results = Results(_scope);
-            int index = results.FindIndex(r => r.Candidate.Widget == target);
+            int index = results.FindIndex(r => r.Matches(target));
             return index < 0 ? null : (index + 1, results.Count);
         }
 
-        private bool Choose(Widget target)
+        private bool ChooseWidget(Widget target)
         {
             if (target.Manager != _manager || target.Root != _owner || target.IsLocallyHidden()) return false;
             if (target.Expanded) target.ClearDescent();

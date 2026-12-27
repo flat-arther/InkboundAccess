@@ -456,6 +456,9 @@ namespace NodeUI
         /// Pass false for background refreshes the player is not meant to notice; true always announces a move.
         /// </remarks>
         public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool? announce = null)
+            => ReplacePage(children, null, destroy, announce);
+
+        internal void ReplacePage(IEnumerable<Widget> children, Widget landing, bool destroy = true, bool? announce = null)
         {
             var list = children.ToList();
             var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
@@ -477,7 +480,8 @@ namespace NodeUI
                 foreach (var node in list.SelectMany(c => c.Walk()))
                     if (node.LastFocusedKey == null && remembered.TryGetValue(node.EffectiveFocusKey, out var key))
                         node.LastFocusedKey = key;
-                if (capture != null) manager.RestoreFocus(this, capture, announce);
+                if (landing != null) manager.SetFocus(landing);
+                else if (capture != null) manager.RestoreFocus(this, capture, announce);
             }, announce ?? true);
         }
 
@@ -511,6 +515,7 @@ namespace NodeUI
 
         internal void NotifyUnmounted()
         {
+            if (this is Widgets.RowCollection rows) rows.CancelPageRequest();
             UnbindQuickNav();
             Emit(_unmounted, new WidgetEvent());
         }
@@ -612,6 +617,7 @@ namespace NodeUI
             }
             if (Parent != null && Parent.PositionChildren)
             {
+                if (Parent is Widgets.RowCollection rows && rows.HasPageSource) return rows.SourcePosition(this);
                 var (index, total) = GetVisiblePosition();
                 if (index > 0) return Host.T("position", ("index", index), ("total", total));
             }

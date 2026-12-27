@@ -6,7 +6,7 @@ using System.Linq;
 namespace NodeUI.Widgets
 {
     /// <summary>A general-purpose row. Children are visible while expanded; Enter activates when something listens.</summary>
-    public class Item : Container, IActivatable
+    public class Item : RowCollection, IActivatable
     {
         public Item(string id = null) : base(id, navigation: false)
         {
@@ -43,7 +43,7 @@ namespace NodeUI.Widgets
     /// Tree view over nested <see cref="Widget"/>s, navigated as a flat list of visible rows. Right expands or
     /// enters, Left collapses or goes to the parent, Home/End stay on the current level, Ctrl+Home/End the whole tree.
     /// </summary>
-    public class Tree : Container
+    public class Tree : RowCollection
     {
         public Tree(string id = null) : base(id, navigation: false)
         {
@@ -88,7 +88,7 @@ namespace NodeUI.Widgets
             return Manager.SetFocus(target, direction: direction);
         }
 
-        public override bool Navigate(int direction)
+        protected override bool NavigateRows(int direction)
         {
             var rows = FlatRows();
             int index = FocusedRow(rows).Index;
@@ -96,7 +96,7 @@ namespace NodeUI.Widgets
             return next >= 0 && next < rows.Count && FocusRow(rows[next], direction);
         }
 
-        public override bool NavigatePage(int direction)
+        protected override bool JumpRows(int direction)
         {
             var rows = FlatRows();
             if (rows.Count == 0) return false;
@@ -109,16 +109,18 @@ namespace NodeUI.Widgets
 
         public bool NavigateTreeEdge(int direction)
         {
+            if (HasPageSource && !ManualPaging) return GoToIndex(direction == 1 ? 0 : TotalItems - 1);
             var rows = FlatRows();
             return FocusRow(direction == 1 ? rows.FirstOrDefault() : rows.LastOrDefault(), direction);
         }
 
         private bool NavigateLevelEdge(int direction)
         {
-            if (!HomeEndCurrentDepth) return NavigateTreeEdge(direction);
+            if (!HomeEndCurrentDepth || HasPageSource && Manager?.FocusedWidget?.Parent == this) return NavigateTreeEdge(direction);
             var row = FocusedRow(FlatRows()).Row;
             var level = row?.Parent ?? this;
             var children = level.GetVisibleChildren();
+            if (ManualPaging) children = children.Where(FlatRows().Contains).ToList();
             return FocusRow(direction == 1 ? children.FirstOrDefault() : children.LastOrDefault(), direction);
         }
 

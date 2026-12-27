@@ -35,6 +35,7 @@ internal static class English
         ["input.open_dropdown"] = "Open {label}",
         ["input.read_focus_path"] = "Read current focus path",
         ["input.select_tab"] = "Switch to {label}",
+        ["pagination.page"] = "Page {page} of {pages}",
         ["position"] = "{index} of {total}",
         ["role.button"] = "button",
         ["role.checkbox"] = "checkbox",

@@ -26,17 +26,17 @@ public partial class Widget
 {
     public event EventHandler<OperationEvent>? PreviewAction, BeforeAction, AfterAction;
     public event EventHandler<OperationEvent>? Activating, Activated, ValueChanging, ValueChanged,
-        Expanding, ExpandedChanged, Collapsing, Collapsed, FocusChanging, FocusChanged, Searching, Searched;
+        Expanding, ExpandedChanged, Collapsing, Collapsed, FocusChanging, FocusChanged, Searching, Searched, PageChanging, PageChanged;
 
     private bool HasHandlers => PreviewAction != null || BeforeAction != null || AfterAction != null ||
         Activating != null || Activated != null || ValueChanging != null || ValueChanged != null ||
         Expanding != null || ExpandedChanged != null || Collapsing != null || Collapsed != null ||
-        FocusChanging != null || FocusChanged != null || Searching != null || Searched != null;
+        FocusChanging != null || FocusChanged != null || Searching != null || Searched != null || PageChanging != null || PageChanged != null;
 
     private void ReleaseHandlers()
     {
         PreviewAction = BeforeAction = AfterAction = Activating = Activated = ValueChanging = ValueChanged =
-            Expanding = ExpandedChanged = Collapsing = Collapsed = FocusChanging = FocusChanged = Searching = Searched = null;
+            Expanding = ExpandedChanged = Collapsing = Collapsed = FocusChanging = FocusChanged = Searching = Searched = PageChanging = PageChanged = null;
     }
 
     internal bool Route(string name, bool before, object? detail = null, ActionOrigin origin = ActionOrigin.Programmatic)
@@ -63,6 +63,7 @@ public partial class Widget
                 "Expand" => before ? node.Expanding : node.ExpandedChanged,
                 "Collapse" => before ? node.Collapsing : node.Collapsed,
                 "Focus" => before ? node.FocusChanging : node.FocusChanged,
+                "Page" => before ? node.PageChanging : node.PageChanged,
                 "Search" => before ? node.Searching : node.Searched,
                 _ => null
             };

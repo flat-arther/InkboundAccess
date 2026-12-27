@@ -340,6 +340,7 @@
   "value.expanded": "expanded",
   "value.collapsed": "collapsed",
   "value.selected": "selected",
+  "pagination.page": "Page {page} of {pages}",
   "position": "{index} of {total}",
   "grid_position": "row {row} of {rows}, column {column} of {columns}",
   "table.header_position": "column {column} of {columns}",

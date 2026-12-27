@@ -212,3 +212,18 @@ Replacement screens retain the mounted panel, Cancel control and choices contain
 repopulating the changed choices through `ReplaceChildren`. Only a list/tree mode change replaces
 the choices container, using scoped focus capture/restoration. No temporary panel is constructed
 for a content refresh. Background inventory updates restore silently.
+
+## Collection pagination
+
+Lists, trees, Item branches, grids and data tables default to continuous navigation.
+Set Pagination to a PaginationOptions instance to opt in. Automatic mode follows focus
+across pages. Manual mode keeps row navigation on the current page and requires a screen
+action for explicit page changes. Page Up and Page Down keep their existing stride.
+In-memory typeahead searches across pages. Search positions count matches, and page
+changes use a separate localized announcement. Use PageChanging for a veto and
+PageChanged for completed navigation. Existing screens keep continuous navigation.
+
+For large lists and trees, SetPageSource accepts an indexed widget factory or a deferred
+page request. Complete requests on the game thread. Keep persistent state keyed by the
+model ID, as rows leave the widget tree when their page is replaced. Supply SearchIndices
+for cross-page search when only one page is mounted.

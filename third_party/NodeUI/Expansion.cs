@@ -67,6 +67,7 @@ public partial class Widget : IExpandable
             KeyAction(Key.Escape, "action.collapse", Local, () => Collapse());
             bool Step(int delta)
             {
+                if (this is RowCollection collection && collection.PagingEnabled) return collection.Navigate(delta);
                 var rows = GetVisibleChildren();
                 if (rows.Count == 0) return false;
                 int i = rows.IndexOf(GetFocusedChild());

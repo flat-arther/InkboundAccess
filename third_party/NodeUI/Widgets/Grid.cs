@@ -10,7 +10,7 @@ namespace NodeUI.Widgets
     /// between cells, Home/End within the tier, Ctrl+Home/End to the grid corners, Ctrl+Left/Right by column.
     /// Rows and columns are zero-based in the API and spoken one-based.
     /// </summary>
-    public class Grid : Container, ICellPositionProvider
+    public class Grid : CollectionContainer, ICellPositionProvider
     {
         private readonly List<(Container Widget, List<Container> Tiers)> _columns = new List<(Container, List<Container>)>();
 
@@ -55,6 +55,23 @@ namespace NodeUI.Widgets
                     if (label.Length > 0) yield return new SearchCandidate(cell, label, index++, includeTooltips ? cell.GetDescription() : "");
                 }
         }
+        public override int TotalItems => RowCount;
+        protected internal override int RowOf(Widget target)
+        {
+            var tiers = AllTiers();
+            for (var w = target; w != null && w != this; w = w.Parent)
+                if (w.Parent is Container tier && tiers.Contains(tier)) return w.IndexInParent;
+            return -1;
+        }
+
+        protected override Widget PageTarget(int row)
+        {
+            var preferred = FocusedCell().Tier;
+            foreach (var tier in AllTiers().OrderByDescending(t => t == preferred))
+                if (row < tier.Children.Count && !tier.Children[row].IsHidden()) return tier.Children[row];
+            return null;
+        }
+
         public int RowCount => AllTiers().Select(t => t.Children.Count).DefaultIfEmpty(0).Max();
 
         public Container AddColumn(Dynamic<string> header = default, Dynamic<bool> hidden = default, int width = 1)
@@ -207,11 +224,17 @@ namespace NodeUI.Widgets
             return false;
         }
 
+        private List<Widget> TierWindow(Container tier)
+        {
+            if (!ManualPaging) return tier.GetVisibleChildren();
+            return tier.Children.Skip(FirstNavigationIndex).Take(Pagination.PageSize).Where(w => !w.IsHidden()).ToList();
+        }
+
         public bool NavigateTierEdge(int direction)
         {
             var (cell, tier) = FocusedCell();
             if (cell == null) return false;
-            var children = tier.GetVisibleChildren();
+            var children = TierWindow(tier);
             var target = direction == -1 ? children.FirstOrDefault() : children.LastOrDefault();
             return target != null && target != cell && Manager.SetFocus(target, direction: direction);
         }
@@ -221,7 +244,7 @@ namespace NodeUI.Widgets
             var tiers = AllTiers();
             for (int index = direction == -1 ? 0 : tiers.Count - 1; index >= 0 && index < tiers.Count; index -= direction)
             {
-                var children = tiers[index].GetVisibleChildren();
+                var children = TierWindow(tiers[index]);
                 var target = direction == -1 ? children.FirstOrDefault() : children.LastOrDefault();
                 if (target != null) return Manager.SetFocus(target, direction: direction);
             }
@@ -235,7 +258,7 @@ namespace NodeUI.Widgets
             for (int index = GetChildIndex(tier.Parent) + direction; index >= 0 && index < _columns.Count; index += direction)
                 foreach (var candidate in _columns[index].Tiers)
                 {
-                    var target = candidate.GetVisibleChildren().FirstOrDefault();
+                    var target = TierWindow(candidate).FirstOrDefault();
                     if (target != null) return Manager.SetFocus(target, direction: direction);
                 }
             return false;
