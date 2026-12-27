@@ -58,7 +58,7 @@ namespace InkboundAccess.Screens
         {
             if (_shapeHints?.Value != true) return null;
             string id = CombatTutorials.Shape(info);
-            return id == null ? null : Loc.T("tutorial.text." + id);
+            return id == null ? null : Loc.T("binding.hint." + id);
         }
 
         private static void ActionPerformed(string id) => Guard(() =>

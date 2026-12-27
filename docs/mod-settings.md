@@ -93,7 +93,7 @@ the UI > Tooltips preference.
   Check it to move the camera and positional audio with the navigation cursor. Shift+C toggles the
   same setting. The choice persists across maps and restarts.
   Binding shape hints is on by default. It adds one line explaining the shape each time
-  you start aiming. Turning it off keeps the normal description and Help entries.
+  you start aiming. Turning it off keeps the normal description and the Binding preview and shapes article in Help.
   Binding range lock is off by default. Enabling it keeps manual cursor adjustments within
   the active binding's range. Area-edge cues while aiming ("Past reach", "Outside aura" and their
   sounds) play independently of this setting.

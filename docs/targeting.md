@@ -77,7 +77,7 @@ selection names allies or enemies directly instead.
 | Bouncing projectile (chains to the nearest unit) | Zap | `Bouncing projectile from you toward cursor, 5 meters` / `Up to 2 bounces within 3 meters` |
 | Spreading projectile (each step hits every unit in range) | | `Spreading projectile from you toward cursor, 5 meters` / `Spreads 2 times within 3 meters` |
 
-Each time you start aiming, a short [hint](tutorials.md) explains the shape. Turn it off under Ctrl+M > Settings > Navigation > Binding shape hints.
+Each time you start aiming, a short hint explains the shape. Help > Combat > Binding preview and shapes explains the same terms. Turn it off under Ctrl+M > Settings > Navigation > Binding shape hints.
 `Toward cursor` sets direction, `to cursor` sets the endpoint within range and
 `from cursor` starts the path at the cursor, away from you. A minimum range can leave
 a gap even on a variable line. For example, `Line to cursor, up to 6 meters from you, 1.5 wide`
