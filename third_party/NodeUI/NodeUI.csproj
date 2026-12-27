@@ -1,10 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+    <PackageId>NodeUI</PackageId>
+    <Version>0.9.0-preview.1</Version>
+    <Authors>NodeUI contributors</Authors>
+    <Description>Headless accessible widgets, action routing and focus management for .NET hosts.</Description>
+    <PackageTags>accessibility;ui;headless;navigation;nativeaot</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <EnablePackageValidation>true</EnablePackageValidation>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
     <VerifyReferenceAotCompatibility Condition="'$(TargetFramework)' == 'net10.0'">true</VerifyReferenceAotCompatibility>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../README.md;../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../docs/*.md" Pack="true" PackagePath="/docs" />
+  </ItemGroup>
 </Project>

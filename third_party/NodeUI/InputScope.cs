@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,8 +16,8 @@ namespace NodeUI
         public UIOptions Services => (this as UIManager ?? (this as Widget)?.Manager)?.Options ?? Host.Default;
         private List<Action> _cleanups = new List<Action>();
         private List<Action> _mountCleanups = new List<Action>();
-        private List<IEventSource> _sources;
-        private EventSource<InputEvent> _input;
+        private List<IEventSource>? _sources;
+        private EventSource<InputEvent>? _input;
 
         public bool Destroyed { get; protected set; }
         public bool Destroying { get; protected set; }
@@ -34,7 +34,7 @@ namespace NodeUI
         /// <summary>Name used in logs.</summary>
         public abstract string DebugName { get; }
 
-        protected EventSource<T> Source<T>(ref EventSource<T> field, string name) where T : EventPayload
+        protected EventSource<T> Source<T>(ref EventSource<T>? field, string name) where T : EventPayload
         {
             if (field == null)
             {
@@ -45,7 +45,7 @@ namespace NodeUI
         }
 
         /// <summary>Throws the payload on a lazily created source. A null source has no subscribers.</summary>
-        protected T Emit<T>(EventSource<T> source, T payload) where T : WidgetEvent
+        protected T Emit<T>(EventSource<T>? source, T payload) where T : WidgetEvent
         {
             payload.Widget = this as Widget;
             if (source != null && this is Widget widget)
@@ -103,21 +103,21 @@ namespace NodeUI
             CheckAlive();
             if (mounted && !IsMounted) throw new InvalidOperationException("Mount-owned resources require a mounted owner");
             bool active = true;
-            IDisposable subscription = null;
+            IDisposable? subscription = null;
             subscription = source.Subscribe(e =>
             {
                 if (!active || Destroyed) return;
                 if (once)
                 {
                     active = false;
-                    subscription.Dispose();
+                    subscription?.Dispose();
                 }
                 handler(e);
             }, priority);
             return Own(() =>
             {
                 active = false;
-                subscription.Dispose();
+                subscription?.Dispose();
             }, mounted);
         }
 

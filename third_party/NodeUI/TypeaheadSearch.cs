@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,13 +12,13 @@ namespace NodeUI
     /// <summary>A searchable widget with caller-provided text and stable traversal order.</summary>
     public sealed class SearchCandidate
     {
-        public Widget Widget { get; }
+        public Widget? Widget { get; }
         public string Label { get; }
         public string Tooltip { get; }
         public int BreadthFirstIndex { get; }
         internal string FoldedLabel { get; }
         internal string FoldedTooltip { get; }
-        public SearchCandidate(Widget widget, string label, int index, string tooltip = null)
+        public SearchCandidate(Widget? widget, string label, int index, string? tooltip = null)
         {
             Widget = widget; Label = label ?? ""; Tooltip = tooltip ?? ""; BreadthFirstIndex = index;
             FoldedLabel = TypeaheadSearch.FoldText(Label); FoldedTooltip = TypeaheadSearch.FoldText(Tooltip);
@@ -27,7 +27,7 @@ namespace NodeUI
 
     public sealed class SearchResult
     {
-        public SearchCandidate Candidate { get; internal set; }
+        public SearchCandidate Candidate { get; internal set; } = default!;
         public SearchMatchTier Tier { get; internal set; }
         public int SourceRank { get; internal set; }
         /// <summary>One-based UTF-8 byte position, matching the Civ search helper.</summary>
@@ -126,8 +126,8 @@ namespace NodeUI
             return -1;
         }
 
-        public static SearchResult ScoreCandidate(SearchCandidate candidate, string foldedQuery, SearchMatchTier tier,
-            string foldedText = null, int? textLength = null, int sourceRank = 0)
+        public static SearchResult? ScoreCandidate(SearchCandidate candidate, string foldedQuery, SearchMatchTier tier,
+            string? foldedText = null, int? textLength = null, int sourceRank = 0)
         {
             string text = foldedText ?? candidate.FoldedLabel;
             int position = MatchPosition(text, foldedQuery ?? "", tier);
@@ -136,7 +136,7 @@ namespace NodeUI
                 TextLength = textLength ?? Encoding.UTF8.GetByteCount(candidate.Label) };
         }
 
-        public static SearchResult MatchSearchText(string label, string query)
+        public static SearchResult? MatchSearchText(string label, string query)
         {
             if (string.IsNullOrEmpty(label) || string.IsNullOrEmpty(query)) return null;
             var candidate = new SearchCandidate(null, label, 0);
@@ -154,7 +154,7 @@ namespace NodeUI
             return result;
         }
 
-        private static Dictionary<Widget, int> FocusDepths(Widget anchor, Widget root)
+        private static Dictionary<Widget, int>? FocusDepths(Widget? anchor, Widget root)
         {
             var chain = new List<Widget>();
             for (var node = anchor; node != null; node = node.Parent)
@@ -165,7 +165,7 @@ namespace NodeUI
             return null;
         }
 
-        private static SearchResult ScoreText(SearchCandidate candidate, string query, bool tooltip, Dictionary<Widget, int> depths)
+        private static SearchResult? ScoreText(SearchCandidate candidate, string query, bool tooltip, Dictionary<Widget, int>? depths)
         {
             string text = tooltip ? candidate.FoldedTooltip : candidate.FoldedLabel;
             for (var tier = SearchMatchTier.StartWholeWord; tier <= SearchMatchTier.WordPrefixAbbreviation; tier++)
@@ -182,7 +182,7 @@ namespace NodeUI
             return null;
         }
 
-        public static IReadOnlyList<SearchResult> FindResults(Container root, string query, Widget anchor = null, bool includeTooltips = true)
+        public static IReadOnlyList<SearchResult> FindResults(Container root, string query, Widget? anchor = null, bool includeTooltips = true)
         {
             if (root == null || string.IsNullOrEmpty(query)) return new SearchResult[0];
             var depths = FocusDepths(anchor ?? root.Manager?.FocusedWidget, root);

@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 
 namespace NodeUI.Widgets;
@@ -6,9 +6,9 @@ namespace NodeUI.Widgets;
 public partial class EditBox
 {
     public bool Overwrite { get; set; }
-    public string TabText { get; set; }
+    public string? TabText { get; set; }
     public bool AutoIndent { get; set; }
-    public Func<string,int,int,bool> WordBoundary { get; set; }
+    public Func<string,int,int,bool>? WordBoundary { get; set; }
     public int LineNumber => CurrentLine + 1;
     public int ColumnNumber => Layout.Column(CurrentLine,Cursor) + 1;
     private string search = "";

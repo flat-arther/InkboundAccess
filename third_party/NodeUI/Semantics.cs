@@ -46,3 +46,33 @@ public partial class Widget
     public Dynamic<string> ValidationError { get; set; }
     public object? DataKey { get; set; }
 }
+
+/// <summary>Snapshot for assistive output. Never exposes a sensitive edit buffer.</summary>
+public sealed class AccessibleNode
+{
+    public string Id { get; }
+    public string FocusKey { get; }
+    public string? Role { get; }
+    public int Depth { get; }
+    public AccessibilityState State { get; }
+    public SpeechInfo Info { get; }
+    public string[] Actions { get; }
+
+    public AccessibleNode(Widget widget)
+    {
+        Id = widget.Id;
+        FocusKey = widget.EffectiveFocusKey;
+        Role = widget.Role;
+        for (var parent = widget.Parent; parent != null; parent = parent.Parent) Depth++;
+        State = widget.GetAccessibilityState();
+        Info = widget.GetInfo();
+        if (State.Sensitive) Info.Value = "";
+        var actions = new System.Collections.Generic.List<string>();
+        foreach (var action in widget.Actions)
+            if (widget.CanRun(action, new InputEvent { Target = widget, CurrentTarget = widget,
+                ActionId = action.Id, ActionPhase = action.Phase })) actions.Add(action.Id);
+        Actions = actions.ToArray();
+    }
+}
+
+public enum Verbosity { Minimal, Standard, Detailed }

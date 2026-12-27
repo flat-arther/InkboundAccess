@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,38 +8,38 @@ namespace NodeUI.Widgets
     /// <summary>Column of a <see cref="DataTable"/>. Rows are the provider's objects.</summary>
     public sealed class DataTableColumn
     {
-        public string Key;
+        public string Key = "";
         public Dynamic<string> Header;
-        public Func<object, string> GetCell;
-        public Func<object, string> GetDescription;
-        public Func<object, string> GetState;
-        public Func<object, bool> IsDisabled;
+        public Func<object, string>? GetCell;
+        public Func<object, string>? GetDescription;
+        public Func<object, string>? GetState;
+        public Func<object, bool>? IsDisabled;
 
         /// <summary>Makes the column sortable by activating its header. Needs both sort description keys.</summary>
-        public Func<object, object> SortKey;
-        public string SortAscendingDescription;
-        public string SortDescendingDescription;
+        public Func<object, object>? SortKey;
+        public string? SortAscendingDescription;
+        public string? SortDescendingDescription;
 
         /// <summary>Makes data cells buttons; otherwise activating a cell activates its row.</summary>
-        public Action<object> OnActivate;
+        public Action<object>? OnActivate;
     }
 
     public sealed class TableEvent : WidgetEvent
     {
-        public object Row;
+        public object? Row;
         public int RowIndex;
-        public DataTableCell Cell;
-        public DataTableColumn Column;
-        public DataTableRow RowWidget;
-        public InputEvent Input;
+        public DataTableCell Cell = default!;
+        public DataTableColumn Column = default!;
+        public DataTableRow RowWidget = default!;
+        public InputEvent? Input;
         public int Count;
-        public string SortColumn;
+        public string? SortColumn;
         public bool Ascending;
     }
 
     public class DataTableRow : Container, IActivatable
     {
-        public DataTableRow(DataTable table, object row, string id = null) : base(id, navigation: false)
+        public DataTableRow(DataTable table, object? row, string? id = null) : base(id, navigation: false)
         {
             Table = table;
             Row = row;
@@ -58,9 +58,9 @@ namespace NodeUI.Widgets
         public DataTable Table { get; }
 
         /// <summary>The row object; null for the header row.</summary>
-        public object Row { get; }
+        public object? Row { get; }
 
-        public override Widget GetDefaultChild()
+        public override Widget? GetDefaultChild()
         {
             if (LastFocusedChild == null && LastFocusedKey == null)
             {
@@ -71,9 +71,9 @@ namespace NodeUI.Widgets
             return base.GetDefaultChild();
         }
 
-        public override Widget GetEntryChild(int direction) => GetDefaultChild();
+        public override Widget? GetEntryChild(int direction) => GetDefaultChild();
 
-        public bool Activate(InputEvent input = null)
+        public bool Activate(InputEvent? input = null)
         {
             if (Row == null || IsHidden() || !IsEnabled() || !Table.HasRowActivationSubscribers) return false;
             return Perform("Activation", () =>
@@ -86,7 +86,7 @@ namespace NodeUI.Widgets
 
     public class DataTableCell : Widget, IActivatable
     {
-        public DataTableCell(DataTable table, DataTableColumn column, int columnIndex, object row, int rowIndex, object rowKey, string id = null)
+        public DataTableCell(DataTable table, DataTableColumn column, int columnIndex, object? row, int rowIndex, object? rowKey, string? id = null)
             : base(id)
         {
             Table = table;
@@ -123,24 +123,24 @@ namespace NodeUI.Widgets
         }
 
         public DataTable Table { get; }
-        public DataTableColumn Column { get; }
+        public DataTableColumn Column { get; } = default!;
 
         /// <summary>Zero-based column.</summary>
         public int ColumnIndex { get; }
 
-        public object Row { get; }
+        public object? Row { get; }
 
         /// <summary>0 for the header row, then one-based data rows.</summary>
         public int RowIndex { get; }
 
-        public object RowKey { get; }
+        public object? RowKey { get; }
 
         public override string GetLabel()
         {
-            if (RowIndex > 0) return Column.GetCell(Row) ?? "";
+            if (RowIndex > 0) return Column.GetCell?.Invoke(Row!) ?? "";
             var label = Column.Header.Get() ?? "";
             if (Table.SortColumnKey == Column.Key)
-                return Join(label, Services.T(Table.SortAscending ? Column.SortAscendingDescription : Column.SortDescendingDescription));
+                return Join(label, Services.T(Table.SortAscending ? Column.SortAscendingDescription! : Column.SortDescendingDescription!));
             if (Table.SortFeedbackColumnKey == Column.Key) return Join(label, Services.T("table.sort_natural"));
             return label;
         }
@@ -148,17 +148,17 @@ namespace NodeUI.Widgets
         public override string GetDescription()
         {
             if (RowIndex == 0) return Column.SortKey != null ? Services.T("table.sort_help") : "";
-            return Column.GetDescription?.Invoke(Row) ?? "";
+            return Column.GetDescription?.Invoke(Row!) ?? "";
         }
 
         public override string GetState()
         {
-            var explicitState = RowIndex > 0 ? Column.GetState?.Invoke(Row) ?? "" : "";
+            var explicitState = RowIndex > 0 ? Column.GetState?.Invoke(Row!) ?? "" : "";
             return Join(base.GetState(), explicitState);
         }
 
         public override bool IsEnabled() =>
-            base.IsEnabled() && (RowIndex == 0 || Column.IsDisabled == null || !Column.IsDisabled(Row));
+            base.IsEnabled() && (RowIndex == 0 || Column.IsDisabled == null || !Column.IsDisabled(Row!));
 
         private static void AddUnique(List<string> parts, string text)
         {
@@ -176,7 +176,7 @@ namespace NodeUI.Widgets
             }
             bool force = !IsFocused || Table.LastSpokenRowKey == null || Table.LastSpokenColumnKey == null;
             var parts = new List<string>();
-            if (force || !Equals(Table.LastSpokenRowKey, RowKey)) AddUnique(parts, Table.RowLabelGetter(Row));
+            if (force || !Equals(Table.LastSpokenRowKey, RowKey)) AddUnique(parts, Table.RowLabelGetter!(Row!));
             if (force || Table.LastSpokenColumnKey != Column.Key) AddUnique(parts, Column.Header.Get());
             AddUnique(parts, GetLabel());
             info.Label = string.Join("\n", parts);
@@ -184,7 +184,7 @@ namespace NodeUI.Widgets
             return info;
         }
 
-        public override string BuildSpeech(IReadOnlyList<SpeechElement> elements = null)
+        public override string BuildSpeech(IReadOnlyList<SpeechElement>? elements = null)
         {
             var speech = base.BuildSpeech(elements);
             bool includesLabel = elements == null || elements.Count == 0 || elements.Contains(SpeechElement.Label);
@@ -196,15 +196,15 @@ namespace NodeUI.Widgets
             return speech;
         }
 
-        public bool Activate(InputEvent input = null)
+        public bool Activate(InputEvent? input = null)
         {
             if (IsHidden() || !IsEnabled()) return false;
             if (RowIndex == 0) return Table.CycleSort(Column.Key);
-            if (Column.OnActivate == null) return ((DataTableRow)Parent).Activate(input);
+            if (Column.OnActivate == null) return Parent is DataTableRow row && row.Activate(input);
             return Perform("Activation", () =>
             {
                 Manager?.TypeToFind.ClearForAction();
-                Column.OnActivate(Row);
+                Column.OnActivate(Row!);
             }, input);
         }
     }
@@ -216,9 +216,9 @@ namespace NodeUI.Widgets
     /// </summary>
     public class DataTable : CollectionContainer
     {
-        private EventSource<TableEvent> _rowFocus, _cellFocus, _rebuilt, _sortChanged, _rowActivation;
+        private EventSource<TableEvent>? _rowFocus, _cellFocus, _rebuilt, _sortChanged, _rowActivation;
 
-        public DataTable(string id = null) : base(id, navigation: false)
+        public DataTable(string? id = null) : base(id, navigation: false)
         {
             TypeToFindEnabled = true;
             Role = "table";
@@ -255,17 +255,17 @@ namespace NodeUI.Widgets
         });
 
         public IReadOnlyList<DataTableColumn> Columns { get; private set; } = new DataTableColumn[0];
-        public Func<IEnumerable<object>> RowsProvider { get; set; }
-        public Func<object, object> RowKeyGetter { get; set; }
-        public Func<object, string> RowLabelGetter { get; set; }
+        public Func<IEnumerable<object>>? RowsProvider { get; set; }
+        public Func<object, object>? RowKeyGetter { get; set; }
+        public Func<object, string>? RowLabelGetter { get; set; }
 
-        public string SortColumnKey { get; private set; }
+        public string? SortColumnKey { get; private set; }
         public bool SortAscending { get; private set; }
-        internal string SortFeedbackColumnKey;
-        internal string LastFocusedColumnKey;
-        internal object LastFocusedRowKey;
-        internal object LastSpokenRowKey;
-        internal string LastSpokenColumnKey;
+        internal string? SortFeedbackColumnKey;
+        internal string? LastFocusedColumnKey;
+        internal object? LastFocusedRowKey;
+        internal object? LastSpokenRowKey;
+        internal string? LastSpokenColumnKey;
 
         public EventSource<TableEvent> OnRowFocus => Source(ref _rowFocus, "RowFocus");
         public EventSource<TableEvent> OnCellFocus => Source(ref _cellFocus, "CellFocus");
@@ -277,9 +277,9 @@ namespace NodeUI.Widgets
         internal void EmitTableEvent(EventSource<TableEvent> source, TableEvent e) => Emit(source, e);
 
         public override int TotalItems => RowCount;
-        protected internal override int RowOf(Widget target) =>
+        protected internal override int RowOf(Widget? target) =>
             target is DataTableCell cell && cell.Table == this ? cell.RowIndex - 1 : -1;
-        protected override Widget PageTarget(int row) => CellAt(row + 1, FocusedCell()?.ColumnIndex ?? 0);
+        protected override Widget? PageTarget(int row) => CellAt(row + 1, FocusedCell()?.ColumnIndex ?? 0);
 
         public int RowCount => Math.Max(0, Children.Count - 1);
         public override IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips)
@@ -296,7 +296,7 @@ namespace NodeUI.Widgets
             {
                 var target = GetCell(row, column);
                 if (target == null || target.IsHidden()) continue;
-                string label = RowLabelGetter?.Invoke(target.Row) ?? "";
+                string label = RowLabelGetter?.Invoke(target.Row!) ?? "";
                 if (label.Length > 0) yield return new SearchCandidate(target, label, row);
             }
         }
@@ -311,7 +311,7 @@ namespace NodeUI.Widgets
                 if (string.IsNullOrEmpty(column.Key) || !keys.Add(column.Key)) throw new ArgumentException("Table columns need unique keys");
                 if (column.GetCell == null) throw new ArgumentException("Table cell getter required");
                 if (!column.Header.IsSet) throw new ArgumentException("Table header required");
-                if (column.SortKey != null && (!Services.Has(column.SortAscendingDescription) || !Services.Has(column.SortDescendingDescription)))
+                if (column.SortKey != null && (column.SortAscendingDescription == null || column.SortDescendingDescription == null || !Services.Has(column.SortAscendingDescription) || !Services.Has(column.SortDescendingDescription)))
                     throw new ArgumentException("Localized sort descriptions required");
             }
             Columns = list;
@@ -323,7 +323,7 @@ namespace NodeUI.Widgets
             SortAscending = columnKey != null && ascending;
         }
 
-        public int GetColumnIndex(string key)
+        public int GetColumnIndex(string? key)
         {
             for (int i = 0; i < Columns.Count; i++)
                 if (Columns[i].Key == key) return i;
@@ -331,22 +331,22 @@ namespace NodeUI.Widgets
         }
 
         /// <summary>Row 0 is the header; data rows are one-based.</summary>
-        public DataTableCell GetCell(int row, int column) =>
+        public DataTableCell? GetCell(int row, int column) =>
             row >= 0 && row < Children.Count && column >= 0 && column < Children[row].Children.Count
                 ? (DataTableCell)Children[row].Children[column] : null;
 
-        public DataTableCell GetHeader(int column) => GetCell(0, column);
+        public DataTableCell? GetHeader(int column) => GetCell(0, column);
 
-        private DataTableCell FocusedCell() => Manager?.FocusedWidget is DataTableCell cell && cell.Table == this ? cell : null;
+        private DataTableCell? FocusedCell() => Manager?.FocusedWidget is DataTableCell cell && cell.Table == this ? cell : null;
 
         public (object Row, object Key, int Index)? GetFocusedRow()
         {
             var cell = FocusedCell();
             if (cell == null || cell.RowIndex == 0) return null;
-            return (cell.Row, cell.RowKey, cell.RowIndex);
+            return (cell.Row!, cell.RowKey!, cell.RowIndex);
         }
 
-        public DataTableColumn GetFocusedColumn() => FocusedCell()?.Column;
+        public DataTableColumn? GetFocusedColumn() => FocusedCell()?.Column;
 
         private static int CompareSortValues(object a, object b)
         {
@@ -360,6 +360,7 @@ namespace NodeUI.Widgets
             int index = GetColumnIndex(SortColumnKey);
             if (index < 0) return rows;
             var column = Columns[index];
+            if (column.SortKey == null) return rows;
             var decorated = rows.Select((row, i) => (Row: row, Index: i, Value: column.SortKey(row))).ToList();
             decorated.Sort((a, b) =>
             {
@@ -379,7 +380,7 @@ namespace NodeUI.Widgets
             if (Columns.Count == 0 || RowsProvider == null || RowKeyGetter == null || RowLabelGetter == null)
                 throw new InvalidOperationException("Configure the table before rebuilding");
             var children = new List<Widget>();
-            void MakeRow(object data, int index, object key)
+            void MakeRow(object? data, int index, object? key)
             {
                 var row = new DataTableRow(this, data)
                 {
@@ -401,7 +402,7 @@ namespace NodeUI.Widgets
             for (int i = 0; i < rows.Count; i++)
             {
                 var key = RowKeyGetter(rows[i]);
-                if (key == null || !keys.Add(key.ToString())) throw new InvalidOperationException("Table rows need unique keys");
+                if (key == null || !keys.Add(key.ToString() ?? "")) throw new InvalidOperationException("Table rows need unique keys");
                 MakeRow(rows[i], i + 1, key);
             }
             DefaultIndex = rows.Count > 0 ? 1 : 0;
@@ -438,7 +439,7 @@ namespace NodeUI.Widgets
             return true;
         }
 
-        private DataTableCell CellAt(int row, int column)
+        private DataTableCell? CellAt(int row, int column)
         {
             var cell = GetCell(row, column);
             return cell != null && !cell.IsHidden() ? cell : null;
@@ -446,7 +447,7 @@ namespace NodeUI.Widgets
 
         private bool FocusCell(DataTableCell target, int direction)
         {
-            return Manager.SetFocus(target, direction: direction);
+            return Manager != null && Manager.SetFocus(target, direction: direction);
         }
 
         private bool NavigateVertical(int direction)

@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 
@@ -45,9 +45,9 @@ namespace NodeUI.Widgets
         public bool CanUndo => document.History.Undo.Count > 0;
         public bool CanRedo => document.History.Redo.Count > 0;
         private bool _active, _suspended, _readOnly, _alwaysEdit, _commitOnActivation = true, _multiline = true;
-        private EventSource<ValueChangeEvent> _textChange;
+        private EventSource<ValueChangeEvent>? _textChange;
 
-        public EditBox(string id = null) : base(id)
+        public EditBox(string? id = null) : base(id)
         {
             Role = "edit";
             BindSuggestions();
@@ -123,10 +123,10 @@ namespace NodeUI.Widgets
         public int? MaxCharacters { get; set; }
 
         /// <summary>Per-keystroke guard on the proposed buffer; a rejected insertion is dropped silently.</summary>
-        public Func<string, bool> Validator { get; set; }
+        public Func<string, bool>? Validator { get; set; }
 
         /// <summary>Commit guard: returns null to allow, or an error message that is spoken and blocks the commit.</summary>
-        public Func<string, string> CommitValidator { get; set; }
+        public Func<string, string>? CommitValidator { get; set; }
 
         /// <summary>Allow EditOrCommit to commit an active edit.</summary>
         public bool CommitOnActivation
@@ -732,7 +732,7 @@ namespace NodeUI.Widgets
             RegisterAction(new UIAction { Id = "Indent", Description = "action.indent",
                 Group = ActionGroups.Editing, Available = () => TabText != null && Multiline && !ReadOnly,
                 When = _ => _active && TabText != null && Multiline && !ReadOnly,
-                Action = e => { e.Prevent(); InsertText(TabText); } });
+                Action = e => { e.Prevent(); InsertText(TabText!); } });
             BindEdit("Newline", "action.newline", InsertNewline, write: true, repeat: false, multiline: true);
             BindEdit("DeleteBack", "action.delete_back",
                 () => Delete(Layout.Previous(_cursor), _cursor, ChangeKind.Backspace), write: true);

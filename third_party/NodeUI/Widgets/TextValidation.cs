@@ -1,5 +1,5 @@
 #nullable enable annotations
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -9,27 +9,27 @@ using System.Threading.Tasks;
 
 namespace NodeUI.Widgets;
 
-public sealed class ValidationResult(string message = null, string code = null)
+public sealed class ValidationResult(string? message = null, string? code = null)
 {
-    public string Message { get; } = message;
-    public string Code { get; } = code;
+    public string? Message { get; } = message;
+    public string? Code { get; } = code;
     public bool Valid => string.IsNullOrEmpty(Message);
 }
 
 public sealed class TextEditEvent : EventArgs
 {
-    public string Previous { get; internal set; }
-    public string Proposed { get; set; }
-    public string Inserted { get; internal set; }
+    public string Previous { get; internal set; } = default!;
+    public string Proposed { get; set; } = default!;
+    public string Inserted { get; internal set; } = default!;
     public TextSelection Range { get; internal set; }
-    public string Origin { get; internal set; }
+    public string Origin { get; internal set; } = default!;
     public bool Cancel { get; set; }
 }
 
 public partial class EditBox
 {
-    public event EventHandler<TextEditEvent> TextChanging, TextChanged;
-    public event EventHandler<OperationEvent> EditingStarting, EditingStarted, Committing, Committed,
+    public event EventHandler<TextEditEvent>? TextChanging, TextChanged;
+    public event EventHandler<OperationEvent>? EditingStarting, EditingStarted, Committing, Committed,
         Cancelling, Cancelled, CaretMoving, CaretMoved, SelectionChanging, SelectionChanged,
         Pasting, Pasted, Copying, Copied, Cutting, Cut, Undoing, Undone, Redoing, Redone,
         Validating, Validated, ValidationFailed;
@@ -44,9 +44,9 @@ public partial class EditBox
             Validating = Validated = ValidationFailed = null;
     }
 
-    private bool NotifyEdit(string name, bool before, EventHandler<OperationEvent> handler, object detail = null)
+    private bool NotifyEdit(string name, bool before, EventHandler<OperationEvent>? handler, object? detail = null)
     {
-        var e = new OperationEvent(this, name, detail, before, ActionOrigin.Programmatic);
+        var e = new OperationEvent(this, name, detail, before, Manager?.CurrentOrigin ?? ActionOrigin.Programmatic);
         handler?.Invoke(this, e);
         return !e.Cancelled && !Destroyed;
     }
@@ -58,7 +58,7 @@ public partial class EditBox
     public bool AnnounceValidation { get; set; } = true;
     public ValidationResult LastValidation { get; private set; } = new();
     public bool IsValidating => validation != null;
-    private CancellationTokenSource validation;
+    private CancellationTokenSource? validation;
 
     private void StopValidation()
     {
@@ -107,20 +107,21 @@ public partial class EditBox
         var manager = Manager;
         if (manager == null) throw new InvalidOperationException("Async validation requires a mounted editor.");
         validation = new CancellationTokenSource();
-        _ = RunValidation(manager, text, commit, validation, validation.Token);
+        _ = RunValidation(manager, text, commit, validation, validation.Token, manager.CurrentOrigin);
         return false;
     }
 
-    private async Task RunValidation(UIManager manager, string text, bool commit, CancellationTokenSource request, CancellationToken token)
+    private async Task RunValidation(UIManager manager, string text, bool commit, CancellationTokenSource request, CancellationToken token, ActionOrigin origin)
     {
-        ValidationResult result;
-        try { result = await AsyncValidator(text, token).ConfigureAwait(false); }
+        ValidationResult? result;
+        try { result = await AsyncValidator!(text, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch { result = null; }
         if (token.IsCancellationRequested) return;
         manager.PostEdit(() =>
         {
             if (validation != request || Manager != manager || Destroyed) return;
+            using var scope = new UIManager.OriginScope(manager, origin);
             validation = null;
             request.Dispose();
             FinishValidation(text, result ?? new ValidationResult(Services.T("edit.invalid")), commit);
@@ -137,7 +138,7 @@ public partial class EditBox
         if (!result.Valid)
         {
             NotifyEdit("ValidationFailed", false, ValidationFailed, result);
-            if (AnnounceValidation && HasFocus) Say(result.Message);
+            if (AnnounceValidation && HasFocus) Say(result.Message ?? Services.T("edit.invalid"));
             return false;
         }
         return !commit || CommitValidated(text);

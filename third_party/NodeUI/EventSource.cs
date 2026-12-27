@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 
@@ -36,8 +36,8 @@ namespace NodeUI
     {
         private sealed class Subscription : IDisposable
         {
-            public EventSource<T> Owner;
-            public Action<T> Handler;
+            public EventSource<T> Owner = default!;
+            public Action<T> Handler = default!;
             public int Priority;
             public bool Active = true;
 

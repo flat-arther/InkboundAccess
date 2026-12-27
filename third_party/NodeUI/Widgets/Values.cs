@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 
@@ -10,12 +10,12 @@ namespace NodeUI.Widgets
     /// </summary>
     public class ValueWidget<T> : Widget
     {
-        public ValueWidget(string id = null) : base(id) { }
+        public ValueWidget(string? id = null) : base(id) { }
 
-        public T RawValue { get; set; }
-        public Func<T> ValueGetter { get; set; }
-        public Action<T> ValueSetter { get; set; }
-        public Func<T, string> FormatValue { get; set; }
+        public T RawValue { get; set; } = default!;
+        public Func<T>? ValueGetter { get; set; }
+        public Action<T>? ValueSetter { get; set; }
+        public Func<T, string>? FormatValue { get; set; }
 
         public virtual T GetRawValue() => ValueGetter != null ? ValueGetter() : RawValue;
 
@@ -51,7 +51,7 @@ namespace NodeUI.Widgets
 
     public class Checkbox : ValueWidget<bool>
     {
-        public Checkbox(string id = null) : base(id)
+        public Checkbox(string? id = null) : base(id)
         {
             Role = "checkbox";
                 RegisterAction(new UIAction
@@ -79,7 +79,7 @@ namespace NodeUI.Widgets
     {
         private double _step = 1, _pageStep = 10;
 
-        public Slider(string id = null) : base(id)
+        public Slider(string? id = null) : base(id)
         {
             Role = "slider";
             BindStep("Decrease", -1, false, "action.decrease");
@@ -114,7 +114,7 @@ namespace NodeUI.Widgets
         }
 
         /// <summary>Live range, overriding Min and Max.</summary>
-        public Func<(double Min, double Max)> RangeGetter { get; set; }
+        public Func<(double Min, double Max)>? RangeGetter { get; set; }
 
         /// <summary>User changes move at most one step at a time.</summary>
         public bool OneStep { get; set; }

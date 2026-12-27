@@ -329,9 +329,9 @@ public static class InkboundProbe
     static void Tap(UIManager manager, Key key) { Dispatch(manager, key, InputPhase.Press, false); Dispatch(manager, key, InputPhase.Release, false); }
     static void Dispatch(UIManager manager, Key key, InputPhase phase, bool repeat)
     {
-        var input = new InputEvent();
+        var input = new KeyboardInput();
         foreach (var value in new Dictionary<string, object> { ["Key"] = key, ["Phase"] = phase, ["Alt"] = true, ["IsRepeat"] = repeat })
-            typeof(InputEvent).GetProperty(value.Key).GetSetMethod(true).Invoke(input, new[] { value.Value });
+            typeof(KeyboardInput).GetProperty(value.Key).GetSetMethod(true).Invoke(input, new[] { value.Value });
         manager.Dispatch(input);
     }
     static void Patch(object harmony, MethodInfo original, string prefix)

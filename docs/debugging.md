@@ -49,7 +49,7 @@ player's session without an agreed test handoff.
 
 ## Reload without restarting
 
-Install host changes once with the game closed using `./deploy.ps1`. Subsequent feature-module
+Install host or NodeUI DLL changes once with the game closed using `./deploy.ps1`. Subsequent feature-module
 changes install and reload in the existing session:
 
 ```powershell
@@ -86,7 +86,7 @@ pooled Components, scene objects or native service references across queries.
 
 ```powershell
 Invoke-RestMethod -Method Post http://127.0.0.1:8771/eval -ContentType 'text/plain; charset=utf-8' -Body 'return Object("frame", Time.frameCount, "state", App?.GetGameFsmRo().GetGameState().ToString());'
-Invoke-RestMethod -Method Post http://127.0.0.1:8771/wait -ContentType 'text/plain; charset=utf-8' -Body 'InkboundAccess.UI.UIManager.Instance.ActiveRoot?.Id == "settings"'
+Invoke-RestMethod -Method Post http://127.0.0.1:8771/wait -ContentType 'text/plain; charset=utf-8' -Body 'NodeUI.UIManager.Instance.ActiveRoot?.Id == "settings"'
 ```
 
 `wait` compiles one boolean delegate in the REPL session and evaluates it once per frame. It accepts

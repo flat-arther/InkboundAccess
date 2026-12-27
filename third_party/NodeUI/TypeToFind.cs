@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,12 +10,13 @@ namespace NodeUI
     internal sealed class TypeToFind
     {
         private readonly UIManager _manager;
-        private Container _scope;
-        private Widget _owner;
-        private string _anchorKey, _query = "";
+        private Container? _scope;
+        private Widget? _owner;
+        private string? _anchorKey;
+        private string _query = "";
         private string _composition = "";
         // The search underneath help, restored on return. Help can have its own search meanwhile.
-        private (Container Scope, Widget Owner, string Anchor, string Query)? _suspended;
+        private (Container Scope, Widget Owner, string? Anchor, string Query)? _suspended;
         internal TypeToFind(UIManager manager) { _manager = manager; }
         internal string Query => _query;
         internal bool HasQuery => _scope != null && Active(_scope);
@@ -78,7 +79,7 @@ namespace NodeUI
             if (!scope.Route("Search", true, proposed, ActionOrigin.Search)) return true;
             _query = proposed;
             scope.Route("Search", false, _query, ActionOrigin.Search);
-            if (_query.Length == 0) { Reset(); _manager.Announce(_manager.Services.T("modsettings.search_cleared")); return true; }
+            if (_query.Length == 0) { Reset(); _manager.Announce(_manager.Services.T("search.cleared")); return true; }
             CancelSearchLoad();
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
@@ -109,14 +110,14 @@ namespace NodeUI
             if (!scope.Route("Search", true, "", ActionOrigin.Search)) return true;
             Reset();
             scope.Route("Search", false, "", ActionOrigin.Search);
-            _manager.Announce(_manager.Services.T("modsettings.search_cleared"));
+            _manager.Announce(_manager.Services.T("search.cleared"));
             return true;
         }
 
         internal void FocusChanged(IReadOnlyList<Widget> path)
         {
             var root = path.FirstOrDefault();
-            if (_scope != null && root?.PreservesPreviousFocus == true && !_owner.PreservesPreviousFocus)
+            if (_scope != null && root?.PreservesPreviousFocus == true && _owner != null && !_owner.PreservesPreviousFocus)
             {
                 _suspended = (_scope, _owner, _anchorKey, _query);
                 Reset();
@@ -139,10 +140,10 @@ namespace NodeUI
             if (_scope is RowCollection rows) rows.CancelPendingSearch();
         }
 
-        private readonly struct Match(Widget widget, RowCollection source, int index)
+        private readonly struct Match(Widget? widget, RowCollection? source, int index)
         {
-            internal bool Matches(Widget target) => source == null ? widget == target : source.RowOf(target) == index;
-            internal bool Choose(TypeToFind session) => source == null ? session.ChooseWidget(widget) : source.FocusSearchIndex(index);
+            internal bool Matches(Widget? target) => source == null ? widget == target : source.RowOf(target) == index;
+            internal bool Choose(TypeToFind session) => source == null ? widget != null && session.ChooseWidget(widget) : source.FocusSearchIndex(index);
         }
 
         private bool Choose(Match match) => match.Choose(this);
@@ -160,7 +161,7 @@ namespace NodeUI
         internal (int Index, int Total)? Position(Widget target)
         {
             if (!HasQuery || target != _manager.FocusedWidget) return null;
-            var results = Results(_scope);
+            var results = Results(_scope!);
             int index = results.FindIndex(r => r.Matches(target));
             return index < 0 ? null : (index + 1, results.Count);
         }
@@ -177,6 +178,6 @@ namespace NodeUI
             if (scope is Tree) foreach (var node in scope.Walk().Where(w => w.Expanded)) node.ClearDescent();
         }
 
-        private void NoMatch() => _manager.Announce(_manager.Services.T("modsettings.search_no_match"));
+        private void NoMatch() => _manager.Announce(_manager.Services.T("search.no_match"));
     }
 }

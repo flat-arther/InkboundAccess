@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Globalization;
 using System.Linq;
@@ -31,11 +31,11 @@ public partial class EditBox
     public TextCase Casing { get; set; }
     public TextWhitespace Whitespace { get; set; }
     public PastePolicy InvalidPaste { get; set; }
-    public Func<string,string> TransformInput { get; set; }
+    public Func<string,string>? TransformInput { get; set; }
     public int CharacterCount => Measure(Buffer);
     public int WordCount => Words(Buffer);
     public int? Remaining => MaxLength - CharacterCount;
-    private static int Words(string s) => s.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
+    private static int Words(string s) => s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
     private int Measure(string s) => LengthUnit switch
     {
         TextLengthUnit.Graphemes => EditTextLayout.CharacterStarts(s).Length - 1,
@@ -138,7 +138,7 @@ public partial class EditBox
         return (InputMask == null || InputMask.Accepts(proposed)) && ValidSyntax(proposed) && (Validator == null || Validator(proposed)) || Reject("edit.invalid");
     }
 
-    public event EventHandler InputRejected, LimitReached;
+    public event EventHandler? InputRejected, LimitReached;
     public bool AnnounceRejections { get; set; }
     private bool Reject(string key)
     {

@@ -129,7 +129,7 @@ public static class InkboundQuery
     static void Tick() => Call("Tick");
     static void Settle(UIManager m) { m.EndTick(); m.BeginTick(); m.EndTick(); m.BeginTick(); }
     static void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
-    static void Tap(UIManager m, Key key) { foreach (var phase in new[] { InputPhase.Press, InputPhase.Release }) { var e = new InputEvent(); typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(e, new object[] { key }); typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(e, new object[] { phase }); m.Dispatch(e); } }
+    static void Tap(UIManager m, Key key) { foreach (var phase in new[] { InputPhase.Press, InputPhase.Release }) { var e = new KeyboardInput(); typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(e, new object[] { key }); typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(e, new object[] { phase }); m.Dispatch(e); } }
     public static bool Mute() => false;
     public static bool Visible(BaseScreenVisual __instance, ref bool __result) { if (__instance != visual) return true; __result = true; return false; }
     public static bool ReadText(LocalizeStringEvent locEvent, ref string __result) { if (locEvent == null || !Text.TryGetValue(locEvent, out __result)) return true; return false; }

@@ -62,12 +62,17 @@
     To update from a committed checkout run `script/update-nodeui.ps1 -Repository ../NodeUI`.
     The pinned revision is recorded in `third_party/NodeUI/REVISION`. Edit the upstream repository
     first. Build and run its tests and Native AOT consumer before updating the pin.
+    The updater copies the MIT license into `NodeUI.txt` for deployment under `native/LICENSES/`.
+    The DLL uses the pinned revision for build metadata. Run `script/test-host-compatibility.ps1`
+    after a full deployment to verify that module-only builds reject a changed host or NodeUI DLL
+    and still work after unrelated Inkbound commits.
     Diagnostics include the effective focus key, checked, expanded, selected and busy states.
     The Interface review buffer and shared focus text include state alongside the display value.
     `UIManager` keeps a layered queue of root widgets, the focus path,
     input dispatch along it and focus announcements; mounted widgets validate IDs against its live registry,
-    while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists with submenus, panels, dialogs,
-    dropdowns, trees, tabs, grids, tables, sliders).
+    while detached roots maintain their own ID dictionaries. Lists and trees define navigation
+    and spoken roles. Individual rows can expand inline or open a submenu independently of
+    their checked and selected states.
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
     `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game
     thread. `Screens/ScreenUpdates` connects native data refresh endpoints to affected adapters.

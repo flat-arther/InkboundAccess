@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 
@@ -7,13 +7,13 @@ namespace NodeUI.Widgets
     /// <summary>Widgets a dialog's default action (Enter) can trigger.</summary>
     public interface IActivatable
     {
-        bool Activate(InputEvent input = null);
+        bool Activate(InputEvent? input = null);
     }
 
     /// <summary>Plain spoken text. The description is folded into the label.</summary>
     public class StaticText : Widget
     {
-        public StaticText(string id = null) : base(id)
+        public StaticText(string? id = null) : base(id)
         {
             Role = "text";
             Speech.Role = false;
@@ -34,7 +34,7 @@ namespace NodeUI.Widgets
     /// <summary>Activates on initial Enter or Space press. Before can be prevented; After fires at the end of the next frame.</summary>
     public class Button : Widget, IActivatable
     {
-        public Button(string id = null, Action activated = null) : base(id)
+        public Button(string? id = null, Action? activated = null) : base(id)
         {
             Role = "button";
             BindActivation();
@@ -58,10 +58,10 @@ namespace NodeUI.Widgets
             return true;
         }
 
-        public virtual bool Activate(InputEvent input = null) => ActivateWidget(this, input);
+        public virtual bool Activate(InputEvent? input = null) => ActivateWidget(this, input);
 
         /// <summary>Shared activation: Before (preventable), then a deferred After.</summary>
-        internal static bool ActivateWidget(Widget widget, InputEvent input)
+        internal static bool ActivateWidget(Widget widget, InputEvent? input)
         {
             if (widget.IsHidden() || !widget.IsEnabled())
             {
@@ -83,7 +83,7 @@ namespace NodeUI.Widgets
     /// <summary>Menu entry: activates on Enter only and doesn't speak its role.</summary>
     public class MenuItem : Button
     {
-        public MenuItem(string id = null, Action activated = null) : base(id, activated)
+        public MenuItem(string? id = null, Action? activated = null) : base(id, activated)
         {
             Role = "menu_item";
             Speech.Role = false;
@@ -92,16 +92,16 @@ namespace NodeUI.Widgets
 
     public class Tab : Widget
     {
-        public Tab(string id = null) : base(id)
+        public Tab(string? id = null) : base(id)
         {
             Role = "tab";
         }
     }
 
-    /// <summary>The in-game view. Game action bindings (<see cref="Services.RegisterGameAction"/>) apply only here.</summary>
+    /// <summary>The in-game view. The host supplies gameplay actions for this scope.</summary>
     public partial class GameView : Widget
     {
-        public GameView(string id = null) : base(id)
+        public GameView(string? id = null) : base(id)
         {
             Role = "silent";
             ExpansionMode = ExpansionMode.None;

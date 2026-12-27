@@ -18,13 +18,13 @@ public static class InkboundProbe
     public static string Run()
     {
         // The game also ships Harmony20; use the mod's actual Harmony assembly to avoid ambiguity.
-        var harmonyType = typeof(UIManager).Assembly.GetType("InkboundAccess.Plugin")
+        var harmonyType = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Plugin")
             .GetField("Harmony", BindingFlags.Static | BindingFlags.NonPublic).FieldType;
         var harmony = Activator.CreateInstance(harmonyType, new object[] { "InkboundAccess.Probe.SpeechInterrupts." + Guid.NewGuid() });
         var previous = UIManager.Instance;
         var instance = typeof(UIManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic);
         UIManager manager = null;
-        var mute = typeof(UIManager).Assembly.GetType("InkboundAccess.Diagnostics.DebugTestMute")
+        var mute = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Diagnostics.DebugTestMute")
             .GetField("Muted", BindingFlags.Static | BindingFlags.NonPublic);
         bool wasMuted = (bool)mute.GetValue(null);
         try
@@ -101,12 +101,12 @@ public static class InkboundProbe
         }
     }
 
-    private static InputEvent Input(Key key, InputPhase phase, bool repeat)
+    private static KeyboardInput Input(Key key, InputPhase phase, bool repeat)
     {
-        var input = new InputEvent();
-        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
-        typeof(InputEvent).GetProperty("IsRepeat").GetSetMethod(true).Invoke(input, new object[] { repeat });
+        var input = new KeyboardInput();
+        typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+        typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+        typeof(KeyboardInput).GetProperty("IsRepeat").GetSetMethod(true).Invoke(input, new object[] { repeat });
         return input;
     }
 

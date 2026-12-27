@@ -103,7 +103,7 @@ public static class InkboundQuery
         }
     }
 
-    private static Type Adapter => typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+    private static Type Adapter => typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
     private static void TickAdapter() => Adapter.GetMethod("Tick", PrivateStatic).Invoke(null, null);
     private static void MarkCollectionDirty() => MarkDirty("Collection");
     private static void MarkDirty(string tab)

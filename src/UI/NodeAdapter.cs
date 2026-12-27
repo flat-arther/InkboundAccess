@@ -8,44 +8,45 @@ using InkboundAccess.Speech;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-
 namespace InkboundAccess.UI
 {
     internal static class NodeAdapter
     {
         internal static void Initialize()
         {
-            var Services = Host.Default;
-            Services.ConnectInput = manager => manager.Keyboard().StartAdapter();
-            Services.Translate = (key, args) => Loc.Has(key)
-                ? Message.Localized(Loc.Table, key, args.Length == 0 ? null :
+            var services = Host.Default;
+            services.ConnectInput = manager => manager.Keyboard().StartAdapter();
+            static string Resource(string key) => key.StartsWith("search.", System.StringComparison.Ordinal)
+                ? "modsettings.search_" + key.Substring(7) : key;
+            services.Translate = (key, args) => Loc.Has(Resource(key))
+                ? Message.Localized(Loc.Table, Resource(key), args.Length == 0 ? null :
                     args.ToDictionary(a => a.Name, a => Message.Raw(a.Value?.ToString() ?? ""))).Resolve()
                 : NodeUI.English.Format(key, args);
-            Services.Has = Loc.Has;
-            Services.Say = ScreenReader.Say;
+            services.Has = key => Loc.Has(Resource(key));
+            services.Say = ScreenReader.Say;
             KeyboardHost.Silence = ScreenReader.Silence;
-            Services.Play = cue => Plugin.Audio?.Play(cue);
-            Services.LogError = text => Plugin.Log.LogError(text);
-            Services.LogWarning = text => Plugin.Log.LogWarning(text);
-            Services.LogDebug = text => Plugin.Log.LogDebug(text);
-            Services.Trace = ModLog.Trace;
-            Services.TraceEnabled = () => ModLog.Tracing;
-            Services.DebugEnabled = () => ModLog.Debugging;
+            services.Play = cue => Plugin.Audio?.Play(cue);
+            services.LogError = text => Plugin.Log.LogError(text);
+            services.LogWarning = text => Plugin.Log.LogWarning(text);
+            services.LogDebug = text => Plugin.Log.LogDebug(text);
+            services.Trace = ModLog.Trace;
+            services.TraceEnabled = () => ModLog.Tracing;
+            services.DebugEnabled = () => ModLog.Debugging;
             KeyboardHost.KeyName = key => Keyboard.current?[key]?.displayName;
-            Services.ReadClipboard = () => GUIUtility.systemCopyBuffer;
-            Services.WriteClipboard = text => GUIUtility.systemCopyBuffer = text;
-            Services.SimpleTrees = () => UIPreferences.SimpleTrees?.Value;
-            Services.TreeLevelEdges = () => UIPreferences.TreeLevelEdges?.Value;
-            Services.TreeCounts = () => UIPreferences.TreeCounts?.Value;
-            Services.FocusTabs = () => UIPreferences.FocusTabs?.Value;
-            Services.ReviewLength = () => UIPreferences.ReviewLength;
-            Services.Allows = (element, role) => UIPreferences.Allows(element, role == "item" ? "tree_item" : role);
+            services.ReadClipboard = () => GUIUtility.systemCopyBuffer;
+            services.WriteClipboard = text => GUIUtility.systemCopyBuffer = text;
+            services.SimpleTrees = () => UIPreferences.SimpleTrees?.Value;
+            services.TreeLevelEdges = () => UIPreferences.TreeLevelEdges?.Value;
+            services.TreeCounts = () => UIPreferences.TreeCounts?.Value;
+            services.FocusTabs = () => UIPreferences.FocusTabs?.Value;
+            services.ReviewLength = () => UIPreferences.ReviewLength;
+            services.Allows = (element, role) => UIPreferences.Allows(element, role == "item" ? "tree_item" : role);
             KeyboardHost.GetGameBindings = ModInput.GetGameBindings;
-            Services.Attach = manager => new Buffers.ReviewBuffers(manager);
+            services.Attach = manager => new Buffers.ReviewBuffers(manager);
             KeyboardHost.SubscribeInput = handler => ModInput.Input.Subscribe(handler);
-            Services.SubscribeText = handler => ModInput.CharInput.Subscribe(handler);
+            services.SubscribeText = handler => ModInput.CharInput.Subscribe(handler);
             KeyboardHost.SubscribeReset = handler => ModInput.Reset.Subscribe(_ => handler());
-            Services.SetImeTarget = ModInput.SetImeTarget;
+            services.SetImeTarget = ModInput.SetImeTarget;
         }
     }
 }

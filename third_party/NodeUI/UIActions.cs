@@ -3,6 +3,9 @@ namespace NodeUI;
 /// <summary>Stable built-in command IDs. Hosts may also register their own strings.</summary>
 public static class UIActions
 {
+    public const string NextSection = "NextSection";
+    public const string PreviousSection = "PreviousSection";
+    public const string FollowLink = "FollowLink";
     public static string SelectPage(int index) => "SelectPage." + index;
     public const string AcceptSuggestion = "AcceptSuggestion";
     public const string Activate = "Activate";

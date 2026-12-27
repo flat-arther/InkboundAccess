@@ -25,7 +25,7 @@ public static class InkboundQuery
     public static object Run()
     {
         var manager = UIManager.Instance;
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.TrinketsScreen", true);
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.TrinketsScreen", true);
         var visual = UnityEngine.Object.FindObjectOfType<TrinketsScreenVisual>();
         var root = manager.Get("trinkets");
         Check(visual != null && root != null && manager.GetTop() == root, "Trinkets must be open and ready");
@@ -178,12 +178,12 @@ public static class InkboundQuery
     }
 
     private static EntityHandle AppPlayer() => DevContext.App.GetNetworkRo().LocalEntityHandleInWorld;
-    private static InputEvent Input(bool ctrl, InputPhase phase = InputPhase.Release)
+    private static KeyboardInput Input(bool ctrl, InputPhase phase = InputPhase.Release)
     {
-        var input = new InputEvent();
-        typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.Enter });
-        typeof(InputEvent).GetProperty("Ctrl").GetSetMethod(true).Invoke(input, new object[] { ctrl });
-        typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+        var input = new KeyboardInput();
+        typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.Enter });
+        typeof(KeyboardInput).GetProperty("Ctrl").GetSetMethod(true).Invoke(input, new object[] { ctrl });
+        typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
         return input;
     }
 }

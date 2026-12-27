@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,9 +11,9 @@ namespace NodeUI.Widgets
     /// </summary>
     public partial class Dialog : Panel
     {
-        private EventSource<ActionEvent> _cancel;
+        private EventSource<ActionEvent>? _cancel;
 
-        public Dialog(string id = null) : base(id)
+        public Dialog(string? id = null) : base(id)
         {
             Role = "dialog";
             TrapInput = true;
@@ -41,8 +41,8 @@ namespace NodeUI.Widgets
         /// <summary>Before is preventable; closing the game's dialog belongs to subscribers.</summary>
         public EventSource<ActionEvent> OnCancel => Source(ref _cancel, "Cancel");
 
-        public Widget DefaultAction { get; set; }
-        public HorizontalList ButtonRow { get; private set; }
+        public Widget? DefaultAction { get; set; }
+        public HorizontalList? ButtonRow { get; private set; }
 
         /// <summary>Builds a dialog from content rows and action buttons.</summary>
         public static Dialog Make(string id, Dynamic<string> title, IEnumerable<Widget> content, IList<Button> actions, int? defaultButton = null)
@@ -66,7 +66,7 @@ namespace NodeUI.Widgets
             if (binding != null) binding.Available = () => false;
         }
 
-        public bool Cancel(InputEvent input = null)
+        public bool Cancel(InputEvent? input = null)
         {
             if (!IsEnabled()) return false;
             var e = Emit(OnCancel, new ActionEvent { When = EventWhen.Before, Input = input });
@@ -75,7 +75,7 @@ namespace NodeUI.Widgets
             return true;
         }
 
-        public HorizontalList SetButtons(IList<Button> buttons, int defaultIndex = 0)
+        public HorizontalList? SetButtons(IList<Button> buttons, int defaultIndex = 0)
         {
             void Set()
             {
@@ -83,7 +83,7 @@ namespace NodeUI.Widgets
                 {
                     var focus = Manager?.CaptureFocus(ButtonRow);
                     foreach (var child in ButtonRow.GetChildren())
-                        if (!buttons.Contains(child as Button)) ButtonRow.RemoveChild(child, destroy: true);
+                        if (child is not Button existing || !buttons.Contains(existing)) ButtonRow.RemoveChild(child, destroy: true);
                     for (int i = 0; i < buttons.Count; i++)
                     {
                         var button = buttons[i];
@@ -94,7 +94,7 @@ namespace NodeUI.Widgets
                         else ButtonRow.AddChild(button, i);
                     }
                     DefaultAction = buttons.Count > defaultIndex ? buttons[defaultIndex] : null;
-                    if (focus != null) Manager.RestoreFocus(ButtonRow, focus, announce: false);
+                    if (focus != null) Manager?.RestoreFocus(ButtonRow, focus, announce: false);
                     return;
                 }
                 if (buttons.Count == 0) { DefaultAction = null; return; }

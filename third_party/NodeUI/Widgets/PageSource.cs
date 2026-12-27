@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,9 +12,9 @@ public sealed class PageRequest
     public int Start { get; }
     public int Count { get; }
     internal int Index { get; }
-    internal PageChange Change { get; }
-    internal Widget Anchor { get; }
-    internal PageRequest(RowCollection owner, int index, int start, int count, PageChange change)
+    internal PageChange? Change { get; }
+    internal Widget? Anchor { get; }
+    internal PageRequest(RowCollection owner, int index, int start, int count, PageChange? change)
     {
         this.owner = owner;
         (Index, Start, Count, Change) = (index, start, count, change);
@@ -26,18 +26,18 @@ public sealed class PageRequest
 
 public abstract partial class RowCollection
 {
-    private Action<PageRequest> load;
-    private PageRequest pending;
+    private Action<PageRequest>? load;
+    private PageRequest? pending;
     private int sourceCount;
     private int start;
     public bool HasPageSource => load != null;
-    public Func<string, IEnumerable<int>> SearchIndices { get; set; }
+    public Func<string, IEnumerable<int>>? SearchIndices { get; set; }
     internal void CancelPendingSearch()
     {
         if (pending?.Change?.Origin == ActionOrigin.Search) CancelPageRequest();
     }
     public bool IsPageLoading => pending != null;
-    internal void CancelPageRequest(PageRequest request = null)
+    internal void CancelPageRequest(PageRequest? request = null)
     {
         if (request == null || pending == request) pending = null;
     }
@@ -86,12 +86,12 @@ public abstract partial class RowCollection
         return !change.Cancelled && Request(index, change);
     }
 
-    private bool Request(int index, PageChange change)
+    private bool Request(int index, PageChange? change)
     {
         int first = index / Pagination.PageSize * Pagination.PageSize;
         var request = new PageRequest(this, index, first, Math.Min(sourceCount - first, Pagination.PageSize), change);
         pending = request;
-        try { load(request); }
+        try { load!(request); }
         catch
         {
             if (pending == request) pending = null;

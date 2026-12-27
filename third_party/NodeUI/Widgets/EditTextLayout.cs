@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -75,7 +75,7 @@ namespace NodeUI.Widgets
             return char.IsWhiteSpace(c) && c != '\u00A0' && c != '\u202F' ? WordPart.Space : WordPart.Word;
         }
 
-        internal Func<string,int,int,bool> WordBoundary;
+        internal Func<string,int,int,bool>? WordBoundary;
         private bool BreakBetween(int left, int right)
         {
             var part = PartAt(left);

@@ -10,6 +10,9 @@ try {
     git -C $Repository archive --format=zip -o $archive "${commit}:src"
     if ($LASTEXITCODE -ne 0) { throw 'NodeUI export failed.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
+    $license = git -C $Repository show "${commit}:LICENSE"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot export NodeUI license.' }
+    Set-Content -LiteralPath (Join-Path $target 'NodeUI.txt') -Value $license -Encoding ascii
     Set-Content -LiteralPath (Join-Path $target 'REVISION') -Value $commit -Encoding ascii
 } finally {
     if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive }

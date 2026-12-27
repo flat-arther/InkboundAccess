@@ -13,7 +13,7 @@ public static class InkboundQuery
 {
     const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
     const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
-    static readonly Type Adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+    static readonly Type Adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
     static int checks;
     static FieldInfo Field(string name) => Adapter.GetField(name, Static);
     static object Call(string name, params object[] args) => Adapter.GetMethod(name, Static).Invoke(null, args);

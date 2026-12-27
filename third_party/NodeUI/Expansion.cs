@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ public enum ExpansionMode { Inherit, None, Inline, Submenu }
 
 public partial class Widget : IExpandable
 {
-        private EventSource<WidgetEvent> _expanded, _collapsed;
+        private EventSource<WidgetEvent>? _expanded, _collapsed;
         private ExpansionMode _mode;
         public ExpansionMode ExpansionMode
         {
@@ -59,7 +59,7 @@ public partial class Widget : IExpandable
                     if (!submenu) return true;
                 }
                 var child = GetVisibleChildren().FirstOrDefault();
-                return child != null && Manager.SetFocus(child);
+                return child != null && Manager != null && Manager.SetFocus(child);
             }
             BranchAction("Branch.Expand", "action.expand", CanEnter, EnterBranch);
             BranchAction("Branch.Open", "action.open", () => CanEnter() && !HasActivationSubscribers, EnterBranch);
@@ -70,8 +70,8 @@ public partial class Widget : IExpandable
                 if (this is RowCollection collection && collection.PagingEnabled) return collection.Navigate(delta);
                 var rows = GetVisibleChildren();
                 if (rows.Count == 0) return false;
-                int i = rows.IndexOf(GetFocusedChild());
-                return Manager.SetFocus(rows[(i + delta + rows.Count) % rows.Count]);
+                int i = GetFocusedChild() is Widget focused ? rows.IndexOf(focused) : -1;
+                return Manager != null && Manager.SetFocus(rows[(i + delta + rows.Count) % rows.Count]);
             }
             BranchAction("Branch.Previous", "action.previous_item", Local, () => Step(-1));
             BranchAction("Branch.Next", "action.next_item", Local, () => Step(1));
@@ -85,8 +85,8 @@ public partial class Widget : IExpandable
         public bool Expanded { get; private set; }
 
         /// <summary>Optional one-time child factory, evaluated on expansion, including silent restoration.</summary>
-        private Func<IEnumerable<Widget>> _provider;
-        public Func<IEnumerable<Widget>> ChildrenProvider
+        private Func<IEnumerable<Widget>>? _provider;
+        public Func<IEnumerable<Widget>>? ChildrenProvider
         {
             get => _provider;
             set { _provider = value; if (value != null) BindBranch(); }

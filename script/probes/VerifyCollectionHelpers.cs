@@ -23,7 +23,7 @@ public static class InkboundQuery
         var manager = UIManager.Instance;
         var flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         var staticFlags = BindingFlags.NonPublic | BindingFlags.Static;
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
         var read = adapter.GetField("_context", staticFlags).GetValue(null);
         var player = (EntityHandle)read.GetType().GetField("Player", flags).GetValue(read);
         var world = (WorldState.IReadonly)read.GetType().GetField("World", flags).GetValue(read);

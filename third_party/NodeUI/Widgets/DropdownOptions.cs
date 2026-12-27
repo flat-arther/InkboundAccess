@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,7 @@ namespace NodeUI.Widgets;
 public partial class Dropdown
 {
     private Dictionary<string,DropdownOption> byId = new();
-    private string preservedLabel;
+    private string? preservedLabel;
     private bool CanOpen => _options.Any(o => !o.Hidden.Get()) || OptionsProvider != null;
     private string OptionKey(string id) => EffectiveFocusKey + ":option:" + id;
     public bool Virtualize { get; set; }
@@ -126,14 +126,14 @@ public partial class Dropdown
         if (option == null || option.Hidden.Get()) option = _options.FirstOrDefault(o => !o.Hidden.Get());
         if (option == null || Manager == null) return false;
         if (List.HasPageSource) return List.GoToIndex(_options.IndexOf(option));
-        return Manager.SetFocus(List.GetChildById(RowId(option.Id)));
+        return Manager != null && Manager.SetFocus(List.GetChildById(RowId(option.Id)));
     }
 
-    public Func<CancellationToken,Task<IEnumerable<DropdownOption>>> OptionsProvider { get; set; }
-    private CancellationTokenSource request;
+    public Func<CancellationToken,Task<IEnumerable<DropdownOption>>>? OptionsProvider { get; set; }
+    private CancellationTokenSource? request;
     public bool IsLoading => request != null;
     public bool LoadFailed { get; private set; }
-    public event EventHandler<OperationEvent> Loading, Loaded, LoadingFailed;
+    public event EventHandler<OperationEvent>? Loading, Loaded, LoadingFailed;
     public void CancelLoading()
     {
         var previous = request;
@@ -152,18 +152,18 @@ public partial class Dropdown
     }
     private async Task LoadOptions(UIManager manager,CancellationToken token)
     {
-        DropdownOption[] options;
-        try { options = (await OptionsProvider(token).ConfigureAwait(false)).ToArray(); }
+        DropdownOption[]? options;
+        try { options = (await OptionsProvider!(token).ConfigureAwait(false)).ToArray(); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch { options = null; }
         if (token.IsCancellationRequested) return;
         manager.PostEdit(() =>
         {
             if (token.IsCancellationRequested || Destroyed || Manager != manager) return;
-            request.Dispose();
+            request?.Dispose();
             request = null;
             LoadFailed = options == null;
-            if (LoadFailed)
+            if (options == null)
             {
                 if (HasFocus) Deliver(Services.T("dropdown.failed"));
                 Signal("LoadFailed",false,LoadingFailed);
@@ -184,7 +184,7 @@ public sealed class DropdownOption<T> : DropdownOption where T : notnull
 {
     public new T Value
     {
-        get => (T)base.Value;
+        get => (T)base.Value!;
         set => base.Value = value;
     }
     public DropdownOption(string id, Dynamic<string> label, T value)
@@ -197,15 +197,15 @@ public sealed class DropdownOption<T> : DropdownOption where T : notnull
 
 public class Dropdown<T> : Dropdown where T : notnull
 {
-    public Dropdown(string id = null, IEnumerable<DropdownOption<T>> options = null) : base(id,options)
+    public Dropdown(string? id = null, IEnumerable<DropdownOption<T>>? options = null) : base(id,options)
     {
         SelectionChanged += (_,_) => TypedSelectionChanged?.Invoke(SelectedValues);
     }
-    public event Action<IReadOnlyList<T>> TypedSelectionChanged;
+    public event Action<IReadOnlyList<T>>? TypedSelectionChanged;
     public IReadOnlyList<T> SelectedValues => SelectionMode == SelectionMode.Single
-        ? SelectedId == null ? Array.Empty<T>() : new[] { (T)RawValue }
+        ? SelectedId == null ? Array.Empty<T>() : new[] { (T)RawValue! }
         : (RawValue as object[] ?? Array.Empty<object>()).Cast<T>().ToArray();
-    public T SelectedValue
+    public T? SelectedValue
     {
         get => SelectedValues.FirstOrDefault();
         set => SetValue(value);

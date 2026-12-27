@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System.Collections.Generic;
 
 namespace NodeUI
@@ -39,7 +39,7 @@ namespace NodeUI
     public readonly struct Change
     {
         public readonly ChangeKind Kind;
-        public readonly Widget Widget;
+        public readonly Widget? Widget;
 
         public Change(ChangeKind kind, Widget widget)
         {
@@ -51,15 +51,15 @@ namespace NodeUI
     /// <summary>Payload thrown by a widget or the manager. Source is null for manager events.</summary>
     public class WidgetEvent : EventPayload
     {
-        public Widget Widget { get; internal set; }
+        public Widget? Widget { get; internal set; }
     }
 
     public sealed class FocusEvent : WidgetEvent
     {
         public EventWhen When;
         public FocusDirection Direction;
-        public IReadOnlyList<Widget> OldPath;
-        public IReadOnlyList<Widget> Path;
+        public IReadOnlyList<Widget> OldPath = default!;
+        public IReadOnlyList<Widget> Path = default!;
 
         /// <summary>Focus is leaving for help, which returns to this control and its unfinished state.</summary>
         public bool OpensHelp => Direction == FocusDirection.Leave && Path.Count > 0 && Path[0].PreservesPreviousFocus;
@@ -69,32 +69,32 @@ namespace NodeUI
     public sealed class ActionEvent : WidgetEvent
     {
         public EventWhen When;
-        public InputEvent Input;
+        public InputEvent? Input;
     }
 
     public sealed class ValueChangeEvent : WidgetEvent
     {
         public EventWhen When;
-        public object OldValue;
-        public object Value;
+        public object? OldValue;
+        public object? Value;
     }
 
     public sealed class ChildEvent : WidgetEvent
     {
-        public Widget Child;
+        public Widget Child = default!;
         public int Index;
         public int OldIndex;
     }
 
     public sealed class PropertyChangedEvent : WidgetEvent
     {
-        public string Property;
+        public string Property = default!;
     }
 
     /// <summary>VisibilityChanged (Value = hidden) and EnabledChanged (Value = enabled).</summary>
     public sealed class FlagEvent : WidgetEvent
     {
-        public bool Value;
+        public bool? Value;
     }
 
     public sealed class NavigationEvent : WidgetEvent
@@ -105,15 +105,15 @@ namespace NodeUI
     public sealed class FocusChangedEvent : WidgetEvent
     {
         public EventWhen When;
-        public IReadOnlyList<Widget> OldPath;
-        public IReadOnlyList<Widget> Path;
-        public Widget FocusedWidget;
+        public IReadOnlyList<Widget> OldPath = default!;
+        public IReadOnlyList<Widget> Path = default!;
+        public Widget? FocusedWidget;
     }
 
     public sealed class ChangesEvent : WidgetEvent
     {
-        public IReadOnlyList<Change> Changes;
-        public IReadOnlyList<Widget> Queue;
+        public IReadOnlyList<Change> Changes = default!;
+        public IReadOnlyList<Widget> Queue = default!;
     }
 
     /// <summary>Which spoken elements a widget (or the whole manager) includes.</summary>

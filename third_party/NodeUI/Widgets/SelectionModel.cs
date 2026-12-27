@@ -95,7 +95,7 @@ public abstract partial class CollectionContainer
     }
     public Func<Widget,string>? SelectionKey { get; set; }
     private string KeyFor(Widget row) => SelectionKey?.Invoke(row) ??
-        (this is DataTable && row is DataTableCell { RowIndex: > 0 } ? row.Parent.EffectiveFocusKey : row.EffectiveFocusKey);
+        (this is DataTable && row is DataTableCell { RowIndex: > 0 } ? row.Parent!.EffectiveFocusKey : row.EffectiveFocusKey);
     internal bool SelectedRow(Widget row) => selection != null && selection.Contains(KeyFor(row));
     private IEnumerable<Widget> SelectableRows()
     {
@@ -126,7 +126,7 @@ public abstract partial class CollectionContainer
     {
         if (SelectionMode != SelectionMode.Extended || !HasFocus || direction is not (-1 or 1)) return false;
         var rows = SelectableRows().ToList();
-        int i = rows.IndexOf(Manager!.FocusedWidget);
+        int i = rows.IndexOf(Manager!.FocusedWidget!);
         if (i < 0 || i+direction < 0 || i+direction >= rows.Count) return false;
         int first = rows.FindIndex(r => KeyFor(r) == anchor);
         if (first < 0) { first = i; anchor = KeyFor(rows[i]); }

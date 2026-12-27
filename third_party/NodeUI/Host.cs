@@ -14,6 +14,8 @@ public sealed class UIOptions
     public Func<string,(string Name,object? Value)[],string> Translate = English.Format;
     public string T(string key, params (string Name,object? Value)[] args) => Translate(key,args);
     public Func<string,bool> Has = English.Text.ContainsKey;
+    public Action<string>? Braille;
+    public Func<AccessibleNode,string>? FormatBraille;
     public Action<string> Say = _ => {};
     public Action<string> Play = _ => {};
     public Action<string> LogError = _ => {}, LogDebug = _ => {}, LogWarning = _ => {}, Trace = _ => {};

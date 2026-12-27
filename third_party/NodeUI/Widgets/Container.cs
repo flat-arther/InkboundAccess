@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,31 +8,31 @@ namespace NodeUI.Widgets
     /// <summary>A widget whose children are navigated one at a time (Up/Down by default).</summary>
     public class Container : Widget, ICharInputHandler
     {
-        private EventSource<NavigationEvent> _navigationWrap;
+        private EventSource<NavigationEvent>? _navigationWrap;
         private int _pageSize = 10;
 
-        public Container(string id = null, bool navigation = false) : base(id)
+        public Container(string? id = null, bool navigation = false) : base(id)
         {
             ExpansionMode = ExpansionMode.None;
             if (navigation) BindNavigation();
-            RegisterAction(new UIAction { Id = "SearchBackspace", Description = "modsettings.search_backspace", Group = ActionGroups.Standard,
+            RegisterAction(new UIAction { Id = "SearchBackspace", Description = "search.backspace", Group = ActionGroups.Standard,
                 When = e => Manager?.TypeToFind.Active(this) == true,
                 Action = e => { if (Manager?.TypeToFind.Backspace(this) == true) e.Prevent(); } });
             RegisterAction(new UIAction { Id = "SearchClear", AllowRepeat = false,
                 When = e => Manager?.TypeToFind.Active(this) == true,
-                Description = "modsettings.search_clear", Group = ActionGroups.Standard, Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
+                Description = "search.clear", Group = ActionGroups.Standard, Action = e => { if (Manager?.TypeToFind.Clear(this) == true) e.Prevent(); } });
         }
 
         public virtual bool OnCharInput(string text) => Manager?.TypeToFind.Append(this, text) == true;
         internal bool UpdateSearchComposition(string text) => Manager?.TypeToFind.UpdateComposition(this, text) == true;
 
-        public Func<Container, string, Widget, IReadOnlyList<SearchResult>> SearchProvider { get; set; }
+        public Func<Container, string, Widget?, IReadOnlyList<SearchResult>>? SearchProvider { get; set; }
         public bool SearchDescriptions { get; set; } = true;
         public bool SearchCollapsed { get; set; } = true;
         public bool TypeToFindEnabled { get; set; }
         /// <summary>Inclusive descent depth; list default 2, tree default 3, other containers 5.</summary>
         public int SearchDepth { get; set; } = 5;
-        public Func<bool, IEnumerable<SearchCandidate>> TypeToFindCandidateProvider { get; set; }
+        public Func<bool, IEnumerable<SearchCandidate>>? TypeToFindCandidateProvider { get; set; }
         public virtual IEnumerable<SearchCandidate> GetTypeToFindCandidates(bool includeTooltips) =>
             TypeToFindCandidateProvider != null ? TypeToFindCandidateProvider(includeTooltips)
                 : TypeaheadSearch.CollectCandidates(this, SearchDepth, includeTooltips);
@@ -61,7 +61,7 @@ namespace NodeUI.Widgets
         public bool ConsumeNavigationAtBoundary { get; set; }
 
         public T Add<T>(T child, int index = -1) where T : Widget => AddChild(child, index);
-        public Widget Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
+        public Widget? Remove(Widget child, bool destroy = false) => RemoveChild(child, destroy);
 
         protected void EmitNavigationWrap(int direction)
         {
@@ -74,7 +74,7 @@ namespace NodeUI.Widgets
         protected List<Widget> Candidates() =>
             Children.Where(c => !c.IsHidden() && (Manager == null || Manager.FocusTarget(c, 0) != null)).ToList();
 
-        public override Widget GetDefaultChild()
+        public override Widget? GetDefaultChild()
         {
             var candidates = Candidates();
             return candidates.FirstOrDefault(c => c.EffectiveFocusKey == LastFocusedKey)
@@ -83,7 +83,7 @@ namespace NodeUI.Widgets
                 ?? candidates.FirstOrDefault();
         }
 
-        public override Widget GetEntryChild(int direction)
+        public override Widget? GetEntryChild(int direction)
         {
             if (UseDirectionalEntry ?? Transparent)
             {
@@ -94,7 +94,7 @@ namespace NodeUI.Widgets
             return GetDefaultChild();
         }
 
-        public Func<Container, IEnumerable<Widget>> NavigationView { get; set; }
+        public Func<Container, IEnumerable<Widget>>? NavigationView { get; set; }
 
         protected List<Widget> NavigationRows()
         {
@@ -137,7 +137,7 @@ namespace NodeUI.Widgets
         private bool MoveTo(Widget row, int direction)
         {
             if (row.Expanded) row.ClearDescent();
-            return Manager.SetFocus(row, direction: direction);
+            return Manager != null && Manager.SetFocus(row, direction: direction);
         }
 
         public virtual bool Navigate(int direction)
@@ -227,7 +227,7 @@ namespace NodeUI.Widgets
     /// <summary>Vertical list: Up/Down, Home/End, Page Up/Down; children speak "n of m".</summary>
     public class ListWidget : RowCollection
     {
-        public ListWidget(string id = null, bool navigation = true) : base(id, navigation)
+        public ListWidget(string? id = null, bool navigation = true) : base(id, navigation)
         {
             TypeToFindEnabled = true; SearchDepth = 2;
             Role = "list";
@@ -240,7 +240,7 @@ namespace NodeUI.Widgets
     /// <summary>List navigated with Left/Right.</summary>
     public class HorizontalList : ListWidget
     {
-        public HorizontalList(string id = null, bool navigation = true) : base(id, navigation: false)
+        public HorizontalList(string? id = null, bool navigation = true) : base(id, navigation: false)
         {
             TypeToFindEnabled = false;
             Role = "horizontal_list";
@@ -257,14 +257,14 @@ namespace NodeUI.Widgets
     /// <summary>Group of controls navigated with Tab/Shift+Tab.</summary>
     public class Panel : Container
     {
-        public Panel(string id = null, bool navigation = true) : base(id, navigation: false)
+        public Panel(string? id = null, bool navigation = true) : base(id, navigation: false)
         {
             Role = "panel";
             ChildExpansion = ExpansionMode.Inline;
             if (navigation) BindTabNavigation();
         }
 
-        public override Widget GetEntryChild(int direction)
+        public override Widget? GetEntryChild(int direction)
         {
             var candidates = Candidates();
             if (direction == 1) return candidates.FirstOrDefault();

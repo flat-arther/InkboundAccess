@@ -1,11 +1,11 @@
-#nullable disable warnings
+#nullable enable
 using System.Collections.Generic;
 
 namespace NodeUI.Widgets
 {
     public class TabPage : Panel
     {
-        public TabPage(string id = null) : base(id)
+        public TabPage(string? id = null) : base(id)
         {
             Role = "tab_page";
             WrapAround = false;
@@ -17,7 +17,7 @@ namespace NodeUI.Widgets
     {
         public int OldIndex;
         public int Index;
-        public Widget Page;
+        public Widget Page = default!;
     }
 
     /// <summary>
@@ -27,9 +27,9 @@ namespace NodeUI.Widgets
     public class TabControl : Panel
     {
         private readonly List<(Widget Page, Tab Tab)> _pages = new List<(Widget, Tab)>();
-        private EventSource<SelectionChangedEvent> _selectionChanged;
+        private EventSource<SelectionChangedEvent>? _selectionChanged;
 
-        public TabControl(string id = null) : base(id)
+        public TabControl(string? id = null) : base(id)
         {
             Role = "tab_control";
             Transparent = true;
@@ -52,7 +52,7 @@ namespace NodeUI.Widgets
                 Action = e =>
                 {
                     var page = ActivePage;
-                    if (TabStrip.HasFocus && page != null && Manager.SetFocus(page, direction: 1)) e.Prevent();
+                    if (TabStrip.HasFocus && page != null && Manager != null && Manager.SetFocus(page, direction: 1)) e.Prevent();
                 },
             });
             RegisterAction(new UIAction
@@ -61,7 +61,7 @@ namespace NodeUI.Widgets
                 Action = e =>
                 {
                     var page = ActivePage;
-                    if (page != null && page.HasFocus && Manager.SetFocus(_pages[ActiveIndex].Tab)) e.Prevent();
+                    if (page != null && page.HasFocus && Manager != null && Manager.SetFocus(_pages[ActiveIndex].Tab)) e.Prevent();
                 },
             });
             RegisterAction(new UIAction { Id = "NextPage", Description = "action.next_tab", Available = CanChangePage, PassThrough = true, Action = e => { if (ChangePage(1)) e.Prevent(); } });
@@ -95,8 +95,8 @@ namespace NodeUI.Widgets
         public EventSource<SelectionChangedEvent> OnSelectionChanged => Source(ref _selectionChanged, "SelectionChanged");
 
         public int PageCount => _pages.Count;
-        public Widget ActivePage => ActiveIndex >= 0 && ActiveIndex < _pages.Count ? _pages[ActiveIndex].Page : null;
-        public Widget GetPage(int index) => index >= 0 && index < _pages.Count ? _pages[index].Page : null;
+        public Widget? ActivePage => ActiveIndex >= 0 && ActiveIndex < _pages.Count ? _pages[ActiveIndex].Page : null;
+        public Widget? GetPage(int index) => index >= 0 && index < _pages.Count ? _pages[index].Page : null;
         public Widget GetPageById(string id) => _pages.Find(p => p.Page.Id == id).Page;
         /// <summary>The page's tab; set its Enabled to lock selection of that page.</summary>
         public Tab GetTab(int index) => _pages[index].Tab;
@@ -146,7 +146,7 @@ namespace NodeUI.Widgets
             TabStrip.RemoveChild(tab, destroy: true);
         }
 
-        public Widget RemovePage(int index, bool destroy = false)
+        public Widget? RemovePage(int index, bool destroy = false)
         {
             if (index < 0 || index >= _pages.Count) return null;
             var page = _pages[index].Page;
@@ -211,13 +211,13 @@ namespace NodeUI.Widgets
         public bool NextPage() => ChangePage(1);
         public bool PreviousPage() => ChangePage(-1);
 
-        public override Widget GetDefaultChild()
+        public override Widget? GetDefaultChild()
         {
             if (!FocusTabStripOnFirstEntry) return ActivePage ?? TabStrip;
             return base.GetDefaultChild();
         }
 
-        public override Widget GetEntryChild(int direction)
+        public override Widget? GetEntryChild(int direction)
         {
             if (direction == 1) return TabStrip;
             if (direction == -1) return ActivePage ?? TabStrip;

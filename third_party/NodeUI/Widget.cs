@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,32 +43,32 @@ namespace NodeUI
 
         private readonly List<Widget> _children = new List<Widget>();
         private Dynamic<string> _label, _value, _description, _state;
-        private Func<string> _descriptionOverride;
+        private Func<string>? _descriptionOverride;
         private Dynamic<bool> _hidden, _enabled;
         private Dynamic<float> _layer;
-        private string _role, _focusKey;
+        private string? _role, _focusKey;
         private bool _focusable = true, _transparent, _stickyTop;
 
-        private EventSource<FocusEvent> _focus;
-        private EventSource<ActionEvent> _activation;
-        private EventSource<ValueChangeEvent> _valueChange;
-        private EventSource<ChildEvent> _childAdded, _childRemoved, _childReordered;
-        private EventSource<PropertyChangedEvent> _propertyChanged;
-        private EventSource<WidgetEvent> _mounted, _unmounted, _destroying, _destroyed;
+        private EventSource<FocusEvent>? _focus;
+        private EventSource<ActionEvent>? _activation;
+        private EventSource<ValueChangeEvent>? _valueChange;
+        private EventSource<ChildEvent>? _childAdded, _childRemoved, _childReordered;
+        private EventSource<PropertyChangedEvent>? _propertyChanged;
+        private EventSource<WidgetEvent>? _mounted, _unmounted, _destroying, _destroyed;
 
-        public Widget(string id = null)
+        public Widget(string? id = null)
         {
-            Id = string.IsNullOrEmpty(id) ? $"{GetType().Name}:{++_nextId}" : id;
+            Id = id == null || id.Length == 0 ? $"{GetType().Name}:{++_nextId}" : id;
         }
 
         public string Id { get; }
-        public Widget Parent { get; private set; }
+        public Widget? Parent { get; private set; }
         public IReadOnlyList<Widget> Children => _children;
-        public UIManager Manager { get; internal set; }
+        public UIManager? Manager { get; internal set; }
         public SpeechSettings Speech { get; } = new SpeechSettings();
 
         /// <summary>Spoken element order; null uses Label, Role, State, Value, Description, Position.</summary>
-        public SpeechElement[] SpeechOrder { get; set; }
+        public SpeechElement[]? SpeechOrder { get; set; }
 
         /// <summary>Children of this widget speak "n of m".</summary>
         public bool PositionChildren { get; set; }
@@ -88,8 +88,8 @@ namespace NodeUI
             LastFocusedKey = key;
         }
 
-        public Widget LastFocusedChild { get; internal set; }
-        public string LastFocusedKey { get; internal set; }
+        public Widget? LastFocusedChild { get; internal set; }
+        public string? LastFocusedKey { get; internal set; }
 
         /// <summary>Roots only: controls underneath keep unfinished edits, open lists and searches while this has focus.</summary>
         public bool PreservesPreviousFocus { get; set; }
@@ -99,7 +99,7 @@ namespace NodeUI
         internal int QueueOrder;
 
         public EventSource<FocusEvent> OnFocus => Source(ref _focus, "Focus");
-        internal EventSource<FocusEvent> OnFocusSource => _focus;
+        internal EventSource<FocusEvent>? OnFocusSource => _focus;
         public EventSource<ActionEvent> OnActivation => Source(ref _activation, "Activation");
         public EventSource<ValueChangeEvent> OnValueChange => Source(ref _valueChange, "ValueChange");
         public EventSource<ChildEvent> OnChildAdded => Source(ref _childAdded, "ChildAdded");
@@ -124,20 +124,20 @@ namespace NodeUI
         public Dynamic<string> Value { get => _value; set => SetProperty(ref _value, value, nameof(Value)); }
         public Dynamic<string> Description { get => _description; set => SetProperty(ref _description, value, nameof(Description)); }
         /// <summary>Optional live description renderer. Returning null uses the ordinary Description.</summary>
-        public Func<string> DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
+        public Func<string>? DescriptionOverride { get => _descriptionOverride; set => SetProperty(ref _descriptionOverride, value, nameof(DescriptionOverride)); }
         /// <summary>Additional text for the focused widget's Interface review buffer.</summary>
-        public Func<string[]> ReviewDetails { get; set; }
+        public Func<string[]>? ReviewDetails { get; set; }
         public Dynamic<string> State { get => _state; set => SetProperty(ref _state, value, nameof(State)); }
 
         /// <summary>Role name, spoken through the "role.&lt;name&gt;" locale key when one exists.</summary>
-        public string Role { get => _role; set => SetProperty(ref _role, value, nameof(Role)); }
+        public string? Role { get => _role; set => SetProperty(ref _role, value, nameof(Role)); }
 
         public Dynamic<bool> Hidden { get => _hidden; set => SetProperty(ref _hidden, value, nameof(Hidden)); }
         public Dynamic<bool> Enabled { get => _enabled; set => SetProperty(ref _enabled, value, nameof(Enabled)); }
         public bool Focusable { get => _focusable; set => SetProperty(ref _focusable, value, nameof(Focusable)); }
 
         /// <summary>Stable key for focus restoration across rebuilds; defaults to the Id.</summary>
-        public string FocusKey { get => _focusKey; set => SetProperty(ref _focusKey, value, nameof(FocusKey)); }
+        public string? FocusKey { get => _focusKey; set => SetProperty(ref _focusKey, value, nameof(FocusKey)); }
 
         /// <summary>Skipped when announcing a focus path.</summary>
         public bool Transparent { get => _transparent; set => SetProperty(ref _transparent, value, nameof(Transparent)); }
@@ -154,7 +154,7 @@ namespace NodeUI
         /// Played when focus enters this widget. Per focus change only the deepest newly entered widget with a
         /// sound plays, so a dialog's sound doesn't stack with its first button's.
         /// </summary>
-        public Action FocusSound { get; private set; }
+        public Action? FocusSound { get; private set; }
 
         public void SetFocusSound(Action sound) => FocusSound = sound;
 
@@ -194,12 +194,12 @@ namespace NodeUI
             return false;
         }
 
-        public bool Contains(Widget widget) => widget != null && (widget == this || widget.IsDescendantOf(this));
+        public bool Contains(Widget? widget) => widget != null && (widget == this || widget.IsDescendantOf(this));
 
-        public int GetChildIndex(Widget child) => _children.IndexOf(child);
+        public int GetChildIndex(Widget? child) => child == null ? -1 : _children.IndexOf(child);
         public int IndexInParent => Parent?.GetChildIndex(this) ?? -1;
 
-        public Widget GetChildById(string id, bool recursive = false)
+        public Widget? GetChildById(string id, bool recursive = false)
         {
             foreach (var child in _children)
             {
@@ -214,7 +214,7 @@ namespace NodeUI
         }
 
         /// <summary>Depth-first search including this widget.</summary>
-        public Widget Find(Func<Widget, bool> predicate)
+        public Widget? Find(Func<Widget, bool> predicate)
         {
             if (predicate(this)) return this;
             foreach (var child in _children)
@@ -245,7 +245,7 @@ namespace NodeUI
             return (siblings.IndexOf(this) + 1, siblings.Count);
         }
 
-        public Widget GetFocusedChild()
+        public Widget? GetFocusedChild()
         {
             if (Manager != null)
             {
@@ -260,14 +260,14 @@ namespace NodeUI
         public bool IsFocused => Manager != null && Manager.FocusedWidget == this;
         public bool HasFocus => Manager != null && Contains(Manager.FocusedWidget);
 
-        private EventSource<ActionEvent> _quickNavEvent;
+        private EventSource<ActionEvent>? _quickNavEvent;
         public EventSource<ActionEvent> OnQuickNav => Source(ref _quickNavEvent, "QuickNav");
 
         protected virtual string QuickNavHelp => "input.jump";
-        protected virtual bool CanQuickNav(bool exact) => exact ? Focusable : Manager.FocusTarget(this, 0) != null;
-        protected virtual bool PerformQuickNav(InputEvent input, bool exact) => Manager.SetFocus(this, exact: exact);
+        protected virtual bool CanQuickNav(bool exact) => exact ? Focusable : Manager?.FocusTarget(this, 0) != null;
+        protected virtual bool PerformQuickNav(InputEvent input, bool exact) => Manager != null && Manager.SetFocus(this, exact: exact);
 
-        public Func<string> ShortcutText { get; set; }
+        public Func<string>? ShortcutText { get; set; }
         public string ShortcutDescription => QuickNavHelp;
         public bool CanInvokeShortcut(bool exact) => IsMounted && !IsHidden() && CanQuickNav(exact);
         public bool InvokeShortcut(InputEvent input, bool exact = false)
@@ -284,10 +284,10 @@ namespace NodeUI
         // Tree mutation. Whole detached trees are validated before an attached hierarchy changes.
 
         internal static Dictionary<string, Widget> ValidateTree(Widget root, IReadOnlyDictionary<string, Widget> occupied,
-            HashSet<Widget> excluding = null, Dictionary<string, Widget> incoming = null)
+            HashSet<Widget>? excluding = null, Dictionary<string, Widget>? incoming = null)
         {
             var ids = incoming ?? new Dictionary<string, Widget>();
-            void Visit(Widget node, Widget parent)
+            void Visit(Widget node, Widget? parent)
             {
                 if (node.Destroyed || node.Destroying || node.Unmounting)
                     throw new InvalidOperationException($"Cannot attach destroyed widget {node.Id}");
@@ -305,7 +305,7 @@ namespace NodeUI
 
         // Mounted widgets use the manager's live registry. A detached root keeps its own registry
         // until mounting; additions/removals maintain it without rescanning the growing tree.
-        private Dictionary<string, Widget> _detachedIds;
+        private Dictionary<string, Widget>? _detachedIds;
 
         internal void ClearDetachedIds() => _detachedIds = null;
 
@@ -366,12 +366,12 @@ namespace NodeUI
             });
         }
 
-        public Widget RemoveChild(string id, bool destroy = false) => RemoveChild(GetChildById(id), destroy);
+        public Widget? RemoveChild(string id, bool destroy = false) => RemoveChild(GetChildById(id), destroy);
 
-        public Widget RemoveChild(Widget child, bool destroy = false)
+        public Widget? RemoveChild(Widget? child, bool destroy = false)
         {
             int index = child == null ? -1 : _children.IndexOf(child);
-            if (index < 0) return null;
+            if (index < 0 || child == null) return null;
             var manager = Manager;
             var detached = manager == null ? Root._detachedIds : null;
             Mutate(() =>
@@ -401,7 +401,7 @@ namespace NodeUI
             return true;
         }
 
-        public Widget RemoveFromParent(bool destroy = false)
+        public Widget? RemoveFromParent(bool destroy = false)
         {
             if (Parent != null) return Parent.RemoveChild(this, destroy);
             return Manager?.Remove(Id, destroy);
@@ -423,7 +423,7 @@ namespace NodeUI
         public void ReplaceChildren(IEnumerable<Widget> children, bool destroy = true, bool? announce = null)
             => ReplacePage(children, null, destroy, announce);
 
-        internal void ReplacePage(IEnumerable<Widget> children, Widget landing, bool destroy = true, bool? announce = null)
+        internal void ReplacePage(IEnumerable<Widget> children, Widget? landing, bool destroy = true, bool? announce = null)
         {
             var list = children.ToList();
             var oldNodes = new HashSet<Widget>(_children.SelectMany(c => c.Walk()));
@@ -445,17 +445,17 @@ namespace NodeUI
                 foreach (var node in list.SelectMany(c => c.Walk()))
                     if (node.LastFocusedKey == null && remembered.TryGetValue(node.EffectiveFocusKey, out var key))
                         node.LastFocusedKey = key;
-                if (landing != null) manager.SetFocus(landing);
-                else if (capture != null) manager.RestoreFocus(this, capture, announce);
+                if (landing != null) manager?.SetFocus(landing);
+                else if (capture != null) manager?.RestoreFocus(this, capture, announce);
             }, announce ?? true);
         }
 
         // Events and lifecycle.
 
-        internal T EmitEvent<T>(EventSource<T> source, T payload) where T : WidgetEvent => Emit(source, payload);
+        internal T EmitEvent<T>(EventSource<T>? source, T payload) where T : WidgetEvent => Emit(source, payload);
 
         /// <summary>Emits the event at the end of the next frame, if this widget is still mounted the same way.</summary>
-        protected internal void Complete<T>(EventSource<T> source, T payload, Action callback = null) where T : WidgetEvent
+        protected internal void Complete<T>(EventSource<T>? source, T payload, Action? callback = null) where T : WidgetEvent
         {
             if (ReferenceEquals(source, _activation) || ReferenceEquals(source, _valueChange))
                 Manager?.TypeToFind.ClearForAction();
@@ -516,10 +516,10 @@ namespace NodeUI
         }
 
         public virtual bool IsChildVisible(Widget child) => EffectiveExpansion == ExpansionMode.None || Expanded;
-        public virtual Widget GetDefaultChild() => null;
+        public virtual Widget? GetDefaultChild() => null;
 
         /// <summary>Child to descend into when focus enters moving in <paramref name="direction"/> (1, -1, or 0).</summary>
-        public virtual Widget GetEntryChild(int direction) => GetDefaultChild();
+        public virtual Widget? GetEntryChild(int direction) => GetDefaultChild();
 
         /// <summary>Called when focus is moved to a descendant that this widget currently hides.</summary>
         protected internal virtual void OpenForDescendantFocus() { }
@@ -617,13 +617,14 @@ namespace NodeUI
 
         public virtual IReadOnlyList<SpeechElement> GetSpeechOrder() => SpeechOrder ?? DefaultSpeechOrder;
 
-        public virtual string BuildSpeech(IReadOnlyList<SpeechElement> elements = null)
+        public virtual string BuildSpeech(IReadOnlyList<SpeechElement>? elements = null)
         {
             var info = GetInfo();
             var parts = new List<string>();
             var order = elements != null && elements.Count > 0 ? elements : GetSpeechOrder();
             foreach (var element in order)
             {
+                if (Manager?.Verbosity == Verbosity.Minimal && element is SpeechElement.Description or SpeechElement.Position or SpeechElement.Shortcut) continue;
                 if (!Speech.Speaks(element) || (Manager != null && !Manager.Speech.Speaks(element)) || !Services.Allows(element, Role)) continue;
                 var text = info.Get(element);
                 if (!string.IsNullOrEmpty(text)) parts.Add(text);
@@ -633,7 +634,7 @@ namespace NodeUI
 
         public string Describe() => BuildSpeech();
 
-        public bool Announce(IReadOnlyList<SpeechElement> elements = null)
+        public bool Announce(IReadOnlyList<SpeechElement>? elements = null)
         {
             var speech = BuildSpeech(elements);
             if (speech == "") return false;

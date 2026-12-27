@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +14,7 @@ namespace NodeUI.Widgets
     {
         private readonly List<(Container Widget, List<Container> Tiers)> _columns = new List<(Container, List<Container>)>();
 
-        public Grid(string id = null) : base(id, navigation: false)
+        public Grid(string? id = null) : base(id, navigation: false)
         {
             TypeToFindEnabled = true;
             Role = "grid";
@@ -56,7 +56,7 @@ namespace NodeUI.Widgets
                 }
         }
         public override int TotalItems => RowCount;
-        protected internal override int RowOf(Widget target)
+        protected internal override int RowOf(Widget? target)
         {
             var tiers = AllTiers();
             for (var w = target; w != null && w != this; w = w.Parent)
@@ -64,7 +64,7 @@ namespace NodeUI.Widgets
             return -1;
         }
 
-        protected override Widget PageTarget(int row)
+        protected override Widget? PageTarget(int row)
         {
             var preferred = FocusedCell().Tier;
             foreach (var tier in AllTiers().OrderByDescending(t => t == preferred))
@@ -102,9 +102,9 @@ namespace NodeUI.Widgets
             return column;
         }
 
-        public Container GetColumnWidget(int index) => index >= 0 && index < _columns.Count ? _columns[index].Widget : null;
+        public Container? GetColumnWidget(int index) => index >= 0 && index < _columns.Count ? _columns[index].Widget : null;
 
-        public Container GetTier(int column, int tier = 0) =>
+        public Container? GetTier(int column, int tier = 0) =>
             column >= 0 && column < _columns.Count && tier >= 0 && tier < _columns[column].Tiers.Count ? _columns[column].Tiers[tier] : null;
 
         public int AddItem(int column, int tier, Widget widget)
@@ -128,14 +128,14 @@ namespace NodeUI.Widgets
             while (_columns.Count < cells.Length) AddColumn();
             for (int column = 0; column < _columns.Count; column++)
             {
-                var tier = GetTier(column);
+                var tier = GetTier(column)!;
                 while (tier.Children.Count < row) tier.AddChild(Filler());
                 tier.AddChild(column < cells.Length && cells[column] != null ? cells[column] : Filler());
             }
             return row;
         }
 
-        public Widget GetCell(int row, int column)
+        public Widget? GetCell(int row, int column)
         {
             var tier = GetTier(column);
             return tier != null && row >= 0 && row < tier.Children.Count ? tier.Children[row] : null;
@@ -155,7 +155,7 @@ namespace NodeUI.Widgets
             {
                 tier.RemoveChild(old, destroy: true);
                 tier.AddChild(replacement, row);
-                if (capture != null) manager.RestoreFocus(this, capture, false);
+                if (capture != null) manager?.RestoreFocus(this, capture, false);
             }
             if (manager != null) manager.Batch(Replace, false);
             else Replace();
@@ -185,7 +185,7 @@ namespace NodeUI.Widgets
             else Clear();
         }
 
-        private (Widget Cell, Container Tier) FocusedCell()
+        private (Widget? Cell, Container? Tier) FocusedCell()
         {
             var tiers = AllTiers();
             for (var node = Manager?.FocusedWidget; node != null && node != this; node = node.Parent)
@@ -193,7 +193,7 @@ namespace NodeUI.Widgets
             return (null, null);
         }
 
-        private static Widget NearestVisible(Container tier, int index)
+        private static Widget? NearestVisible(Container tier, int index)
         {
             int count = tier.Children.Count;
             index = Math.Max(0, Math.Min(count - 1, index));
@@ -208,21 +208,21 @@ namespace NodeUI.Widgets
         public bool NavigateVertical(int direction)
         {
             var (cell, tier) = FocusedCell();
-            if (cell == null) return false;
+            if (direction is not (-1 or 1) || cell == null || tier == null) return false;
             for (int index = tier.GetChildIndex(cell) + direction; index >= 0 && index < tier.Children.Count; index += direction)
-                if (!tier.Children[index].IsHidden()) return Manager.SetFocus(tier.Children[index], direction: direction);
+                if (!tier.Children[index].IsHidden()) return Manager != null && Manager.SetFocus(tier.Children[index], direction: direction);
             return false;
         }
 
         public bool NavigateHorizontal(int direction)
         {
             var (cell, tier) = FocusedCell();
-            if (cell == null) return false;
+            if (direction is not (-1 or 1) || cell == null || tier == null) return false;
             var tiers = AllTiers();
             for (int index = tiers.IndexOf(tier) + direction; index >= 0 && index < tiers.Count; index += direction)
             {
                 var target = NearestVisible(tiers[index], tier.GetChildIndex(cell));
-                if (target != null) return Manager.SetFocus(target, direction: direction);
+                if (target != null) return Manager != null && Manager.SetFocus(target, direction: direction);
             }
             return false;
         }
@@ -236,10 +236,10 @@ namespace NodeUI.Widgets
         public bool NavigateTierEdge(int direction)
         {
             var (cell, tier) = FocusedCell();
-            if (cell == null) return false;
+            if (direction is not (-1 or 1) || cell == null || tier == null) return false;
             var children = TierWindow(tier);
             var target = direction == -1 ? children.FirstOrDefault() : children.LastOrDefault();
-            return target != null && target != cell && Manager.SetFocus(target, direction: direction);
+            return target != null && target != cell && Manager != null && Manager.SetFocus(target, direction: direction);
         }
 
         public bool NavigateGridEdge(int direction)
@@ -249,7 +249,7 @@ namespace NodeUI.Widgets
             {
                 var children = TierWindow(tiers[index]);
                 var target = direction == -1 ? children.FirstOrDefault() : children.LastOrDefault();
-                if (target != null) return Manager.SetFocus(target, direction: direction);
+                if (target != null) return Manager != null && Manager.SetFocus(target, direction: direction);
             }
             return false;
         }
@@ -262,7 +262,7 @@ namespace NodeUI.Widgets
                 foreach (var candidate in _columns[index].Tiers)
                 {
                     var target = TierWindow(candidate).FirstOrDefault();
-                    if (target != null) return Manager.SetFocus(target, direction: direction);
+                    if (target != null) return Manager != null && Manager.SetFocus(target, direction: direction);
                 }
             return false;
         }

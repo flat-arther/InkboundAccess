@@ -226,9 +226,9 @@ public static class InkboundProbe
         foreach (var action in actions) Check(!action.IsEnabled() && !((Button)action).Activate(), "Waiting action remained enabled");
         foreach (var phase in new[] { NodeUI.InputPhase.Press, NodeUI.InputPhase.Release })
         {
-            var input = new NodeUI.InputEvent();
-            typeof(NodeUI.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { UnityEngine.InputSystem.Key.Escape });
-            typeof(NodeUI.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new NodeUI.KeyboardInput();
+            typeof(NodeUI.KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { UnityEngine.InputSystem.Key.Escape });
+            typeof(NodeUI.KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             manager.Dispatch(input);
             // Single actions dispatch on initial key-down; the waiting scope still owns Escape.
             if (phase == NodeUI.InputPhase.Press)
@@ -324,9 +324,9 @@ public static class InkboundProbe
     {
         foreach (var phase in new[] { NodeUI.InputPhase.Press, NodeUI.InputPhase.Release })
         {
-            var input = new NodeUI.InputEvent();
-            typeof(NodeUI.InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
-            typeof(NodeUI.InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new NodeUI.KeyboardInput();
+            typeof(NodeUI.KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { key });
+            typeof(NodeUI.KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             manager.Dispatch(input);
         }
     }

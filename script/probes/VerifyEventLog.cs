@@ -357,9 +357,9 @@ public static class InkboundProbe
     {
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var input = new InputEvent();
+            var input = new KeyboardInput();
             foreach (var value in new Dictionary<string, object> { ["Key"] = key, ["Phase"] = phase, ["Ctrl"] = ctrl })
-                typeof(InputEvent).GetProperty(value.Key).GetSetMethod(true).Invoke(input, new[] { value.Value });
+                typeof(KeyboardInput).GetProperty(value.Key).GetSetMethod(true).Invoke(input, new[] { value.Value });
             manager.Dispatch(input);
         }
     }

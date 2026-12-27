@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Linq;
 
@@ -17,9 +17,9 @@ public sealed class TextFeedback
     public bool SpeakNavigation { get; set; } = true;
     public bool SpeakIndentation { get; set; }
     public int[] RemainingThresholds { get; set; } = Array.Empty<int>();
-    public Action RejectionCue { get; set; }
-    public Action BoundaryCue { get; set; }
-    public Action SensitiveCue { get; set; }
+    public Action? RejectionCue { get; set; }
+    public Action? BoundaryCue { get; set; }
+    public Action? SensitiveCue { get; set; }
 }
 
 public partial class EditBox
@@ -101,7 +101,7 @@ public partial class EditBox
     private void CheckRemaining(string previous)
     {
         if (!MaxLength.HasValue || Feedback.RemainingThresholds.Length == 0 || Sensitive && !AnnouncePasswordLength) return;
-        int left = Remaining.Value;
+        int left = MaxLength.Value - CharacterCount;
         int old = MaxLength.Value - Measure(previous);
         if (Feedback.RemainingThresholds.Any(n => old > n && left <= n))
             Say(Services.T("edit.remaining", ("count", left)));

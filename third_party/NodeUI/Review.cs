@@ -39,6 +39,20 @@ public sealed partial class UIManager
         finally { returning = false; }
     }
 
+    private readonly List<LiveRegion> regions = new();
+    internal void ScheduleRegion(LiveRegion region)
+    {
+        if (!regions.Contains(region)) regions.Add(region);
+    }
+
+    private void FlushRegions()
+    {
+        if (regions.Count == 0) return;
+        var pending = regions.ToArray();
+        regions.Clear();
+        foreach (var region in pending) region.Flush(this);
+    }
+
     public string SearchQuery => TypeToFind.Query;
 
     public IEnumerable<(string Id, string Key, string? Role, bool Focused, bool Visible)> Inspect()
@@ -49,6 +63,8 @@ public sealed partial class UIManager
     }
 }
 
+public enum LivePriority { Off, Polite, Immediate }
+
 public sealed class LiveRegion
 {
     private readonly Widget owner;
@@ -56,7 +72,31 @@ public sealed class LiveRegion
     private int mount;
     public LiveRegion(Widget widget) => owner = widget;
 
+    private string? pending;
+    private int pendingMount;
+    public LivePriority Priority { get; set; } = LivePriority.Immediate;
+
+    internal void Flush(UIManager manager)
+    {
+        if (owner.Manager != manager || owner.MountRevision != pendingMount || pending == null) return;
+        var text = pending;
+        pending = null;
+        if (Priority != LivePriority.Off) Deliver(text);
+    }
+
     public bool Publish(string text)
+    {
+        if (Priority == LivePriority.Off) return false;
+        if (Priority == LivePriority.Immediate) { pending = null; return Deliver(text); }
+        var manager = owner.Manager;
+        if (manager == null || owner.Root != manager.ActiveRoot || owner.IsHidden() || string.IsNullOrEmpty(text)) return false;
+        pending = text;
+        pendingMount = owner.MountRevision;
+        manager.ScheduleRegion(this);
+        return true;
+    }
+
+    private bool Deliver(string text)
     {
         var manager = owner.Manager;
         if (manager == null || owner.Root != manager.ActiveRoot || owner.IsHidden() ||

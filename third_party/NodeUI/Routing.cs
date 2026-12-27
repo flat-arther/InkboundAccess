@@ -42,6 +42,7 @@ public partial class Widget
     internal bool Route(string name, bool before, object? detail = null, ActionOrigin origin = ActionOrigin.Programmatic)
     {
         var manager = Manager;
+        if (origin == ActionOrigin.Programmatic && manager != null) origin = manager.CurrentOrigin;
         var observer = this;
         while (observer != null && !observer.HasHandlers) observer = observer.Parent;
         if (observer == null) return !Destroyed;

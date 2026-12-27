@@ -31,7 +31,7 @@ public static class LogbookPerformanceMetrics
     {
         var harmonyType = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "0Harmony").GetType("HarmonyLib.Harmony");
         var harmony = Activator.CreateInstance(harmonyType, "InkboundAccess.Diagnostics.LogbookPerformance");
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
         foreach (string name in new[] { "Build", "BuildPage", "BuildQuests", "BuildCollection" })
             Patch(harmony, Method(adapter, name));
         Patch(harmony, Method(adapter, "Present"));

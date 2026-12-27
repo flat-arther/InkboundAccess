@@ -77,7 +77,7 @@ public static class InkboundQuery
         Check(season.GetVisibleChildren().Count == (manager.Get("logbook:season:home").IsHidden() ? 5 : 6), "Unexpected progression focus stops");
 
         // Data-backed navigation and Close must remain available during visual reward sequences.
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
         var presented = adapter.GetField("_presented", BindingFlags.Static | BindingFlags.NonPublic);
         bool oldPresented = (bool)presented.GetValue(null);
         var animation = typeof(LogbookScreenVisual).GetField("animationController", Fields).GetValue(visual);

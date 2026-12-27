@@ -12,7 +12,7 @@ public static class InkboundQuery
     public static object Run()
     {
         var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
         var staticFlags = BindingFlags.NonPublic | BindingFlags.Static;
         var screen = (ShinyShoe.LogbookScreen)adapter.GetField("_screen", staticFlags).GetValue(null);
         var parameters = typeof(ShinyShoe.LogbookScreen).GetField("openParams", flags).GetValue(screen);

@@ -51,9 +51,9 @@ public static class InkboundQuery
         Values["cancel.verify"] = true;
         foreach (var phase in new[] { InputPhase.Press, InputPhase.Release })
         {
-            var input = new InputEvent();
-            typeof(InputEvent).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.Escape });
-            typeof(InputEvent).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
+            var input = new KeyboardInput();
+            typeof(KeyboardInput).GetProperty("Key").GetSetMethod(true).Invoke(input, new object[] { Key.Escape });
+            typeof(KeyboardInput).GetProperty("Phase").GetSetMethod(true).Invoke(input, new object[] { phase });
             UIManager.Instance.Dispatch(input);
         }
         return "Escape dispatched from selected native HUD/targeting fixture; invoke again after frame processing";

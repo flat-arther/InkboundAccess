@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,13 +15,13 @@ public partial class Dropdown
     private bool applying;
     public IReadOnlyList<string> SelectedIds => Array.AsReadOnly(selectedIds);
     public IReadOnlyList<string> PendingIds => IsOpen ? List.Selection.Snapshot() : SelectedIds;
-    public DropdownOption SelectedOption => _options.FirstOrDefault(o => o.Id == SelectedId);
-    public DropdownOption ActiveOption { get; private set; }
+    public DropdownOption? SelectedOption => _options.FirstOrDefault(o => o.Id == SelectedId);
+    public DropdownOption? ActiveOption { get; private set; }
     public DropdownCloseReason? LastCloseReason { get; private set; }
     public SelectionCommitMode CommitMode { get; set; }
     public MissingSelectionBehavior MissingSelection { get; set; }
     public string Placeholder { get; set; } = "";
-    public Func<IReadOnlyList<DropdownOption>,string> SelectionSummary { get; set; }
+    public Func<IReadOnlyList<DropdownOption>,string>? SelectionSummary { get; set; }
     public SelectionMode SelectionMode
     {
         get => List.Selection.Mode;
@@ -35,15 +35,15 @@ public partial class Dropdown
     public int MinSelections { get => List.Selection.MinSelections; set => List.Selection.MinSelections = value; }
     public int MaxSelections { get => List.Selection.MaxSelections; set => List.Selection.MaxSelections = value; }
     public bool AllowEmptySelection { get => List.Selection.AllowEmptySelection; set => List.Selection.AllowEmptySelection = value; }
-    public event EventHandler<OperationEvent> Opening, Opened, Closing, Closed, Committing, Committed, Cancelling, Cancelled,
+    public event EventHandler<OperationEvent>? Opening, Opened, Closing, Closed, Committing, Committed, Cancelling, Cancelled,
         Clearing, Cleared, OptionFocusing, OptionFocused, OptionActivating, OptionActivated, OptionsChanging, OptionsChanged, PreviewChanged;
-    public event EventHandler<SelectionChange<string>> SelectionChanging, SelectionChanged;
-    public event EventHandler SelectionRejected, SelectionLimitReached;
+    public event EventHandler<SelectionChange<string>>? SelectionChanging, SelectionChanged;
+    public event EventHandler? SelectionRejected, SelectionLimitReached;
 
-    private bool Signal(string action, bool before, EventHandler<OperationEvent> handler, object detail = null)
+    private bool Signal(string action, bool before, EventHandler<OperationEvent>? handler, object? detail = null)
     {
         if (handler == null) return !Destroyed;
-        var e = new OperationEvent(this,action,detail,before,ActionOrigin.Programmatic);
+        var e = new OperationEvent(this,action,detail,before,Manager?.CurrentOrigin ?? ActionOrigin.Programmatic);
         handler(this,e);
         return !e.Cancelled && !Destroyed;
     }
@@ -52,17 +52,17 @@ public partial class Dropdown
     {
         List.SelectionKey = row => row.DataKey as string ?? row.EffectiveFocusKey;
         List.TypeToFindCandidateProvider = descriptions => List.GetVisibleChildren().Select((row,index) =>
-            new SearchCandidate(row, row.GetLabel(),index+1, SearchDescription(byId[(string)row.DataKey],descriptions)));
+            new SearchCandidate(row, row.GetLabel(),index+1, SearchDescription(byId[(string)row.DataKey!],descriptions)));
         SelectionMode = SelectionMode.Single;
         // The option handles Space. Ctrl+Space and ranges use the list's selection model.
         List.RemoveAction("SelectRow");
-        List.GetAction("SelectRows").Action = e =>
+        List.GetAction("SelectRows")!.Action = e =>
         {
             e.Prevent();
             List.Selection.Replace(List,_options.Where(o => !o.Hidden.Get() && o.Enabled.Get(true)).Select(o => o.Id));
         };
-        List.GetAction("SelectToggle").When = _ => List.Selection.Multiple;
-        List.GetAction("SelectToggle").Available = () => List.Selection.Multiple;
+        List.GetAction("SelectToggle")!.When = _ => List.Selection.Multiple;
+        List.GetAction("SelectToggle")!.Available = () => List.Selection.Multiple;
         List.Selection.SelectionChanged += (_,change) =>
         {
             if (!IsOpen) return;
@@ -115,7 +115,7 @@ public partial class Dropdown
         return true;
     }
 
-    private bool Pick(DropdownOption option, InputEvent input)
+    private bool Pick(DropdownOption option, InputEvent? input)
     {
         if (!IsOpen || !Signal("Option",true,OptionActivating,option)) return false;
         bool ok;
@@ -165,8 +165,8 @@ public partial class Dropdown
     private bool Apply(string[] ids, bool silent, bool close, bool confirm)
     {
         if (applying && !silent || Destroyed || !silent && (!IsEnabled() || IsHidden())) return false;
-        var choices = ids.Select(id => byId.TryGetValue(id,out var o) ? o : null).ToArray();
-        if (choices.Any(o => o == null)) return false;
+        if (ids.Any(id => !byId.ContainsKey(id))) return false;
+        var choices = ids.Select(id => byId[id]).ToArray();
         if (!List.Selection.Multiple && ids.Length > 1) return false;
         if (!silent)
         {

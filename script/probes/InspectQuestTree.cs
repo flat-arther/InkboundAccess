@@ -25,7 +25,7 @@ public static class InkboundQuery
         };
         expand(tree);
         var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        var adapter = typeof(UIManager).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
+        var adapter = typeof(NodeUI.KeyboardInput).Assembly.GetType("InkboundAccess.Screens.LogbookScreen");
         var screen = (ShinyShoe.LogbookScreen)adapter.GetField("_screen", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
         var wrapper = (PlayerQuestsWrapper)typeof(ShinyShoe.LogbookScreen).GetField("playerQuestsWrapper", flags).GetValue(screen);
         var native = new List<object>();

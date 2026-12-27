@@ -15,3 +15,5 @@ The original sound catalog and cues were ported from Dos2Access.
 
 Loadstar and Loadstar.Net by Bradley Renshaw (https://github.com/bradjrenshaw/loadstar) are distributed under the MIT license. See LICENSES/loadstar.txt.
 Loadstar includes miniaudio 0.11.22, libloading, rtrb and Microsoft windows-rs components. See LICENSES/loadstar-*.txt.
+
+NodeUI is distributed under the MIT license. See LICENSES/NodeUI.txt.

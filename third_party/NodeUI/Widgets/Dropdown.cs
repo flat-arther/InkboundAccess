@@ -1,4 +1,4 @@
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,9 +7,9 @@ namespace NodeUI.Widgets
 {
     public class DropdownOption
     {
-        public string Id;
+        public string Id = "";
         public Dynamic<string> Label;
-        public object Value;
+        public object? Value;
         public Dynamic<bool> Enabled;
         public Dynamic<bool> Hidden;
         public Dynamic<string> Description;
@@ -21,8 +21,8 @@ namespace NodeUI.Widgets
     {
         public EventWhen When;
         public FocusDirection Direction;
-        public string OptionId;
-        public object Value;
+        public string? OptionId;
+        public object? Value;
     }
 
     /// <summary>
@@ -32,11 +32,11 @@ namespace NodeUI.Widgets
     public partial class Dropdown : Container
     {
         private readonly List<DropdownOption> _options = new List<DropdownOption>();
-        private EventSource<ActionEvent> _opened, _closed;
-        private EventSource<OptionFocusEvent> _optionFocus;
+        private EventSource<ActionEvent>? _opened, _closed;
+        private EventSource<OptionFocusEvent>? _optionFocus;
         private int _openRevision;
 
-        public Dropdown(string id = null, IEnumerable<DropdownOption> options = null) : base(id, navigation: false)
+        public Dropdown(string? id = null, IEnumerable<DropdownOption>? options = null) : base(id, navigation: false)
         {
             Role = "dropdown";
             // The options list already announces the dropdown label when entered directly.
@@ -72,9 +72,9 @@ namespace NodeUI.Widgets
         public override bool OnCharInput(string text) => !IsOpen && IsFocused;
         public ListWidget List { get; }
         public bool IsOpen { get; private set; }
-        public string SelectedId { get; private set; }
-        public object RawValue { get; private set; }
-        public Action<object> ValueSetter { get; set; }
+        public string? SelectedId { get; private set; }
+        public object? RawValue { get; private set; }
+        public Action<object?>? ValueSetter { get; set; }
         /// <summary>
         /// False keeps the list open after a pick so an asynchronous commit can close it once the
         /// authoritative result is known; the owner then calls <see cref="Close"/>.
@@ -87,8 +87,8 @@ namespace NodeUI.Widgets
         public EventSource<OptionFocusEvent> OnOptionFocus => Source(ref _optionFocus, "OptionFocus");
 
         public override bool IsChildVisible(Widget child) => IsOpen;
-        public override Widget GetDefaultChild() => IsOpen ? List : null;
-        public override Widget GetEntryChild(int direction) => GetDefaultChild();
+        public override Widget? GetDefaultChild() => IsOpen ? List : null;
+        public override Widget? GetEntryChild(int direction) => GetDefaultChild();
 
         public override bool? ExpandedState => IsOpen;
 
@@ -105,7 +105,7 @@ namespace NodeUI.Widgets
             ReconcileOptions(options);
         }
 
-        private UIManager.FocusCapture _quickNavReturn;
+        private UIManager.FocusCapture? _quickNavReturn;
 
         protected override string QuickNavHelp => "input.open_dropdown";
         protected override bool CanQuickNav(bool exact) =>
@@ -114,6 +114,7 @@ namespace NodeUI.Widgets
         protected override bool PerformQuickNav(InputEvent input, bool exact)
         {
             var manager = Manager;
+            if (manager == null) return false;
             var origin = manager.CaptureFocus(input.CurrentTarget ?? Root);
             if (!Open()) return false;
             _quickNavReturn = origin;
@@ -167,7 +168,7 @@ namespace NodeUI.Widgets
             _quickNavReturn = null;
             int revision = ++_openRevision;
             var manager = Manager;
-            if (origin != null && restoreFocus && HasFocus && manager.ActiveRoot == Root)
+            if (origin != null && restoreFocus && HasFocus && manager?.ActiveRoot == Root)
             {
                 // Return before focus repair can land on the now-closed dropdown.
                 if (!manager.RestoreFocus(origin.Root, origin, announce: true)) manager.SetFocus(this);
@@ -184,7 +185,7 @@ namespace NodeUI.Widgets
 
         public int SelectedIndex => _options.FindIndex(o => o.Id == SelectedId);
 
-        public bool SetValue(object value, bool silent = false)
+        public bool SetValue(object? value, bool silent = false)
         {
             if (value == null) return ClearSelection(silent);
             var choice = _options.FirstOrDefault(o => Equals(o.Value, value));

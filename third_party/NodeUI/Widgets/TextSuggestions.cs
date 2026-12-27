@@ -1,5 +1,5 @@
 #nullable enable annotations
-#nullable disable warnings
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,20 +12,20 @@ public enum SuggestionMatch { Prefix, Substring, Fuzzy }
 
 public enum CompletionMode { Suggest, Append, SuggestAppend }
 public enum SuggestionAnnouncement { Count, First, Both, None }
-public sealed class TextSuggestion(string text, string label = null, string description = null, object value = null)
+public sealed class TextSuggestion(string text, string? label = null, string? description = null, object? value = null)
 {
     public string Text { get; } = text;
     public string Label { get; } = label ?? text;
-    public string Description { get; } = description;
-    public object Value { get; } = value;
+    public string? Description { get; } = description;
+    public object? Value { get; } = value;
 }
 
 public sealed class TextSuggestions
 {
     public IEnumerable<string> Items { get; set; } = Array.Empty<string>();
-    public Func<string,IEnumerable<string>> Provider { get; set; }
-    public Func<string,CancellationToken,Task<IEnumerable<string>>> AsyncProvider { get; set; }
-    public Func<string,IEnumerable<TextSuggestion>> Choices { get; set; }
+    public Func<string,IEnumerable<string>>? Provider { get; set; }
+    public Func<string,CancellationToken,Task<IEnumerable<string>>>? AsyncProvider { get; set; }
+    public Func<string,IEnumerable<TextSuggestion>>? Choices { get; set; }
     public CompletionMode Mode { get; set; }
     public SuggestionAnnouncement Announcement { get; set; }
     public bool CompleteWord { get; set; }
@@ -50,21 +50,21 @@ public sealed class TextSuggestions
 
 public partial class EditBox
 {
-    private TextSuggestions options;
+    private TextSuggestions? options;
     public TextSuggestions? Suggestions
     {
         get => options;
         set { DismissSuggestions(); ResetRecall(); options = value; }
     }
-    private CancellationTokenSource lookup;
+    private CancellationTokenSource? lookup;
     private TextSuggestion[] matches = Array.Empty<TextSuggestion>();
     private int choice, start, end, historyIndex = -1;
-    private string draft;
+    private string? draft;
     private bool replacing;
     public IReadOnlyList<string> SuggestionItems => matches.Select(m => m.Text).ToArray();
     public TextSuggestion? CurrentSuggestion => SuggestionsOpen ? matches[choice] : null;
     public bool SuggestionsOpen { get; private set; }
-    public event EventHandler<OperationEvent> SuggestionsOpening, SuggestionsOpened, SuggestionChanging,
+    public event EventHandler<OperationEvent>? SuggestionsOpening, SuggestionsOpened, SuggestionChanging,
         SuggestionChanged, SuggestionAccepting, SuggestionAccepted, SuggestionsDismissed;
 
     public void DismissSuggestions()
@@ -96,11 +96,11 @@ public partial class EditBox
     private bool CanRecall() => CanCompose && !Sensitive && options?.HistoryLimit > 0 && options.History.Count > 0;
     public bool RecallInput(bool older)
     {
-        if (!CanRecall()) return false;
+        if (!CanRecall() || options == null) return false;
         int next = historyIndex + (older ? 1 : -1);
         if (next < -1 || next >= options.History.Count) { Feedback.BoundaryCue?.Invoke(); return false; }
         if (historyIndex == -1) draft = Buffer;
-        string text = next == -1 ? draft : options.History[next];
+        string text = next == -1 ? draft ?? "" : options.History[next];
         DismissSuggestions();
         if (!ReplaceCompletion(0, Buffer.Length, text)) return false;
         historyIndex = next;
@@ -123,7 +123,7 @@ public partial class EditBox
         if (!open) ResetRecall();
         var previous = matches;
         DismissSuggestions();
-        if (options == null || Sensitive || !CanCompose) return;
+        if (options == null || Manager == null || Sensitive || !CanCompose) return;
         var text = Buffer;
         int caret = Cursor;
         int queryEnd = open && Selection.Length > 0 && options.Mode != CompletionMode.Suggest
@@ -173,12 +173,13 @@ public partial class EditBox
 
     private void ShowSuggestions(string query, IEnumerable<string> remote, TextSuggestion[] previous, bool open)
     {
+        if (options == null) return;
         var strings = (options.IncludeHistory ? options.History.AsEnumerable() : Enumerable.Empty<string>())
             .Concat(options.Items).Concat(options.Provider?.Invoke(query) ?? Array.Empty<string>())
             .Concat(remote ?? Array.Empty<string>());
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var results = strings.Select(t => new TextSuggestion(t)).Concat(options.Choices?.Invoke(query) ?? Array.Empty<TextSuggestion>())
-            .Where(t => !string.IsNullOrEmpty(t?.Text) && t.Text != query && options.Matches(t.Text, query) && seen.Add(t.Text))
+            .Where(t => t != null && !string.IsNullOrEmpty(t.Text) && t.Text != query && options.Matches(t.Text, query) && seen.Add(t.Text))
             .OrderBy(t => t.Text.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 :
                 t.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 2);
         matches = results.Take(options.ResultLimit > 0 ? options.ResultLimit : int.MaxValue).ToArray();
@@ -215,7 +216,7 @@ public partial class EditBox
     {
         var item = matches[choice];
         Say(Services.T("edit.suggestion", ("text", item.Label), ("index", choice+1), ("total", matches.Length)));
-        if (!string.IsNullOrEmpty(item.Description)) Say(item.Description);
+        if (item.Description is { Length: > 0 } description) Say(description);
     }
 
     public bool AcceptSuggestion()
