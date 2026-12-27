@@ -45,7 +45,6 @@ internal static class English
         ["role.grid"] = "grid",
         ["role.horizontal_list"] = "horizontal list",
         ["role.list"] = "list",
-        ["role.menu"] = "Menu",
         ["role.menu_item"] = "menu item",
         ["role.panel"] = "panel",
         ["role.radio"] = "Radio button",

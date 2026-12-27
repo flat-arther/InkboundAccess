@@ -64,7 +64,7 @@
     The Interface review buffer and shared focus text include state alongside the display value.
     `UIManager` keeps a layered queue of root widgets, the focus path,
     input dispatch along it and focus announcements; mounted widgets validate IDs against its live registry,
-    while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists, panels, dialogs, menus,
+    while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists with submenus, panels, dialogs,
     dropdowns, trees, tabs, grids, tables, sliders).
     Mounted screens refresh in place with scoped focus restoration; see [UI refresh](ui-refresh.md).
     `Screens/ScreenLifecycle` coalesces native lifecycle and button-state notifications on the game

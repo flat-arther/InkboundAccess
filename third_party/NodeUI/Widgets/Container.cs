@@ -220,18 +220,9 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = true; SearchDepth = 2;
             Role = "list";
-            ChildExpansion = ExpansionMode.Inline;
+            ChildExpansion = ExpansionMode.Submenu;
             PositionChildren = true;
             if (navigation) BindListNavigation();
-        }
-    }
-
-    public class Menu : ListWidget
-    {
-        public Menu(string id = null) : base(id)
-        {
-            Role = "menu";
-            ChildExpansion = ExpansionMode.Submenu;
         }
     }
 
@@ -242,6 +233,7 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = false;
             Role = "horizontal_list";
+            ChildExpansion = ExpansionMode.Inline;
             PositionChildren = false;
             if (navigation)
             {

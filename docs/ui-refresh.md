@@ -36,7 +36,9 @@ use `Refocus` or `FocusOptions.Search` for an exact result. A reread leaves focu
 
 ## NodeUI branches
 
-An item inherits inline or submenu expansion. Inline branches join the surrounding visible rows.
+Expandable entries in a vertical list open submenus by default. Trees and horizontal lists
+default to inline expansion. Set `ChildExpansion` on the list or `ExpansionMode` on an entry
+to override the default. Inline branches join the surrounding visible rows.
 Right expands, then enters. Left returns to the parent or collapses. In a submenu Right enters
 immediately, Up and Down stay within it, and Left or Escape returns to its owner. An item with no
 primary action also opens with Enter. Space toggles a checkbox independently of expansion.
