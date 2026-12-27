@@ -166,9 +166,11 @@ namespace NodeUI.Widgets
             var (page, tab) = _pages[index];
             if (page.IsLocallyHidden() || !tab.IsEnabled()) return false;
             int old = ActiveIndex;
+            if (old != index && (!Route("Selection", true, page) || index >= _pages.Count || _pages[index].Page != page)) return false;
             ActiveIndex = index;
             TabStrip.LastFocusedChild = tab;
             TabStrip.LastFocusedKey = tab.EffectiveFocusKey;
+            if (old != index) Route("Selection", false, page);
             if (old != index) Emit(_selectionChanged, new SelectionChangedEvent { OldIndex = old, Index = index, Page = page });
             if (Manager != null)
             {

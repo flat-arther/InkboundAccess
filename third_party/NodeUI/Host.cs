@@ -12,7 +12,9 @@ public static class Host
     public static Action Silence = () => {};
     public static Action<string> Play = _ => {};
     public static Action<string> LogError = _ => {}, LogDebug = _ => {}, LogWarning = _ => {}, Trace = _ => {};
-    public static bool Debugging, Tracing;
+    public static Func<bool> DebugEnabled = () => false, TraceEnabled = () => false;
+    internal static bool Debugging => DebugEnabled();
+    internal static bool Tracing => TraceEnabled();
     public static Func<Key,string?> KeyName = _ => null;
     public static Func<string> ReadClipboard = () => "";
     public static Action<string> WriteClipboard = _ => {};

@@ -1,10 +1,10 @@
 # Typeahead search
 
 Type to find controls in lists, trees, grids and data tables, including already-built children
-of collapsed tree branches. Search moves focus without activating controls. Positions count ranked matches while a query
-is active. Narrowing to the current item reads it again, even when it is the only match. Clearing
-the query restores ordinary positions. It has no settings
-or timeout: the query stays active until cleared or until an interaction ends its search scope.
+of collapsed tree branches. Search moves focus without activating controls. Positions count
+ranked matches while a query is active. Narrowing to the current item reads it again, even when it is the only match. Clearing
+the query restores ordinary positions. A query stays active until cleared or until an interaction
+ends its search scope.
 
 ## Controls
 

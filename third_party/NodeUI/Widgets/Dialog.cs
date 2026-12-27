@@ -69,9 +69,9 @@ namespace NodeUI.Widgets
         public bool Cancel(InputEvent input = null)
         {
             if (!IsEnabled()) return false;
-            var e = Emit(_cancel, new ActionEvent { When = EventWhen.Before, Input = input });
+            var e = Emit(OnCancel, new ActionEvent { When = EventWhen.Before, Input = input });
             if (e.Prevented) return false;
-            if (!Destroyed) Complete(_cancel, new ActionEvent { When = EventWhen.After, Input = input });
+            if (!Destroyed) Complete(OnCancel, new ActionEvent { When = EventWhen.After, Input = input });
             return true;
         }
 

@@ -116,7 +116,10 @@ namespace NodeUI.Widgets
         private int CurrentRow(List<Widget> rows)
         {
             for (var w = Manager?.FocusedWidget; w != null && w != this; w = w.Parent)
-                if (rows.IndexOf(w) is int index && index >= 0) return index;
+            {
+                int index = rows.IndexOf(w);
+                if (index >= 0) return index;
+            }
             return -1;
         }
 
@@ -217,6 +220,7 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = true; SearchDepth = 2;
             Role = "list";
+            ChildExpansion = ExpansionMode.Inline;
             PositionChildren = true;
             if (navigation) BindListNavigation();
         }
@@ -253,6 +257,7 @@ namespace NodeUI.Widgets
         public Panel(string id = null, bool navigation = true) : base(id, navigation: false)
         {
             Role = "panel";
+            ChildExpansion = ExpansionMode.Inline;
             if (navigation) BindTabNavigation();
         }
 

@@ -49,6 +49,7 @@ namespace NodeUI
             if (string.IsNullOrEmpty(text) || !CanSearch(scope)) return false;
             bool active = Active(scope);
             if (!active && !TypeaheadSearch.IsValidSearchStartCharacter(text)) return false;
+            if (!scope.Route("Search", true, text, ActionOrigin.Search)) return true;
             if (!active)
             {
                 Reset(); _scope = scope; _owner = scope.Root;
@@ -58,6 +59,7 @@ namespace NodeUI
             string folded = TypeaheadSearch.FoldText(text);
             bool repeat = _query.Length == 1 && _query[0] < 128 && text.Length == 1 && text[0] < 128 && _query == folded;
             if (!repeat) _query += folded;
+            scope.Route("Search", false, _query, ActionOrigin.Search);
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
             int index = repeat ? matches.FindIndex(r => r.Candidate.Widget == _manager.FocusedWidget) : -1;
@@ -71,7 +73,10 @@ namespace NodeUI
             // One Unicode scalar, as in Civ's full UTF-8-character deletion (never half a surrogate).
             int length = _query.Length;
             int remove = length >= 2 && char.IsLowSurrogate(_query[length - 1]) && char.IsHighSurrogate(_query[length - 2]) ? 2 : 1;
-            _query = _query.Substring(0, length - remove);
+            var proposed = _query.Substring(0, length - remove);
+            if (!scope.Route("Search", true, proposed, ActionOrigin.Search)) return true;
+            _query = proposed;
+            scope.Route("Search", false, _query, ActionOrigin.Search);
             if (_query.Length == 0) { Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true; }
             var matches = Results(scope);
             if (matches.Count == 0) { NoMatch(); return false; }
@@ -99,7 +104,11 @@ namespace NodeUI
         internal bool Clear(Container scope)
         {
             if (!Active(scope)) return false;
-            Reset(); _manager.Announce(Host.T("modsettings.search_cleared")); return true;
+            if (!scope.Route("Search", true, "", ActionOrigin.Search)) return true;
+            Reset();
+            scope.Route("Search", false, "", ActionOrigin.Search);
+            _manager.Announce(Host.T("modsettings.search_cleared"));
+            return true;
         }
 
         internal void FocusChanged(IReadOnlyList<Widget> path)
@@ -121,20 +130,6 @@ namespace NodeUI
         {
             if (widget == _scope || widget == _owner) Reset();
             if (widget == _suspended?.Scope || widget == _suspended?.Owner) _suspended = null;
-        }
-
-        internal void WidgetEvent(string name, WidgetEvent payload)
-        {
-            if (_query.Length == 0) return;
-            // Selecting a search result can refresh a read-only viewer beside the search tree.
-            if (name == "TextChange" && payload.Widget is EditBox editor && editor.ReadOnly) return;
-            
-            
-            switch (name)
-            {
-                case "Activation": case "RowActivation": case "SortChanged": case "ValueChange": case "TextChange": case "Expanded": case "Collapsed": case "Opened": case "Closed":
-                    Reset(); break;
-            }
         }
 
         private List<SearchResult> Results(Container scope)

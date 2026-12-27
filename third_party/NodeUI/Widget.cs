@@ -96,7 +96,7 @@ namespace NodeUI
         public EventSource<WidgetEvent> OnDestroying => Source(ref _destroying, "Destroying");
         public EventSource<WidgetEvent> OnDestroyed => Source(ref _destroyed, "Destroyed");
 
-        protected bool HasActivationSubscribers => _activation != null && _activation.HasSubscribers;
+        protected bool HasActivationSubscribers => Activated != null || Activating != null || (_activation != null && _activation.HasSubscribers);
 
         public override bool IsMounted => Manager != null;
         public override string DebugName => Id;
@@ -488,13 +488,19 @@ namespace NodeUI
         /// <summary>Emits the event at the end of the next frame, if this widget is still mounted the same way.</summary>
         protected internal void Complete<T>(EventSource<T> source, T payload, Action callback = null) where T : WidgetEvent
         {
-            if (source != null && (payload is ActionEvent || payload is ValueChangeEvent))
-                Manager?.TypeToFind.WidgetEvent(source.Name, payload);
-            (Manager ?? UIManager.Instance).Defer(this, () =>
+            if (ReferenceEquals(source, _activation) || ReferenceEquals(source, _valueChange))
+                Manager?.TypeToFind.ClearForAction();
+            DeferCompletion(() =>
             {
                 Emit(source, payload);
                 if (callback != null && !Destroyed) callback();
             });
+        }
+
+        protected void DeferCompletion(Action callback)
+        {
+            if (Manager != null) Manager.Defer(this, callback);
+            else if (!Destroyed) callback();
         }
 
         internal void NotifyMounted()
@@ -525,6 +531,7 @@ namespace NodeUI
                 Destroying = false;
                 Emit(_destroyed, new WidgetEvent());
                 ClearEvents();
+                ReleaseHandlers();
             });
         }
 
@@ -594,7 +601,8 @@ namespace NodeUI
 
         public virtual string GetPositionString()
         {
-            if (SearchPosition is var result && result.HasValue)
+            var result = SearchPosition;
+            if (result.HasValue)
                 return Host.T("position", ("index", result.Value.Index), ("total", result.Value.Total));
             for (var ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
             {
@@ -643,7 +651,7 @@ namespace NodeUI
                 var text = info.Get(element);
                 if (!string.IsNullOrEmpty(text)) parts.Add(text);
             }
-            return string.Join(", ", parts);
+            return string.Join("\n", parts);
         }
 
         public string Describe() => BuildSpeech();
@@ -662,7 +670,7 @@ namespace NodeUI
         {
             if (string.IsNullOrEmpty(second)) return first ?? "";
             if (string.IsNullOrEmpty(first)) return second;
-            return first + ", " + second;
+            return first + "\n" + second;
         }
 
         public override string ToString() => $"{GetType().Name}({Id})";

@@ -199,6 +199,7 @@ namespace NodeUI.Widgets
         /// </summary>
         public void BeginEdit(bool silent = false)
         {
+            if (!silent && !Route("BeginEdit", true)) return;
             _buffer = _value;
             _active = true;
             _original = _value;
@@ -216,6 +217,7 @@ namespace NodeUI.Widgets
             }
             if (HasFocus) Manager?.UpdateImeTarget();
             if (silent) return;
+            Route("BeginEdit", false);
 
             var label = GetLabel();
             if (_selStart != null)
@@ -261,6 +263,7 @@ namespace NodeUI.Widgets
 
         public void Cancel()
         {
+            if (!Route("CancelEdit", true)) return;
             bool changed = _buffer != _original;
             _active = false;
             _selStart = null;
@@ -269,6 +272,7 @@ namespace NodeUI.Widgets
             ResetMovement();
             ClearHistory();
             if (HasFocus) Manager?.UpdateImeTarget();
+            Route("CancelEdit", false);
             Deliver(Host.T("edit.cancelled"));
             if (changed) FireTextChanged();
         }
@@ -297,6 +301,7 @@ namespace NodeUI.Widgets
 
         private void FireTextChanged()
         {
+            if (!_readOnly) Manager?.TypeToFind.ClearForAction();
             if (CommitOnBufferChanged) _value = _buffer;
             Emit(OnTextChange, new ValueChangeEvent { When = EventWhen.After, Value = _buffer });
         }

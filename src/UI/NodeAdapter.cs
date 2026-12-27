@@ -27,8 +27,8 @@ namespace InkboundAccess.UI
             Services.LogWarning = text => Plugin.Log.LogWarning(text);
             Services.LogDebug = text => Plugin.Log.LogDebug(text);
             Services.Trace = ModLog.Trace;
-            Services.Tracing = ModLog.Tracing;
-            Services.Debugging = ModLog.Debugging;
+            Services.TraceEnabled = () => ModLog.Tracing;
+            Services.DebugEnabled = () => ModLog.Debugging;
             Services.KeyName = key => Keyboard.current?[key]?.displayName;
             Services.ReadClipboard = () => GUIUtility.systemCopyBuffer;
             Services.WriteClipboard = text => GUIUtility.systemCopyBuffer = text;
@@ -37,7 +37,7 @@ namespace InkboundAccess.UI
             Services.TreeCounts = () => UIPreferences.TreeCounts?.Value;
             Services.FocusTabs = () => UIPreferences.FocusTabs?.Value;
             Services.ReviewLength = () => UIPreferences.ReviewLength;
-            Services.Allows = UIPreferences.Allows;
+            Services.Allows = (element, role) => UIPreferences.Allows(element, role == "item" ? "tree_item" : role);
             Services.GetGameBindings = ModInput.GetGameBindings;
             Services.Attach = manager => new Buffers.ReviewBuffers(manager);
             Services.SubscribeInput = handler => ModInput.Input.Subscribe(handler);

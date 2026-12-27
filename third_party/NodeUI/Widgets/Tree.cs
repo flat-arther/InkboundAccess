@@ -5,14 +5,12 @@ using System.Linq;
 
 namespace NodeUI.Widgets
 {
-    /// <summary>A tree row. Children are visible while expanded; Enter activates when something listens.</summary>
+    /// <summary>A general-purpose row. Children are visible while expanded; Enter activates when something listens.</summary>
     public class Item : Container, IActivatable
     {
-
-
         public Item(string id = null) : base(id, navigation: false)
         {
-            Role = "tree_item";
+            Role = "item";
             ExpansionMode = ExpansionMode.Inherit;
             PositionChildren = true;
             Speech.Role = false;
@@ -39,7 +37,6 @@ namespace NodeUI.Widgets
         }
 
         public override Widget GetEntryChild(int direction) => GetDefaultChild();
-
     }
 
     /// <summary>
@@ -52,6 +49,7 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = true; SearchDepth = 3;
             Role = "tree";
+            ChildExpansion = ExpansionMode.Inline;
             PositionChildren = true;
             WrapAround = false;
             BindListNavigation();
@@ -129,8 +127,8 @@ namespace NodeUI.Widgets
 
         public bool ExpandCurrent()
         {
-            var node = Manager?.FocusedWidget;
-            if (!(node is Widget item) || item.IsLeaf()) return false;
+            var item = Manager?.FocusedWidget;
+            if (item == null || item.IsLeaf()) return false;
             if (!item.Expanded)
             {
                 if (!item.Expand(false, SimplifyNavigation)) return false;
@@ -143,13 +141,12 @@ namespace NodeUI.Widgets
         {
             var node = Manager?.FocusedWidget;
             if (node == null) return false;
-            if (node is Widget item && item.Expanded) return item.Collapse();
+            if (node.Expanded) return node.Collapse();
             for (var parent = node.Parent; parent != null && parent != this; parent = parent.Parent)
             {
                 if (!parent.Expanded) continue;
-                var parentItem = parent;
-                if (SimplifyNavigation) return parentItem.Collapse();
-                return FocusRow(parentItem);
+                if (SimplifyNavigation) return parent.Collapse();
+                return FocusRow(parent);
             }
             return false;
         }

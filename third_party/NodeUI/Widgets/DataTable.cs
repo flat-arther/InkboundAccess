@@ -77,8 +77,11 @@ namespace NodeUI.Widgets
         public bool Activate(InputEvent input = null)
         {
             if (Row == null || IsHidden() || !IsEnabled() || !Table.HasRowActivationSubscribers) return false;
-            Table.EmitTableEvent(Table.OnRowActivation, new TableEvent { Row = Row, RowWidget = this, Input = input });
-            return true;
+            return Perform("Activation", () =>
+            {
+                Manager?.TypeToFind.ClearForAction();
+                Table.EmitTableEvent(Table.OnRowActivation, new TableEvent { Row = Row, RowWidget = this, Input = input });
+            }, input);
         }
     }
 
@@ -178,7 +181,7 @@ namespace NodeUI.Widgets
             if (force || !Equals(Table.LastSpokenRowKey, RowKey)) AddUnique(parts, Table.RowLabelGetter(Row));
             if (force || Table.LastSpokenColumnKey != Column.Key) AddUnique(parts, Column.Header.Get());
             AddUnique(parts, GetLabel());
-            info.Label = string.Join(", ", parts);
+            info.Label = string.Join("\n", parts);
             info.Position = Host.T("grid_position", ("row", SearchPosition?.Index ?? RowIndex), ("rows", SearchPosition?.Total ?? Table.RowCount), ("column", ColumnIndex + 1), ("columns", Table.Columns.Count));
             return info;
         }
@@ -200,9 +203,11 @@ namespace NodeUI.Widgets
             if (IsHidden() || !IsEnabled()) return false;
             if (RowIndex == 0) return Table.CycleSort(Column.Key);
             if (Column.OnActivate == null) return ((DataTableRow)Parent).Activate(input);
-            Manager?.TypeToFind.ClearForAction();
-            Column.OnActivate(Row);
-            return true;
+            return Perform("Activation", () =>
+            {
+                Manager?.TypeToFind.ClearForAction();
+                Column.OnActivate(Row);
+            }, input);
         }
     }
 
@@ -219,6 +224,7 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = true;
             Role = "table";
+            ChildExpansion = ExpansionMode.None;
             BindMove("Up", Key.UpArrow, false, false, -1, NavigateVertical);
             BindMove("Down", Key.DownArrow, false, false, 1, NavigateVertical);
             BindMove("Left", Key.LeftArrow, false, false, -1, NavigateHorizontal);
@@ -405,7 +411,7 @@ namespace NodeUI.Widgets
         public bool CycleSort(string columnKey)
         {
             int index = GetColumnIndex(columnKey);
-            if (index < 0 || Columns[index].SortKey == null) return false;
+            if (index < 0 || Columns[index].SortKey == null || !Route("Sort", true, columnKey)) return false;
             SortFeedbackColumnKey = null;
             if (SortColumnKey != columnKey)
             {
@@ -424,6 +430,8 @@ namespace NodeUI.Widgets
             }
             Rebuild();
             if (Manager != null && HasFocus) Manager.Refocus();
+            Manager?.TypeToFind.ClearForAction();
+            Route("Sort", false, columnKey);
             Emit(OnSortChanged, new TableEvent { SortColumn = SortColumnKey, Ascending = SortAscending });
             return true;
         }

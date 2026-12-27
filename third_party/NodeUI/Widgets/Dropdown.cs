@@ -170,7 +170,7 @@ namespace NodeUI.Widgets
             IsOpen = true;
             Manager?.TypeToFind.ClearForAction();
             int revision = ++_openRevision;
-            (Manager ?? UIManager.Instance).Defer(this, () =>
+            DeferCompletion(() =>
             {
                 if (_openRevision != revision || !IsOpen) return;
                 Emit(_opened, new ActionEvent { When = EventWhen.After });
@@ -193,14 +193,14 @@ namespace NodeUI.Widgets
             var origin = _quickNavReturn;
             _quickNavReturn = null;
             int revision = ++_openRevision;
-            var manager = Manager ?? UIManager.Instance;
+            var manager = Manager;
             if (origin != null && restoreFocus && HasFocus && manager.ActiveRoot == Root)
             {
                 // Return before focus repair can land on the now-closed dropdown.
                 if (!manager.RestoreFocus(origin.Root, origin, announce: true)) manager.SetFocus(this);
                 restoreFocus = false;
             }
-            manager.Defer(this, () =>
+            DeferCompletion(() =>
             {
                 if (_openRevision != revision || IsOpen) return;
                 if (!silent) Emit(_closed, new ActionEvent { When = EventWhen.After });
@@ -272,7 +272,8 @@ namespace NodeUI.Widgets
                 manager?.Refocus();
                 return true;
             }
-            (manager ?? UIManager.Instance).Defer(this, () =>
+            Manager?.TypeToFind.ClearForAction();
+            DeferCompletion(() =>
             {
                 if (manager != null) manager.FocusRestoreKeyOverride = EffectiveFocusKey;
                 Emit(OnValueChange, new ValueChangeEvent { When = EventWhen.After, OldValue = old, Value = value });

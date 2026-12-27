@@ -86,6 +86,11 @@ public static class ItemBufferChecks
         typeof(LocalizationManager).GetMethod("LoadLanguage", Static).Invoke(null,
             new[] { (object)"en-US", typeof(LocalizationManager).GetField("_fallbackTables", Static).GetValue(null) });
         Message.LocalizationResolver = LocalizationManager.Get;
+        typeof(Plugin).Assembly.GetType("InkboundAccess.UI.NodeAdapter").GetMethod("Initialize", Static).Invoke(null, null);
+        var config = new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "item-buffer-" + Guid.NewGuid().ToString("N") + ".cfg"), false);
+        typeof(Plugin).Assembly.GetType("InkboundAccess.Events.GameEventLog")
+            .GetMethod("InitializeSettings", Static).Invoke(null, new object[] { config });
         var loc = new Localization();
         foreach (var pair in new[] { ("binding.name", "Runic Strike"), ("binding.desc", "Deal ten damage and inflict [outer]."),
             ("outer.name", "Outer"), ("outer.desc", "Inflicts [inner]."), ("inner.name", "Inner"), ("inner.desc", "Restores one Will. Mentions [outer]."),

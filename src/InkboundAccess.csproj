@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- Compile the pinned NodeUI sources into each hotload generation. The host supplies its key enum. -->
-    <Compile Include="..\third_party\NodeUI\**\*.cs" Exclude="..\third_party\NodeUI\Key.cs" />
+    <Compile Include="..\third_party\NodeUI\**\*.cs" Exclude="..\third_party\NodeUI\Key.cs;..\third_party\NodeUI\obj\**;..\third_party\NodeUI\bin\**" />
     <None Remove="Host\**\*" />
     <Compile Remove="Host\**\*.cs;Diagnostics\CSharpEvaluator.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
     <ProjectReference Include="Host\InkboundAccess.Host.csproj" />

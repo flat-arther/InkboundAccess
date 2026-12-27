@@ -67,7 +67,6 @@ namespace NodeUI
                 if (before.HasValue && !widget.Route(source.Name, before.Value, payload,
                     payload is ActionEvent input && input.Input != null ? ActionOrigin.Input : ActionOrigin.Programmatic)
                     && before.Value) { payload.Prevent(); return payload; }
-                if (before == null || source.Name == "TextChange") widget.Manager?.TypeToFind.WidgetEvent(source.Name, payload);
             }
             if (source == null || (Destroyed && !AllowAfterDestroy(source))) return payload;
             return source.Throw(payload);
@@ -149,6 +148,18 @@ namespace NodeUI
 
         protected void ClearBindings() { _bindings.Clear(); _gameActions.Clear(); }
 
+        protected void InvokeBinding(InputBinding binding, InputEvent e)
+        {
+            var target = this as Widget ?? (this as UIManager)?.FocusedWidget;
+            if (target != null && !target.Route("Command", true, binding, ActionOrigin.Input))
+            {
+                e.Prevent();
+                return;
+            }
+            binding.Action(e);
+            target?.Route("Command", false, binding, ActionOrigin.Input);
+        }
+
         public virtual void HandleInput(InputEvent e)
         {
             e.CurrentTarget = this as Widget;
@@ -166,7 +177,7 @@ namespace NodeUI
                 if (IsEnabled() || binding.AllowDisabled)
                 {
                     e.SilenceBeforeAction();
-                    binding.Action(e);
+                    InvokeBinding(binding, e);
                 }
                 else e.Prevent();
                 if (e.Prevented) return;

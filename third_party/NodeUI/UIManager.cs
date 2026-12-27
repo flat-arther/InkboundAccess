@@ -13,7 +13,7 @@ namespace NodeUI
     /// repaired and change events fire once. Focus announcements and After events are deferred to the end of the
     /// next frame (<see cref="EndTick"/>), so code reacting to a change can still adjust the tree first.
     /// </summary>
-    public sealed class UIManager : InputScope
+    public sealed partial class UIManager : InputScope, IDisposable
     {
         private sealed class Completion
         {
@@ -466,6 +466,8 @@ namespace NodeUI
             return null;
         }
 
+        public void Dispose() { if (!Destroyed) Destroy(); }
+
         public void Stop()
         {
             Attachment?.Dispose();
@@ -476,6 +478,7 @@ namespace NodeUI
             _inputSubscription = _resetSubscription = _charSubscription = null;
             Host.SetImeTarget(null);
             Clear();
+            _history.Clear();
             ClearBindings();
             _gestures.Clear();
             Running = false;
@@ -493,6 +496,7 @@ namespace NodeUI
             Destroying = false;
             Emit(_destroyedEvent, new WidgetEvent());
             ClearEvents();
+            Announced = null;
             if (Instance == this) Instance = null;
         }
 
@@ -516,12 +520,14 @@ namespace NodeUI
             return PathValid(path) ? path : null;
         }
 
-        private void CommitFocus(List<Widget> path, bool announce)
+        private void CommitFocus(List<Widget> path, bool announce, ActionOrigin origin)
         {
             var oldPath = _currentPath;
             int divergence = Divergence(oldPath, path);
             if (Host.Debugging)
                 Host.LogDebug($"[focus] {oldPath.LastOrDefault()?.Id ?? "(none)"} -> {(path.Count == 0 ? "(none)" : string.Join("/", path.Select(w => w.Id)))}, announce={announce}");
+            if (path.Count > 0 && oldPath.Count > 0 && oldPath[0] == path[0] && PathValid(oldPath))
+                Remember(oldPath[oldPath.Count - 1], path[path.Count - 1]);
             _currentPath = path;
             TypeToFind.FocusChanged(path);
             CancelEnterKeyOwnershipOutsidePath(path);
@@ -545,6 +551,8 @@ namespace NodeUI
                     { When = EventWhen.Before, Direction = FocusDirection.Enter, OldPath = oldPath, Path = path });
                 }
                 if (Running) UpdateImeTarget();
+                if (_pendingFocus == null && PathValid(path))
+                    FocusedWidget?.Route("Focus", false, oldPath.LastOrDefault(), origin);
                 Emit(_focusChanged, new FocusChangedEvent
                 { When = EventWhen.Before, OldPath = oldPath, Path = path, FocusedWidget = path.LastOrDefault() });
             }
@@ -617,20 +625,26 @@ namespace NodeUI
         public bool Focus(Widget widget, FocusOptions options = default)
         {
             if (widget == null || widget.Manager != this || widget.Root != GetTop()) return false;
-            if (FocusedWidget == widget && options.Exact)
+            if (FocusedWidget == widget && options.Exact && Visible(widget))
                 return options.Announcement != AnnouncementMode.Always || Refocus();
             var previous = FocusedWidget;
-            if (previous != widget && !widget.Route("Focus", true, previous, options.Origin)) return false;
-            if (FocusedWidget != previous) return FocusedWidget == widget;
-            if (!SetFocus(widget, options.Announcement != AnnouncementMode.Never, exact: options.Exact)) return false;
-            if (previous == FocusedWidget)
-                return options.Announcement != AnnouncementMode.Always || Refocus();
-            FocusedWidget?.Route("Focus", false, previous, options.Origin);
-            return true;
+            if (!SetFocus(widget, options.Announcement != AnnouncementMode.Never, exact: options.Exact, origin: options.Origin)) return false;
+            return previous != FocusedWidget || options.Announcement != AnnouncementMode.Always || Refocus();
         }
 
-        public bool SetFocus(Widget widget, bool announce = true, int direction = 0, bool exact = false)
+        public bool SetFocus(Widget widget, bool announce = true, int direction = 0, bool exact = false,
+            ActionOrigin origin = ActionOrigin.Programmatic)
         {
+            // Only an intentional transition can be vetoed. A disappearing root or hidden
+            // owner must always let the manager repair its path.
+            var previous = FocusedWidget;
+            if (!_applyingFocus && widget != null && widget != previous && previous != null &&
+                previous.Root == widget.Root && widget.Manager == this && PathValid(_currentPath))
+            {
+                int revision = _focusRevision;
+                if (!widget.Route("Focus", true, previous, origin)) return false;
+                if (revision != _focusRevision) return FocusedWidget == widget;
+            }
             var path = widget == null ? new List<Widget>() : BuildFocusPath(widget, direction, exact);
             if (path == null)
             {
@@ -647,7 +661,7 @@ namespace NodeUI
             do
             {
                 _pendingFocus = null;
-                CommitFocus(path, announce);
+                CommitFocus(path, announce, origin);
                 var pending = _pendingFocus;
                 if (pending != null)
                 {
@@ -977,7 +991,7 @@ namespace NodeUI
                     && binding.MatchesChord(e) && (binding.When == null || binding.When(e))) e.SilenceBeforeAction();
                 if (!binding.Matches(e) || (binding.When != null && !binding.When(e))) continue;
                 e.SilenceBeforeAction();
-                binding.Action(e);
+                InvokeBinding(binding, e);
                 if (e.Prevented) return true;
             }
             return false;

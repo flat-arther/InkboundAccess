@@ -75,7 +75,21 @@ public static class InkboundQuery
                 new DataTableColumn { Key = "number", Header = "Number", GetCell = row => "123" } });
             table.RowsProvider = () => new object[] { "First result", "Second result" }; table.RowKeyGetter = row => row; table.RowLabelGetter = row => (string)row; table.Rebuild();
             M.Add(fixture, announce: false, focusTarget: chateau);
-            Type("chateau"); Check(M.FocusedWidget == chateau, "Reference accent folding on Mono"); Send(Key.Escape);
+            var readouts = new List<string>();
+            M.Announced += readouts.Add;
+            try
+            {
+                Type("chateau");
+                Check(M.FocusedWidget == chateau, "Reference accent folding on Mono");
+                Check(chateau.SearchPosition == (1, 1), "Only matching result is one of one");
+                Check(readouts.Count == 1 && readouts[0].Contains(chateau.GetLabel()), "Search rereads the focused match exactly once");
+                readouts.Clear();
+                Send(Key.DownArrow);
+                Check(readouts.Count == 1 && M.FocusedWidget == chateau, "Wrap rereads the only result once");
+                Send(Key.Escape);
+                Check(chateau.SearchPosition == null && chateau.GetVisiblePosition() == (1, 3), "Clearing restores ordinary position");
+            }
+            finally { M.Announced -= readouts.Add; }
             Type("中"); Check(M.FocusedWidget == chinese, "CJK matching on Mono"); Type("文"); Send(Key.Backspace);
             Check(Query() == "中", "CJK deletion preserves complete character"); Send(Key.Escape);
             Type("😀"); Check(M.FocusedWidget == emoji, "Supplementary Unicode match on Mono"); Send(Key.Backspace);

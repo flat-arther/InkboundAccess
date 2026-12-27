@@ -58,6 +58,8 @@ internal static class English
         ["role.table_cell"] = "table cell",
         ["role.text"] = "text",
         ["role.tree"] = "tree view",
+        ["tab_strip"] = "Tabs",
+        ["role.item"] = "Item",
         ["role.tree_item"] = "tree item",
         ["state.busy"] = "Busy",
         ["state.disabled"] = "disabled",

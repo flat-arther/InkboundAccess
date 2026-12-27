@@ -68,8 +68,14 @@ namespace InkboundAccess.Diagnostics
                 data["description"] = widget.GetDescription();
                 data["state"] = widget.GetState();
                 data["role"] = widget.Role;
-                data["hidden"] = widget.IsHidden();
-                data["enabled"] = widget.IsEnabled();
+                var state = widget.GetAccessibilityState();
+                data["hidden"] = !state.Visible;
+                data["enabled"] = state.Enabled;
+                data["checked"] = state.Checked?.ToString();
+                data["expanded"] = state.Expanded;
+                data["selected"] = state.Selected;
+                data["busy"] = state.Busy;
+                data["focusKey"] = widget.EffectiveFocusKey;
                 data["focusable"] = widget.Focusable;
             }
             catch (Exception e) { data["error"] = e.Message; }

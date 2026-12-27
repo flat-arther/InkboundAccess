@@ -18,6 +18,7 @@ namespace NodeUI.Widgets
         {
             TypeToFindEnabled = true;
             Role = "grid";
+            ChildExpansion = ExpansionMode.None;
             WrapAround = false;
             BindMove("Up", Key.UpArrow, false, "action.up", () => Manager?.TypeToFind.Navigate(this, -1) == true || NavigateVertical(-1));
             BindMove("Down", Key.DownArrow, false, "action.down", () => Manager?.TypeToFind.Navigate(this, 1) == true || NavigateVertical(1));

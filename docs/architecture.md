@@ -60,6 +60,8 @@
     To update from a committed checkout run `script/update-nodeui.ps1 -Repository ../NodeUI`.
     The pinned revision is recorded in `third_party/NodeUI/REVISION`. Edit the upstream repository
     first. Build and run its tests and Native AOT consumer before updating the pin.
+    Diagnostics include the effective focus key, checked, expanded, selected and busy states.
+    The Interface review buffer and shared focus text include state alongside the display value.
     `UIManager` keeps a layered queue of root widgets, the focus path,
     input dispatch along it and focus announcements; mounted widgets validate IDs against its live registry,
     while detached roots maintain their own ID dictionaries. `Widget` and `Widgets/` (lists, panels, dialogs, menus,

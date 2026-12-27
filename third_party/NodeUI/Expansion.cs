@@ -10,7 +10,19 @@ public enum ExpansionMode { Inherit, None, Inline, Submenu }
 public partial class Widget : IExpandable
 {
         private EventSource<WidgetEvent> _expanded, _collapsed;
-        public ExpansionMode ExpansionMode { get; set; }
+        private ExpansionMode _mode;
+        public ExpansionMode ExpansionMode
+        {
+            get => _mode;
+            set
+            {
+                if (_mode == value) return;
+                _mode = value;
+                if (value == ExpansionMode.None) Expanded = false;
+                else if (Children.Count > 0) BindBranch();
+                Refresh();
+            }
+        }
         public ExpansionMode ChildExpansion { get; set; } = ExpansionMode.Inherit;
         public ExpansionMode EffectiveExpansion
         {
@@ -57,7 +69,7 @@ public partial class Widget : IExpandable
             {
                 var rows = GetVisibleChildren();
                 if (rows.Count == 0) return false;
-                int i = rows.ToList().IndexOf(GetFocusedChild());
+                int i = rows.IndexOf(GetFocusedChild());
                 return Manager.SetFocus(rows[(i + delta + rows.Count) % rows.Count]);
             }
             KeyAction(Key.UpArrow, "action.previous_item", Local, () => Step(-1));
@@ -136,6 +148,7 @@ public partial class Widget : IExpandable
                 }
                 if (!silent)
                 {
+                    Manager?.TypeToFind.ClearForAction();
                     Route(action, false);
                     Emit(value ? OnExpanded : OnCollapsed, new WidgetEvent());
                     if (announce && !movesFocus) Announce(SpeechElement.State);
@@ -150,4 +163,3 @@ public partial class Widget : IExpandable
         public bool Expand(bool silent = false, bool skipAnnouncement = false) => SetExpanded(true, silent, !skipAnnouncement);
         public bool Collapse(bool silent = false, bool skipAnnouncement = false) => SetExpanded(false, silent, !skipAnnouncement);
     }
-

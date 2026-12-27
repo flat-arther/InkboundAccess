@@ -26,11 +26,25 @@ public partial class Widget
 {
     public event EventHandler<OperationEvent>? PreviewAction, BeforeAction, AfterAction;
     public event EventHandler<OperationEvent>? Activating, Activated, ValueChanging, ValueChanged,
-        Expanding, ExpandedChanged, Collapsing, Collapsed, FocusChanging, FocusChanged;
+        Expanding, ExpandedChanged, Collapsing, Collapsed, FocusChanging, FocusChanged, Searching, Searched;
+
+    private bool HasHandlers => PreviewAction != null || BeforeAction != null || AfterAction != null ||
+        Activating != null || Activated != null || ValueChanging != null || ValueChanged != null ||
+        Expanding != null || ExpandedChanged != null || Collapsing != null || Collapsed != null ||
+        FocusChanging != null || FocusChanged != null || Searching != null || Searched != null;
+
+    private void ReleaseHandlers()
+    {
+        PreviewAction = BeforeAction = AfterAction = Activating = Activated = ValueChanging = ValueChanged =
+            Expanding = ExpandedChanged = Collapsing = Collapsed = FocusChanging = FocusChanged = Searching = Searched = null;
+    }
 
     internal bool Route(string name, bool before, object? detail = null, ActionOrigin origin = ActionOrigin.Programmatic)
     {
         var manager = Manager;
+        var observer = this;
+        while (observer != null && !observer.HasHandlers) observer = observer.Parent;
+        if (observer == null) return !Destroyed;
         var route = new List<Widget>();
         for (var w = this; w != null; w = w.Parent) route.Add(w);
         var e = new OperationEvent(this, name, detail, before, origin);
@@ -49,6 +63,7 @@ public partial class Widget
                 "Expand" => before ? node.Expanding : node.ExpandedChanged,
                 "Collapse" => before ? node.Collapsing : node.Collapsed,
                 "Focus" => before ? node.FocusChanging : node.FocusChanged,
+                "Search" => before ? node.Searching : node.Searched,
                 _ => null
             };
             handler?.Invoke(node, e);
