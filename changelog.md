@@ -6,6 +6,20 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ## [Unreleased]
 
+### Added
+
+- Added chat command suggestions. Type / to hear the match count, press F2 to browse with Up and Down, then press Enter to insert a command without sending. Escape keeps your draft.
+- Added chat history recall. Page Up and Page Down browse previous inputs. Moving past the newest restores your draft.
+- Added Shift+Enter to insert a new line in multiline text fields.
+
+### Changed
+
+- Changed dropdowns to keep the current choice while closed. Open with Enter, Space or Alt+Down, then type to search or use the arrows to browse.
+
+### Fixed
+
+- Fixed typeahead announcements so positions count only matching items. Narrowing the results to the focused item reads it again.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
