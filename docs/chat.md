@@ -10,7 +10,7 @@ and channels until the module unloads. Previous messages never appear in command
 While the panel is mounted, NodeUI handles keyboard editing. The native field is read-only
 for keyboard input but still accepts programmatic draft updates and native channel changes.
 Closing the panel restores its previous setting. To verify in Message Lobby, type `/`,
-press Ctrl+Space on a physical keyboard, release both keys and press Down. The second
+press F2 on a physical keyboard, release it and press Down. The second
 command should be announced. Escape should leave just `/` with no trailing space.
 
 Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
@@ -33,7 +33,7 @@ on explicit Enter, and clears after sending while leaving the panel open. Moving
 | Shift+F3 anywhere | Send the focused control's label, value and description to Party |
 | Shift+F4 anywhere | Send the current review buffer entry to Party |
 | / at the start of Message | Hear the number of matching localized commands and channel shortcuts. The count repeats when the matches change |
-| Ctrl+Space in Message | Focus a list of matches for the first word, or all commands in an empty field |
+| F2 in Message | Focus a list of matches for the first word, or all commands in an empty field |
 | Up / Down in suggestions | Browse matches without editing the draft |
 | Home / End in suggestions | Jump to the first or last match |
 | Enter in suggestions | Replace the command, preserving arguments. Press Enter again to send |

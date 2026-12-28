@@ -123,7 +123,7 @@ internal static class KeyboardProfile
             case "ExtendDown": Map(Key.DownArrow, shift: true); break;
             case "NextPage": Map(Key.Tab, ctrl: true); break;
             case "PreviousPage": Map(Key.Tab, ctrl: true, shift: true); break;
-            case "OpenSuggestions": Map(Key.Space, ctrl: true); break;
+            case "OpenSuggestions": Map(Key.F2); break;
             case "PreviousInput": Map(Key.PageUp); break;
             case "NextInput": Map(Key.PageDown); break;
             case "NextSuggestion": Map(Key.DownArrow); break;

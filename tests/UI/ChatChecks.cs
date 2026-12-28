@@ -407,6 +407,12 @@ public static class ChatChecks
             }
             var spoken = new System.Collections.Generic.List<string>();
             manager.Announced += spoken.Add;
+            input.SetText("/zzz");
+            int caret = input.Cursor;
+            Press(Key.F2);
+            Check(!input.SuggestionsOpen && input.Buffer == "/zzz" && input.Cursor == caret &&
+                manager.FocusedWidget == input && attempts == 0, "F2 with no matches preserves the draft");
+            input.SetText("");
             input.InsertText("/");
             Check(spoken.Contains(Host.T("edit.suggestion_count", ("count", 2))), "Slash announces count");
             spoken.Clear();
@@ -417,13 +423,13 @@ public static class ChatChecks
             input.SetText("");
             input.InsertText("/");
             Check(!input.SuggestionsOpen && input.SuggestionItems.Count == 2, "Slash only announces matches");
-            Press(Key.Space, true);
-            Check(input.SuggestionsOpen, "Ctrl+Space opens chat suggestions");
+            Press(Key.F2);
+            Check(input.SuggestionsOpen, "F2 opens chat suggestions");
             Press(Key.DownArrow);
             Press(Key.Enter);
             Check(input.Buffer == "/hello" && !input.SuggestionsOpen && attempts == 0, "Enter replaces without sending");
             input.SetText("/");
-            Press(Key.Space, true);
+            Press(Key.F2);
             Press(Key.Escape);
             Check(input.Buffer == "/" && !input.SuggestionsOpen && manager.ActiveRoot == root, "Escape keeps chat open");
             input.Suggestions.Provider = commands;

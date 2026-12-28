@@ -839,18 +839,18 @@ public static class RefreshChecks
         manager.Add(panel, announce: false);
         edit.InsertText("/h player");
         edit.SetCaret(2);
-        Send(manager, Key.Space, ctrl: true);
-        Check(edit.SuggestionsOpen && manager.FocusedWidget.Parent == edit.SuggestionList, "Ctrl+Space focuses a command list");
+        Send(manager, Key.F2);
+        Check(edit.SuggestionsOpen && manager.FocusedWidget.Parent == edit.SuggestionList, "F2 focuses a command list");
         manager.ProcessText(" ");
         Check(edit.SuggestionsOpen && edit.Buffer == "/h player" && edit.Cursor == 2,
-            "The text event paired with Ctrl+Space cannot edit the draft");
+            "A space typed in the suggestion list cannot edit the draft");
         Send(manager, Key.DownArrow);
         Check(edit.CurrentSuggestion.Text == "/hello" && manager.FocusedWidget.GetLabel() == "/hello", "Down selects the second command");
         Send(manager, Key.UpArrow);
         Check(edit.CurrentSuggestion.Text == "/help", "Up selects the previous command");
         Send(manager, Key.Escape);
         Check(manager.FocusedWidget == edit && edit.Buffer == "/h player" && edit.Cursor == 2, "Escape preserves the draft and caret");
-        Send(manager, Key.Space, ctrl: true);
+        Send(manager, Key.F2);
         Send(manager, Key.DownArrow);
         Send(manager, Key.Enter);
         Check(manager.FocusedWidget == edit && edit.Buffer == "/hello player" && submits == 0, "Accept replaces the command without sending");

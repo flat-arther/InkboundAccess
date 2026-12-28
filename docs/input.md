@@ -82,8 +82,8 @@ Setup naming, display-name changes, redemption, chat, feedback and appearance he
 read their character limits from their corresponding native input field. Zero means unlimited.
 The limit applies to typing, Shift+Enter and paste, including when replacing a selection.
 Feedback also accepts plain Enter for a newline. Single-line chat keeps Enter for sending.
-Fields can opt into suggestions. While suggestions are open, Up and Down browse matches,
-Tab accepts the current match and Escape dismisses the suggestions. Fields that explicitly
+In fields with suggestions, F2 opens the list. Up and Down browse matches,
+Enter accepts the current match and Escape dismisses the suggestions. Fields that explicitly
 enable indentation use Tab to insert indentation when no suggestions are open.
 
 ## Dropdowns and collection selection

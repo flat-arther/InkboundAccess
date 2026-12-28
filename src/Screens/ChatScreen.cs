@@ -117,7 +117,7 @@ namespace InkboundAccess.Screens
             _channel.SetValue(CurrentMode, silent: true);
             _input.SetText(_visual.inputFieldContainer.Text);
             // TMP also receives legacy keyboard events, even when ModInput consumes
-            // the Input System event. Its Ctrl+Space would overwrite the draft and
+            // the Input System event. An extra space would overwrite the draft and
             // dismiss the suggestion list on the next SyncInputText.
             _nativeField = _visual.inputFieldContainer.inputField.InputField;
             _wasReadOnly = _nativeField.readOnly;
