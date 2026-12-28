@@ -98,6 +98,7 @@ public static class RefreshChecks
         WithTestLog(CheckNumberedTabs);
         WithTestLog(CheckCivNavigation);
         WithTestLog(CheckSingleLineEditing);
+        WithTestLog(CheckChatSuggestions);
         WithTestLog(CheckEditNavigationAndHistory);
         WithTestLog(CheckEditPunctuation);
         WithTestLog(CheckReadOnlyWrap);
@@ -822,6 +823,37 @@ public static class RefreshChecks
         Check(edit.Buffer == beforeNewline + "\n" && edit.IsEditing, "Shift+Enter must insert exactly one newline without committing");
         Check(edit.InsertText("\r\nx") && edit.Buffer.EndsWith("\nx"), "Multiline input must retain normalized newlines");
         manager.Destroy();
+    }
+
+    private static void CheckChatSuggestions()
+    {
+        using var manager = new UIManager();
+        var panel = new Panel("chat") { TrapInput = true };
+        var edit = panel.Add(new EditBox("chat:message")
+        {
+            AlwaysEdit = true, Multiline = false, CommitOnFocusLeave = false,
+            Suggestions = new TextSuggestions { Items = new[] { "/help", "/hello", "/hide" }, FirstWordOnly = true }
+        });
+        int submits = 0;
+        edit.Committing += (_, e) => submits++;
+        manager.Add(panel, announce: false);
+        edit.InsertText("/h player");
+        edit.SetCaret(2);
+        Send(manager, Key.Space, ctrl: true);
+        Check(edit.SuggestionsOpen && manager.FocusedWidget.Parent == edit.SuggestionList, "Ctrl+Space focuses a command list");
+        Send(manager, Key.DownArrow);
+        Check(edit.CurrentSuggestion.Text == "/hello" && manager.FocusedWidget.GetLabel() == "/hello", "Down selects the second command");
+        Send(manager, Key.UpArrow);
+        Check(edit.CurrentSuggestion.Text == "/help", "Up selects the previous command");
+        Send(manager, Key.Escape);
+        Check(manager.FocusedWidget == edit && edit.Buffer == "/h player" && edit.Cursor == 2, "Escape preserves the draft and caret");
+        Send(manager, Key.Space, ctrl: true);
+        Send(manager, Key.DownArrow);
+        Send(manager, Key.Enter);
+        Check(manager.FocusedWidget == edit && edit.Buffer == "/hello player" && submits == 0, "Accept replaces the command without sending");
+        Send(manager, Key.Enter);
+        Check(submits == 1, "The following Enter submits once");
+        Check(typeof(UIManager).Assembly == typeof(KeyboardInput).Assembly, "NodeUI is embedded in the reloadable module");
     }
 
     private static void CheckEditNavigationAndHistory()

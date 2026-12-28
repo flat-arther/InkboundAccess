@@ -49,8 +49,9 @@ player's session without an agreed test handoff.
 
 ## Reload without restarting
 
-Install host or NodeUI DLL changes once with the game closed using `./deploy.ps1`. Subsequent feature-module
-changes install and reload in the existing session:
+Install host and native changes once with the game closed using `./deploy.ps1`.
+The feature module includes the pinned NodeUI sources and keyboard profile.
+After updating the pin, install and reload in the existing session.
 
 ```powershell
 .\deploy.ps1 -ModuleOnly

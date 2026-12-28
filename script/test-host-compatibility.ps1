@@ -26,10 +26,9 @@ try {
         Invoke-CompatibilityBuild @('-p:SourceRevisionId=0000000000000000000000000000000000000000')
         # A genuine host assembly identity change must still prevent deployment.
         Invoke-CompatibilityBuild @('-p:AssemblyVersion=1.0.0.1') 'The host changed.'
-        Invoke-CompatibilityBuild @('-p:NodeUIRevision=0000000000000000000000000000000000000000') 'NodeUI or a runtime dependency changed.'
     } finally {
         # Restore and install the ordinary build even if a regression was found.
         Invoke-CompatibilityBuild @()
     }
-    Write-Output 'PASS: module-only deployment survives commit metadata changes and rejects host and NodeUI changes.'
+    Write-Output 'PASS: module-only deployment survives commit metadata changes and rejects host changes.'
 } finally { Pop-Location }

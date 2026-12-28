@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <PackageId>NodeUI</PackageId>
-    <Version>0.9.0-preview.1</Version>
+    <Version>0.9.0-preview.2</Version>
     <Authors>NodeUI contributors</Authors>
     <Description>Headless accessible widgets, action routing and focus management for .NET hosts.</Description>
     <PackageTags>accessibility;ui;headless;navigation;nativeaot</PackageTags>

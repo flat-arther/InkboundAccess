@@ -13,7 +13,6 @@ function Build-DiagnosticAssembly([string]$GameDir, [string]$Source, [string]$As
         (Join-Path $framework 'System.dll'),
         (Join-Path $framework 'System.Core.dll'),
         $ModuleReference,
-        (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\NodeUI.dll'),
         (Join-Path $framework 'Facades\netstandard.dll'),
         (Join-Path $framework 'Facades\System.ValueTuple.dll'),
         (Join-Path $GameDir 'BepInEx\plugins\InkboundAccess\InkboundAccess.Host.dll')

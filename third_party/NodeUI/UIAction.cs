@@ -55,7 +55,7 @@ namespace NodeUI
     }
 }
 
-#if NETSTANDARD2_0
+#if NETSTANDARD2_0 || NETFRAMEWORK
 namespace System.Runtime.CompilerServices
 {
     internal static class IsExternalInit { }

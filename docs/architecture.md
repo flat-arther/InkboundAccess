@@ -55,17 +55,13 @@
     `BepInEx/config/InkboundAccess/InputBindings.json`.
   - `UI/NodeAdapter.cs` connects NodeUI to the game thread, localization, Prism, audio,
     preferences, review buffers, clipboard, key names and input. The independent NodeUI repository
-    targets .NET Standard 2.0 and .NET 10. Inkbound builds the pinned project in
-    `third_party/NodeUI/` as a separate .NET Standard DLL. The module uses only public APIs.
-    Changes to NodeUI require a full deployment and game restart. The host adapter in `UI/Keyboard/` maps
-    Unity key transitions to widget actions and supplies shortcut help and capture.
-    To update from a committed checkout run `script/update-nodeui.ps1 -Repository ../NodeUI`.
-    The pinned revision is recorded in `third_party/NodeUI/REVISION`. Edit the upstream repository
-    first. Build and run its tests and Native AOT consumer before updating the pin.
-    The updater copies the MIT license into `NodeUI.txt` for deployment under `native/LICENSES/`.
-    The DLL uses the pinned revision for build metadata. Run `script/test-host-compatibility.ps1`
-    after a full deployment to verify that module-only builds reject a changed host or NodeUI DLL
-    and still work after unrelated Inkbound commits.
+    targets .NET Standard 2.0 and .NET 10. Inkbound compiles the pinned sources in
+    `third_party/NodeUI/` into the reloadable feature module. The standalone library remains
+    engine independent. The adapter in `UI/Keyboard/` maps Unity key transitions using the
+    same `KeyboardProfile.cs` as the SDL3 demo and supplies shortcut help and capture.
+    Update with `script/update-nodeui.ps1 -Repository ../NodeUI` after testing and committing upstream.
+    The updater records the commit in `third_party/NodeUI/REVISION` and includes the MIT license.
+    NodeUI changes use the [module-only workflow](debugging.md#reload-without-restarting).
     Diagnostics include the effective focus key, checked, expanded, selected and busy states.
     The Interface review buffer and shared focus text include state alongside the display value.
     `UIManager` keeps a layered queue of root widgets, the focus path,

@@ -56,6 +56,9 @@ namespace NodeUI.Widgets
             OnFocus.Subscribe(e =>
             {
                 if (e.When != EventWhen.Before) return;
+                // Returning from an owned popup keeps the current editing session.
+                if (e.Path.Count > 0 && e.Path[e.Path.Count - 1] == this &&
+                    e.OldPath.Count > e.Path.Count && e.OldPath[e.Path.Count - 1] == this) return;
                 if (e.Direction == FocusDirection.Enter) OnFocusEnter();
                 else OnFocusLeave(e.OpensHelp);
             });

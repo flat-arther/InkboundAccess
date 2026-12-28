@@ -98,7 +98,10 @@ public partial class Widget : IExpandable
         public EventSource<WidgetEvent> OnExpanded => Source(ref _expanded, "Expanded");
         public EventSource<WidgetEvent> OnCollapsed => Source(ref _collapsed, "Collapsed");
 
-        public bool IsLeaf() => EffectiveExpansion == ExpansionMode.None || (ChildrenProvider == null && Children.All(c => c.IsLocallyHidden()));
+        // Transient popup children do not turn their owner into an expandable branch.
+        internal virtual bool ParticipatesInExpansion => true;
+        public bool IsLeaf() => EffectiveExpansion == ExpansionMode.None ||
+            (ChildrenProvider == null && Children.All(c => !c.ParticipatesInExpansion || c.IsLocallyHidden()));
 
         protected virtual string ExpansionText(bool open)
         {

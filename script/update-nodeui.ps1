@@ -10,6 +10,9 @@ try {
     git -C $Repository archive --format=zip -o $archive "${commit}:src"
     if ($LASTEXITCODE -ne 0) { throw 'NodeUI export failed.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
+    $profile = git -C $Repository show "$($commit):examples/KeyboardProfile.cs"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot export NodeUI keyboard reference.' }
+    [IO.File]::WriteAllLines((Join-Path $target 'KeyboardProfile.cs'), [string[]]$profile, [Text.UTF8Encoding]::new($false))
     $license = git -C $Repository show "${commit}:LICENSE"
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export NodeUI license.' }
     Set-Content -LiteralPath (Join-Path $target 'NodeUI.txt') -Value $license -Encoding ascii

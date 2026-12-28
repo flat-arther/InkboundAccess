@@ -63,6 +63,8 @@ public partial class EditBox
     private bool replacing;
     public IReadOnlyList<string> SuggestionItems => matches.Select(m => m.Text).ToArray();
     public TextSuggestion? CurrentSuggestion => SuggestionsOpen ? matches[choice] : null;
+    /// <summary>The focused popup while suggestions are open. Its rows belong to the editor.</summary>
+    public ListWidget? SuggestionList { get; private set; }
     public bool SuggestionsOpen { get; private set; }
     public event EventHandler<OperationEvent>? SuggestionsOpening, SuggestionsOpened, SuggestionChanging,
         SuggestionChanged, SuggestionAccepting, SuggestionAccepted, SuggestionsDismissed;
@@ -75,6 +77,13 @@ public partial class EditBox
         old?.Dispose();
         bool open = SuggestionsOpen;
         SuggestionsOpen = false;
+        var list = SuggestionList;
+        SuggestionList = null;
+        if (list != null && list.Parent == this && !Destroying)
+        {
+            if (list.HasFocus) Manager?.SetFocus(this, announce: false, exact: true);
+            RemoveChild(list, destroy: true);
+        }
         matches = Array.Empty<TextSuggestion>();
         choice = 0;
         if (open) NotifyEdit("DismissSuggestions", false, SuggestionsDismissed);
@@ -189,7 +198,7 @@ public partial class EditBox
             var first = matches[0];
             if (!NotifyEdit("OpenSuggestions", true, SuggestionsOpening, first) || matches.FirstOrDefault() != first) return;
             SuggestionsOpen = true;
-            ReadSuggestion();
+            if (!MountChoices()) { DismissSuggestions(); return; }
             NotifyEdit("OpenSuggestions", false, SuggestionsOpened, first);
             return;
         }
@@ -210,6 +219,51 @@ public partial class EditBox
             Say(Services.T(matches.Length == 1 ? "edit.one_suggestion" : "edit.suggestion_count", ("count", matches.Length)));
         if (matches.Length > 0 && options.Announcement is SuggestionAnnouncement.First or SuggestionAnnouncement.Both)
             ReadSuggestion();
+    }
+
+    private sealed class ChoiceList(string id) : ListWidget(id)
+    {
+        internal override bool ParticipatesInExpansion => false;
+        // Text input belongs to the draft only after the popup closes.
+        public override bool OnCharInput(string text) => true;
+    }
+
+    public override bool IsChildVisible(Widget child) =>
+        child == SuggestionList ? SuggestionsOpen : base.IsChildVisible(child);
+
+    private bool MountChoices()
+    {
+        var list = new ChoiceList(Id + ":suggestions")
+        {
+            TrapInput = true, TypeToFindEnabled = false, ChildExpansion = ExpansionMode.None,
+            Label = Services.T(matches.Length == 1 ? "edit.one_suggestion" : "edit.suggestion_count", ("count", matches.Length))
+        };
+        foreach (var id in new[] { UIActions.NextSuggestion, UIActions.PreviousSuggestion,
+            UIActions.AcceptSuggestion, UIActions.DismissSuggestions })
+            list.RegisterAction(GetAction(id)!);
+        for (int i = 0; i < matches.Length; i++)
+        {
+            int index = i;
+            var item = matches[i];
+            var row = list.Add(new StaticText(list.Id + ":" + i)
+            {
+                Label = item.Label, Description = item.Description ?? ""
+            });
+            row.FocusChanging += (_, e) =>
+            {
+                if (list.HasFocus && !NotifyEdit("ChangeSuggestion", true, SuggestionChanging, item)) e.Cancel();
+            };
+            row.OnFocus.Subscribe(e =>
+            {
+                if (e.Direction != FocusDirection.Enter || e.When != EventWhen.Before || SuggestionList != list) return;
+                bool moved = choice != index;
+                choice = index;
+                if (moved) NotifyEdit("ChangeSuggestion", false, SuggestionChanged, item);
+            });
+        }
+        SuggestionList = list;
+        AddChild(list);
+        return Manager?.SetFocus(list.Children[0]) == true && list.HasFocus;
     }
 
     private void ReadSuggestion()
@@ -239,15 +293,7 @@ public partial class EditBox
                 Id = id, Group = ActionGroups.Editing, Description = action, AllowRepeat = repeat,
                 Available = available, When = _ => available(), Action = e => { e.Prevent(); run(); }
             });
-        void Move(int delta)
-        {
-            int next = (choice + delta + matches.Length) % matches.Length;
-            var item = matches[next];
-            if (!NotifyEdit("ChangeSuggestion", true, SuggestionChanging, item) || !SuggestionsOpen) return;
-            choice = next;
-            ReadSuggestion();
-            NotifyEdit("ChangeSuggestion", false, SuggestionChanged, item);
-        }
+        void Move(int delta) => SuggestionList?.Navigate(delta);
         bool Open() => SuggestionsOpen;
         BindChoice("OpenSuggestions", "action.open_suggestions", OpenSuggestions, () => Suggestions != null && CanCompose && !Sensitive);
         BindChoice("NextSuggestion", "action.next_suggestion", () => Move(1), Open, true);

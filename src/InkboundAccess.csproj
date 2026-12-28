@@ -9,7 +9,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PluginDir>$(GameDir)\BepInEx\plugins\$(AssemblyName)</PluginDir>
-    <NodeUIRevision>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\third_party\NodeUI\REVISION').Trim())</NodeUIRevision>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,10 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- An Inkbound commit must not change the pinned DLL or its debug identity. -->
-    <ProjectReference Include="..\third_party\NodeUI\NodeUI.csproj"
-                      GlobalPropertiesToRemove="AssemblyVersion"
-                      AdditionalProperties="SourceRevisionId=$(NodeUIRevision);EnableSourceLink=false" />
+    <!-- Keep the UI runtime in the reloadable module. Never compile generated project outputs. -->
+    <Compile Include="..\third_party\NodeUI\**\*.cs" Exclude="..\third_party\NodeUI\obj\**;..\third_party\NodeUI\bin\**"
+             Link="NodeUI\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Remove="Host\**\*" />
     <Compile Remove="Host\**\*.cs;Diagnostics\CSharpEvaluator.cs;Diagnostics\DebugBridge.cs;Diagnostics\DebugWindow.cs;Diagnostics\DevServer.cs;Diagnostics\DevHttpServer.cs;Diagnostics\DevJson.cs" />
     <ProjectReference Include="Host\InkboundAccess.Host.csproj" />
@@ -62,7 +60,7 @@
 
   <Target Name="CheckRuntimeInstall" BeforeTargets="DeployToGame" Condition="'$(ModuleOnly)' == 'true'">
     <ItemGroup>
-      <PinnedRuntime Include="NodeUI.dll;loadstar.dll;Loadstar.Net.dll;netstandard.dll" />
+      <PinnedRuntime Include="loadstar.dll;Loadstar.Net.dll;netstandard.dll" />
     </ItemGroup>
     <Error Condition="!Exists('$(PluginDir)\%(PinnedRuntime.Identity)')"
            Text="A required runtime DLL is missing. Close Inkbound and run a full deployment." />
@@ -73,7 +71,7 @@
       <Output TaskParameter="Items" ItemName="BuiltRuntime" />
     </GetFileHash>
     <Error Condition="'@(InstalledRuntime->'%(FileHash)')' != '@(BuiltRuntime->'%(FileHash)')'"
-           Text="NodeUI or a runtime dependency changed. Close Inkbound and run a full deployment." />
+           Text="A runtime dependency changed. Close Inkbound and run a full deployment." />
   </Target>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="Exists('$(GameDir)\BepInEx')">
@@ -100,7 +98,7 @@
       <RetiredAudio Include="hazard\inside\north.wav;hazard\inside\south.wav;hazard\inside\east.wav;hazard\inside\west.wav" />
       <RetiredAudio Include="hazard\stack-enter.wav;hazard\stack-leave.wav" />
       <RetiredAudio Include="interactables\transition.wav;interactables\mechanism.wav;interactables\passage.wav;interactables\loot-chest.wav;interactables\loot-environment.wav;interactables\loot-single.wav;interactables\unknown.wav" />
-      <RetiredBackend Include="inkbound_miniaudio.dll;native\LICENSES\miniaudio.txt;native\LICENSES\stb_vorbis.txt" />
+      <RetiredBackend Include="NodeUI.dll;NodeUI.pdb;NodeUI.xml;inkbound_miniaudio.dll;native\LICENSES\miniaudio.txt;native\LICENSES\stb_vorbis.txt" />
       <RetiredAudio Include="ui\menu_wrap.wav" />
       <RetiredAudio Include="chat\local.wav;chat\party.wav" />
       <RetiredAudio Include="General\compass_north.wav;General\control_gained.wav;General\control_lost.wav;General\fog_enter.wav;General\fog_exit.wav;General\surface_enter.wav;General\surface_exit.wav;interactables\trap-zone.wav;interactables\trap.wav;interactables\door.wav;interactables\door_open.wav;interactables\loot-corpse.wav;interactables\loot-stash.wav" />
@@ -108,7 +106,7 @@
     <Delete Files="@(RetiredBackend->'$(TargetDir)%(Identity)');@(RetiredBackend->'$(PluginDir)\%(Identity)')" Condition="'$(ModuleOnly)' != 'true'" />
     <Delete Files="@(RetiredAudio->'$(TargetDir)assets\audio\%(Identity)');@(RetiredAudio->'$(PluginDir)\assets\audio\%(Identity)')" />
     <ItemGroup>
-      <DeployFiles Include="$(TargetDir)NodeUI.dll;$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
+      <DeployFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).pdb" />
       <DeployFiles Include="@(None->'$(TargetDir)%(Filename)%(Extension)')" Condition="'%(Extension)' == '.dll'" />
       <DeployAssets Include="..\assets\**\*" />
       <DeployLicenses Include="..\third_party\prism\LICENSES\**\*;..\third_party\loadstar\*.txt;..\third_party\NodeUI\NodeUI.txt" />
