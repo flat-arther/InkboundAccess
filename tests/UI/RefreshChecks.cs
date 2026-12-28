@@ -841,6 +841,9 @@ public static class RefreshChecks
         edit.SetCaret(2);
         Send(manager, Key.Space, ctrl: true);
         Check(edit.SuggestionsOpen && manager.FocusedWidget.Parent == edit.SuggestionList, "Ctrl+Space focuses a command list");
+        manager.ProcessText(" ");
+        Check(edit.SuggestionsOpen && edit.Buffer == "/h player" && edit.Cursor == 2,
+            "The text event paired with Ctrl+Space cannot edit the draft");
         Send(manager, Key.DownArrow);
         Check(edit.CurrentSuggestion.Text == "/hello" && manager.FocusedWidget.GetLabel() == "/hello", "Down selects the second command");
         Send(manager, Key.UpArrow);

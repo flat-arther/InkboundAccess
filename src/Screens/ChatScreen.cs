@@ -45,6 +45,8 @@ namespace InkboundAccess.Screens
         private static IPlayerAccountSystemStateReadonly _playerAccount;
         private static Panel _root;
         private static EditBox _input;
+        private static TMPro.TMP_InputField _nativeField;
+        private static bool _wasReadOnly;
         private static Dropdown _channel;
         private static ListWidget _history;
         private static long _nextId;
@@ -114,6 +116,12 @@ namespace InkboundAccess.Screens
             _lastMode = CurrentMode;
             _channel.SetValue(CurrentMode, silent: true);
             _input.SetText(_visual.inputFieldContainer.Text);
+            // TMP also receives legacy keyboard events, even when ModInput consumes
+            // the Input System event. Its Ctrl+Space would overwrite the draft and
+            // dismiss the suggestion list on the next SyncInputText.
+            _nativeField = _visual.inputFieldContainer.inputField.InputField;
+            _wasReadOnly = _nativeField.readOnly;
+            _nativeField.readOnly = true;
             ScreenLifecycle.Track(_visual, _root);
             manager.Add(_root, focusTarget: _input);
         }
@@ -256,6 +264,8 @@ namespace InkboundAccess.Screens
 
         private static void RemovePanel()
         {
+            if (_nativeField != null) _nativeField.readOnly = _wasReadOnly;
+            _nativeField = null;
             var manager = _root?.Manager;
             if (manager != null) manager.Remove(_root.Id, destroy: true);
             else if (_root != null && !_root.Destroyed) _root.Destroy();

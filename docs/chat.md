@@ -7,6 +7,12 @@ cancels. Both return to the previous control and preserve unsent message text.
 Message recall keeps the last 50 distinct committed inputs in memory across chat openings
 and channels until the module unloads. Previous messages never appear in command suggestions.
 
+While the panel is mounted, NodeUI handles keyboard editing. The native field is read-only
+for keyboard input but still accepts programmatic draft updates and native channel changes.
+Closing the panel restores its previous setting. To verify in Message Lobby, type `/`,
+press Ctrl+Space on a physical keyboard, release both keys and press Down. The second
+command should be announced. Escape should leave just `/` with no trailing space.
+
 Player messages play a soft paper-and-ink cue: Local uses a page flick and one bright drop;
 Party uses a page turn and two warm descending drops. Your own messages also play the cue,
 including Shift+F3/F4 shares. NPC, system, ping and gameplay entries do not. Ctrl+M > Settings > Audio cues >
