@@ -50,6 +50,27 @@ try {
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
     $keys += @('chat.output.voiced_npc', 'chat.output.unvoiced_npc')
+    $keys += @('emotes.start.you', 'emotes.start.other', 'emotes.ongoing.you', 'emotes.ongoing.other', 'emotes.reveal')
+    $motions = Import-Csv (Join-Path $root 'docs/data/emote-animations.csv')
+    $emotes = Import-Csv (Join-Path $root 'docs/data/cosmetic-artwork-player-art.csv') |
+        Where-Object { $_.slot -eq '10' -and $_.kind -eq 'Normal' }
+    if (Compare-Object $emotes.dataId $motions.id -CaseSensitive) { throw 'Emote catalogue and animation coverage differ.' }
+    foreach ($motion in $motions) {
+        $kind = $motion.playback
+        if ($kind -notin 'once','emoji','loop','hold' -or ($kind -in 'loop','hold') -ne ($motion.looping -eq 'True') -or
+            ($kind -eq 'emoji') -ne ($motion.style -eq 'Emoji') -or $motion.localeKey -cne "emotes.$kind.$($motion.id)") {
+            throw "Invalid emote playback classification for $($motion.name)"
+        }
+        $keys += @($motion.localeKey, "emotes.playback.$kind")
+    }
+    $motionKeys = $keys | Where-Object { $_ -like 'emotes.*' } | Select-Object -Unique
+    foreach ($folder in Get-ChildItem (Join-Path $root 'assets/locale') -Directory) {
+        $strings = Get-Content (Join-Path $folder.FullName 'ui.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($key in $motionKeys) {
+            if ([string]::IsNullOrWhiteSpace($strings.$key)) { throw "Missing $key in $($folder.Name)" }
+            $checks++
+        }
+    }
     $keys += @('chat.output_settings', 'modsettings.category.chat', 'modsettings.category.events', 'modsettings.chat', 'modsettings.events')
     $keys += @('ping.ground', 'ping.equipment', 'ping.no_equipment', 'ping.action.PingCharacter', 'ping.action.PingCursor', 'ping.action.PingScanner')
     foreach ($key in $keys | Select-Object -Unique) {

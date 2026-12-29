@@ -4,7 +4,7 @@ using Data = ShinyShoe.Ares.SharedSOs;
 
 namespace InkboundAccess.Screens
 {
-    // Static catalogue artwork only. Native wearable previews and emote playback are separate.
+    // Keep static artwork separate from the action shown in an emote preview.
     internal static class CosmeticArtwork
     {
         internal static void Bind(Widget widget, Func<Data.CosmeticData> cosmetic,
@@ -23,7 +23,8 @@ namespace InkboundAccess.Screens
             string id = data?.Guid ?? set?.Guid;
             // None remains empty; it never borrows the equipped slot's description.
             if (string.IsNullOrEmpty(id)) return description;
-            return Message.Join("\n", Message.Raw(description), Message.Raw(Describe(id, kind)),
+            return Message.Join("\n", Message.Raw(description), Message.Raw(EmoteMotion.Tooltip(data)),
+                Message.Raw(Describe(id, kind)),
                 Message.Raw(string.IsNullOrEmpty(data?.AssetAddressNameplate) ? ""
                     : Loc.T("cosmetics.nameplate_art", new { text = Describe(id, "nameplate") }))).Resolve();
         }

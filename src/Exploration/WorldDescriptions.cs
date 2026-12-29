@@ -124,6 +124,7 @@ namespace InkboundAccess.Exploration
             var outfit = body as Data.CosmeticData;
             string clothing = AppearanceDescription.CombinedClothing(head, outfit);
             return Message.Join("\n",
+                Message.Raw(EmoteMotion.Ongoing(effects.emote, handle == NavigationCursor.Player ? null : name)),
                 Message.Raw(AppearanceDescription.Describe(name, skin.ToColor(), head, hair.primary.ToColor(), hair.secondary.ToColor(), paint, library, clothing)),
                 Message.Raw(AppearanceDescription.Effect(effects.head)),
                 Message.Raw(clothing == null ? AppearanceDescription.Worn(outfit, "outfit") : ""),
@@ -133,14 +134,15 @@ namespace InkboundAccess.Exploration
                 Message.Raw(AppearanceDescription.Effect(effects.kwill))).Resolve();
         }
 
-        private static (Data.CosmeticData head, Data.CosmeticData back, Data.CosmeticData trail, Data.CosmeticData kwill)
+        private static (Data.CosmeticData head, Data.CosmeticData back, Data.CosmeticData trail, Data.CosmeticData kwill,
+            Data.CosmeticData emote)
             PlayerCosmeticEffects(EntityHandle handle)
         {
             var app = WorldModel.Application;
             var player = app.UnityEntities.GetWorldUnitController(handle);
             if (player == null || !player.GetEntityVisible()) return default;
 
-            Data.CosmeticData head = null, back = null, trail = null, kwill = null;
+            Data.CosmeticData head = null, back = null, trail = null, kwill = null, emote = null;
             using (var effects = app.GetVisualEffectsStateRequest().GetActiveFxInstancesEnumerator<FxStateCosmetic>())
             {
                 while (effects.MoveNext(player))
@@ -149,6 +151,10 @@ namespace InkboundAccess.Exploration
                     var data = effect.CosmeticData;
                     if (data == null || !effect.IsSpawned || !effect.gameObject.activeInHierarchy ||
                         effect.DisableUpdateHandlers || effect.IsFxStateActive(FxState.Hidden)) continue;
+
+                    if (effect is FxStateCosmeticEmote motion && !motion.IsPreviewMode &&
+                        motion.currentState == FxStateCosmeticEmote.PlaybackState.Playing && motion.IsPlaying)
+                        emote = data;
 
                     switch (data.CosmeticSlotType)
                     {
@@ -163,7 +169,7 @@ namespace InkboundAccess.Exploration
                     }
                 }
             }
-            return (head, back, trail, kwill);
+            return (head, back, trail, kwill, emote);
         }
 
         private static string Text(string identity)

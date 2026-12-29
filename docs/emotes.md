@@ -11,7 +11,7 @@ end-turn, victory, regular slots 1 through 8, then defeat. Manage equipped emote
 
 Equipped emote buttons include [audited static icon descriptions](cosmetic-artwork.md)
 directly in their accessible tooltips. The standard Interface buffer can review the
-tooltip. Reading the icon does not play the emote or describe its animation.
+tooltip. The animation and playback type precede the static icon. Reading the tooltip never plays the emote.
 
 | Control | Action |
 | --- | --- |
@@ -37,47 +37,50 @@ hover/tooltip callbacks and cues. Native Clear/destruction closes the accessible
 
 See [Cosmetics](cosmetics.md) for assignments. The shared handler replaces the former
 run-results-only tree adapter. `script/test-hud.ps1` checks declared patches, list root type,
-the actual remappable F3 definition and emote slot naming without launching the game. Native
-playback, close/open transitions and audible output remain live verification tasks.
+the actual remappable F3 definition and emote slot naming without launching the game.
 
-## Deferred work — emote descriptions
+## Playback descriptions
 
-This is a design note for a future session. Animation capture and playback descriptions
-are still unimplemented.
+Each emote has a localized description shared by the picker, Cosmetics, Chat and the
+scanner. Tooltips say whether the action plays once, repeats or holds a pose. Animated
+emojis describe the raised hand and changing image, except Scribbles, whose
+kitten circles the player's boots. All five locales cover all 98 emotes.
 
-### What players hear
+The postfix on `FxStateCosmeticEmote.Play` in `Screens/EmoteMotion.cs` announces a
+gameplay start once, using “You” or the other player's display name. Only the registered
+world controller for a player qualifies. Preview effects are excluded. Native loop
+boundaries do not call Play. A replacement or deliberate emoji restart gets a new entry.
+For another player, both native visibility checks must pass and the unit's world
+position must be inside the main camera viewport and clipping planes at that instant.
+Moving into view later does not replay an earlier start. Local actions remain available.
 
-- Write one full, localized description per distinct animation. Share its visual detail
-  across speech, Chat history, scanner descriptions and emote tooltips. Adjust grammar
-  for the context and use "You" for the local player or the other player's name.
-  Avoid abbreviated activity labels. Describe animated emojis as fully as gestures,
-  including how the image changes. Reuse verified artwork details where applicable.
-- Announce a one-shot gesture once as it happens. For a dance or sustained pose,
-  announce the start once and describe the ongoing movement or pose in the player's
-  scanner **description**. Leave the name and cursor label unchanged. Clear the
-  description silently when playback ends, including on movement. A replacement
-  gets its own announcement. Never repeat speech on loop boundaries.
-- Add local entries to Chat history and its review buffer under a filterable Emotes
-  category. Use the existing Disabled, History only and History and speech settings,
-  defaulting to History and speech. Skip the incoming chat sound. Never send these
-  entries over chat or announce cosmetic previews as gameplay.
-- Include the full animation description and whether it repeats or holds a pose in
-  the emote picker and Cosmetics tooltips. Keep static icon descriptions distinct.
+[Chat](chat.md) keeps these local entries in History and the review buffer under Emotes.
+The filter affects review only. Announcements > Chat defaults to History and speech.
+History only suppresses automatic speech and Disabled also hides retained entries.
+No chat packet or incoming message sound is generated.
 
-### How to inspect the animations
+The scanner reads the current visible effect when describing a player. Repeating actions
+and held poses precede appearance details. A stopping effect drops out immediately,
+including when movement cancels it. There is no end announcement or change to the cursor
+label or player name.
 
-1. Inventory emotes and check for aspect-specific clips. Verify normal playback from
-   the clip settings, wrap overrides and native behavior. Cosmetics can replay a
-   one-shot automatically, so preview repetition alone is inconclusive.
-2. Build a debug-server capture tool using `CharacterPreviewUI.PlayEmote` and the
-   preview render texture. Adapt the camera and image capture techniques in
-   `script/capture-models.ps1`, keeping native animation and effects active.
-   Use an unobstructed outfit and capture the entrance, full action, loop or held
-   pose and exit. Check effects in gameplay if preview scaling or positioning differs.
-3. Inspect chronological contact sheets directly. Use closer frame spacing, full-size
-   frames and additional angles for unclear motion. Check animated emoji sprites
-   too. Describe observed gestures, footwork, timing, props and effects without
-   guessing from names or icons.
-4. Track capture references, duration, playback type, aspect variants and description
-   coverage for every emote. Keep any CSV evidence in `docs/data/`. Verify local and
-   remote playback, interruption, replacement, Chat filtering and scanner cleanup.
+## Capture and verification
+
+Open Cosmetics in a Debug session and run `script/capture-emotes.ps1`. The script starts
+a game-thread coroutine. Leave Cosmetics open until the sheets have finished writing in
+`tools/local/emotes/`. Use `-Ids oRbmuuaL,vC09QeEP` for a subset. Each ID gets a JPEG
+strip in chronological order and a text record of the universal and nine aspect clip
+slots. The camera renders into a temporary square target and restores its settings after
+each sample. The script plays previews without saving assignments.
+
+[Animation inventory](data/emote-animations.csv) records the 98 captures, main clip
+durations in seconds, entrance clip where present, wrap overrides, playback types and
+locale keys. The current catalogue uses universal clips throughout. Inspect the native
+clip loop flag and override because Cosmetics can restart one-shots. Check the sheets
+alongside the emoji sprite grids under `VFX/Emotes` for small details. Sit has a separate
+entrance. Sit, Lotus and Lean sustain poses with looping clips.
+
+`script/test-chat.ps1` checks catalogue coverage, playback classifications, localization,
+patch signatures and the Chat settings and filters. Live checks covered local Ready and
+Waiting across a loop, replacement by Sit then Wave, scanner cleanup, and a Bonk preview
+with no history entry. Check remote playback with a second player in a shared session.

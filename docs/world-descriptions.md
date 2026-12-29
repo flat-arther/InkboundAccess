@@ -67,7 +67,7 @@ The [cosmetic effect audit](data/cosmetic-effect-description-audit.csv) covers a
 local renders. Head Effects, Back Effects and Kwills were captured on an offline world model.
 The Trail captures used the native running preview and checked additional angles and animation
 samples. Scribbles Paw Prints did not render visibly in the preview or during an offline run,
-so its active slot uses the game's localized name.
+so its description covers only the paw design verified in the effect textures.
 
 ## Data
 

@@ -68,6 +68,7 @@ namespace InkboundAccess.Screens
                 case Category.Npc: return Loc.T("chat.output.voiced_npc");
                 case Category.NpcUnvoiced: return Loc.T("chat.output.unvoiced_npc");
                 case Category.Pings: return GameText.UI("UI_ChatScreen_CheckboxPings");
+                case Category.Emotes: return GameText.UI("UI_MenuBar_EmoteTitle");
                 default: return GameText.UI("UI_ChatScreen_SystemHeader");
             }
         }

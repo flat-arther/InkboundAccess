@@ -1,0 +1,99 @@
+id,name,style,entrance,clip,seconds,looping,wrapOverride,aspectOverrides,playback,capture,localeKey
+RRDDKO56,Angry Gatekeeper,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,RRDDKO56.jpg,emotes.emoji.RRDDKO56
+fKzFKtHQ,Applause,None,-,Universal_Applause,6.366667,True,Default,0,loop,fKzFKtHQ.jpg,emotes.loop.fKzFKtHQ
+qwJg9p9t,Bonk,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,qwJg9p9t.jpg,emotes.emoji.qwJg9p9t
+naQIYx1y,Boop,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,naQIYx1y.jpg,emotes.emoji.naQIYx1y
+eAjyFOh5,Bow,None,-,Universal_Bow,2.566667,False,Default,0,once,eAjyFOh5.jpg,emotes.once.eAjyFOh5
+XQjaWg9s,Bring It On,None,-,Universal_BringItOn,3.033334,False,Default,0,once,XQjaWg9s.jpg,emotes.once.XQjaWg9s
+BXfs8RMC,Confetti Box,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,BXfs8RMC.jpg,emotes.emoji.BXfs8RMC
+qRtdyN6V,Scribbles,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,qRtdyN6V.jpg,emotes.emoji.qRtdyN6V
+2Tte0Iu4,Cheer,None,-,Universal_Cheer,2.233333,False,Default,0,once,2Tte0Iu4.jpg,emotes.once.2Tte0Iu4
+d5gtQ6QS,Chef's Kiss,None,-,Universal_ChefsKiss,2.2,False,Default,0,once,d5gtQ6QS.jpg,emotes.once.d5gtQ6QS
+t86MGpcK,Clapping,None,-,Universal_Clapping,2.966667,False,Default,0,once,t86MGpcK.jpg,emotes.once.t86MGpcK
+gPv0frY6,Confused,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,gPv0frY6.jpg,emotes.emoji.gPv0frY6
+zcoumU4q,Cry,None,-,Universal_Cry,6.400001,True,Default,0,loop,zcoumU4q.jpg,emotes.loop.zcoumU4q
+HJbOEAMn,Flowing Tears,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,HJbOEAMn.jpg,emotes.emoji.HJbOEAMn
+49JrmNlT,Basic Step,Dance,-,Universal_Dance_BasicStep,1.933333,True,Loop,0,loop,49JrmNlT.jpg,emotes.loop.49JrmNlT
+99ff3OCK,Watusi,Dance,-,Universal_Dance_Watusi,12,True,Loop,0,loop,99ff3OCK.jpg,emotes.loop.99ff3OCK
+gckNg6Qj,Happy Feet,Dance,-,Universal_Dance_HappyFeet,3.333334,True,Loop,0,loop,gckNg6Qj.jpg,emotes.loop.gckNg6Qj
+dYy36myL,Shuffle,Dance,-,Universal_Dance_05,0.8000001,True,Loop,0,loop,dYy36myL.jpg,emotes.loop.dYy36myL
+HmRTjn07,8-step,Dance,-,Universal_Dance_06,1.666667,True,Loop,0,loop,HmRTjn07.jpg,emotes.loop.HmRTjn07
+orpTU88k,Arachni Dance,Dance,-,Universal_Dance_ArachniDance,4.266667,True,Default,0,loop,orpTU88k.jpg,emotes.loop.orpTU88k
+H9LXfhGU,Bookmark Boogie,Dance,-,Universal_Dance_BookmarkBoogie,11.2,True,Default,0,loop,H9LXfhGU.jpg,emotes.loop.H9LXfhGU
+fdLJ6krY,Jig,Dance,-,Universal_Dance_CelticJig,7.900001,True,Default,0,loop,fdLJ6krY.jpg,emotes.loop.fdLJ6krY
+ctMFa3ED,Charleston,Dance,-,Universal_Dance_Charleston,2.266667,True,Default,0,loop,ctMFa3ED.jpg,emotes.loop.ctMFa3ED
+TC3HCFEb,Chicken Dance,Dance,-,Universal_Dance_Chicken,4.266667,True,Default,0,loop,TC3HCFEb.jpg,emotes.loop.TC3HCFEb
+RU3hymvX,Disco Fever,Dance,-,Universal_Dance_Disco,0.9999999,True,Default,0,loop,RU3hymvX.jpg,emotes.loop.RU3hymvX
+7lgtJMJR,Funky Fusion,Dance,-,Universal_Dance_FunkyFusion,5.866667,True,Default,0,loop,7lgtJMJR.jpg,emotes.loop.7lgtJMJR
+OnPEMhAt,Glossary Glide,Dance,-,Universal_Dance_GlossaryGlide,5.066667,True,Default,0,loop,OnPEMhAt.jpg,emotes.loop.OnPEMhAt
+W60jwICw,The Wave,Dance,-,Universal_Dance_GoodGrief1,1.333333,True,Default,0,loop,W60jwICw.jpg,emotes.loop.W60jwICw
+n02kgOBp,Shy Shuffle,Dance,-,Universal_Dance_GoodGrief2,1.466667,True,Default,0,loop,n02kgOBp.jpg,emotes.loop.n02kgOBp
+7q7TuhYu,Zombified,Dance,-,Universal_Dance_GoodGrief3,0.8666667,True,Default,0,loop,7q7TuhYu.jpg,emotes.loop.7q7TuhYu
+FNhJXfrN,Yeet It,Dance,-,Universal_Dance_GoodGrief4,0.8666667,True,Default,0,loop,FNhJXfrN.jpg,emotes.loop.FNhJXfrN
+qIRCmalU,G-Style,Dance,-,Universal_Dance_GStyle,6.400001,True,Default,0,loop,qIRCmalU.jpg,emotes.loop.qIRCmalU
+MbeBIz7N,Headbanger,Dance,-,Universal_Dance_Headbanger,0.6666667,True,Default,0,loop,MbeBIz7N.jpg,emotes.loop.MbeBIz7N
+umDQ2ojQ,Hootenanny,Dance,-,Universal_Dance_Hootenanny,2.5,True,Default,0,loop,umDQ2ojQ.jpg,emotes.loop.umDQ2ojQ
+oNAF6rFE,Hustle,Dance,-,Universal_Dance_Hustle,1.566667,True,Default,0,loop,oNAF6rFE.jpg,emotes.loop.oNAF6rFE
+IngX8ceG,I Got You,Dance,-,Universal_Dance_IGotYou,2.8,True,Default,0,loop,IngX8ceG.jpg,emotes.loop.IngX8ceG
+wTf7gm9U,Kung Fu,Dance,-,Universal_Dance_KungFu,1.133333,True,Default,0,loop,wTf7gm9U.jpg,emotes.loop.wTf7gm9U
+Nfu5pNqj,Moonslide,Dance,-,Universal_Dance_LunarStroll,5.8,True,Default,0,loop,Nfu5pNqj.jpg,emotes.loop.Nfu5pNqj
+E2HQNFfs,Mystic,Dance,-,Universal_Dance_Mystic,1.533333,True,Default,0,loop,E2HQNFfs.jpg,emotes.loop.E2HQNFfs
+yMTILm6w,Robot,Dance,-,Universal_Dance_Robot,9.8,True,Default,0,loop,yMTILm6w.jpg,emotes.loop.yMTILm6w
+TqghdyEX,Sidekick,Dance,-,Universal_Dance_Sidekick,3.333333,True,Default,0,loop,TqghdyEX.jpg,emotes.loop.TqghdyEX
+9fEKNdU7,Twist,Dance,-,Universal_Dance_Twist,6.366667,True,Default,0,loop,9fEKNdU7.jpg,emotes.loop.9fEKNdU7
+K9WfnKyE,Walking Man,Dance,-,Universal_Dance_WalkingMan,7.2,True,Default,0,loop,K9WfnKyE.jpg,emotes.loop.K9WfnKyE
+1oWT5GRS,Whatsit,Dance,-,Universal_Dance_WhatsIt,5.066667,True,Default,0,loop,1oWT5GRS.jpg,emotes.loop.1oWT5GRS
+QW81AAzq,Young Man,Dance,-,Universal_Dance_YoungMan,3.2,True,Default,0,loop,QW81AAzq.jpg,emotes.loop.QW81AAzq
+gnOzSwwn,Deal With It,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,gnOzSwwn.jpg,emotes.emoji.gnOzSwwn
+2wMz3KMq,D'oh!,None,-,Universal_Doh,1.666667,False,Default,0,once,2wMz3KMq.jpg,emotes.once.2wMz3KMq
+gfyxx7md,Drink,None,-,Universal_Drink,4.566667,False,Default,0,once,gfyxx7md.jpg,emotes.once.gfyxx7md
+zNRKeobq,Ready and Waiting,None,-,Universal_EndTurn,8.966667,True,Default,0,loop,zNRKeobq.jpg,emotes.loop.zNRKeobq
+k5OV7aWQ,Facepalm,None,-,Universal_FacePalm,3.166667,False,Default,0,once,k5OV7aWQ.jpg,emotes.once.k5OV7aWQ
+xrV66L1v,Facepalm,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,xrV66L1v.jpg,emotes.emoji.xrV66L1v
+Qryk01Oq,Fancy Bow,None,-,Universal_FancyBow,3.3,False,Default,0,once,Qryk01Oq.jpg,emotes.once.Qryk01Oq
+NtfpE9wq,Finger Wag,None,-,Universal_FingerWag,3,False,Default,0,once,NtfpE9wq.jpg,emotes.once.NtfpE9wq
+92JEzmH7,GG,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,92JEzmH7.jpg,emotes.emoji.92JEzmH7
+aDeBB4PL,Golf Clap,None,-,Universal_GolfClap,3,False,Default,0,once,aDeBB4PL.jpg,emotes.once.aDeBB4PL
+BI21o8Df,Grin,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,BI21o8Df.jpg,emotes.emoji.BI21o8Df
+nSXbLIjs,Gunslinger,None,-,Universal_Gunslinger,4.133334,True,Default,0,loop,nSXbLIjs.jpg,emotes.loop.nSXbLIjs
+1TCrDpNz,High Five,None,-,Universal_HighFive,1.766667,False,Default,0,once,1TCrDpNz.jpg,emotes.once.1TCrDpNz
+4mayDEps,Hmm,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,4mayDEps.jpg,emotes.emoji.4mayDEps
+RPTyq1HA,Hurry Up,None,-,Universal_HurryUp,4.333333,False,Default,0,once,RPTyq1HA.jpg,emotes.once.RPTyq1HA
+qMKf4jkB,Ink Heart,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,qMKf4jkB.jpg,emotes.emoji.qMKf4jkB
+BIoK2wz6,Kawaii,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,BIoK2wz6.jpg,emotes.emoji.BIoK2wz6
+WO1RgSWD,Angry Kwill,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,WO1RgSWD.jpg,emotes.emoji.WO1RgSWD
+p4GSVgr1,Laugh,None,-,Universal_Laugh,6.400001,False,Default,0,once,p4GSVgr1.jpg,emotes.once.p4GSVgr1
+GnnCq0KD,Laugh,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,GnnCq0KD.jpg,emotes.emoji.GnnCq0KD
+MDjCxtsm,Lean,None,-,Universal_Lean,11.66667,True,Default,0,hold,MDjCxtsm.jpg,emotes.hold.MDjCxtsm
+l3JXt9cE,Looking For Group,None,-,Universal_LookingForGroup,3.2,True,Default,0,loop,l3JXt9cE.jpg,emotes.loop.l3JXt9cE
+DmLfsOzC,Lotus,None,-,Universal_Lotus,2,True,Default,0,hold,DmLfsOzC.jpg,emotes.hold.DmLfsOzC
+wf5vqLI4,Make It Rain,None,-,Universal_MakeItRain,5.633334,False,Default,0,once,wf5vqLI4.jpg,emotes.once.wf5vqLI4
+KXmOB6wl,Mind Blown,None,-,Universal_MindBlown,2.2,False,Default,0,once,KXmOB6wl.jpg,emotes.once.KXmOB6wl
+0x91UAmW,Moon Bunny Hop,None,-,Universal_MoonBunnyHop,2,True,Default,0,loop,0x91UAmW.jpg,emotes.loop.0x91UAmW
+GCxFS13c,Muscle Flex,None,-,Universal_MuscleFlex,7.833334,False,Default,0,once,GCxFS13c.jpg,emotes.once.GCxFS13c
+WAqy5zdL,No,None,-,Universal_No,2.266667,False,Default,0,once,WAqy5zdL.jpg,emotes.once.WAqy5zdL
+UcvDKsov,No,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,UcvDKsov.jpg,emotes.emoji.UcvDKsov
+xcWBvOqK,OK,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,xcWBvOqK.jpg,emotes.emoji.xcWBvOqK
+6TER240a,Over Here,None,-,Universal_OverHere,2.7,False,Default,0,once,6TER240a.jpg,emotes.once.6TER240a
+z0BFIIRe,Peek,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,z0BFIIRe.jpg,emotes.emoji.z0BFIIRe
+VndxPSHq,Point,None,-,Universal_Point,2.533334,False,Default,0,once,VndxPSHq.jpg,emotes.once.VndxPSHq
+X0tPvh9v,Rage,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,X0tPvh9v.jpg,emotes.emoji.X0tPvh9v
+DvbYHHdf,Cynder Shock,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,DvbYHHdf.jpg,emotes.emoji.DvbYHHdf
+2K2lvsKd,Shocked,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,2K2lvsKd.jpg,emotes.emoji.2K2lvsKd
+rYv4YIaR,Shrug,None,-,Universal_Shrug,2.2,False,Default,0,once,rYv4YIaR.jpg,emotes.once.rYv4YIaR
+htvrKDly,Sigh,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,htvrKDly.jpg,emotes.emoji.htvrKDly
+vC09QeEP,Sit,None,Universal_Sit_Start:0.9666666:False:Default,Universal_Sit,4.666667,True,Loop,0,hold,vC09QeEP.jpg,emotes.hold.vC09QeEP
+uPuW123g,Slow Clap,None,-,Universal_SlowClap,4.366667,False,Default,0,once,uPuW123g.jpg,emotes.once.uPuW123g
+eOg2w5YU,So Strong,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,eOg2w5YU.jpg,emotes.emoji.eOg2w5YU
+ue9rQ4cW,Success Kid,None,-,Universal_SuccessKid,2,False,Default,0,once,ue9rQ4cW.jpg,emotes.once.ue9rQ4cW
+FvSojD1O,Thumbs Up,None,-,Universal_ThumbsUp,2.2,False,Default,0,once,FvSojD1O.jpg,emotes.once.FvSojD1O
+WdpNpAqT,Thumbs Up,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,WdpNpAqT.jpg,emotes.emoji.WdpNpAqT
+quBuW4D0,Triumph,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,quBuW4D0.jpg,emotes.emoji.quBuW4D0
+xke9hJtx,Troll,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,xke9hJtx.jpg,emotes.emoji.xke9hJtx
+uoNXXXvj,U mad?,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,uoNXXXvj.jpg,emotes.emoji.uoNXXXvj
+oRbmuuaL,Wave,None,-,Universal_Wave,1.666667,False,Default,0,once,oRbmuuaL.jpg,emotes.once.oRbmuuaL
+v68K4BVb,Wave,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,v68K4BVb.jpg,emotes.emoji.v68K4BVb
+EpWTlTQC,Weightless,None,-,Universal_Weightless,6.633334,True,Default,0,loop,EpWTlTQC.jpg,emotes.loop.EpWTlTQC
+lDPdqMeA,Whistling,None,-,Universal_Whistling,4,True,Default,0,loop,lDPdqMeA.jpg,emotes.loop.lDPdqMeA
+2XBFmtrT,Yes,None,-,Universal_Yes,2.266667,False,Default,0,once,2XBFmtrT.jpg,emotes.once.2XBFmtrT
+VQOVpdNJ,Yes,Emoji,-,Universal_RevealFlipbook,1.833333,False,Default,0,emoji,VQOVpdNJ.jpg,emotes.emoji.VQOVpdNJ

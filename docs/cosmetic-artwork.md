@@ -3,6 +3,48 @@
 For the appearance of equipped models during world inspection, see
 [Player world descriptions](world-descriptions.md#players).
 
+## Corrections, 2026-12-29
+
+All five locales now include the 98 motions and their shared templates, the
+paw print design, six revised equipment descriptions and revised Thumbs Up
+artwork. The motions describe visible gestures without assuming a clap for
+Applause or ears for Kawaii. The review below preserves the original findings.
+
+## Description review before corrections, 2026-12-29
+
+The [review CSV](data/cosmetic-description-review.csv) lists each cosmetic ID
+once per surface, with findings first. It includes all 503 cosmetic definitions
+and 17 bundles, regardless of ownership. The 54 definitions with
+`promoDlcOrIgnoreItem` set include promotional or ignored items as well.
+The flag alone cannot identify DLC membership.
+
+| Surface | Reviewed entries | Findings |
+| --- | ---: | --- |
+| Icons and wide nameplates | 520 + 22 | One ambiguous expression |
+| Equipped items | 314 | Two errors, four omissions, two intentionally empty starter models |
+| Effects | 69 | Scribbles Paw Prints has only a generic line with its name |
+| Emote motion | 98 | Six errors, one omission, two uncertain gestures or shapes |
+
+Of 1,023 entries, 1,020 have specific English descriptions. For the missing
+trail, the paw textures show four toes and a rounded pad. Neither the running
+preview nor the offline movement capture establishes its in-world appearance.
+For Scribbles, the kitten circles the feet, so the shared emoji introduction
+puts it in the wrong place. For other emojis, “near the raised hand” allows
+for images that overlap or move below the palm.
+
+Checked the installed definitions and 1,582 image mappings. Compared English
+text with store crops, banner art, selected size variants, worn model views,
+effect captures, emote strips and emoji sprite frames. Cross-checked the
+[motion records](data/emote-animations.csv) against saved clip metadata.
+Reviewed means no discrepancy stood out at that scale. Sampled frames can
+miss brief gestures, and equipment can be obscured by the wearer. The review
+does not cover every aspect, angle or lighting condition.
+
+German, French, Japanese and Simplified Chinese have all the English artwork,
+worn and effect keys. Each lacks the 98 motion strings and the shared emoji
+introduction, so those use English fallback. Only key coverage was checked
+outside English. The CSV records findings before any wording changes.
+
 ## Coverage and evidence
 
 Reviewed and audited on 2026-11-06. The catalog covers every extracted

@@ -86,8 +86,11 @@ body without the native sender wrapper, in both history and incoming speech.
 Eligible player messages are buttons invoking the native chat player handler;
 other entries are static text. Player actions reuse the existing adapter, including Block/Unblock.
 
-The six output categories are Local, Party, Voiced NPC conversation, Unvoiced NPC conversation,
-Pings and System messages.
+The seven output categories are Local, Party, Voiced NPC conversation, Unvoiced NPC conversation,
+Pings, Emotes and System messages. [Emotes](emotes.md) are local descriptions of player actions.
+Other players' emotes enter History and speech only if the player is visible in the
+game camera when the emote starts. Your own emotes still appear when the camera moves away.
+Emotes never send a message or play the incoming chat cue.
 Pings include persistent world locations and focused-item review buffers; see [Multiplayer pings](pings.md)
 for J, Shift+J, Alt+J and the cross-screen Ctrl+Enter item control. Ping descriptions are part
 of the message, so incoming speech and Chat buffer review include the item details.

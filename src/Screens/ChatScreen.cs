@@ -21,7 +21,7 @@ namespace InkboundAccess.Screens
     [HarmonyPatch]
     internal static partial class ChatScreen
     {
-        private enum Category { Local, Party, Npc, NpcUnvoiced, Pings, System }
+        private enum Category { Local, Party, Npc, NpcUnvoiced, Pings, Emotes, System }
         private sealed class Entry
         {
             internal long Id;

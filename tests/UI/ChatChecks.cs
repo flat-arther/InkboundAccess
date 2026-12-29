@@ -195,7 +195,7 @@ public static class ChatChecks
 
     public static string Run()
     {
-        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "System" })
+        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "Emotes", "System" })
         {
             string expected = category == "Local" ? "ChatLocal" : category == "Party" ? "ChatParty" : null;
             foreach (string sender in new[] { "local-player", "other-player" })
@@ -272,7 +272,7 @@ public static class ChatChecks
         string configPath = Path.Combine(Path.GetDirectoryName(typeof(ChatChecks).Assembly.Location), "chat-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(configPath, false);
         Call("InitializeSettings", config);
-        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "System" })
+        foreach (string category in new[] { "Local", "Party", "Npc", "NpcUnvoiced", "Pings", "Emotes", "System" })
         {
             var setting = config[new ConfigDefinition("Chat announcements", category)];
             Check(setting.BoxedValue.ToString() == (category == "Npc" ? "HistoryOnly" : "HistoryAndSpeech"), "Default chat output: " + category);
@@ -377,7 +377,7 @@ public static class ChatChecks
             Check(input.AlwaysEdit && input.CommitOnActivation && !input.CommitOnFocusLeave && !input.Multiline, "Edit-box commit policy");
             Check(channel.Options.Count == 2 && channel.Options[0].Value.Equals(WebSocketMessage.ChatMode.Local)
                 && channel.Options[1].Value.Equals(WebSocketMessage.ChatMode.Party), "Send-channel choices");
-            Check(filters.Children.Count == 6, "Communication filters include independent voiced and unvoiced NPC settings");
+            Check(filters.Children.Count == 7 && filters.Children.Any(c => c.Id == "chat:filter:Emotes"), "Communication filters include independent voiced and unvoiced NPC settings");
             Call("RefreshHistory");
             manager.Add(root, announce: false, focusTarget: input);
             Check(manager.FocusedWidget == input, "Direct mount did not land on Message");
@@ -476,8 +476,8 @@ public static class ChatChecks
             Check(settingsTree.Children.Count == 2 && settingsTree.Children[0].Id.EndsWith(":events")
                 && settingsTree.Children[1].Id.EndsWith(":chat"), "Mod Settings groups Events before Chat");
             var chatSettings = (Container)settingsTree.Children[1];
-            Check(chatSettings.Children.Count == 7 && chatSettings.Children.Take(6).All(c => c is Dropdown)
-                && chatSettings.Children.Last().Id == chatSettings.Id + ":reset", "Six chat dropdowns followed by reset");
+            Check(chatSettings.Children.Count == 8 && chatSettings.Children.Take(7).All(c => c is Dropdown)
+                && chatSettings.Children.Last().Id == chatSettings.Id + ":reset", "Seven chat dropdowns followed by reset");
             var exposed = (IList)settingsScreen.GetField("Exposed", Static).GetValue(null);
             var audioSettings = new Tree("chat-test-audio");
             foreach (var pair in loaded.Where(pair => pair.Key.Section == "Chat audio"))

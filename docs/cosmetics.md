@@ -12,7 +12,8 @@ The tree has Appearance and Emotes categories. Their direct children are slot dr
 following native slot order. Each dropdown reads the native slot name and pending assignment.
 Options are the game's owned cosmetics compatible with that slot and current aspect; emote
 slots share the native emote catalogue. Descriptions and existing assignment locations are
-included where available. There is no whole-catalogue view or purchasing in this screen.
+included where available. Emote slots and choices also describe the [animation and playback type](emotes.md).
+There is no whole-catalogue view or purchasing in this screen.
 
 Equipped slots and dropdown options include [audited artwork descriptions](cosmetic-artwork.md)
 directly in their accessible tooltips, alongside assignment text. Wide nameplate artwork is

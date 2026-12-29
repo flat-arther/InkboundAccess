@@ -8,6 +8,9 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
+- Added descriptions of all 98 emote animations in all five languages. The emote picker and Cosmetics describe each action, and the scanner identifies ongoing dances and poses.
+- Added an Emotes category to Chat history, filters and announcement settings. It includes your emotes and those of players in view when the action starts.
+- Added a description of the Scribbles Paw Prints design.
 - Added chat command suggestions. Type / to hear the match count, press F2 to browse with Up and Down, then press Enter to insert a command without sending. Escape keeps your draft.
 - Added chat history recall. Page Up and Page Down browse previous inputs. Moving past the newest restores your draft.
 - Added Shift+Enter to insert a new line in multiline text fields.
@@ -18,6 +21,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Fixed
 
+- Fixed inaccurate descriptions of several hats, outfits, weapons and the Thumbs Up icon.
 - Fixed typeahead announcements so positions count only matching items. Narrowing the results to the focused item reads it again.
 
 ## [0.6.1] - 2026-12-27
