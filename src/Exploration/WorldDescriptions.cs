@@ -124,7 +124,7 @@ namespace InkboundAccess.Exploration
             var outfit = body as Data.CosmeticData;
             string clothing = AppearanceDescription.CombinedClothing(head, outfit);
             return Message.Join("\n",
-                Message.Raw(EmoteMotion.Ongoing(effects.emote, handle == NavigationCursor.Player ? null : name)),
+                Message.Raw(EmoteMotion.Ongoing(effects.emote, name)),
                 Message.Raw(AppearanceDescription.Describe(name, skin.ToColor(), head, hair.primary.ToColor(), hair.secondary.ToColor(), paint, library, clothing)),
                 Message.Raw(AppearanceDescription.Effect(effects.head)),
                 Message.Raw(clothing == null ? AppearanceDescription.Worn(outfit, "outfit") : ""),

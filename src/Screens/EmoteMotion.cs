@@ -22,33 +22,38 @@ namespace InkboundAccess.Screens
 
         private static readonly string[] Kinds = { "once", "emoji", "loop", "hold" };
 
-        private static string Detail(string kind, string id)
+        private static string Detail(string kind, string id, string player, bool ongoing)
         {
-            string text = Loc.T("emotes." + kind + "." + id);
+            if (kind == "hold" && ongoing) kind = "pose";
+            string text = Loc.T("emotes." + kind + "." + id, new { player });
             // Scribbles circles the boots instead of appearing by the raised hand.
-            return kind == "emoji" && id != "qRtdyN6V" ? Loc.T("emotes.reveal", new { text }) : text;
+            if (kind == "emoji")
+                return id == "qRtdyN6V" ? text : Loc.T("emotes.reveal", new { player, text });
+            string key = kind == "loop" ? (ongoing ? "emotes.ongoing" : "emotes.start") : "emotes.action";
+            return Loc.T(key, new { player, text });
         }
 
-        internal static string Tooltip(Data.CosmeticData data)
+        internal static string Tooltip(Data.CosmeticData data, bool includeMotion)
         {
             string kind = Kind(data);
-            return kind == null ? "" : Loc.T("emotes.playback." + kind, new { text = Detail(kind, data.Guid) });
+            if (kind == null) return "";
+            string playback = Loc.T("emotes.playback." + kind);
+            if (!includeMotion) return playback;
+            string text = Detail(kind, data.Guid, Loc.T("emotes.character"), kind == "loop");
+            return Message.Join("\n", Message.Raw(playback), Message.Raw(text)).Resolve();
         }
 
         internal static string Ongoing(Data.CosmeticData data, string player)
         {
             string kind = Kind(data);
-            return kind == "loop" || kind == "hold" ? Describe(data, kind, player, true) : "";
+            return kind == "loop" || kind == "hold" ? Detail(kind, data.Guid, TextUtil.StripRichText(player), true) : "";
         }
 
-        internal static string Started(Data.CosmeticData data, string player) => Describe(data, Kind(data), player, false);
-
-        private static string Describe(Data.CosmeticData data, string kind, string player, bool ongoing)
+        internal static string Started(Data.CosmeticData data, string player)
         {
-            string key = ongoing ? "emotes.ongoing" : "emotes.start";
-            string header = Loc.T(key + (player == null ? ".you" : ".other"),
-                new { player, name = GameText.Key(data.NameKey) });
-            return Message.Join("\n", Message.Raw(header), Message.Raw(kind == null ? "" : Detail(kind, data.Guid))).Resolve();
+            string kind = Kind(data);
+            return kind == null ? Loc.T("emotes.unknown", new { player, name = GameText.Key(data.NameKey) })
+                : Detail(kind, data.Guid, player, false);
         }
     }
 
@@ -77,7 +82,7 @@ namespace InkboundAccess.Screens
                 || !UnitCombatDBHelper.GetUnitIsVisible(handle, units)
                 || !InEmoteView(UnityEngine.Camera.main, __instance.BoundUnitController.GetEntityWorldPosition().ToVector3()))) return;
             GameText.Localization = app.GetLocalizationRo();
-            string text = EmoteMotion.Started(__instance.CosmeticData, local ? null : TextUtil.StripRichText(units.GetDisplayName(handle)));
+            string text = EmoteMotion.Started(__instance.CosmeticData, TextUtil.StripRichText(units.GetDisplayName(handle)));
             Record(Category.Emotes, text, new ChatUIEntry());
             if (Spoken(Category.Emotes)) ScreenReader.Say(text);
         });

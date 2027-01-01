@@ -101,7 +101,7 @@ namespace InkboundAccess.Screens
                     };
                     CosmeticArtwork.Bind(row, () => Assigned.TryGetValue(selectedSlot, out var current)
                         && current == guid && _library != null && _library.TryGetData<Data.CosmeticData>(current, out var selected)
-                        ? selected : null, () => "large");
+                        ? selected : null, () => "large", includeMotion: false);
                     row.SetFocusSound(() => { if (Native(selectedSlot) != null) Native(selectedSlot).PlayHoverAudio(); });
                     row.OnFocus.Subscribe(e => Guard(() =>
                     {

@@ -8,7 +8,7 @@ Player-facing changes to Inkbound Access are recorded here, following
 
 ### Added
 
-- Added descriptions of all 98 emote animations in all five languages. The emote picker and Cosmetics describe each action, and the scanner identifies ongoing dances and poses.
+- Added descriptions of all 98 emote animations in all five languages. Cosmetics describes each animation. The emote wheel describes the icon and says whether the action plays once, repeats or holds a pose. Chat and the scanner describe what each player does by name.
 - Added an Emotes category to Chat history, filters and announcement settings. It includes your emotes and those of players in view when the action starts.
 - Added a description of the Scribbles Paw Prints design.
 - Added chat command suggestions. Type / to hear the match count, press F2 to browse with Up and Down, then press Enter to insert a command without sending. Escape keeps your draft.

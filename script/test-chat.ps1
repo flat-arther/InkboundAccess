@@ -50,7 +50,7 @@ try {
     $keys = @([regex]::Matches($source, '"(chat\.[a-z_]+)"') | ForEach-Object { $_.Groups[1].Value })
     $keys += @('Disabled', 'HistoryOnly', 'HistoryAndSpeech') | ForEach-Object { "chat.output.$_" }
     $keys += @('chat.output.voiced_npc', 'chat.output.unvoiced_npc')
-    $keys += @('emotes.start.you', 'emotes.start.other', 'emotes.ongoing.you', 'emotes.ongoing.other', 'emotes.reveal')
+    $keys += @('emotes.character', 'emotes.action', 'emotes.start', 'emotes.ongoing', 'emotes.unknown', 'emotes.reveal')
     $motions = Import-Csv (Join-Path $root 'docs/data/emote-animations.csv')
     $emotes = Import-Csv (Join-Path $root 'docs/data/cosmetic-artwork-player-art.csv') |
         Where-Object { $_.slot -eq '10' -and $_.kind -eq 'Normal' }
@@ -61,13 +61,31 @@ try {
             ($kind -eq 'emoji') -ne ($motion.style -eq 'Emoji') -or $motion.localeKey -cne "emotes.$kind.$($motion.id)") {
             throw "Invalid emote playback classification for $($motion.name)"
         }
+        if ($kind -eq 'hold') { $keys += "emotes.pose.$($motion.id)" }
         $keys += @($motion.localeKey, "emotes.playback.$kind")
     }
     $motionKeys = $keys | Where-Object { $_ -like 'emotes.*' } | Select-Object -Unique
     foreach ($folder in Get-ChildItem (Join-Path $root 'assets/locale') -Directory) {
         $strings = Get-Content (Join-Path $folder.FullName 'ui.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($folder.Name -eq 'en-US') {
+            $wave = $strings.'emotes.action'.Replace('{player}', 'Alex').Replace('{text}', $strings.'emotes.once.oRbmuuaL')
+            if ($wave -cne 'Alex raises an open hand high above the shoulder, waves it from side to side several times and lowers it.') {
+                throw "Unexpected Wave wording: $wave"
+            }
+            foreach ($phase in @('start', 'ongoing')) {
+                $verb = if ($phase -eq 'start') { 'starts' } else { 'is' }
+                $waiting = $strings."emotes.$phase".Replace('{player}', 'Alex').Replace('{text}', $strings.'emotes.loop.zNRKeobq')
+                if ($waiting -cne "Alex $verb checking one wrist, throwing both hands out in a questioning shrug, then planting both hands on the hips and looking around.") {
+                    throw "Unexpected Waiting wording: $waiting"
+                }
+            }
+            $checks += 3
+        }
         foreach ($key in $motionKeys) {
             if ([string]::IsNullOrWhiteSpace($strings.$key)) { throw "Missing $key in $($folder.Name)" }
+            if ($key -like 'emotes.playback.*' -and $strings.$key.Contains('{text}')) {
+                throw "Playback label requires animation text: $key in $($folder.Name)"
+            }
             $checks++
         }
     }

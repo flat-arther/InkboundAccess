@@ -9,9 +9,10 @@ Each populated native slot is a button reading its equipped emote name and slot,
 game's description where supplied. Unassigned slots are omitted. Native slot order is retained:
 end-turn, victory, regular slots 1 through 8, then defeat. Manage equipped emotes follows.
 
-Equipped emote buttons include [audited static icon descriptions](cosmetic-artwork.md)
-directly in their accessible tooltips. The standard Interface buffer can review the
-tooltip. The animation and playback type precede the static icon. Reading the tooltip never plays the emote.
+Wheel tooltips give the native description when available, say whether the emote
+plays once, repeats or holds a pose, and describe the
+[large icon](cosmetic-artwork.md) shown in the slot. The Interface buffer can review
+the tooltip. Browsing the wheel neither previews nor describes the animation.
 
 | Control | Action |
 | --- | --- |
@@ -41,14 +42,17 @@ the actual remappable F3 definition and emote slot naming without launching the 
 
 ## Playback descriptions
 
-Each emote has a localized description shared by the picker, Cosmetics, Chat and the
-scanner. Tooltips say whether the action plays once, repeats or holds a pose. Animated
+Each emote has a localized description shared by Cosmetics, Chat and the
+scanner. Cosmetics tooltips say whether the action plays once, repeats or holds a pose. Animated
 emojis describe the raised hand and changing image, except Scribbles, whose
 kitten circles the player's boots. All five locales cover all 98 emotes.
 
 The postfix on `FxStateCosmeticEmote.Play` in `Screens/EmoteMotion.cs` announces a
-gameplay start once, using “You” or the other player's display name. Only the registered
-world controller for a player qualifies. Preview effects are excluded. Native loop
+gameplay start once. Chat and the scanner use the player's display name, including
+for the local player. One-shots describe the action directly. A loop begins with
+"Alex starts checking one wrist..." and reads back as "Alex is checking one wrist...".
+Held poses describe the current posture on reread. Cosmetics tooltips keep a generic
+subject. Only the registered world controller for a player qualifies. Preview effects are excluded. Native loop
 boundaries do not call Play. A replacement or deliberate emoji restart gets a new entry.
 For another player, both native visibility checks must pass and the unit's world
 position must be inside the main camera viewport and clipping planes at that instant.
